@@ -1,0 +1,1 @@
+{ "version": "0.2", "language": "pt-BR,en", "import": ["@cspell/dict-pt-br/cspell-ext.json"], "ignorePaths": ["node_modules","dist","tests","docs","*.sql"], "words": ["HiAdv","Lanhi","Supabase","ADVBOX","ConversApp","ClickUp","CNIS","CNJ","LOAS","eproc","Deividy","Sara"] }
