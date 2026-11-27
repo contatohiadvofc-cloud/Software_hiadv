@@ -1,0 +1,48 @@
+# HiAdv: instruções do projeto
+
+Software jurídico (React + Vite, PWA, Supabase). Interface em pt-BR; código e nomes técnicos podem seguir o padrão já usado no repositório. Explicar decisões em linguagem simples.
+
+## Posicionamento
+- **Público-alvo:** jovens advogados, autônomos e pequenos escritórios, com demanda baixa a moderada.
+- **Foco principal (núcleo):** captura de intimações e publicações, controle de prazos, fluxo simples de casos e tarefas, financeiro básico e acompanhamento do cliente (Meu Processo).
+- O que não serve ao núcleo não ganha prioridade nem espaço na tela.
+
+## Papéis e acesso
+- **Fundador** (`code` / `acesso_code`): Deividy e Felipe. Administração do HiAdv (Central, adesões, manuais internos).
+- **ADM** (`master`): gestor do escritório; só vê e mexe no próprio escritório.
+- **Equipe** (`colaborador`): só o que o ADM liberou.
+- **Parceiro**: acesso restrito ao que foi compartilhado com ele.
+- Toda query, tabela, RPC e edge function respeita RLS isolada por `escritorio_id`. Nada cruza escritórios.
+
+## Regras inegociáveis
+1. **LGPD e sigilo.** Laudos, exames e dados de saúde são sensíveis. Minimizar dados, registrar auditoria, usar apenas seeds/dados fictícios em desenvolvimento e testes. Segredos só em variáveis de ambiente, nunca no repositório. Nunca pedir nem aceitar a chave `service_role` do Supabase.
+2. **Ética OAB.** O sistema e a IA organizam, avisam e preparam rascunhos; parecer e decisão jurídica são do advogado. Sem promessa de resultado e sem captação indevida.
+3. **A IA nunca gera código executável.** Só regras declarativas, validadas por schema antes do uso.
+4. **Ações externas ou irreversíveis** (mensagem ao cliente, apagar dados, mudar fase do caso, status final) exigem confirmação explícita, simulação quando houver e registro em log.
+5. **Não prometer o que não existe.** Nada de "em breve", "quando for lançado" ou recurso futuro em telas, site, planos e manuais.
+
+## Recursos congelados
+O código continua no repositório, mas fica fora do app (menu, barra, Mais, busca Ctrl+K, Configurações, manuais, rotas e listeners). As chaves ficam em `src/lib/recursos.ts`:
+- **Recrutamento/RH** (`RECURSO_RECRUTAMENTO = false`): Recrutamento, Convites, Vaga pública, Resposta do candidato.
+- **Chamadas de voz e vídeo** (`RECURSO_CHAMADAS = false`): iniciar chamada, gravação, compartilhar tela, aviso de chamada recebida, ChamadaGlobal.
+
+Chat de texto, áudio e grupos continuam; controle de horas continua. Para reativar: mudar a chave para `true`, rodar a suíte e tirar o `test.skip` "congelado" dos e2e correspondentes (eles já usam a própria chave).
+
+## Infraestrutura
+- Cloudflare só como DNS até o sistema estabilizar (sem proxy, Workers ou regras extras).
+- Publicação: nunca apagar o `CNAME`.
+- Mudança de banco: primeiro no projeto de teste com dados fictícios; produção só com autorização dos gestores.
+
+## Regras de engenharia
+- Nunca alterar mais de 3 arquivos por tarefa sem antes apresentar um plano curto e pedir confirmação.
+- Trabalhar em lotes pequenos (3 a 5 correções), rodando `npx tsc -p . --noEmit` e `npx vitest run` a cada lote.
+- Antes de encerrar: `npm run build`, typecheck (`npx tsc -p . --noEmit`), `npm run lint` e os testes (`npx vitest run` e `npx playwright test`, que reaproveita o `dist`: buildar antes). Corrigir 100% dos erros.
+- Nada é concluído sem teste. Manter `docs/PROGRESS.md` atualizado.
+
+## Regras de design
+- Interface limpa, direta e mobile-first (375px), sem rolagem lateral.
+- Paleta neutra com **uma** cor de destaque (o bordô do design system, `--accent`) para ações primárias.
+- Proibido: gradientes chamativos, sombras pesadas (no máximo `--shadow-pop`), excesso de bordas e cards dentro de cards.
+- Sem textos longos explicativos nas telas: microcopy curta e humana (ex.: "Nenhum prazo vencendo hoje. Tudo em dia.").
+- Datas, prazos, valores e contadores com números tabulares (`font-variant-numeric: tabular-nums`; classe utilitária `.num`).
+- Mudanças visuais começam pelos tokens e componentes de `src/design/` e só depois vão aos casos pontuais.

@@ -2,7 +2,7 @@
 // Rodar: npx tsx scripts/paginas-legais.ts. Texto revisável pelos fundadores; data da versão no topo.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 
-const VERSAO = '26 de novembro de 2026'
+const VERSAO = '27 de novembro de 2026'
 const CONTATO = 'hiadvofc@gmail.com'
 
 type Secao = [string, string[]]
@@ -28,7 +28,7 @@ const SECOES: Secao[] = [
     `Não vendemos dados pessoais, não os usamos para publicidade de terceiros e não fazemos captação de clientes para os escritórios.`,
   ]],
   ['Inteligência artificial', [
-    `Os recursos de IA são opcionais e só existem nos planos Sênior e Master. No Sênior, o escritório conecta a própria chave de IA, e o uso segue o contrato do escritório com esse fornecedor. No Master, a Sara Integrada usa o fornecedor de IA contratado pelo HiAdv.`,
+    `Os recursos de IA são opcionais e só existem no plano Sênior. Nele, o escritório conecta a própria chave de IA, e o uso segue o contrato do escritório com esse fornecedor.`,
     `Antes de enviar um pedido à IA, o sistema troca nomes, CPF, telefones e números de processo por marcadores. A IA devolve rascunhos para revisão do advogado: nada é protocolado, assinado ou enviado ao cliente por ela.`,
   ]],
   ['Com quem os dados são compartilhados', [
@@ -76,7 +76,6 @@ const TERMOS: Secao[] = [
   ['Planos, acessos e preço', [
     `Cada plano tem os recursos e o número de acessos descritos na página de planos. Acessos além do plano são combinados diretamente com o gerenciamento do HiAdv.`,
     `O valor do plano é o combinado na adesão. Ele é revisto a cada 2 anos, por um percentual combinado entre os gestores do escritório e o gerenciamento do HiAdv. Melhorias ou recursos novos contratados à parte são cobrados à parte e não alteram o valor do plano.`,
-    `A implantação assistida é opcional, existe só no plano Master e é cobrada uma vez.`,
   ]],
   ['Cancelamento', [
     `Não há fidelidade nem multa. O escritório pode cancelar a qualquer momento, avisando com no mínimo 30 dias de antecedência pelo WhatsApp ou pelo e-mail ${CONTATO}.`,

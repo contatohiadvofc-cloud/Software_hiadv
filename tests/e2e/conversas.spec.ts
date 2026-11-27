@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { RECURSO_CHAMADAS } from '../../src/lib/recursos'
 
 test('prévia: conversas da equipe e comunidades abrem sem estourar a tela', async ({ page }) => {
   await page.goto('/experimentar')
@@ -35,6 +36,7 @@ test('prévia: busca no que foi dito e ajustes de som', async ({ page }) => {
 })
 
 test('prévia: chamadas anteriores mostram o que foi dito', async ({ page }) => {
+  test.skip(!RECURSO_CHAMADAS, 'congelado: chamadas de voz/vídeo fora do app (src/lib/recursos.ts)')
   await page.goto('/experimentar')
   await page.getByRole('link', { name: /^Conversas/ }).first().click()
   await page.getByText(/Equipe Silva/).first().click()

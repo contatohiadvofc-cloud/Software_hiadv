@@ -200,8 +200,8 @@ export function Tarefas() {
         </div>
         {q.isLoading && <Carregando painel texto="Carregando…" />}
         {q.isError && <ErrorState onRetry={() => q.refetch()} />}
-        {q.isSuccess && total === 0 && <Empty title="Nenhuma tarefa aberta aqui." action={podeCriar ? <Button onClick={abrirNova}>Nova tarefa</Button> : undefined}>Tudo em dia. Crie uma tarefa para lembrar alguém da equipe, com prazo e caso ligado.</Empty>}
-        {q.isSuccess && total > 0 && filtradas.length === 0 && <Empty title="Nenhuma tarefa encontrada.">Nada com “{busca}”. Tente outra palavra ou limpe a busca.</Empty>}
+        {q.isSuccess && total === 0 && <Empty title="Nenhuma tarefa aberta aqui." action={podeCriar ? <Button onClick={abrirNova}>Nova tarefa</Button> : undefined}>Tudo em dia.</Empty>}
+        {q.isSuccess && total > 0 && filtradas.length === 0 && <Empty title="Nenhuma tarefa encontrada.">Tente outra palavra.</Empty>}
         {q.isSuccess && filtradas.length > 0 && visao === 'lista' && grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => itens.length > 0 && (
           <div key={titulo}>
             <h3 className="hv-group-title"><span>{titulo}</span><span>{itens.length}</span></h3>

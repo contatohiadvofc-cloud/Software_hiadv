@@ -137,7 +137,7 @@ export const MANUAL: ParteManual[] = [
   },
   {
     id: 'sara', titulo: 'Sara, a assistente', grupo: 'Assistente e conexões', rota: '/seu-dia',
-    quem: 'Equipe do plano Master',
+    quem: 'Gestor e equipe liberada',
     paraQue: 'Você escreve o pedido do seu jeito e a Sara faz: cria e distribui tarefas, agenda perícias, pede documento ao cliente, muda a etapa do caso e prepara minutas para revisão. Cancelar, descartar e encerrar sempre pedem confirmação.',
     passos: ['Abra a Sara e escreva, por exemplo: “marca a perícia do João dia 12 às 9h no INSS de Joaçaba”.', 'Confira o que ela fez ou o plano que ela montou; ações sensíveis esperam o seu “Confirmar”.', 'Para peças, peça a minuta: ela sai marcada para revisão, com o que falta para completar e só com teses de fonte verificada.'],
     marcadores: [{ n: 1, alvo: '.lateral', texto: 'A Sara fica no menu do app da equipe.' }],

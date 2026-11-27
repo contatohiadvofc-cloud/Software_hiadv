@@ -221,7 +221,7 @@ export function SeuDia() {
         )}
         {q.isLoading && <Carregando painel texto="Carregando…" />}
         {q.isError && <ErrorState onRetry={() => q.refetch()} />}
-        {q.isSuccess && total === 0 && <Empty title="Nada pendente para hoje.">Quando chegarem prazos, perícias, audiências ou tarefas para você, eles aparecem aqui.</Empty>}
+        {q.isSuccess && total === 0 && <Empty title="Nenhum prazo vencendo hoje. Tudo em dia." />}
         {q.isSuccess && total > 0 && (
           <>
             {mostra('atrasados') && <Grupo titulo="Atrasados" itens={filtra(g.atrasados)} urgente agora={agora} aoAbrir={setAlvo} />}

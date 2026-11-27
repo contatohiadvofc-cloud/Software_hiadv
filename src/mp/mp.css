@@ -126,3 +126,6 @@ button { font: inherit; }
 .mp-colar input[aria-invalid='true'] { border-color: #c0392b; }
 .mp-colar .mp-btn:disabled { opacity: .5; }
 .mp-fora-nota { font-size: 14px; }
+
+/* números alinhados: datas, prazos e contadores */
+.mp-dia, .mp-comp-quando, .mp-nov-quando, time, .num { font-variant-numeric: tabular-nums; }

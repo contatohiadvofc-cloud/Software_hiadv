@@ -1,3 +1,4 @@
+import { RECURSO_CHAMADAS } from '../lib/recursos'
 import { BarraPrevia } from '../previa/BarraPrevia'
 import { OfertaDesbloqueio, Travado } from './Desbloqueio'
 import { precisaDesbloquear } from '../lib/desbloqueio'
@@ -112,7 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <BottomBar />
       <AvisosConversas />
-      <ChamadaGlobal />
+      {RECURSO_CHAMADAS && <ChamadaGlobal />}
       {atalhos && <Atalhos aoFechar={() => setAtalhos(false)} />}
       <CommandSearch open={buscando} onOpenChange={setBuscando} />
     </div>

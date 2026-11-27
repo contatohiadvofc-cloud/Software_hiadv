@@ -66,7 +66,6 @@ export function Sidebar() {
         </div>}
         {grupo('escritorio')}
         {grupo('ferramentas')}
-        <p className="lateral-sara"><span>Sara, assistente de ações</span><small>em breve</small></p>
       </div>
       <div className="lateral-grupo lateral-rodape">{doGrupo('conta').map(item)}</div>
     </nav>

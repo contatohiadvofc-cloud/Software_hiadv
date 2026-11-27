@@ -67,7 +67,7 @@ const de = (nome: string, esc: string, texto: string, ha: number, extra: Partial
   msg(`${nome.split(' ')[0]!.toLowerCase()}@exemplo.br`, texto, ha, { autorNome: nome, autorEscritorio: esc, ...extra })
 const COMUNIDADES: Com[] = [
   com('co-avisos', 'Novidades do HiAdv', 'Novidades do sistema, manutenções e dicas. Só a moderação publica.', null, false, 'moderadores', [
-    de('Equipe HiAdv', '', 'Chegaram as Conversas da equipe: texto, áudio, arquivos e chamada de voz e vídeo, tudo dentro do HiAdv.', 300),
+    de('Equipe HiAdv', '', 'Chegaram as Conversas da equipe: texto, áudio e arquivos, tudo dentro do HiAdv.', 300),
   ], 1),
   com('co-masters', 'Mestres HiAdv', 'Gestores de todos os escritórios: gestão, equipe e rotina.', null, true, 'todos', [
     de('Carla Nunes', 'Nunes Advocacia', 'Como vocês dividem a triagem de documentos entre a equipe? Aqui estamos usando o rodízio por carga.', 400),

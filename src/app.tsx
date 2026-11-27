@@ -1,3 +1,4 @@
+import { RECURSO_RECRUTAMENTO } from './lib/recursos'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
@@ -101,7 +102,9 @@ const vagaPublica = createRoute({ getParentRoute: () => raiz, path: '/vagas/$esc
 const resposta = createRoute({ getParentRoute: () => raiz, path: '/resposta/$token', component: LResposta, head: () => ({ meta: [{ title: 'Resposta' }, { name: 'robots', content: 'noindex' }, { name: 'referrer', content: 'no-referrer' }] }) })
 const naoEncontrada = createRoute({ getParentRoute: () => raiz, path: '$', component: NaoEncontrada, head: () => ({ meta: [{ title: 'Página não encontrada · HiAdv' }, { name: 'robots', content: 'noindex' }] }) })
 
-const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, vagaPublica, resposta, dentro.addChildren([suporte, recrutamento, manualCoder, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, biblioteca, publicacoes, financeiro, relatorios, integracoes, configuracoes, manual, area, listaAreas]), naoEncontrada])
+// Recursos congelados (src/lib/recursos.ts): fora da árvore, o endereço cai na página 404.
+const rotasRecrutamento = RECURSO_RECRUTAMENTO ? { publicas: [vagaPublica, resposta], internas: [recrutamento] } : { publicas: [], internas: [] }
+const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, biblioteca, publicacoes, financeiro, relatorios, integracoes, configuracoes, manual, area, listaAreas]), naoEncontrada])
 
 export function criarRouter() {
   // A prévia de demonstração roda dentro de uma página hospedada: usa endereços com # para não depender do servidor.

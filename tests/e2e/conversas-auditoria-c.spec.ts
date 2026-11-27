@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
+import { RECURSO_CHAMADAS } from '../../src/lib/recursos'
 
 // Auditoria C (conversas, contatos, chamadas). Tudo na prévia, com dados fictícios.
 // a chamada (C-003/C-009) precisa de câmera e microfone falsos: sem eles o getUserMedia falha e o app sai da chamada com aviso
@@ -124,6 +125,7 @@ test('C-034: arquivo .exe é recusado com o nome do arquivo', async ({ page }) =
 })
 
 test('C-003/C-009: sozinho na chamada o quadro fica inteiro; sair libera câmera e microfone', async ({ page, context }) => {
+  test.skip(!RECURSO_CHAMADAS, 'congelado: chamadas de voz/vídeo fora do app (src/lib/recursos.ts)')
   await context.grantPermissions(['microphone', 'camera'])
   await page.setViewportSize({ width: 390, height: 844 })
   await abrirConversas(page)

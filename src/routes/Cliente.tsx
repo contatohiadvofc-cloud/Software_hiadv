@@ -166,7 +166,7 @@ export function Cliente() {
 
         {aba === 'casos' && (
           <Panel title="Casos" labelId="cli-casos">
-            {casos.length === 0 ? <Empty title="Nenhum caso deste cliente.">Abra um caso para acompanhar o benefício, os documentos e os prazos.</Empty> : (
+            {casos.length === 0 ? <Empty title="Nenhum caso deste cliente ainda." /> : (
               <ul className="seu-dia-lista">
                 {casos.map((k) => (
                   <li key={k.id}>
@@ -183,7 +183,7 @@ export function Cliente() {
 
         {aba === 'processos' && (
           <Panel title="Processos" labelId="cli-proc">
-            {processos.length === 0 ? <Empty title="Nenhum processo cadastrado.">Os processos entram quando são protocolados ou pelas publicações das OABs do escritório.</Empty> : (
+            {processos.length === 0 ? <Empty title="Nenhum processo cadastrado ainda." /> : (
               <ul className="seu-dia-lista">
                 {processos.map((p) => (
                   <li key={p.id} className="processo-linha">
@@ -216,7 +216,7 @@ export function Cliente() {
 
         {aba === 'tarefas' && (
           <Panel title="Tarefas abertas" labelId="cli-tar">
-            {tarefas.length === 0 ? <Empty title="Nenhuma tarefa aberta para este cliente.">Tudo em dia com este cliente.</Empty> : (
+            {tarefas.length === 0 ? <Empty title="Nenhuma tarefa aberta. Tudo em dia." /> : (
               <ul className="seu-dia-lista">
                 {tarefas.map((t) => (
                   <li key={t.id}>

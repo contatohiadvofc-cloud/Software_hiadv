@@ -96,7 +96,7 @@ export function Clientes() {
         </div>
         {q.isLoading && <Carregando painel texto="Carregando…" />}
         {q.isError && <ErrorState onRetry={() => q.refetch()} />}
-        {q.isSuccess && q.data.length === 0 && <Empty title={buscando ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}>{buscando ? 'Confira a grafia, ou busque pelo código da pasta, CPF ou telefone (só os números já bastam).' : 'Os clientes entram aqui ao converter um atendimento em contrato, ou pelo cadastro manual.'}</Empty>}
+        {q.isSuccess && q.data.length === 0 && <Empty title={buscando ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}>{buscando ? 'Tente pelo código da pasta, CPF ou telefone.' : 'Cadastre o primeiro ou converta um atendimento.'}</Empty>}
         {q.isSuccess && q.data.length > 0 && visao === 'cartoes' && (
           <ul className="hv-cartoes">
             {lista.map((c) => (

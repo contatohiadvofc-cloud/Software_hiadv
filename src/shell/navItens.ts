@@ -1,3 +1,4 @@
+import { RECURSO_RECRUTAMENTO } from '../lib/recursos'
 /**
  * Lista única das telas do HiAdv usada pela lateral (computador), pela barra inferior e pela tela "Mais" (celular).
  * Quem vê cada item por papel NÃO é decidido aqui: todo filtro passa por `filtrarNavegacao`, o ponto único
@@ -40,7 +41,7 @@ export const ICONES = {
   mais: 'M4 6h16M4 12h16M4 18h16',
 } as const
 
-export const ITENS_NAV: ItemNav[] = [
+const TODOS_ITENS: ItemNav[] = [
   { id: 'seu-dia', rota: '/seu-dia', rotulo: 'Seu dia', grupo: 'principal', icone: ICONES.dia },
   { id: 'atendimentos', rota: '/atendimentos', rotulo: 'Atendimentos', descricao: 'Atendimentos (novos contatos)', grupo: 'principal', icone: ICONES.atendimentos, exige: { recurso: 'atendimentos' } },
   { id: 'tarefas', rota: '/tarefas', rotulo: 'Tarefas', grupo: 'principal', icone: ICONES.tarefas },
@@ -60,6 +61,9 @@ export const ITENS_NAV: ItemNav[] = [
   { id: 'manual', rota: '/manual', rotulo: 'Ajuda e manual', grupo: 'conta', icone: ICONES.manual },
   { id: 'configuracoes', rota: '/configuracoes', rotulo: 'Configurações', grupo: 'conta', icone: ICONES.config },
 ]
+
+/** Itens do menu (sem os recursos congelados em src/lib/recursos.ts). */
+export const ITENS_NAV: ItemNav[] = TODOS_ITENS.filter((it) => RECURSO_RECRUTAMENTO || it.id !== 'recrutamento')
 
 export const TITULO_GRUPO: Record<Grupo, string> = { principal: 'Principal', escritorio: 'Escritório', ferramentas: 'Ferramentas', conta: 'Conta e ajuda' }
 

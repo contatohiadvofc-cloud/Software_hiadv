@@ -23,7 +23,7 @@ export const PAGINAS: Pagina[] = [
       ['Sigilo e LGPD', 'Cada escritório só enxerga os próprios dados, o acesso é por pessoa com papéis definidos pelo Gestor e as ações importantes ficam registradas.'],
     ],
     perguntas: [
-      ['Quanto custa o HiAdv?', 'Os planos começam em R$ 119,90 por mês no Júnior. O Pleno custa R$ 197,90, o Sênior R$ 397,50 e o Master a partir de R$ 524,50.'],
+      ['Quanto custa o HiAdv?', 'Os planos começam em R$ 119,90 por mês no Júnior. O Pleno custa R$ 197,90 e o Sênior R$ 397,50.'],
       ['Tem teste grátis?', 'Sim, 14 dias com os dados do seu escritório.'],
       ['Serve para escritório pequeno?', 'Sim. O Júnior foi pensado para o advogado autônomo, com ou sem um assistente.'],
     ],
@@ -42,7 +42,7 @@ export const PAGINAS: Pagina[] = [
     ],
     perguntas: [
       ['Preciso instalar alguma coisa no computador?', 'Não. O HiAdv roda no navegador e pode ser instalado como aplicativo no celular e no computador.'],
-      ['Quantas pessoas podem usar?', 'Depende do plano: do Júnior (2 acessos) ao Sênior (5 gestores e 8 colaboradores). No Master, os acessos são sob medida.'],
+      ['Quantas pessoas podem usar?', 'Depende do plano: do Júnior (2 acessos) ao Sênior (5 gestores e 8 colaboradores).'],
     ],
   },
   {
@@ -89,7 +89,7 @@ export const PAGINAS: Pagina[] = [
       ['Agenda por pessoa', 'Prazos, audiências e perícias ficam na agenda e na tela "Seu dia" do responsável, com os atrasados no topo.'],
     ],
     perguntas: [
-      ['Quantas OABs posso acompanhar?', 'Uma no Júnior, três no Pleno e dez no Sênior; no Master, sob medida.'],
+      ['Quantas OABs posso acompanhar?', 'Uma no Júnior, três no Pleno e dez no Sênior.'],
     ],
   },
   {
@@ -137,7 +137,7 @@ export const PAGINAS: Pagina[] = [
       ['Carga da equipe', 'Tarefas abertas e casos de cada pessoa, com distribuição automática de casos novos por carga.'],
       ['Honorários sob controle', 'Fixos, de êxito ou mistos, com parcelas, atrasos e lembrete pronto para o WhatsApp.'],
       ['Funil de atendimentos', 'De onde vêm os clientes que fecham e em que etapa os contatos param.'],
-      ['Equipe conversando no próprio sistema', 'Chat, áudio, chamadas de voz e vídeo e grupos com administradores, separados do WhatsApp pessoal de cada um.'],
+      ['Equipe conversando no próprio sistema', 'Chat, áudio e grupos com administradores, separados do WhatsApp pessoal de cada um.'],
       ['Contratação organizada', 'Do Pleno em diante: vaga com página pública, inscrições, funil por etapa, convite para entrevista e proposta.'],
     ],
     perguntas: [
@@ -155,7 +155,7 @@ export const PAGINAS: Pagina[] = [
       ['Feito dentro de um escritório', 'Cada tela nasceu de um problema do dia a dia: prazo que escapava na planilha, cliente perguntando pelo WhatsApp em que fase está o caso, documento que ninguém sabia se tinha chegado.'],
       ['Sigilo e LGPD', 'Cada escritório só enxerga os próprios dados. A conexão é criptografada, o acesso é por pessoa com papéis definidos pelo Gestor, as ações importantes ficam registradas e laudos e exames são tratados como dados sensíveis.'],
       ['Ética da advocacia', 'O sistema organiza, avisa e agenda. Nenhuma mensagem sai para o cliente sem alguém da equipe conferir, e a IA só prepara rascunhos marcados para revisão do advogado.'],
-      ['Implantação e suporte', 'O escritório implanta pelo manual, no próprio ritmo. No plano Master, há a opção da implantação assistida por R$ 800: em 7 dias, o fundador Deividy acompanha o escritório, configura o sistema e treina a equipe no uso do HiAdv, em estratégias comerciais e no planejamento organizacional. A migração da planilha de clientes é gratuita em qualquer plano. O atendimento é pelo WhatsApp (49) 99973-0572 e pelo e-mail hiadvofc@gmail.com.'],
+      ['Implantação e suporte', 'O escritório implanta pelo manual, no próprio ritmo. A migração da planilha de clientes é gratuita em qualquer plano. O atendimento é pelo WhatsApp (49) 99973-0572 e pelo e-mail hiadvofc@gmail.com.'],
     ],
     perguntas: [
       ['O HiAdv atende escritórios de outros estados?', 'Sim. O HiAdv é 100% online e atende escritórios de todo o Brasil.'],

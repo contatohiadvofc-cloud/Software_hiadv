@@ -1,3 +1,4 @@
+import { RECURSO_CHAMADAS } from '../lib/recursos'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../lib/contexto'
@@ -51,7 +52,7 @@ export function MatrizPermissoes({ papel, matriz, aoMudar }: { papel: PapelEdita
   const efetiva = limitarMatriz(papel, matriz)
   return (
     <div className="ac-matriz" role="group" aria-label="Permissões por módulo">
-      {MODULOS.filter((m) => !m.soAdm).map((m) => {
+      {MODULOS.filter((m) => !m.soAdm && (RECURSO_CHAMADAS || m.id !== 'chamadas')).map((m) => {
         const bloqueado = papel === 'parceiro' && !m.parceiro
         const perm = efetiva[m.id]
         return (

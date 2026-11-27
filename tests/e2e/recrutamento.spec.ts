@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
+import { RECURSO_RECRUTAMENTO } from '../../src/lib/recursos'
 import { simularSupabase, entrar } from './mock'
+
+test.skip(!RECURSO_RECRUTAMENTO, 'congelado: Recrutamento/RH fora do app (src/lib/recursos.ts)')
 
 const VAGA = { id: '11111111-1111-4111-8111-111111111111', slug: 'assistente-de-triagem', escritorio_slug: 'silva-prado-advocacia', status: 'aberta', total: 2, novos: 1, criado_em: '2026-11-20T10:00:00Z',
   funcao: 'triagem', titulo: 'Assistente de triagem documental', regime: 'CLT', modalidade: 'Remoto', jornada: 'Seg. a sex., 8h às 17h', cidade: null, salario: 2300, salario_obs: '+ bonificação por meta',

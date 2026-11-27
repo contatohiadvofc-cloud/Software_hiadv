@@ -1,3 +1,4 @@
+import { RECURSO_CHAMADAS } from '../lib/recursos'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -34,7 +35,7 @@ export function AvisosConversas() {
   const convs = useQuery({ queryKey: ['chat-lista', perfil?.escritorioId], queryFn: () => api.chatLista(), enabled: !!perfil, refetchInterval: 10_000, retry: false })
   const pessoas = useQuery({ queryKey: ['chat-pessoas', perfil?.escritorioId], queryFn: () => api.chatPessoas(), enabled: !!perfil, refetchInterval: 60_000, retry: false })
   const contatos = useQuery({ queryKey: ['contatos', perfil?.escritorioId], queryFn: () => api.contatoLista(), enabled: !!perfil, staleTime: 60_000, retry: false })
-  const chamadas = useQuery({ queryKey: ['chamadas-ativas', perfil?.escritorioId], queryFn: () => api.reuniaoMinhasAtivas(), enabled: !!perfil && prefs.chamada, refetchInterval: 8_000, retry: false })
+  const chamadas = useQuery({ queryKey: ['chamadas-ativas', perfil?.escritorioId], queryFn: () => api.reuniaoMinhasAtivas(), enabled: RECURSO_CHAMADAS && !!perfil && prefs.chamada, refetchInterval: 8_000, retry: false })
   const nomes = useMemo(() => nomesComApelidos(pessoas.data ?? [], contatos.data ?? []), [pessoas.data, contatos.data])
 
   function abrir(conversa: string, atender?: string) {

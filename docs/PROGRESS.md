@@ -113,3 +113,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Consutar_processos v13 (DataJud desligado) ainda não publicada.
 - [ ] Motor de tipos de caso + correções da auditoria (começar pelo Bancário).
 - [ ] Revisão da Central (papel code) para ~100 escritórios.
+
+## 27/11/2026 — Reposicionamento (lote 2)
+
+- [x] Recursos congelados em `src/lib/recursos.ts`: `RECURSO_RECRUTAMENTO=false` (menu, rotas /recrutamento, /vagas, /resposta caem na 404; manuais do Coder sem recrutamento) e `RECURSO_CHAMADAS=false` (sem botões de voz/vídeo, sem histórico de chamadas, sem toque nem aviso de chamada, sem ChamadaGlobal; linha "Chamadas" some de Equipe e acessos). Chat de texto, áudio, grupos e horas seguem. Reativar: chave em `true` e tirar os `test.skip` "congelado".
+- [x] Sem promessas futuras: /aderir só mostra planos lançados (Master fica nos dados com `emBreve`), destaques sem recrutamento/chamadas/"quando forem lançados"; "Sara em breve" saiu do menu; páginas de busca, termos e privacidade regeradas (versão 27/11/2026).
+- [x] Limpeza visual: sombra única leve (`--shadow-pop`), sem gradientes no app, números tabulares (`.num` e seletores de datas/prazos/valores), mais respiro em painéis, listas e barras, duplicados sem cartão dentro de cartão, estados vazios curtos.
+- [x] `CLAUDE.md` na raiz com posicionamento, papéis, regras de engenharia e design.
+- [ ] Lint: 53 erros antigos de acessibilidade (jsx-a11y) continuam; nenhum novo.

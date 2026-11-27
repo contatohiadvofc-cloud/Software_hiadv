@@ -38,25 +38,17 @@ test('aderir: 5 perguntas, plano recomendado, pedido com indicação e sem login
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
 
-test('aderir: quem quer IA recebe o Sênior (liberado) e o Master aparece como lista de espera', async ({ page }) => {
-  const estado = await simularSupabase(page, { vagas: 0 })
+test('aderir: quem quer IA recebe o Sênior (liberado); o Master, ainda não lançado, não aparece', async ({ page }) => {
+  await simularSupabase(page, { vagas: 0 })
   await page.goto('/aderir')
   await expect(page.getByText('vagas de fundador')).toHaveCount(0)
   await page.getByRole('button', { name: 'Começar' }).click()
   await responder(page, [['Com equipe de 3 a 10 pessoas'], ['De 100 a 500'], ['Duas ou três'], ['Cível', 'Família'], ['Usar IA para peças e documentos']])
   await expect(page.getByRole('heading', { name: 'Sênior', exact: true })).toBeVisible()
   await expect(page.getByRole('radio', { name: /^Sênior/ })).toContainText('R$ 397,50')
-  await expect(page.getByRole('radio', { name: /^Master Em breve/ })).toContainText('a partir de')
+  await expect(page.getByRole('radio', { name: /^Master/ })).toHaveCount(0)
+  await expect(page.getByText(/Em breve|quando forem lançados/)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Pedir adesão' })).toBeVisible()
-  await page.getByRole('radio', { name: /^Master/ }).click()
-  await expect(page.getByRole('heading', { name: 'Entrar na lista do Master' })).toBeVisible()
-  await page.getByLabel('Nome completo').fill('Bruno Lima')
-  await page.getByLabel('E-mail').fill('bruno@exemplo.com')
-  await page.getByLabel('WhatsApp').fill('49977772222')
-  await page.getByLabel('Concordo que o HiAdv use estes dados', { exact: false }).check()
-  await page.getByRole('button', { name: 'Entrar na lista' }).click()
-  await expect(page.getByRole('heading', { name: 'Você está na lista.' })).toBeVisible()
-  expect((estado.rpcs.find((x) => x.nome === 'hiadv_adesao_enviar')?.corpo.p as Record<string, unknown>).plano).toBe('supremo')
 })
 
 test('indique o HiAdv: link pessoal, WhatsApp e indicações com cortesia', async ({ page }) => {
@@ -105,6 +97,7 @@ test('colaborador não vê a tela de adesões', async ({ page }) => {
 })
 
 test('aderir: implantação assistida de 7 dias só aparece no Master e segue no pedido', async ({ page }) => {
+  test.skip(true, 'congelado: o plano Master fica fora do /aderir até ser lançado (dados em src/data/adesao.ts)')
   const estado = await simularSupabase(page, { vagas: 17 })
   await page.goto('/aderir')
   await page.getByRole('button', { name: 'Começar' }).click()

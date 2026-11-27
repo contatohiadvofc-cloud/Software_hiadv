@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useApi } from '../lib/contexto'
-import { IMPLANTACAO, PERGUNTAS, PLANOS, WHATSAPP_HIADV, alternar, codigoValido, plano as dadosPlano, preco, recomendar, errosAdesao, mascaraWhatsapp, type ErrosAdesao,
+import { IMPLANTACAO, PERGUNTAS, PLANOS_VISIVEIS, WHATSAPP_HIADV, alternar, codigoValido, plano as dadosPlano, preco, recomendar, errosAdesao, mascaraWhatsapp, type ErrosAdesao,
   type FormAdesao, type PlanoId, type Respostas } from '../data/adesao'
 import { Field } from '../design/components/Field'
 
@@ -116,7 +116,7 @@ export function Aderir() {
             <section className="ad-cartao" aria-labelledby="ad-escolha">
               <h2 id="ad-escolha">Escolha o plano</h2>
               <div className="ad-planos" role="radiogroup" aria-labelledby="ad-escolha">
-                {PLANOS.map((x) => (
+                {PLANOS_VISIVEIS.map((x) => (
                   <button key={x.id} type="button" role="radio" aria-checked={plano === x.id} className="ad-plano" onClick={() => setEscolhido(x.id)}>
                     <span className="ad-plano-topo"><strong>{x.nome}</strong>{x.id === rec.plano && <span className="ad-selo">Recomendado</span>}{x.emBreve && <span className="ad-selo ad-selo-claro">Em breve</span>}</span>
                     <span className="ad-preco">{x.aPartirDe && <small>a partir de </small>}{preco(fundador ? x.fundador : x.preco)}<small>/mês</small></span>

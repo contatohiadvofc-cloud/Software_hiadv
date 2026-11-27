@@ -1,4 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { RECURSO_CHAMADAS } from '../../src/lib/recursos'
+
+test.skip(!RECURSO_CHAMADAS, 'congelado: chamadas de voz/vídeo fora do app (src/lib/recursos.ts)')
 
 // Chamada de vídeo de verdade (WebRTC) entre duas abas, com câmera e microfone de teste do Chromium.
 test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['camera', 'microphone'] })

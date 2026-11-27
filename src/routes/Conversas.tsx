@@ -1,3 +1,4 @@
+import { RECURSO_CHAMADAS } from '../lib/recursos'
 import { Carregando } from '../design/components/Carregando'
 import { assumir, picos, proximaVelocidade, salvarVelocidade, soltar, tocarProximo, velocidadeSalva } from '../lib/audioPlayer'
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -185,7 +186,7 @@ export function Conversas() {
           <div className="cv-nada">
             <span className="cv-nada-pasta" aria-hidden="true"><i /><b><Ic d={aba === 'equipe' ? I.grupo : I.megafone} t={30} /></b></span>
             <h2>{aba === 'equipe' ? 'Converse com a sua equipe' : 'Comunidades HiAdv'}</h2>
-            <p>{aba === 'equipe' ? 'Texto, áudio, arquivos e chamada de voz ou vídeo, só com quem é do seu escritório.' : 'Troque experiência com Gestores de outros escritórios, por área de atuação.'}</p>
+            <p>{aba === 'equipe' ? 'Texto, áudio e arquivos, só com quem é do seu escritório.' : 'Troque experiência com Gestores de outros escritórios, por área de atuação.'}</p>
             {aba === 'equipe' && <Button onClick={() => setNova(true)}>Nova conversa</Button>}
           </div>
         )}
@@ -283,7 +284,7 @@ function ListaEquipe({ lista, eu, nomes, pessoas, abertaId, abrir, aoFechar, fil
           <b aria-live="polite">{escolhidas.length} {rotulo(escolhidas.length, 'selecionada', 'selecionadas')}</b>
           <span className="cv-sel-acoes">
             <button type="button" disabled={!pode.fixar} onClick={() => { setSelecao(null); void emTodas(ids, (id) => api.chatPreferencia(id, { fixada: !pode.todasFixadas })) }}>{pode.todasFixadas ? 'Desafixar' : 'Fixar'}</button>
-            <button type="button" disabled={!pode.silenciar} onClick={() => { setSelecao(null); void emTodas(ids, (id) => api.chatPreferencia(id, { silenciar: pode.todasSilenciadas ? 'nao' : 'sempre' })).then(() => toast(pode.todasSilenciadas ? 'Notificações ligadas.' : 'Silenciada. As chamadas continuam tocando.')) }}>{pode.todasSilenciadas ? 'Ligar som' : 'Silenciar'}</button>
+            <button type="button" disabled={!pode.silenciar} onClick={() => { setSelecao(null); void emTodas(ids, (id) => api.chatPreferencia(id, { silenciar: pode.todasSilenciadas ? 'nao' : 'sempre' })).then(() => toast(pode.todasSilenciadas ? 'Notificações ligadas.' : 'Silenciada.')) }}>{pode.todasSilenciadas ? 'Ligar som' : 'Silenciar'}</button>
             <button type="button" disabled={!pode.arquivar} onClick={() => void arquivar(ids, !pode.todasArquivadas)}>{pode.todasArquivadas ? 'Desarquivar' : 'Arquivar'}</button>
             <button type="button" data-perigo disabled={!pode.apagar} title={pode.apagar ? undefined : 'A conversa da equipe toda não pode ser apagada'} onClick={() => setConfirmar(true)}>Apagar</button>
           </span>
@@ -324,13 +325,13 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
   const chamada = ativaGlobal?.conversa === c.id ? ativaGlobal : null
   // permissões do escritório (src/data/permissoes.ts): ligar exige Chamadas/criar; escrever exige Conversas/criar
   const permissoes = usePermissoes()
-  const podeLigar = permissoes.pode('chamadas', 'criar')
+  const podeLigar = RECURSO_CHAMADAS && permissoes.pode('chamadas', 'criar')
   const podeEscrever = permissoes.pode('conversas', 'criar')
   const [historico, setHistorico] = useState(false)
   const [dadosGrupo, setDadosGrupo] = useState(false)
   const grupo = useQuery({ queryKey: ['grupo', c.id], queryFn: () => api.grupoInfo(c.id), enabled: c.tipo === 'grupo' })
   const podeGrupo = grupo.data ? podeNoGrupo(grupo.data) : null
-  const ativa = useQuery({ queryKey: ['reuniao', c.id], queryFn: () => api.reuniaoAtiva(c.id), refetchInterval: 15000 })
+  const ativa = useQuery({ queryKey: ['reuniao', c.id], queryFn: () => api.reuniaoAtiva(c.id), refetchInterval: 15000, enabled: RECURSO_CHAMADAS })
   const titulo = tituloConversa(c, eu, nomes)
   const setChamada = (x: { id: string; video: boolean }) => abrirChamada({ ...x, titulo, conversa: c.id, eu: { email: eu, nome: nomes.get(eu) ?? eu } })
   // veio do aviso "Atender": entra direto na chamada
@@ -339,7 +340,7 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
     if (atender && !atendida.current && ativa.data?.id === atender) { atendida.current = true; setChamada({ id: ativa.data.id, video: ativa.data.video }) }
   }, [atender, ativa.data])
   useEffect(() => { marcarAberta(c.id); return () => marcarAberta(null) }, [c.id])
-  const passadas = useQuery({ queryKey: ['reunioes', c.id], queryFn: () => api.reuniaoHistorico(c.id), refetchInterval: 15000 })
+  const passadas = useQuery({ queryKey: ['reunioes', c.id], queryFn: () => api.reuniaoHistorico(c.id), refetchInterval: 15000, enabled: RECURSO_CHAMADAS })
   const eventos = useMemo(() => (passadas.data ?? []).map((r) => eventoChamada(r, eu)), [passadas.data, eu])
   const outro = c.tipo === 'direta' ? pessoas.find((x) => x.email !== eu && c.membros.includes(x.email)) : undefined
   const online = pessoas.filter((x) => x.email !== eu && estaOnline(x.vistoEm)).length
@@ -365,11 +366,11 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
         aoTocarTitulo={c.tipo !== 'equipe' ? () => setDadosGrupo(true) : undefined}
         acoes={<>
           {c.tipo !== 'equipe' && <button type="button" className="cv-icone-bt cv-so-pc" aria-label={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} title={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} onClick={() => setDadosGrupo(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>}
-          <button type="button" className="cv-icone-bt" aria-label="Chamadas anteriores e transcrições" title="Chamadas anteriores" onClick={() => setHistorico(true)}><Ic d={I.relogio} /></button>
+          {RECURSO_CHAMADAS && <button type="button" className="cv-icone-bt" aria-label="Chamadas anteriores e transcrições" title="Chamadas anteriores" onClick={() => setHistorico(true)}><Ic d={I.relogio} /></button>}
           {podeLigar && <button type="button" className="cv-icone-bt" aria-label="Chamada de voz" title="Chamada de voz" onClick={() => ligar(false)}><Ic d={I.fone} /></button>}
           {podeLigar && <button type="button" className="cv-icone-bt" aria-label="Chamada de vídeo" title="Chamada de vídeo" onClick={() => ligar(true)}><Ic d={I.video} /></button>}
         </>}
-        faixa={ativa.data && !chamada ? (
+        faixa={RECURSO_CHAMADAS && ativa.data && !chamada ? (
           <div className="cv-faixa-chamada">
             <span><i className="cv-pulso" aria-hidden="true" />{ativa.data.video ? 'Chamada de vídeo' : 'Chamada de voz'} em andamento · {ativa.data.participantes.map((p) => primeiroNome(nomes.get(p) ?? p)).join(', ')}</span>
             {ativa.data.participantes.length >= LIMITE_CHAMADA && !ativa.data.participantes.includes(eu)
@@ -1057,7 +1058,7 @@ function AjustesAvisos({ aoFechar }: { aoFechar: () => void }) {
         <fieldset className="cv-mod-grupo">
           <legend>Avisos</legend>
           <label className="cv-chave"><span>Janelinha na tela<small>Mostra quem mandou, em qualquer tela do HiAdv</small></span><input type="checkbox" role="switch" checked={p.popup} onChange={(e) => mudar({ ...p, popup: e.target.checked })} /></label>
-          <label className="cv-chave"><span>Toque de chamada<small>Toca e mostra Atender ou Recusar quando alguém liga</small></span><input type="checkbox" role="switch" checked={p.chamada} onChange={(e) => mudar({ ...p, chamada: e.target.checked })} /></label>
+          {RECURSO_CHAMADAS && <label className="cv-chave"><span>Toque de chamada<small>Toca e mostra Atender ou Recusar quando alguém liga</small></span><input type="checkbox" role="switch" checked={p.chamada} onChange={(e) => mudar({ ...p, chamada: e.target.checked })} /></label>}
           <label className="cv-chave"><span>Notificação do aparelho<small>Quando o HiAdv está em segundo plano</small></span><input type="checkbox" role="switch" checked={p.sistema && perm === 'granted'} disabled={perm === 'indisponivel' || perm === 'denied'}
             onChange={async (e) => {
               if (e.target.checked && perm !== 'granted') { const r = await Notification.requestPermission(); setPerm(r); mudar({ ...p, sistema: r === 'granted' }) }

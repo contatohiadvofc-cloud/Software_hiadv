@@ -49,10 +49,14 @@
   --r: 10px;
   --r-lg: 14px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
-  --shadow-pop: 0 12px 32px -12px rgb(34 27 30 / 0.28);
+  /* sombra leve, só para o que flutua (menus, diálogos, avisos) */
+  --shadow-pop: 0 6px 18px -10px rgb(34 27 30 / 0.18);
   --focus: 0 0 0 3px rgb(143 111 51 / 0.45);
   --sidebar-w: 248px;
   --touch: 44px;
+
+  /* números alinhados: datas, prazos, valores e contadores (use a classe .num) */
+  --num: tabular-nums;
 
   /* escala tipográfica (razão ~1.2) */
   --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 22px; --fs-2xl: 28px;
@@ -92,7 +96,7 @@
   --t-audiencia: #7aa8f5;
   --t-pericia: #ad8df0;
   --t-tarefa: #a8989b;
-  --shadow-pop: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.45);
   --focus: 0 0 0 3px rgb(201 168 114 / 0.5);
   color-scheme: dark;
 }

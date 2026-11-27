@@ -1,16 +1,17 @@
+import { RECURSO_CHAMADAS, RECURSO_RECRUTAMENTO } from '../lib/recursos'
 // Manuais internos do papel Coder: só aparecem na Central HiAdv. Nada aqui é mostrado ao público.
 export type SecaoManual = { id: string; titulo: string; itens: (string | { t: string; sub: string[] })[] }
 
-export const MANUAL_CODER: SecaoManual[] = [
+const MANUAL_CODER_TODO: SecaoManual[] = [
   { id: 'visao', titulo: 'O que é o HiAdv', itens: [
-    'Software único para escritórios de advocacia: casos por área, prazos, publicações, atendimentos, clientes, financeiro, conversas e chamadas, recrutamento e a Sara.',
+    'Software único para escritórios de advocacia: casos por área, prazos, publicações, atendimentos, clientes, financeiro, conversas da equipe e a Sara.',
     'Núcleo igual para todos (fluxos, comandos, modelos, automações e treino da Sara); muda só a personalização de cada escritório.',
     'Papéis: code (administração do HiAdv), master (gestores do escritório), colaborador e parceiro.',
   ] },
   { id: 'pecas', titulo: 'Onde fica cada peça', itens: [
     { t: 'Aplicativo (front-end)', sub: ['React + Vite + TanStack Router e Query (Preact por baixo, mais leve).', 'Código em src/: routes (telas), data (regras e chamadas), shell (menu, avisos), design (componentes).', 'Funciona como app instalável (PWA) no Android, iPhone e computador.'] },
     { t: 'Banco e login', sub: ['Supabase. Produção: ntcowwgnazronmfrylcm. Testes: vzjjzgbwaswpgrojqkhv.', 'Toda leitura e escrita passa por funções (RPC) com security definer que conferem escritório e papel.', 'Scripts SQL numerados em docs/sql (hiadv2 até hiadv14), aplicados sempre no teste antes da produção.'] },
-    { t: 'Funções no servidor (Edge Functions)', sub: ['chamada-ice: servidores de conexão das chamadas (TURN quando os segredos existirem).', 'transcrever: áudios e reuniões em texto (chave HIADV_TRANSCRICAO_CHAVE).', 'Outras funções seguem em supabase/functions.'] },
+    { t: 'Funções no servidor (Edge Functions)', sub: ['chamada-ice: servidores de conexão das chamadas (TURN quando os segredos existirem).', 'transcrever: áudios em texto (chave HIADV_TRANSCRICAO_CHAVE).', 'Outras funções seguem em supabase/functions.'] },
     { t: 'Publicação', sub: ['Envio para a branch main do repositório Software_hiadv publica no GitHub Pages pela Action.', 'Conferir com gh run list -L 1. Nunca apagar o CNAME.'] },
   ] },
   { id: 'segredos', titulo: 'Segredos e segurança', itens: [
@@ -31,7 +32,7 @@ export const MANUAL_CODER: SecaoManual[] = [
     'Seu dia (com Modo foco), Áreas e casos, Tarefas e prazos, Agenda, Clientes e ficha do caso, Biblioteca.',
     'Publicações pela OAB, Atendimentos (do contato ao cliente), link de acompanhamento do cliente.',
     'Financeiro e Relatórios (Pleno em diante), Integrações, Configurações e Manual do escritório.',
-    'Conversas da equipe, comunidades moderadas, contatos, áudio com revisão, transcrição, busca no histórico, chamadas de voz e vídeo até 6 pessoas.',
+    'Conversas da equipe, comunidades moderadas, contatos, áudio com revisão, transcrição e busca no histórico.',
     'Recrutamento etapa 1: vagas, página pública /vagas/<escritório>/<vaga>, inscrição com currículo e funil em cards.',
     'Central HiAdv, Adesões e Indique o HiAdv (só code).',
   ] },
@@ -47,11 +48,11 @@ export const MANUAL_CODER: SecaoManual[] = [
     'Linha do tempo do caso, calculadora embutida, prazos em dias úteis com feriados de cada tribunal, alerta de perícia, foto para PDF.',
     'Funil por origem, lead sem resposta, motivos de perda, placar semanal, passagem de bastão com aceite.',
     'Portal do cliente com etapas em linguagem simples, previsão de recebimentos e alerta de alvará.',
-    'WhatsApp oficial (Meta) com espelho do número do escritório, servidor TURN para chamadas fora da rede.',
+    'WhatsApp oficial (Meta) com espelho do número do escritório.',
   ] },
 ]
 
-export const MANUAL_IMPLANTACAO: SecaoManual[] = [
+const MANUAL_IMPLANTACAO_TODO: SecaoManual[] = [
   { id: 'antes', titulo: 'Antes do dia 1', itens: [
     'A implantação assistida só existe no plano Master. Confirmar pagamento ou parcela 1 e o plano na Central HiAdv.',
     'Criar o escritório na Central (Novo escritório em 3 passos) e o primeiro acesso de gestor.',
@@ -78,7 +79,7 @@ export const MANUAL_IMPLANTACAO: SecaoManual[] = [
     'Ativar as conexões: cobrança (Asaas), assinatura digital, Google Drive, consulta processual (Escavador ou JUDIT).',
     'Os próprios gestores colam as chaves em Integrações; o Coder só orienta.',
     'Configurar financeiro e honorários com as regras do escritório.',
-    'Treino 4: financeiro, relatórios, conversas, áudios e chamadas da equipe.',
+    'Treino 4: financeiro, relatórios, conversas e áudios da equipe.',
   ] },
   { id: 'd5', titulo: 'Dia 5 · Estratégia comercial', itens: [
     'Estratégia comercial: funil de atendimentos, origem de cada lead, tempo de resposta e passos do contato ao contrato.',
@@ -89,7 +90,7 @@ export const MANUAL_IMPLANTACAO: SecaoManual[] = [
     'Montar as automações do escritório, simular cada uma antes de ligar e registrar quem aprovou.',
     'Configurar a Sara com os limites definidos pelos gestores (padrão 5 ações por pedido).',
     'Abrir a primeira vaga no Recrutamento se o escritório estiver contratando.',
-    'Treino 6: automações, Sara e recrutamento.',
+    'Treino 6: automações e Sara.',
   ] },
   { id: 'd7', titulo: 'Dia 7 · Rodagem assistida e entrega', itens: [
     'Dia de uso real com acompanhamento e ajustes finos.',
@@ -103,3 +104,14 @@ export const MANUAL_IMPLANTACAO: SecaoManual[] = [
     'Nos outros planos, o escritório implanta pelo Manual em Configurações, sem custo extra, e a migração da planilha de clientes é gratuita.',
   ] },
 ]
+
+/** Tira dos manuais o que fala de recursos congelados (src/lib/recursos.ts). */
+function semCongelados(secoes: SecaoManual[]): SecaoManual[] {
+  const fora = (t: string) => (!RECURSO_RECRUTAMENTO && /recrutamento/i.test(t)) || (!RECURSO_CHAMADAS && /chamada-ice|chamadas? de voz|chamadas da equipe|TURN para chamadas/i.test(t))
+  const texto = (i: SecaoManual['itens'][number]) => (typeof i === 'string' ? i : `${i.t} ${i.sub.join(' ')}`)
+  return secoes.map((s) => ({ ...s, itens: s.itens
+    .map((i) => (typeof i === 'string' ? i : { ...i, sub: i.sub.filter((x) => !fora(x)) }))
+    .filter((i) => !fora(typeof i === 'string' ? i : i.t) && (typeof i === 'string' || i.sub.length > 0) && texto(i).length > 0) }))
+}
+export const MANUAL_CODER: SecaoManual[] = semCongelados(MANUAL_CODER_TODO)
+export const MANUAL_IMPLANTACAO: SecaoManual[] = semCongelados(MANUAL_IMPLANTACAO_TODO)
