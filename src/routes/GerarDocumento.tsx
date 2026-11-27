@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
+import { nomeLimpo } from '../data/clientes'
 import { mapaDeValores, nomeArquivo, preencher } from '../data/modelos'
 import type { ItemBiblioteca } from '../data/escritorio'
 import { nomeDaArea } from '../data/areas'
@@ -66,7 +67,7 @@ export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, 
             {bib.isSuccess && modelos.length === 0 && <span className="hv-hint">Nenhum modelo com texto ou em Word (.docx) na <Link to="/biblioteca">Biblioteca</Link>.</span>}
           </div>
         )}
-        {clienteInicial ? <p className="cad-escolhido"><span>Cliente: <strong>{clienteInicial.nome}</strong></span></p> : <EscolherCliente valor={cli} aoEscolher={setCli} />}
+        {clienteInicial ? <p className="cad-escolhido"><span>Cliente: <strong>{nomeLimpo(clienteInicial.nome)}</strong></span></p> : <EscolherCliente valor={cli} aoEscolher={setCli} />}
         {cli && (ficha.data?.casos.length ?? 0) > 0 && (
           <div className="hv-field">
             <label htmlFor="gd-caso">Caso (para os dados do caso)</label>

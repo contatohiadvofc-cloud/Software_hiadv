@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { nomeLimpo } from '../data/clientes'
 import { useApi, useSessao } from '../lib/contexto'
 import { NOMES_ORIGEM, LIMITE_TEXTO, LIMITE_TITULO, alertasTexto, idsDosGrupos, quandoCurto, resumoPublicacao, validarAtualizacao, avisoPublicacao,
   type Atualizacao, type GrupoAtualizacoes, type StatusAtualizacao } from '../data/suporte'
@@ -79,13 +80,13 @@ function ItemRascunho({ a, marcado, aoMarcar }: { a: Atualizacao; marcado: boole
 function GrupoCliente({ g, marcados, aoMarcar }: { g: GrupoAtualizacoes; marcados: Set<string>; aoMarcar: (ids: string[], v: boolean) => void }) {
   const todos = g.itens.every((i) => marcados.has(i.id))
   return (
-    <section className="sp-grupo" aria-label={`Atualizações de ${g.cliente}`}>
+    <section className="sp-grupo" aria-label={`Atualizações de ${nomeLimpo(g.cliente)}`}>
       <header className="sp-grupo-cab">
         <label className="sp-marca">
-          <input type="checkbox" checked={todos} onChange={(e) => aoMarcar(g.itens.map((i) => i.id), e.target.checked)} aria-label={`Marcar todas de ${g.cliente}`} />
+          <input type="checkbox" checked={todos} onChange={(e) => aoMarcar(g.itens.map((i) => i.id), e.target.checked)} aria-label={`Marcar todas de ${nomeLimpo(g.cliente)}`} />
         </label>
         <div className="sp-grupo-nome">
-          <Link to="/clientes/$id" params={{ id: g.clienteId }} className="sp-cliente">{g.cliente}</Link>
+          <Link to="/clientes/$id" params={{ id: g.clienteId }} className="sp-cliente">{nomeLimpo(g.cliente)}</Link>
           <span className="muted">{g.itens.length} {g.itens.length === 1 ? 'atualização' : 'atualizações'}</span>
         </div>
         {!g.temAcesso && <Badge tone="warning">Sem link do Meu Processo</Badge>}
@@ -152,8 +153,8 @@ function Publicadas() {
   return (
     <div className="sp-grupos">
       {grupos.map((g) => (
-        <section key={g.clienteId} className="sp-grupo" aria-label={`Publicadas para ${g.cliente}`}>
-          <header className="sp-grupo-cab"><div className="sp-grupo-nome"><Link to="/clientes/$id" params={{ id: g.clienteId }} className="sp-cliente">{g.cliente}</Link></div></header>
+        <section key={g.clienteId} className="sp-grupo" aria-label={`Publicadas para ${nomeLimpo(g.cliente)}`}>
+          <header className="sp-grupo-cab"><div className="sp-grupo-nome"><Link to="/clientes/$id" params={{ id: g.clienteId }} className="sp-cliente">{nomeLimpo(g.cliente)}</Link></div></header>
           <ul className="sp-itens">
             {g.itens.map((a) => (
               <li key={a.id} className="sp-item sp-item-feito">
@@ -254,13 +255,13 @@ function NovaAtualizacao({ aoFechar }: { aoFechar: () => void }) {
   return (
     <form className="sp-nova" onSubmit={enviar} noValidate>
       {cliente ? (
-        <p className="sp-escolhido">Para <strong>{cliente.nome}</strong> <Button variant="ghost" size="sm" onClick={() => setCliente(null)}>Trocar</Button></p>
+        <p className="sp-escolhido">Para <strong>{nomeLimpo(cliente.nome)}</strong> <Button variant="ghost" size="sm" onClick={() => setCliente(null)}>Trocar</Button></p>
       ) : (
         <label className="adm-campo"><span>Cliente</span>
           <input className="hv-input" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite o nome ou CPF" autoFocus />
           {(achados.data ?? []).length > 0 && (
             <ul className="sp-achados">{(achados.data ?? []).slice(0, 6).map((c) => (
-              <li key={c.id}><button type="button" onClick={() => setCliente({ id: c.id, nome: c.nome })}>{c.nome}</button></li>
+              <li key={c.id}><button type="button" onClick={() => setCliente({ id: c.id, nome: c.nome })}>{nomeLimpo(c.nome)}</button></li>
             ))}</ul>
           )}
         </label>

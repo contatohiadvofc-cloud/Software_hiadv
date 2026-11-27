@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { duracaoTela, lerDuracao, minutosDecorridos, somaMinutos } from '../data/horas'
+import { duracaoTela, lerDuracao, minutosDecorridos, somaMinutos, type RegistroHoras } from '../data/horas'
 import { dataTela } from '../data/publicacoes'
 import { diaSP } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
@@ -32,18 +32,29 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
   const [descricao, setDescricao] = useState('')
   const [dia, setDia] = useState(diaSP(new Date()))
   const [erro, setErro] = useState<string | null>(null)
+  const [editando, setEditando] = useState<RegistroHoras | null>(null)
+  const [removendo, setRemovendo] = useState<string | null>(null)
   useEffect(() => { if (!crono) return; const t = setInterval(() => setAgora(Date.now()), 15000); return () => clearInterval(t) }, [crono])
 
   const lancar = useMutation({
-    mutationFn: (minutos: number) => api.lancarHoras({ cliente: clienteId, caso: null, descricao, dia, minutos }),
-    onSuccess: (_r, m) => { toast(`${duracaoTela(m)} registrados.`); setDuracao(''); setDescricao(''); setErro(null); qc.invalidateQueries({ queryKey: chave }) },
+    mutationFn: async (minutos: number) => {
+      await api.lancarHoras({ cliente: clienteId, caso: null, descricao, dia, minutos })
+      // editar = lançar o corrigido e tirar o antigo (o servidor não tem "editar" ainda)
+      if (editando) { try { await api.removerHoras(editando.id) } catch { throw new Error('O registro corrigido foi salvo, mas não deu para apagar o antigo. Remova o antigo na lista.') } }
+    },
+    onSuccess: (_r, m) => { toast(editando ? `Registro atualizado para ${duracaoTela(m)}.` : `${duracaoTela(m)} registrados.`); setDuracao(''); setDescricao(''); setErro(null); setEditando(null); qc.invalidateQueries({ queryKey: chave }) },
     onError: (e) => setErro((e as Error).message),
   })
   const remover = useMutation({
-    mutationFn: (id: string) => api.removerHoras(id),
-    onSuccess: () => { toast('Registro removido.'); qc.invalidateQueries({ queryKey: chave }) },
+    mutationFn: (h: RegistroHoras) => api.removerHoras(h.id),
+    onSuccess: (_r, h) => {
+      setRemovendo(null); qc.invalidateQueries({ queryKey: chave })
+      toast('Registro removido.', 'neutral', { rotulo: 'Desfazer', fazer: () => { void api.lancarHoras({ cliente: clienteId, caso: null, descricao: h.descricao ?? '', dia: h.dia, minutos: h.minutos }).then(() => { qc.invalidateQueries({ queryKey: chave }); toast('Registro restaurado.') }, (e) => toast((e as Error).message)) } })
+    },
     onError: (e) => toast((e as Error).message),
   })
+  function editar(h: RegistroHoras) { setEditando(h); setDuracao(String(h.minutos)); setDescricao(h.descricao ?? ''); setDia(h.dia); setErro(null) }
+  function cancelarEdicao() { setEditando(null); setDuracao(''); setDescricao(''); setDia(diaSP(new Date())); setErro(null) }
   function iniciar() { const c = { cliente: clienteId, inicio: Date.now() }; gravarCrono(c); setCrono(c); setAgora(Date.now()) }
   function parar() {
     const m = minutosDecorridos(crono!.inicio, Date.now())
@@ -73,7 +84,7 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
           </div>
           <Field label="O que foi feito (opcional)" maxLength={300} value={descricao} placeholder="Ex.: Reunião e análise do CNIS" onChange={(e) => setDescricao(e.target.value)} />
           {erro && <p className="hv-error" role="alert">{erro}</p>}
-          <div><Button type="submit" size="sm" loading={lancar.isPending}>Registrar horas</Button></div>
+          <div><Button type="submit" size="sm" loading={lancar.isPending}>{editando ? 'Salvar alterações' : 'Registrar horas'}</Button>{editando && <Button type="button" size="sm" variant="ghost" onClick={cancelarEdicao}>Cancelar edição</Button>}</div>
         </form>
       </div>
       {lista.length > 0 && (
@@ -84,7 +95,9 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
                 <span className="fin-titulo">{duracaoTela(h.minutos)}{h.descricao ? ` · ${h.descricao}` : ''}</span>
                 <span className="fin-sub">{dataTela(h.dia)}{h.nome ? ` · ${h.nome}` : ''}</span>
               </div>
-              {h.minha && <div className="fin-acoes"><Button size="sm" variant="ghost" aria-label={`Remover ${duracaoTela(h.minutos)} de ${dataTela(h.dia)}`} loading={remover.isPending && remover.variables === h.id} onClick={() => remover.mutate(h.id)}>Remover</Button></div>}
+              {h.minha && (removendo === h.id
+                ? <div className="fin-acoes" role="alertdialog" aria-label="Confirmar remoção"><span className="muted">Remover?</span><Button size="sm" variant="ghost" onClick={() => setRemovendo(null)}>Não</Button><Button size="sm" variant="danger" loading={remover.isPending && remover.variables?.id === h.id} onClick={() => remover.mutate(h)}>Remover</Button></div>
+                : <div className="fin-acoes"><Button size="sm" variant="ghost" aria-label={`Editar ${duracaoTela(h.minutos)} de ${dataTela(h.dia)}`} onClick={() => editar(h)}>Editar</Button><Button size="sm" variant="ghost" aria-label={`Remover ${duracaoTela(h.minutos)} de ${dataTela(h.dia)}`} onClick={() => setRemovendo(h.id)}>Remover</Button></div>)}
             </li>
           ))}
         </ul>

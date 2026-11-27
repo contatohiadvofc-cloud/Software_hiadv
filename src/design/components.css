@@ -56,8 +56,8 @@
 }
 .hv-row:hover { background: var(--surface-2); }
 .hv-row .tipo { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink-2); }
-.hv-row .titulo { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hv-row .sub { display: block; font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hv-row .titulo { display: block; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.hv-row .sub { display: block; font-size: var(--fs-sm); color: var(--ink-2); white-space: normal; overflow-wrap: anywhere; }
 .hv-row .quando { font-size: var(--fs-sm); font-weight: 600; }
 .hv-row .quando[data-urgente='true'] { color: var(--danger); }
 .hv-row .quem { font-size: var(--fs-sm); color: var(--ink-2); text-align: right; }
@@ -115,3 +115,12 @@
 .hv-toast-x { margin-left: 4px; border: 0; background: transparent; color: inherit; opacity: .7; font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; flex: none; }
 .hv-toast-x:hover { opacity: 1; background: rgb(255 255 255 / .08); }
 .hv-toast-x:focus-visible { outline: 2px solid var(--focus); }
+
+/* Linhas clicáveis (Seu dia, Processos) e detalhes */
+.hv-row.hv-row-botao { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hv-row .texto.hv-row-texto { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; border-radius: var(--r-sm); }
+.hv-row .texto.hv-row-texto:hover .titulo { text-decoration: underline; }
+.processo-cnj { font-variant-numeric: tabular-nums; }
+.processo-numero { margin: 0; font-size: var(--fs-lg, 1.125rem); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
+.detalhe-dia-texto { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.detalhe-dia-caso { margin-top: var(--s-2); }

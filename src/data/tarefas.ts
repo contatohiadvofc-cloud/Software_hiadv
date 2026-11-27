@@ -9,7 +9,9 @@ export type Tarefa = {
   prazo: string | null
   fatal: boolean
   responsavel: string | null
+  clienteId?: string | null
 }
+export type EdicaoTarefa = { titulo: string; detalhe: string; prazo: string; responsavel: string }
 export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null }
 export type GruposTarefas = { atrasadas: Tarefa[]; hoje: Tarefa[]; semana: Tarefa[]; depois: Tarefa[]; semData: Tarefa[] }
 

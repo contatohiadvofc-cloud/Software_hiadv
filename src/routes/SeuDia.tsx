@@ -8,7 +8,9 @@ import { rotuloAtencao, type ItemAtencao } from '../data/atencao'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
 import { FichaCaso } from './FichaCaso'
-import { agruparSeuDia, quandoTexto, type ItemDia } from '../data/seuDia'
+import { agruparSeuDia, alvoDeAtencao, alvoDeItem, quandoTexto, subSemCodigo, type AlvoDia, type ItemDia } from '../data/seuDia'
+import { DetalheDia } from './DetalheDia'
+import { nomeLimpo } from '../data/clientes'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
@@ -23,23 +25,25 @@ function saudacao(agora: Date) {
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
 }
 
-function Linha({ it, urgente, agora }: { it: ItemDia; urgente: boolean; agora: Date }) {
+function Linha({ it, urgente, agora, aoAbrir }: { it: ItemDia; urgente: boolean; agora: Date; aoAbrir: (a: AlvoDia) => void }) {
   return (
-    <li className="hv-row">
-      <span className="tipo"><span className="hv-dot" style={{ background: COR[it.tipo] }} aria-hidden="true" />{ROTULO[it.tipo]}</span>
-      <span className="texto"><span className="titulo">{it.titulo}</span>{it.sub && <span className="sub">{it.sub}</span>}</span>
-      <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto(it, agora)}</span>
-      <span className="quem">{it.quem}</span>
+    <li>
+      <button type="button" className="hv-row hv-row-botao" onClick={() => aoAbrir(alvoDeItem(it))}>
+        <span className="tipo"><span className="hv-dot" style={{ background: COR[it.tipo] }} aria-hidden="true" />{ROTULO[it.tipo]}</span>
+        <span className="texto"><span className="titulo">{it.titulo}</span>{it.sub && <span className="sub">{subSemCodigo(it)}</span>}</span>
+        <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto(it, agora)}</span>
+        <span className="quem">{it.quem}</span>
+      </button>
     </li>
   )
 }
 
-function Grupo({ titulo, itens, urgente = false, agora }: { titulo: string; itens: ItemDia[]; urgente?: boolean; agora: Date }) {
+function Grupo({ titulo, itens, urgente = false, agora, aoAbrir }: { titulo: string; itens: ItemDia[]; urgente?: boolean; agora: Date; aoAbrir: (a: AlvoDia) => void }) {
   if (!itens.length) return null
   return (
     <div>
       <h3 className="hv-group-title"><span>{titulo}</span><span>{itens.length}</span></h3>
-      <ul className="seu-dia-lista">{itens.map((it) => <Linha key={it.id} it={it} urgente={urgente} agora={agora} />)}</ul>
+      <ul className="seu-dia-lista">{itens.map((it) => <Linha key={it.id} it={it} urgente={urgente} agora={agora} aoAbrir={aoAbrir} />)}</ul>
     </div>
   )
 }
@@ -56,6 +60,7 @@ function Atencao() {
   const toast = useToast()
   const { perfil } = useSessao()
   const [ficha, setFicha] = useState<{ id: string; nome: string } | null>(null)
+  const [alvo, setAlvo] = useState<AlvoDia | null>(null)
   const q = useQuery({ queryKey: ['atencao', perfil?.escritorioId, perfil?.email], queryFn: () => api.atencao(), enabled: !!perfil })
   const preparo = useMutation({
     mutationFn: (it: ItemAtencao) => api.criarPreparo(it.evento ?? 'pericia', it.id),
@@ -75,7 +80,9 @@ function Atencao() {
           return (
             <li key={`${it.tipo}-${it.id}`} className="hv-row atencao-item" data-gravidade={it.gravidade}>
               <span className="tipo"><span className="hv-dot" data-tipo={it.tipo} aria-hidden="true" />{rotuloAtencao(it)}</span>
-              <span className="texto"><span className="titulo">{it.titulo}</span><span className="sub">{it.detalhe}{quem && ` · com ${quem}`}</span></span>
+              <button type="button" className="texto hv-row-texto" onClick={() => setAlvo(alvoDeAtencao(it, rotuloAtencao(it)))}>
+                <span className="titulo">{it.tipo === 'prazo' ? it.titulo : nomeLimpo(it.titulo)}</span><span className="sub">{it.detalhe}{quem && ` · com ${quem}`}</span>
+              </button>
               <span className="atencao-acao">
                 {it.tipo === 'preparo' && <Button size="sm" variant="secondary" disabled={preparo.isPending} onClick={() => preparo.mutate(it)}>Criar preparação</Button>}
                 {it.tipo === 'parado' && it.casoId && <Button size="sm" variant="ghost" onClick={() => setFicha({ id: it.casoId!, nome: it.titulo })}>Abrir caso</Button>}
@@ -86,6 +93,7 @@ function Atencao() {
         })}
       </ul>
       <FichaCaso casoId={ficha?.id ?? null} nome={ficha?.nome ?? ''} aoFechar={() => { setFicha(null); qc.invalidateQueries({ queryKey: ['atencao'] }) }} />
+      <DetalheDia alvo={alvo} aoFechar={() => { setAlvo(null); qc.invalidateQueries({ queryKey: ['atencao'] }) }} />
     </Panel>
   )
 }
@@ -139,6 +147,7 @@ export function SeuDia() {
   const conta = (t: ItemDia['tipo']) => [...g.atrasados, ...g.hoje, ...g.proximos7, ...g.semPrazo].filter((x) => x.tipo === t).length
   const mostra = (f: string) => !faixa || faixa === f
   const [foco, setFoco] = useState(false)
+  const [alvo, setAlvo] = useState<AlvoDia | null>(null)
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement).closest('input,textarea,[contenteditable]')) setFoco(true) }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f)
@@ -178,13 +187,14 @@ export function SeuDia() {
         {q.isSuccess && total === 0 && <Empty title="Nada pendente para hoje.">Quando chegarem prazos, perícias, audiências ou tarefas para você, eles aparecem aqui.</Empty>}
         {q.isSuccess && total > 0 && (
           <>
-            {mostra('atrasados') && <Grupo titulo="Atrasados" itens={filtra(g.atrasados)} urgente agora={agora} />}
-            {mostra('hoje') && <Grupo titulo="Hoje" itens={filtra(g.hoje)} agora={agora} />}
-            {mostra('semana') && <Grupo titulo="Próximos 7 dias" itens={filtra(g.proximos7)} agora={agora} />}
-            {mostra('sem') && <Grupo titulo="Sem data" itens={filtra(g.semPrazo)} agora={agora} />}
+            {mostra('atrasados') && <Grupo titulo="Atrasados" itens={filtra(g.atrasados)} urgente agora={agora} aoAbrir={setAlvo} />}
+            {mostra('hoje') && <Grupo titulo="Hoje" itens={filtra(g.hoje)} agora={agora} aoAbrir={setAlvo} />}
+            {mostra('semana') && <Grupo titulo="Próximos 7 dias" itens={filtra(g.proximos7)} agora={agora} aoAbrir={setAlvo} />}
+            {mostra('sem') && <Grupo titulo="Sem data" itens={filtra(g.semPrazo)} agora={agora} aoAbrir={setAlvo} />}
           </>
         )}
       </Panel>
+      <DetalheDia alvo={alvo} aoFechar={() => setAlvo(null)} />
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { Button } from '../design/components/Button'
+import { nomeLimpo, separarCodigoNome } from '../data/clientes'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
 import { FichaCaso } from './FichaCaso'
@@ -21,7 +22,8 @@ const PARADO_DIAS = 15
 function Cartao({ c, etapas, aoMover, aoAbrir }: { c: CasoCard; etapas: Etapa[]; aoMover: (c: CasoCard, status: string) => void; aoAbrir: (c: CasoCard) => void }) {
   return (
     <li className="cartao" draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move' }}>
-      <button type="button" className="cartao-nome" onClick={() => aoAbrir(c)}>{c.cliente}</button>
+      <button type="button" className="cartao-nome" onClick={() => aoAbrir(c)}>{nomeLimpo(c.cliente)}</button>
+      {separarCodigoNome(c.cliente).codigo && <span className="cartao-sub cartao-pasta">Pasta {separarCodigoNome(c.cliente).codigo}</span>}
       {c.produto && <span className="cartao-sub">{c.produto}</span>}
       {!!c.destaques?.length && (
         <dl className="cartao-destaques">
@@ -33,7 +35,7 @@ function Cartao({ c, etapas, aoMover, aoAbrir }: { c: CasoCard; etapas: Etapa[];
         {c.gateTotal > 0 && <span>Checklist {c.gateOk}/{c.gateTotal}</span>}
       </span>
       <label className="cartao-mover">
-        <span className="sr-only">Mover {c.cliente} para</span>
+        <span className="sr-only">Mover {nomeLimpo(c.cliente)} para</span>
         <select value="" onChange={(e) => e.target.value && aoMover(c, e.target.value)}>
           <option value="">Mover para…</option>
           {etapas.filter((e) => e.status !== c.status).map((e) => <option key={e.status} value={e.status}>{rotuloEtapa(e.status)}</option>)}
@@ -168,7 +170,7 @@ export function Area() {
                 <thead><tr><th scope="col">Cliente</th><th scope="col">Etapa</th><th scope="col">Na etapa</th><th scope="col">Checklist</th></tr></thead>
                 <tbody>
                   {colunas.flatMap((col) => col.casos).map((c) => (
-                    <tr key={c.id}><td><button type="button" className="link-botao" onClick={() => setAberto(c)}><b>{c.cliente}</b></button>{c.produto && <div className="muted">{c.produto}</div>}</td><td>{rotuloEtapa(c.status)}</td>
+                    <tr key={c.id}><td><button type="button" className="link-botao" onClick={() => setAberto(c)}><b>{nomeLimpo(c.cliente)}</b></button>{separarCodigoNome(c.cliente).codigo && <div className="muted">Pasta {separarCodigoNome(c.cliente).codigo}</div>}{c.produto && <div className="muted">{c.produto}</div>}</td><td>{rotuloEtapa(c.status)}</td>
                       <td data-parado={c.dias >= PARADO_DIAS ? 'true' : undefined}>{c.dias} d</td><td>{c.gateTotal ? `${c.gateOk}/${c.gateTotal}` : '–'}</td></tr>
                   ))}
                 </tbody>
@@ -178,7 +180,7 @@ export function Area() {
         </Panel>
       )}
 
-      <FichaCaso casoId={aberto?.id ?? null} nome={aberto?.cliente ?? ''} aoFechar={() => setAberto(null)} />
+      <FichaCaso casoId={aberto?.id ?? null} nome={nomeLimpo(aberto?.cliente)} aoFechar={() => setAberto(null)} />
       <NovoCasoDialog aberto={novoCaso} area={slug} aoFechar={() => setNovoCaso(false)}
         aoCriar={(id, areaDoCaso, cliente) => {
           setNovoCaso(false)
@@ -193,7 +195,7 @@ export function Area() {
             mover.mutate({ id: pedido.caso.id, status: pedido.destino.status, motivo: ex.motivo ? motivo.trim() : undefined })
             setPedido(null)
           }}>
-            <p>O caso de <b>{pedido.caso.cliente}</b> vai para <b>“{rotuloEtapa(pedido.destino.status)}”</b>.
+            <p>O caso de <b>{nomeLimpo(pedido.caso.cliente)}</b> vai para <b>“{rotuloEtapa(pedido.destino.status)}”</b>.
               {ex.confirmar && ' Esta é uma etapa de encerramento.'}</p>
             {ex.motivo && (
               <div className="hv-field">

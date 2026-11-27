@@ -33,3 +33,34 @@ describe('agruparSeuDia', () => {
     expect(g.hoje.map((i) => i.id)).toEqual(['a', 'b', 'c'])
   })
 })
+
+import { alvoDeAtencao, alvoDeItem, dataBR, refDoItem } from '../../src/data/seuDia'
+
+describe('alvo dos itens do Seu dia', () => {
+  it('lê o prefixo do id', () => {
+    expect(refDoItem('t:abc')).toEqual({ prefixo: 't', id: 'abc' })
+    expect(refDoItem('p:9')).toEqual({ prefixo: 'p', id: '9' })
+    expect(refDoItem('d1')).toEqual({ prefixo: null, id: 'd1' })
+  })
+  it('tarefa, perícia e audiência', () => {
+    expect(alvoDeItem(base({ id: 't:1', tipo: 'prazo' }))).toMatchObject({ origem: 'tarefa', refId: '1', tipoRotulo: 'Prazo' })
+    expect(alvoDeItem(base({ id: 'p:2', tipo: 'pericia' }))).toMatchObject({ origem: 'pericia', refId: '2' })
+    expect(alvoDeItem(base({ id: 'a:3', tipo: 'audiencia' }))).toMatchObject({ origem: 'audiencia', refId: '3' })
+    expect(alvoDeItem(base({ id: 'd1', tipo: 'tarefa' }))).toMatchObject({ origem: 'tarefa', refId: null })
+  })
+  it('atenção', () => {
+    const a = { tipo: 'parado' as const, id: 'k1', evento: null, titulo: 'x', detalhe: 'd', dia: null, responsavel: null, clienteId: 'c1', casoId: 'k1', gravidade: 'alta' as const, escalado: false }
+    expect(alvoDeAtencao(a, 'Caso parado')).toMatchObject({ origem: 'atencao', refId: null, casoId: 'k1', clienteId: 'c1' })
+    expect(alvoDeAtencao({ ...a, tipo: 'preparo', evento: 'audiencia' }, 'Preparar audiência')).toMatchObject({ origem: 'audiencia', refId: 'k1' })
+    expect(alvoDeAtencao({ ...a, tipo: 'prazo' }, 'Prazo fatal').origem).toBe('tarefa')
+  })
+  it('data em dd/mm/aaaa', () => { expect(dataBR('2026-11-05')).toBe('05/11/2026'); expect(dataBR(null)).toBe('Sem data') })
+})
+
+import { subSemCodigo } from '../../src/data/seuDia'
+describe('subSemCodigo', () => {
+  it('limpa só o cliente da perícia', () => {
+    expect(subSemCodigo({ tipo: 'pericia', sub: '02739 Rita Moura · 1234 Rua Fictícia' })).toBe('Rita Moura · 1234 Rua Fictícia')
+    expect(subSemCodigo({ tipo: 'audiencia', sub: '02739 Vara' })).toBe('02739 Vara')
+  })
+})

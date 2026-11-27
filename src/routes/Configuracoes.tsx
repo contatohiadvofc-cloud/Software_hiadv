@@ -16,6 +16,7 @@ import { RecursosDoHiAdv } from './Recursos'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { Button } from '../design/components/Button'
+import { nomeLimpo } from '../data/clientes'
 import { Badge } from '../design/components/Badge'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
@@ -323,9 +324,9 @@ function Falhas() {
         {q.data.map((f) => (
           <li key={f.id} className="hv-row atencao-item" data-gravidade="alta">
             <span className="tipo">{f.origem}</span>
-            <span className="texto"><span className="titulo">{f.cliente}</span><span className="sub">{textoFalha(f)}{f.etapa ? ` · em “${rotuloEtapa(f.etapa)}”` : ''} · {dataFmt.format(new Date(f.em))}</span></span>
+            <span className="texto"><span className="titulo">{nomeLimpo(f.cliente)}</span><span className="sub">{textoFalha(f)}{f.etapa ? ` · em “${rotuloEtapa(f.etapa)}”` : ''} · {dataFmt.format(new Date(f.em))}</span></span>
             <span className="atencao-acao">
-              <Button size="sm" variant="ghost" onClick={() => setFicha({ id: f.casoId, nome: f.cliente })}>Abrir caso</Button>
+              <Button size="sm" variant="ghost" onClick={() => setFicha({ id: f.casoId, nome: nomeLimpo(f.cliente) })}>Abrir caso</Button>
               <Button size="sm" variant="secondary" disabled={resolver.isPending} onClick={() => resolver.mutate(f.id)}>Resolvida</Button>
             </span>
           </li>

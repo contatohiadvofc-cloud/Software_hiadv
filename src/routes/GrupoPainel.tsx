@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi } from '../lib/contexto'
-import { ordenarMembros, podeNoGrupo, type MembroGrupo, type PessoaEquipe } from '../data/conversas'
+import { CORES_GRUPO, corValida, ICONES_GRUPO, LIMITE_DESC_GRUPO, LIMITE_NOME_GRUPO, ordenarMembros, podeNoGrupo, validarDadosGrupo, type Conversa, type MembroGrupo, type PessoaEquipe } from '../data/conversas'
+import { PreferenciasConversa } from './PreferenciasConversa'
+import './conversas.css'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { Carregando } from '../design/components/Carregando'
@@ -10,13 +12,14 @@ import { useToast } from '../design/components/Toast'
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 
 /** Dados do grupo como no WhatsApp: nome e descrição, regras, participantes com admins e sair do grupo. */
-export function GrupoPainel({ conversa, eu, nomes, pessoas, aberto, aoFechar, conversarCom, aoSair }: {
-  conversa: string; eu: string; nomes: Map<string, string>; pessoas: PessoaEquipe[]; aberto: boolean; aoFechar: () => void
+export function GrupoPainel({ conversa, resumo, eu, nomes, pessoas, aberto, aoFechar, conversarCom, aoSair }: {
+  conversa: string; resumo?: Conversa; eu: string; nomes: Map<string, string>; pessoas: PessoaEquipe[]; aberto: boolean; aoFechar: () => void
   conversarCom: (email: string) => void; aoSair: () => void
 }) {
   const api = useApi(); const qc = useQueryClient(); const toast = useToast()
   const q = useQuery({ queryKey: ['grupo', conversa], queryFn: () => api.grupoInfo(conversa), enabled: aberto })
-  const [editando, setEditando] = useState<{ titulo: string; descricao: string } | null>(null)
+  const [editando, setEditando] = useState<{ titulo: string; descricao: string; icone: string; cor: string } | null>(null)
+  const [erroForm, setErroForm] = useState<string | null>(null)
   const [adicionar, setAdicionar] = useState<string[] | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState<{ texto: string; fazer: () => void } | null>(null)
@@ -28,28 +31,53 @@ export function GrupoPainel({ conversa, eu, nomes, pessoas, aberto, aoFechar, co
   const fora = pessoas.filter((p) => !g?.membros.some((m) => m.email === p.email))
 
   return (
-    <Dialog open={aberto} onOpenChange={(v) => { if (!v) aoFechar() }} title="Dados do grupo" variant="painel">
+    <Dialog open={aberto} onOpenChange={(v) => { if (!v) aoFechar() }} title="Dados do grupo" variant="painel" aoEsc={() => { if (confirmar) { setConfirmar(null); return true } if (editando) { setEditando(null); setErroForm(null); return true } if (adicionar) { setAdicionar(null); return true } if (menu) { setMenu(null); return true } return false }}>
       {q.isLoading && <Carregando avatar />}
-      {q.isError && <p className="muted">Não deu para abrir os dados do grupo.</p>}
+      {q.isError && <div className="hv-error" role="alert"><p>Não deu para abrir os dados do grupo.</p><Button variant="secondary" size="sm" onClick={() => q.refetch()}>Tentar novamente</Button></div>}
       {g && pode && (
         <div className="gp">
           <header className="gp-topo">
-            <span className="gp-avatar" aria-hidden="true">{iniciais(g.titulo)}</span>
+            <span className="gp-avatar" data-custom={g.icone || undefined} style={corValida(g.cor) ? { background: g.cor } : undefined} aria-hidden="true">{g.icone || iniciais(g.titulo)}</span>
             {editando ? (
-              <form className="gp-editar" onSubmit={(e) => { e.preventDefault(); acao.mutate(async () => { await api.grupoEditar(conversa, editando.titulo, editando.descricao); setEditando(null) }) }}>
-                <label className="adm-campo"><span>Nome do grupo</span><input className="hv-input" maxLength={80} value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} autoFocus /></label>
-                <label className="adm-campo"><span>Descrição</span><textarea className="hv-input" rows={3} maxLength={500} value={editando.descricao} onChange={(e) => setEditando({ ...editando, descricao: e.target.value })} placeholder="Do que trata o grupo" /></label>
-                <div className="rh-acoes"><Button variant="secondary" onClick={() => setEditando(null)}>Cancelar</Button><Button type="submit" loading={acao.isPending}>Salvar</Button></div>
+              <form className="gp-editar" noValidate onSubmit={(e) => {
+                e.preventDefault()
+                const erro = validarDadosGrupo(editando.titulo, editando.descricao); if (erro) return setErroForm(erro)
+                setErroForm(null)
+                acao.mutate(async () => {
+                  await api.grupoEditar(conversa, editando.titulo.trim(), editando.descricao.trim())
+                  if (editando.icone !== (g.icone ?? '') || editando.cor !== (g.cor ?? '')) await api.grupoIcone(conversa, editando.icone || null, editando.cor || null)
+                  setEditando(null)
+                })
+              }}>
+                <label className="adm-campo"><span>Nome do grupo</span><input className="hv-input" maxLength={LIMITE_NOME_GRUPO} value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} aria-invalid={!!erroForm || undefined} autoFocus /></label>
+                <label className="adm-campo"><span>Descrição</span><textarea className="hv-input" rows={3} maxLength={LIMITE_DESC_GRUPO} value={editando.descricao} onChange={(e) => setEditando({ ...editando, descricao: e.target.value })} placeholder="Do que trata o grupo" />
+                  <span className="gp-contador" aria-live="polite">{editando.descricao.length}/{LIMITE_DESC_GRUPO}</span></label>
+                <div role="group" aria-label="Ícone do grupo" className="adm-campo"><span>Ícone</span>
+                  <div className="gp-icones">
+                    <button type="button" aria-pressed={!editando.icone} aria-label="Usar as iniciais" onClick={() => setEditando({ ...editando, icone: '' })}>{iniciais(editando.titulo || g.titulo)}</button>
+                    {ICONES_GRUPO.map((i) => <button key={i} type="button" aria-pressed={editando.icone === i} aria-label={`Ícone ${i}`} onClick={() => setEditando({ ...editando, icone: i })}>{i}</button>)}
+                  </div></div>
+                <div role="group" aria-label="Cor do grupo" className="adm-campo"><span>Cor</span>
+                  <div className="gp-icones">
+                    <button type="button" aria-pressed={!editando.cor} onClick={() => setEditando({ ...editando, cor: '' })}>Padrão</button>
+                    {CORES_GRUPO.map((c) => <button key={c} type="button" className="gp-cor" style={{ ['--c' as string]: c }} aria-pressed={editando.cor === c} aria-label={`Cor ${c}`} onClick={() => setEditando({ ...editando, cor: c })}>{c}</button>)}
+                  </div></div>
+                {erroForm && <p className="hv-error" role="alert">{erroForm}</p>}
+                <div className="rh-acoes"><Button variant="secondary" onClick={() => { setEditando(null); setErroForm(null) }}>Cancelar</Button><Button type="submit" loading={acao.isPending}>Salvar</Button></div>
               </form>
             ) : (
               <>
                 <h3>{g.titulo}</h3>
                 <p className="muted">Grupo · {g.membros.length} {g.membros.length === 1 ? 'participante' : 'participantes'}</p>
                 <p className="gp-desc">{g.descricao || <span className="muted">Sem descrição</span>}</p>
-                {pode.editarDados && <Button variant="secondary" size="sm" onClick={() => setEditando({ titulo: g.titulo, descricao: g.descricao ?? '' })}>Editar nome e descrição</Button>}
+                {pode.editarDados
+                  ? <Button variant="secondary" size="sm" onClick={() => { setErroForm(null); setEditando({ titulo: g.titulo, descricao: g.descricao ?? '', icone: g.icone ?? '', cor: g.cor ?? '' }) }}>Editar nome, descrição e ícone</Button>
+                  : <small className="muted">Só administradores editam os dados deste grupo.</small>}
               </>
             )}
           </header>
+
+          {resumo && <PreferenciasConversa conversa={resumo} />}
 
           {pode.gerenciar && (
             <section className="gp-sec" aria-labelledby="gp-regras">

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useApi, useSessao } from '../lib/contexto'
 import { nomesComApelidos, primeiroNome, resumo, tituloConversa, type ChamadaAtiva, type Conversa } from '../data/conversas'
-import { destravarSom, estaVendo, lerPrefs, notificarSistema, tocar, tocarChamada, type PrefsAvisos } from '../lib/avisos'
+import { destravarSom, deveAvisarMensagem, estaVendo, lerPrefs, notificarSistema, tocar, tocarChamada, type PrefsAvisos } from '../lib/avisos'
 
 type Aviso = { id: string; conversa: string; titulo: string; texto: string }
 
@@ -51,7 +51,7 @@ export function AvisosConversas() {
       const antes = vistos.current.get(c.id) ?? ''
       const u = c.ultima
       vistos.current.set(c.id, u?.criadoEm ?? antes)
-      if (!u || u.criadoEm <= antes || u.autor === eu || estaVendo(c.id)) continue
+      if (!u || u.criadoEm <= antes || u.autor === eu || estaVendo(c.id) || !deveAvisarMensagem(c.silenciadaAte)) continue
       const quem = primeiroNome(nomes.get(u.autor) ?? u.autor)
       const titulo = c.tipo === 'direta' ? quem : `${quem} · ${tituloConversa(c, eu, nomes)}`
       novas.push({ id: `${c.id}:${u.criadoEm}`, conversa: c.id, titulo, texto: resumo(u) })

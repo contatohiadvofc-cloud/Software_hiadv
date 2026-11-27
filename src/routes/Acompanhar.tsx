@@ -3,7 +3,7 @@ import { useParams } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../lib/contexto'
 import { validarToken } from '../data/portal'
-import { linkWhatsapp } from '../data/clientes'
+import { linkWhatsapp, nomeLimpo } from '../data/clientes'
 import { dataTela } from '../data/publicacoes'
 import { Panel } from '../design/components/Panel'
 import { ErrorState } from '../design/components/ErrorState'
@@ -35,7 +35,7 @@ export function Acompanhar() {
         {p && <>
           <header className="acomp-cabeca">
             <p className="acomp-escritorio">{p.escritorio.nome}</p>
-            <h1 className="acomp-titulo">Olá{p.cliente ? `, ${p.cliente}` : ''}!</h1>
+            <h1 className="acomp-titulo">Olá{p.cliente ? `, ${nomeLimpo(p.cliente)}` : ''}!</h1>
             <p className="muted">Aqui você acompanha o andamento do seu caso.</p>
           </header>
 

@@ -7,11 +7,16 @@ import { useToast } from '../design/components/Toast'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import {
-  INTERVALOS, LIMITE_AUDIO_SEG, linkWhatsApp, nomesComApelidos, dataHoraCompleta, trecho, eventoChamada, textoChamada, estaOnline, vistoTela, type EventoChamada, normalizarTelefone, telefoneTela, type Contato, type PessoaEquipe, type ReuniaoPassada, LIMITE_CHAMADA, LIMITE_TEXTO, temLink, NOMES_AREAS, REACOES, contarReacoes, duracaoTela, formatoAudio, horaMensagem, iniciais, montarBlocos,
+  INTERVALOS, LIMITE_AUDIO_SEG, linkWhatsApp, nomesComApelidos, dataHoraCompleta, trecho, eventoChamada, textoChamada, estaOnline, vistoTela, type EventoChamada, telefoneTela, type Contato, type PessoaEquipe, type ReuniaoPassada, LIMITE_CHAMADA, LIMITE_TEXTO, temLink, NOMES_AREAS, REACOES, contarReacoes, duracaoTela, formatoAudio, horaMensagem, iniciais, montarBlocos,
   primeiroNome, publicoComunidade, quandoCurto, resumo, tamanhoTela, tipoAnexo, tituloConversa, validarArquivo, validarComunidade,
-  type Anexo, type Comunidade, type ComunidadeForm, type Conversa, type Mensagem, ehAviso, podeNoGrupo,
+  listaComunidades, naoLidasComunidades, type Anexo, type Comunidade, type ComunidadeForm, type Conversa, type Mensagem, ehAviso, podeNoGrupo, corValida, estaSilenciada, LIMITE_APELIDO, LIMITE_EMAIL, validarContato,
 } from '../data/conversas'
+import { nomeLimpo } from '../data/clientes'
 import { GrupoPainel } from './GrupoPainel'
+import { ListaComunidades } from './ListaComunidades'
+import { AvatarComunidade, ComunidadePainel } from './ComunidadePainel'
+import { ContatoDialog } from './ContatoDialog'
+import './conversas.css'
 import { abrirChamada, useChamadaAtiva } from '../lib/chamadaAtiva'
 import { abrirMicLimpo, type MicLimpo } from '../lib/audioLimpo'
 import { SONS, lerPrefs, marcarAberta, salvarPrefs, tocar, type PrefsAvisos } from '../lib/avisos'
@@ -51,11 +56,11 @@ export function Ic({ d, t = 20 }: { d: string; t?: number }) {
   return <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 }
 
-function Avatar({ nome, tipo, tam = 44, online }: { nome: string; tipo?: 'equipe' | 'grupo' | 'comunidade' | 'pessoa'; tam?: number; online?: boolean }) {
+function Avatar({ nome, tipo, tam = 44, online, emoji, cor }: { nome: string; tipo?: 'equipe' | 'grupo' | 'comunidade' | 'pessoa'; tam?: number; online?: boolean; emoji?: string | null; cor?: string | null }) {
   const icone = tipo === 'equipe' ? I.predio : tipo === 'grupo' ? I.grupo : null
   return (
-    <span className="cv-av" data-tipo={tipo ?? 'pessoa'} style={{ width: tam, height: tam, fontSize: tam * 0.36 }} aria-hidden="true">
-      {icone ? <Ic d={icone} t={tam * 0.46} /> : iniciais(nome)}
+    <span className="cv-av" data-tipo={tipo ?? 'pessoa'} style={{ width: tam, height: tam, fontSize: tam * 0.36, ...(corValida(cor) ? { background: cor, color: '#fff' } : {}) }} aria-hidden="true">
+      {emoji ? <span style={{ fontSize: tam * 0.5 }}>{emoji}</span> : icone ? <Ic d={icone} t={tam * 0.46} /> : iniciais(nome)}
       {online !== undefined && <i className="cv-presenca" data-on={online || undefined} />}
     </span>
   )
@@ -81,21 +86,22 @@ export function Conversas() {
   const contatos = useQuery({ queryKey: ['contatos', perfil?.escritorioId], queryFn: () => api.contatoLista(), staleTime: 60000 })
   const nomes = useMemo(() => nomesComApelidos(pessoas.data ?? [], contatos.data ?? []), [pessoas.data, contatos.data])
   const naoEquipe = (convs.data ?? []).reduce((s, c) => s + c.naoLidas, 0)
-  const naoCom = (coms.data ?? []).reduce((s, c) => s + c.naoLidas, 0)
+  const naoCom = naoLidasComunidades(coms.data ?? [])
   const souModerador = !!perfil?.code
 
   // abre a primeira conversa no computador, para a tela não ficar vazia
   useEffect(() => {
     if (sel || innerWidth < 900) return
     if (aba === 'equipe' && convs.data?.[0]) setSel({ tipo: 'conv', id: convs.data[0].id })
-    if (aba === 'comunidades' && coms.data?.[0]) setSel({ tipo: 'com', id: coms.data[0].id })
+    const primeiraCom = listaComunidades(coms.data ?? [])[0]
+    if (aba === 'comunidades' && primeiraCom) setSel({ tipo: 'com', id: primeiraCom.id })
   }, [aba, convs.data, coms.data, sel])
 
   const termo = busca.trim().toLowerCase()
   const termoBusca = useDeferredValue(termo)
   const achados = useQuery({ queryKey: ['chat-busca', termoBusca], queryFn: () => api.chatBuscar(termoBusca), enabled: aba === 'equipe' && termoBusca.length >= 3, staleTime: 30_000 })
   const listaConv = (convs.data ?? []).filter((c) => !termo || tituloConversa(c, eu, nomes).toLowerCase().includes(termo))
-  const listaCom = (coms.data ?? []).filter((c) => !termo || c.nome.toLowerCase().includes(termo))
+  const listaCom = listaComunidades(coms.data ?? []).filter((c) => !termo || c.nome.toLowerCase().includes(termo))
   const conv = sel?.tipo === 'conv' ? convs.data?.find((c) => c.id === sel.id) : undefined
   const comu = sel?.tipo === 'com' ? coms.data?.find((c) => c.id === sel.id) : undefined
 
@@ -119,19 +125,20 @@ export function Conversas() {
         <label className="cv-busca"><Ic d={I.busca} t={17} /><input placeholder={aba === 'equipe' ? 'Buscar conversa ou o que foi dito' : aba === 'contatos' ? 'Buscar nome ou número' : 'Buscar comunidade'} aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         <ul className="cv-lista" role="list">
           {aba === 'equipe' && convs.isLoading && <li><Carregando avatar linhas={4} /></li>}
-          {aba === 'equipe' && convs.isError && <li className="cv-vazio">Não deu para carregar as conversas. <button type="button" className="cv-link" onClick={() => convs.refetch()}>Tentar de novo</button></li>}
+          {aba === 'equipe' && convs.isError && <li className="cv-vazio">Não deu para carregar as conversas. <button type="button" className="cv-link" onClick={() => convs.refetch()}>Tentar novamente</button></li>}
           {aba === 'equipe' && listaConv.map((c) => (
             <li key={c.id}>
               <button type="button" className="cv-item" aria-current={sel?.id === c.id || undefined} onClick={() => setSel({ tipo: 'conv', id: c.id })}>
-                <Avatar nome={tituloConversa(c, eu, nomes)} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo}
+                <Avatar nome={tituloConversa(c, eu, nomes)} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo} emoji={c.icone} cor={c.cor}
                   online={c.tipo === 'direta' ? estaOnline((pessoas.data ?? []).find((x) => x.email !== eu && c.membros.includes(x.email))?.vistoEm) : undefined} />
                 <span className="cv-item-meio">
-                  <span className="cv-item-nome">{tituloConversa(c, eu, nomes)}</span>
+                  <span className="cv-item-nome">{tituloConversa(c, eu, nomes)}{estaSilenciada(c.silenciadaAte) && <small className="cv-mudo" title="Notificações silenciadas" aria-label="notificações silenciadas">🔕</small>}</span>
                   <span className="cv-item-prev" data-nao={c.naoLidas > 0 || undefined}>{c.ultima && c.tipo !== 'direta' && c.ultima.autor !== eu && c.ultima.autor !== 'sistema' ? `${primeiroNome(nomes.get(c.ultima.autor) ?? c.ultima.autor)}: ` : c.ultima?.autor === eu ? 'Você: ' : ''}{resumo(c.ultima)}</span>
                 </span>
                 <span className="cv-item-fim">
                   {c.ultima && <time>{quandoCurto(c.ultima.criadoEm)}</time>}
-                  {c.naoLidas > 0 && <b className="cv-badge" aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</b>}
+                  {c.naoLidas > 0 && <b className="cv-badge" data-mudo={estaSilenciada(c.silenciadaAte) || undefined} aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</b>}
+                  {c.fixadaEm && c.naoLidas === 0 && <span className="cv-fixa" role="img" aria-label="fixada">📌</span>}
                 </span>
               </button>
             </li>
@@ -160,22 +167,8 @@ export function Conversas() {
             </>
           )}
           {aba === 'comunidades' && coms.isLoading && <li><Carregando avatar linhas={4} /></li>}
-          {aba === 'comunidades' && listaCom.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="cv-item" aria-current={sel?.id === c.id || undefined} onClick={() => setSel({ tipo: 'com', id: c.id })}>
-                <span className="cv-av cv-av-com" aria-hidden="true">{c.quemPosta === 'moderadores' ? <Ic d={I.megafone} t={20} /> : iniciais(c.nome.replace(/HiAdv|Masters|Gestores/g, '').trim() || c.nome)}</span>
-                <span className="cv-item-meio">
-                  <span className="cv-item-nome">{c.nome}{!c.ativa && <small className="cv-pausada">pausada</small>}</span>
-                  <span className="cv-item-prev" data-nao={c.naoLidas > 0 || undefined}>{c.ultima ? `${primeiroNome(c.ultima.autorNome ?? '')}: ${resumo(c.ultima)}` : (c.descricao ?? 'Nenhuma mensagem ainda')}</span>
-                </span>
-                <span className="cv-item-fim">
-                  {c.ultima && <time>{quandoCurto(c.ultima.criadoEm)}</time>}
-                  {c.naoLidas > 0 && <b className="cv-badge" aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</b>}
-                </span>
-              </button>
-            </li>
-          ))}
-          {aba === 'comunidades' && coms.isSuccess && listaCom.length === 0 && (
+          {aba === 'comunidades' && coms.isSuccess && <ListaComunidades todas={coms.data ?? []} termo={termo} abertaId={sel?.tipo === 'com' ? sel.id : null} abrir={(id) => setSel({ tipo: 'com', id })} carregando={false} />}
+          {aba === 'comunidades' && coms.isSuccess && listaCom.length === 0 && (coms.data ?? []).every((c) => !c.ocultaEm && !c.arquivadaEm) && (
             <li className="cv-vazio">{termo ? 'Nenhuma comunidade com esse nome.' : 'As comunidades do HiAdv reúnem os Gestores de todos os escritórios, por área. Elas aparecem aqui assim que forem abertas para o seu perfil.'}</li>
           )}
           {aba === 'contatos' && <ListaContatos termo={termo} eu={eu} pessoas={pessoas.data ?? []} contatos={contatos.data ?? []} nomes={nomes} sel={sel} escolher={setSel} />}
@@ -183,7 +176,7 @@ export function Conversas() {
       </aside>
 
       <section className="cv-conversa" aria-label="Conversa aberta">
-        {conv && <ConversaEquipe key={conv.id} c={conv} eu={eu} nomes={nomes} pessoas={pessoas.data ?? []} voltar={() => setSel(null)} atender={atender} conversarCom={(email) => { void api.chatDireta(email).then((id) => { qc.invalidateQueries({ queryKey: ['chat-lista'] }); setSel({ tipo: 'conv', id }) }) }} />}
+        {conv && <ConversaEquipe key={conv.id} c={conv} eu={eu} nomes={nomes} pessoas={pessoas.data ?? []} contatos={contatos.data ?? []} voltar={() => setSel(null)} atender={atender} conversarCom={(email) => { void api.chatDireta(email).then((id) => { qc.invalidateQueries({ queryKey: ['chat-lista'] }); setSel({ tipo: 'conv', id }) }) }} />}
         {comu && <ConversaComunidade key={comu.id} c={comu} eu={eu} voltar={() => setSel(null)} moderar={() => setModerar(comu)} />}
         {(sel?.tipo === 'pessoa' || sel?.tipo === 'contato' || sel?.tipo === 'novo-contato') && (
           <PainelContato key={sel.tipo + sel.id} sel={sel} eu={eu} pessoas={pessoas.data ?? []} contatos={contatos.data ?? []} nomes={nomes}
@@ -215,7 +208,7 @@ export function Conversas() {
 }
 
 // ---------- conversa da equipe ----------
-function ConversaEquipe({ c, eu, nomes, pessoas, voltar, atender, conversarCom }: { c: Conversa; eu: string; nomes: Map<string, string>; pessoas: PessoaEquipe[]; voltar: () => void; atender?: string | null; conversarCom: (email: string) => void }) {
+function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conversarCom }: { c: Conversa; eu: string; nomes: Map<string, string>; pessoas: PessoaEquipe[]; contatos: Contato[]; voltar: () => void; atender?: string | null; conversarCom: (email: string) => void }) {
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
@@ -250,7 +243,7 @@ function ConversaEquipe({ c, eu, nomes, pessoas, voltar, atender, conversarCom }
   return (
     <>
       <Fio
-        chave={['chat-msgs', c.id]} titulo={titulo} subtitulo={sub} avatar={<Avatar nome={titulo} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo} tam={40} />}
+        chave={['chat-msgs', c.id]} titulo={titulo} subtitulo={sub} avatar={<Avatar nome={titulo} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo} tam={40} emoji={c.icone} cor={c.cor} />}
         voltar={voltar} eu={eu} mostrarAutor={c.tipo !== 'direta'} nomeDe={(m) => nomes.get(m.autor) ?? m.autor}
         carregar={() => api.chatMensagens(c.id)} enviar={(t, a, r) => api.chatEnviar(c.id, t, a, r).then(() => {})}
         reagir={(id, e) => api.chatReagir(id, e)} apagar={(id) => api.chatApagar(id)} podeApagar={(m) => m.autor === eu || (gestor && c.tipo !== 'direta')}
@@ -259,9 +252,9 @@ function ConversaEquipe({ c, eu, nomes, pessoas, voltar, atender, conversarCom }
         chamadas={eventos} nomePessoa={(e) => nomes.get(e) ?? e}
         aoEntrarChamada={ativa.data ? () => setChamada({ id: ativa.data!.id, video: ativa.data!.video }) : undefined}
         bloqueio={podeGrupo && !podeGrupo.enviar ? 'Só administradores podem enviar mensagens neste grupo.' : undefined}
-        aoTocarTitulo={c.tipo === 'grupo' ? () => setDadosGrupo(true) : undefined}
+        aoTocarTitulo={c.tipo !== 'equipe' ? () => setDadosGrupo(true) : undefined}
         acoes={<>
-          {c.tipo === 'grupo' && <button type="button" className="cv-icone-bt" aria-label="Dados do grupo" title="Dados do grupo" onClick={() => setDadosGrupo(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>}
+          {c.tipo !== 'equipe' && <button type="button" className="cv-icone-bt" aria-label={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} title={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} onClick={() => setDadosGrupo(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>}
           <button type="button" className="cv-icone-bt" aria-label="Chamadas anteriores e transcrições" title="Chamadas anteriores" onClick={() => setHistorico(true)}><Ic d={I.relogio} /></button>
           <button type="button" className="cv-icone-bt" aria-label="Chamada de voz" title="Chamada de voz" onClick={() => ligar(false)}><Ic d={I.fone} /></button>
           <button type="button" className="cv-icone-bt" aria-label="Chamada de vídeo" title="Chamada de vídeo" onClick={() => ligar(true)}><Ic d={I.video} /></button>
@@ -275,8 +268,10 @@ function ConversaEquipe({ c, eu, nomes, pessoas, voltar, atender, conversarCom }
           </div>
         ) : null}
       />
-      {c.tipo === 'grupo' && <GrupoPainel conversa={c.id} eu={eu} nomes={nomes} pessoas={pessoas} aberto={dadosGrupo} aoFechar={() => setDadosGrupo(false)}
+      {c.tipo === 'grupo' && <GrupoPainel conversa={c.id} resumo={c} eu={eu} nomes={nomes} pessoas={pessoas} aberto={dadosGrupo} aoFechar={() => setDadosGrupo(false)}
         conversarCom={conversarCom} aoSair={() => { setDadosGrupo(false); voltar(); qc.invalidateQueries({ queryKey: ['chat-lista'] }) }} />}
+      {c.tipo === 'direta' && outro && <ContatoDialog conversa={c} pessoa={outro} contato={contatos.find((x) => x.tipo === 'equipe' && x.email === outro.email)} nomes={nomes} aberto={dadosGrupo} aoFechar={() => setDadosGrupo(false)}
+        aoApagar={() => { setDadosGrupo(false); voltar(); qc.invalidateQueries({ queryKey: ['chat-lista'] }) }} />}
       {historico && <HistoricoChamadas conversa={c.id} nomes={nomes} eu={eu} aoFechar={() => setHistorico(false)} />}
     </>
   )
@@ -284,6 +279,7 @@ function ConversaEquipe({ c, eu, nomes, pessoas, voltar, atender, conversarCom }
 
 // ---------- comunidade ----------
 function ConversaComunidade({ c, eu, voltar, moderar }: { c: Comunidade; eu: string; voltar: () => void; moderar: () => void }) {
+  const [dados, setDados] = useState(false)
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
@@ -311,18 +307,24 @@ function ConversaComunidade({ c, eu, voltar, moderar }: { c: Comunidade; eu: str
   )
   const bloqueio = !c.podePostar ? (c.quemPosta === 'moderadores' ? 'Nesta comunidade só a moderação do HiAdv publica.' : 'Seu envio nesta comunidade está pausado pela moderação.') : null
   return (
+    <>
     <Fio
       chave={['com-msgs', c.id]} titulo={c.nome} subtitulo={publicoComunidade(c)}
-      avatar={<span className="cv-av cv-av-com" style={{ width: 40, height: 40 }} aria-hidden="true">{c.quemPosta === 'moderadores' ? <Ic d={I.megafone} t={18} /> : iniciais(c.nome.replace(/HiAdv|Masters|Gestores/g, '').trim() || c.nome)}</span>}
+      avatar={<AvatarComunidade c={c} tam={40}>{c.quemPosta === 'moderadores' ? <Ic d={I.megafone} t={18} /> : undefined}</AvatarComunidade>} aoTocarTitulo={() => setDados(true)}
       voltar={voltar} eu={eu} mostrarAutor nomeDe={(m) => m.autorNome ?? m.autor} escritorioDe={(m) => m.autorEscritorio ?? null}
       carregar={() => api.comMensagens(c.id)}
       enviar={(t, a, r) => (!c.links && !c.moderador && t && temLink(t) ? Promise.reject(new Error('Esta comunidade não aceita links externos.')) : api.comEnviar(c.id, t, a, r))}
       reagir={(id, e) => api.comReagir(id, e)} apagar={(id) => api.comApagar(id)} podeApagar={(m) => m.autor === eu || c.moderador}
       lido={() => api.comLido(c.id).then(() => qc.invalidateQueries({ queryKey: ['com-lista'] }))}
       intervalo={6000} onde="comunidade" pasta={c.id} permite={{ anexos: c.anexos, audios: c.audios, postar: c.podePostar }} bloqueio={bloqueio}
-      acoes={c.moderador ? <button type="button" className="cv-icone-bt" aria-label="Moderar comunidade" title="Moderar" onClick={moderar}><Ic d={I.escudo} /></button> : null}
+      acoes={<>
+        <button type="button" className="cv-icone-bt" aria-label="Dados da comunidade" title="Dados da comunidade" onClick={() => setDados(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>
+        {c.moderador && <button type="button" className="cv-icone-bt" aria-label="Moderar comunidade" title="Moderar" onClick={moderar}><Ic d={I.escudo} /></button>}
+      </>}
       faixa={c.descricao ? <p className="cv-faixa-desc">{c.descricao}</p> : null}
     />
+    <ComunidadePainel c={c} aberto={dados} aoFechar={() => setDados(false)} aoSair={voltar} moderar={c.moderador ? moderar : undefined} />
+    </>
   )
 }
 
@@ -386,14 +388,14 @@ function Fio(p: FioProps) {
         <button type="button" className="cv-icone-bt cv-so-cel" aria-label="Voltar para a lista" onClick={p.voltar}><Ic d={I.voltar} /></button>
         {p.avatar}
         {p.aoTocarTitulo
-          ? <button type="button" className="cv-fio-tit cv-fio-tit-bt" onClick={p.aoTocarTitulo} aria-label={`${p.titulo}: ver dados do grupo`}><h2>{p.titulo}</h2><p>{p.subtitulo}</p></button>
+          ? <button type="button" className="cv-fio-tit cv-fio-tit-bt" onClick={p.aoTocarTitulo} aria-label={`${p.titulo}: ver dados`}><h2>{p.titulo}</h2><p>{p.subtitulo}</p></button>
           : <div className="cv-fio-tit"><h2>{p.titulo}</h2><p>{p.subtitulo}</p></div>}
         <div className="cv-fio-acoes">{p.acoes}</div>
       </header>
       {p.faixa}
       <div className="cv-msgs" ref={lista} onScroll={aoRolar} role="log" aria-live="polite" aria-label={`Mensagens de ${p.titulo}`}>
         {q.isLoading && <Carregando avatar texto="Carregando mensagens…" />}
-        {q.isError && <p className="cv-vazio">Não deu para carregar. <button type="button" className="cv-link" onClick={() => q.refetch()}>Tentar de novo</button></p>}
+        {q.isError && <p className="cv-vazio">Não deu para carregar. <button type="button" className="cv-link" onClick={() => q.refetch()}>Tentar novamente</button></p>}
         {q.isSuccess && msgs.length === 0 && <p className="cv-vazio cv-vazio-fio">Nenhuma mensagem ainda. Diga um oi 👋</p>}
         {blocos.map((b) => b.tipo === 'dia'
           ? <div key={`d-${b.chave}`} className="cv-dia"><span>{b.rotulo}</span></div>
@@ -904,7 +906,7 @@ function ListaContatos({ termo, eu, pessoas, contatos, nomes, sel, escolher }: {
         <li key={c.id}>
           <button type="button" className="cv-item" aria-current={(sel?.tipo === 'contato' && sel.id === c.id) || undefined} onClick={() => escolher({ tipo: 'contato', id: c.id })}>
             <span className="cv-av" data-tipo="externo" style={{ width: 44, height: 44 }} aria-hidden="true"><Ic d={I.telefone} t={19} /></span>
-            <span className="cv-item-meio"><span className="cv-item-nome">{c.nome}</span><span className="cv-item-prev">{telefoneTela(c.telefone ?? '')}</span></span>
+            <span className="cv-item-meio"><span className="cv-item-nome">{nomeLimpo(c.nome)}</span><span className="cv-item-prev">{telefoneTela(c.telefone ?? '')}</span></span>
           </button>
         </li>
       ))}
@@ -926,12 +928,14 @@ function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConvers
   const novo = sel.tipo === 'novo-contato'
   const [editando, setEditando] = useState(novo)
   const [nome, setNome] = useState(pessoa ? (nomes.get(pessoa.email) ?? pessoa.nome) : contato?.nome ?? '')
-  const [tel, setTel] = useState(contato?.telefone ? telefoneTela(contato.telefone) : '')
+  const dono = pessoa ? apelido : contato
+  const [tel, setTel] = useState(dono?.telefone ? telefoneTela(dono.telefone) : '')
+  const [mail, setMail] = useState(dono?.emailContato ?? '')
   const [obs, setObs] = useState((pessoa ? apelido?.obs : contato?.obs) ?? '')
   const [erro, setErro] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState(false)
   const salvar = useMutation({
-    mutationFn: () => api.contatoSalvar(pessoa ? { tipo: 'equipe', email: pessoa.email, nome: nome.trim(), obs } : { id: contato?.id, tipo: 'externo', telefone: tel, nome: nome.trim(), obs }),
+    mutationFn: () => api.contatoSalvar(pessoa ? { tipo: 'equipe', email: pessoa.email, nome: nome.trim(), telefone: tel.trim() || undefined, emailContato: mail.trim() || undefined, obs: obs.trim() } : { id: contato?.id, tipo: 'externo', telefone: tel, emailContato: mail.trim() || undefined, nome: nome.trim(), obs: obs.trim() }),
     onSuccess: (id) => { toast('Contato salvo.'); qc.invalidateQueries({ queryKey: ['contatos'] }); setEditando(false); if (!pessoa) aoSalvar(id) },
     onError: (e) => setErro((e as Error).message),
   })
@@ -945,8 +949,7 @@ function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConvers
   const titulo = novo ? 'Novo contato' : pessoa ? (nomes.get(pessoa.email) ?? pessoa.nome) : contato!.nome
   function enviar(e: FormEvent) {
     e.preventDefault()
-    if (!nome.trim()) return setErro('Dê um nome ao contato.')
-    if (!pessoa && !normalizarTelefone(tel)) return setErro('Confira o número: DDD e telefone, como (49) 99999-0000.')
+    const m = validarContato({ nome, telefone: tel, emailContato: mail, obs }, !pessoa); if (m) return setErro(m)
     setErro(null); salvar.mutate()
   }
   return (
@@ -959,9 +962,10 @@ function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConvers
       <div className="cv-contato-corpo">
         {pessoa ? <Avatar nome={titulo} tam={88} /> : <span className="cv-av" data-tipo="externo" style={{ width: 88, height: 88 }} aria-hidden="true"><Ic d={I.telefone} t={36} /></span>}
         {editando ? (
-          <form className="cv-contato-form" onSubmit={enviar}>
-            <label className="hv-field"><span>{pessoa ? 'Nome que a equipe vê' : 'Nome'}</span><input className="hv-input" autoFocus maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} placeholder={pessoa ? pessoa.nome : 'Ex.: Perito Dr. Fulano'} /></label>
-            {!pessoa && <label className="hv-field"><span>Número</span><input className="hv-input" inputMode="tel" autoComplete="off" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(49) 99999-0000" /></label>}
+          <form className="cv-contato-form" noValidate onSubmit={enviar} onKeyDown={(e) => { if (e.key === 'Escape' && !novo) { e.stopPropagation(); setEditando(false); setErro(null) } }}>
+            <label className="hv-field"><span>{pessoa ? 'Nome que a equipe vê' : 'Nome'}</span><input className="hv-input" autoFocus maxLength={LIMITE_APELIDO} value={nome} onChange={(e) => setNome(e.target.value)} placeholder={pessoa ? pessoa.nome : 'Ex.: Perito Dr. Fulano'} /></label>
+            <label className="hv-field"><span>{pessoa ? 'Telefone (opcional)' : 'Número'}</span><input className="hv-input" inputMode="tel" autoComplete="off" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(49) 99999-0000" /></label>
+            <label className="hv-field"><span>E-mail de contato (opcional)</span><input className="hv-input" type="email" maxLength={LIMITE_EMAIL} value={mail} onChange={(e) => setMail(e.target.value)} /></label>
             <label className="hv-field"><span>Observação (opcional)</span><input className="hv-input" maxLength={200} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: atende só à tarde" /></label>
             {pessoa && <p className="cv-mod-dica">O nome vale para toda a equipe do escritório. O cadastro original ({pessoa.nome}) continua igual.</p>}
             {erro && <p className="hv-error" role="alert">{erro}</p>}
@@ -972,11 +976,16 @@ function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConvers
           </form>
         ) : (
           <>
-            {(pessoa ? apelido?.obs : contato?.obs) && <p className="cv-contato-obs">{pessoa ? apelido?.obs : contato?.obs}</p>}
+            <div className="cd-linhas" style={{ width: '100%', maxWidth: 420 }}>
+              <button type="button" className="cd-linha" title="Editar" onClick={() => setEditando(true)}><small>Telefone</small><span data-vazio={!dono?.telefone || undefined}>{dono?.telefone ? telefoneTela(dono.telefone) : 'Não informado'}</span></button>
+              <button type="button" className="cd-linha" title="Editar" onClick={() => setEditando(true)}><small>E-mail de contato</small><span data-vazio={!dono?.emailContato || undefined}>{dono?.emailContato || 'Não informado'}</span></button>
+              <button type="button" className="cd-linha" title="Editar" onClick={() => setEditando(true)}><small>Observação</small><span data-vazio={!(pessoa ? apelido?.obs : contato?.obs) || undefined}>{(pessoa ? apelido?.obs : contato?.obs) || 'Nenhuma observação'}</span></button>
+            </div>
             <div className="cv-contato-acoes">
               {pessoa && pessoa.email !== eu && <button type="button" onClick={() => direta.mutate()} disabled={direta.isPending}><Ic d={I.balao} /><span>Mensagem</span></button>}
-              {contato?.telefone && <a href={`tel:${contato.telefone}`}><Ic d={I.telefone} /><span>Ligar</span></a>}
-              {contato?.telefone && <a href={linkWhatsApp(contato.telefone)} target="_blank" rel="noopener noreferrer"><Ic d={I.balao} /><span>WhatsApp</span></a>}
+              {dono?.telefone && <a href={`tel:${dono.telefone}`}><Ic d={I.telefone} /><span>Ligar</span></a>}
+              {dono?.telefone && <a href={linkWhatsApp(dono.telefone)} target="_blank" rel="noopener noreferrer"><Ic d={I.balao} /><span>WhatsApp</span></a>}
+              {dono?.emailContato && <a href={`mailto:${dono.emailContato}`}><span>E-mail</span></a>}
             </div>
             {contato && (confirmar
               ? <span className="cv-contato-conf" role="group" aria-label="Confirmar remoção"><span>Remover {contato.nome}?</span><Button size="sm" variant="secondary" onClick={() => setConfirmar(false)}>Não</Button><Button size="sm" loading={apagar.isPending} onClick={() => apagar.mutate()}>Remover</Button></span>

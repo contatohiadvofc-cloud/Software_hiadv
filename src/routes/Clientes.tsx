@@ -6,7 +6,7 @@ import { useApi, useSessao } from '../lib/contexto'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
-import { telefoneTela } from '../data/clientes'
+import { inicialDoNome, separarCodigoNome, telefoneTela } from '../data/clientes'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
 import { ImportarClientesDialog, NovoClienteDialog } from './Cadastro'
@@ -35,8 +35,8 @@ function Duplicados() {
           <li key={`${p.a.id}-${p.b.id}`} className="hv-row atencao-item">
             <span className="tipo">{p.motivos.join(' · ')}</span>
             <span className="texto">
-              <Link to="/clientes/$id" params={{ id: p.a.id }} className="titulo">{p.a.nome}</Link>
-              <Link to="/clientes/$id" params={{ id: p.b.id }} className="sub">{p.b.nome}</Link>
+              <Link to="/clientes/$id" params={{ id: p.a.id }} className="titulo">{separarCodigoNome(p.a.nome).nome}</Link>
+              <Link to="/clientes/$id" params={{ id: p.b.id }} className="sub">{separarCodigoNome(p.b.nome).nome}</Link>
             </span>
             <span className="atencao-acao"><Button size="sm" variant="ghost" disabled={ignorar.isPending} onClick={() => ignorar.mutate({ a: p.a.id, b: p.b.id })}>São pessoas diferentes</Button></span>
           </li>
@@ -85,8 +85,9 @@ export function Clientes() {
             {q.data.map((c) => (
               <li key={c.id}>
                 <Link to="/clientes/$id" params={{ id: c.id }} className="hv-cartao">
-                  <span className="cliente-inicial" aria-hidden="true">{c.nome.charAt(0)}</span>
-                  <span className="fin-titulo">{c.nome}</span>
+                  <span className="cliente-inicial" aria-hidden="true">{inicialDoNome(c.nome)}</span>
+                  <span className="fin-titulo">{separarCodigoNome(c.nome).nome}</span>
+                  {separarCodigoNome(c.nome).codigo && <span className="fin-sub">Pasta {separarCodigoNome(c.nome).codigo}</span>}
                   {c.telefone && <span className="fin-sub">{telefoneTela(c.telefone)}</span>}
                   {c.desde && <span className="fin-sub">Desde {desdeFmt.format(new Date(c.desde)).replace('.', '')}</span>}
                 </Link>
@@ -96,15 +97,18 @@ export function Clientes() {
         )}
         {q.isSuccess && q.data.length > 0 && visao === 'lista' && (
           <ul className="seu-dia-lista">
-            {q.data.map((c) => (
+            {q.data.map((c) => {
+              const { nome, codigo } = separarCodigoNome(c.nome)
+              return (
               <li key={c.id}>
                 <Link to="/clientes/$id" params={{ id: c.id }} className="hv-row cliente-linha">
-                  <span className="cliente-inicial" aria-hidden="true">{c.nome.charAt(0)}</span>
-                  <span className="texto"><span className="titulo">{c.nome}</span>{c.telefone && <span className="sub">{telefoneTela(c.telefone)}</span>}</span>
+                  <span className="cliente-inicial" aria-hidden="true">{inicialDoNome(c.nome)}</span>
+                  <span className="texto"><span className="titulo">{nome}</span>{(codigo || c.telefone) && <span className="sub">{[codigo && `Pasta ${codigo}`, c.telefone && telefoneTela(c.telefone)].filter(Boolean).join(' · ')}</span>}</span>
                   <span className="quem">{c.desde ? `Desde ${desdeFmt.format(new Date(c.desde)).replace('.', '')}` : ''}</span>
                 </Link>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </Panel>

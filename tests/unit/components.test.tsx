@@ -30,7 +30,7 @@ describe('ErrorState', () => {
     const tentar = vi.fn()
     render(<ErrorState onRetry={tentar} />)
     expect(screen.getByText('Não foi possível carregar.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(tentar).toHaveBeenCalledOnce()
   })
 })

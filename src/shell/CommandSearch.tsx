@@ -5,6 +5,7 @@ import { useApi, useSessao } from '../lib/contexto'
 import { useToast } from '../design/components/Toast'
 import { useNavigate } from '@tanstack/react-router'
 import { ouvir, vozDisponivel } from '../lib/voz'
+import { nomeLimpo, rotuloPasta } from '../data/clientes'
 
 export const ESPERA_MS = 250
 export const MIN_LETRAS = 2
@@ -51,7 +52,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
     if (!it) return
     onOpenChange(false)
     if (it.clienteId) nav({ to: '/clientes/$id', params: { id: it.clienteId } })
-    else toast(`${it.titulo}: não está ligado a um cliente.`)
+    else toast(`${nomeLimpo(it.titulo)}: não está ligado a um cliente.`)
   }
 
   return (
@@ -75,7 +76,8 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
             <li key={`${it.tipo}-${it.titulo}-${i}`} id={`${listaId}-${i}`} role="option" aria-selected={i === sel}
               className="busca-item" onMouseEnter={() => setSel(i)} onClick={() => abrir(i)}>
               <span className="busca-tipo">{it.tipo}</span>
-              <span className="busca-titulo">{it.titulo}</span>
+              <span className="busca-titulo">{it.tipo === 'cliente' ? nomeLimpo(it.titulo) : it.titulo}</span>
+              {it.tipo === 'cliente' && rotuloPasta(it.titulo) && <span className="busca-trecho">{rotuloPasta(it.titulo)}</span>}
               {it.trecho && <span className="busca-trecho">{it.trecho}</span>}
             </li>
           ))}

@@ -53,12 +53,12 @@ test('sessão expirada volta ao login e depois retorna à tela', async ({ page }
   await expect(page.getByText('Sua sessão terminou. Entre de novo.')).toBeVisible()
 })
 
-test('Seu dia com erro mostra Tentar de novo e depois a lista', async ({ page }) => {
+test('Seu dia com erro mostra Tentar novamente e depois a lista', async ({ page }) => {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
   await simularSupabase(page, { falharSeuDia: 3, tarefas: [{ id: 't1', tipo: 'tarefa', titulo: 'Conferir documentos recebidos', detalhe: 'Paula Nunes', prazo: hoje, prazo_fatal: null }] })
   await entrar(page)
   await expect(page.getByText('Não foi possível carregar.')).toBeVisible()
-  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.getByText('Conferir documentos recebidos')).toBeVisible()
 })
 

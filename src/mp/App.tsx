@@ -185,7 +185,7 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
     </main>
   )
   if (!dados) return (
-    <main className="mp-fora"><h1>Sem conexão</h1><p>{erro}</p><button type="button" className="mp-btn" onClick={() => void carregar()}>Tentar de novo</button></main>
+    <main className="mp-fora"><h1>Sem conexão</h1><p>{erro}</p><button type="button" className="mp-btn" onClick={() => void carregar()}>Tentar novamente</button></main>
   )
   const whats = linkWhats(dados.escritorio.whatsapp, `Olá! Sou ${dados.cliente} e estou vendo o meu processo pelo app.`)
   return (

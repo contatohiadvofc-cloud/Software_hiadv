@@ -1,6 +1,7 @@
 import { Carregando } from '../design/components/Carregando'
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { nomeLimpo } from '../data/clientes'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { agruparAgenda, type Compromisso } from '../data/agenda'
@@ -15,7 +16,7 @@ function Item({ c }: { c: Compromisso }) {
     <>
       <span className="agenda-hora">{c.hora}</span>
       <span className="texto">
-        <span className="titulo"><span className="hv-dot" style={{ background: COR[c.tipo] }} aria-hidden="true" /> {c.titulo} · {c.cliente}</span>
+        <span className="titulo"><span className="hv-dot" style={{ background: COR[c.tipo] }} aria-hidden="true" /> {c.titulo} · {nomeLimpo(c.cliente)}</span>
         {c.local && <span className="sub">{c.local}</span>}
       </span>
       <span className="quem">{c.quem}</span>

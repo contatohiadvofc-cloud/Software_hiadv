@@ -1,3 +1,5 @@
+import { estaSilenciada } from '../data/conversas'
+
 // Avisos das conversas: som (gerado no próprio aparelho, sem arquivo), janelinha na tela e notificação do sistema.
 export type Som = 'suave' | 'duplo' | 'sino' | 'nenhum'
 export type PrefsAvisos = { som: Som; popup: boolean; sistema: boolean; chamada: boolean }
@@ -73,3 +75,6 @@ export function notificarSistema(titulo: string, corpo: string, aoClicar?: () =>
 let aberta: string | null = null
 export const marcarAberta = (id: string | null) => { aberta = id }
 export const estaVendo = (id: string) => aberta === id && document.visibilityState === 'visible'
+
+/** Mensagem de conversa silenciada não toca som, não abre janelinha nem notificação do sistema (o contador de não lidas continua). */
+export const deveAvisarMensagem = (silenciadaAte: string | null | undefined, agora = Date.now()) => !estaSilenciada(silenciadaAte, agora)

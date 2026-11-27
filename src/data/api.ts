@@ -1,11 +1,11 @@
 import type { AprendizadoIA } from './iaAprendizado'
-import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo } from './conversas'
+import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade } from './conversas'
 import type { CanalChamada } from './chamada'
 import type { ItemDia } from './seuDia'
 import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
-import type { NovaTarefa, Pessoa, Tarefa } from './tarefas'
+import type { EdicaoTarefa, NovaTarefa, Pessoa, Tarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo } from './clientes'
 import type { Compromisso } from './agenda'
 import type { Relatorio } from './relatorios'
@@ -106,6 +106,7 @@ export interface Api {
   criarTarefa(n: NovaTarefa): Promise<void>
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
+  editarTarefa(id: string, d: EdicaoTarefa): Promise<void>
   /** Até 100 clientes, em ordem alfabética; termo filtra pelo nome. */
   clientes(termo: string): Promise<ClienteResumo[]>
   cliente(id: string): Promise<ClienteFicha>
@@ -243,6 +244,10 @@ export interface Api {
   grupoRemover(conversa: string, email: string): Promise<void>
   grupoAdmin(conversa: string, email: string, admin: boolean): Promise<void>
   grupoSair(conversa: string): Promise<void>
+  /** Ícone (emoji) e cor do grupo; vazio volta ao padrão. Mesma regra de quem pode editar os dados. */
+  grupoIcone(conversa: string, icone: string | null, cor: string | null): Promise<void>
+  /** Preferências só de quem está logado: fixar, silenciar ('nao' | '8h' | '1sem' | 'sempre') e tirar da própria lista. Campo omitido não muda. */
+  chatPreferencia(conversa: string, p: { fixada?: boolean; silenciar?: 'nao' | '8h' | '1sem' | 'sempre'; ocultar?: boolean }): Promise<void>
   chatLido(conversa: string): Promise<void>
   chatReagir(msg: string, emoji: string): Promise<void>
   chatApagar(msg: string): Promise<void>
@@ -259,6 +264,14 @@ export interface Api {
   comApagar(msg: string): Promise<void>
   comSalvar(f: ComunidadeForm): Promise<string>
   comPessoas(id: string): Promise<PessoaComunidade[]>
+  /** Edita nome, descrição e ícone/cor (papel code ou master; vale para todos que participam). */
+  comEditar(id: string, d: DadosComunidade): Promise<void>
+  /** Preferências só de quem está logado: fixar, silenciar e sair (tirar da própria lista). */
+  comPreferencia(id: string, p: PreferenciaComunidade): Promise<void>
+  /** Arquiva (ou restaura) a comunidade para todos. Só quem pode remover. */
+  comArquivar(id: string, arquivar: boolean): Promise<void>
+  /** Quem participa: nome e escritório (e-mail só para a moderação). */
+  comMembros(id: string): Promise<MembroComunidade[]>
   comPedirEntrada(id: string): Promise<void>
   contatoLista(): Promise<Contato[]>
   /** Transcreve um áudio da conversa da equipe e guarda o texto. */

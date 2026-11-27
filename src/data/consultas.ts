@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { pode } from './central'
 import { useApi, useSessao } from '../lib/contexto'
+import { naoLidasComunidades } from './conversas'
 
 export function useAreas() {
   const api = useApi()
@@ -39,5 +40,5 @@ export function useNaoLidas(): number {
   const { perfil } = useSessao()
   const c = useQuery({ queryKey: ['chat-lista', perfil?.escritorioId], queryFn: () => api.chatLista(), enabled: !!perfil, refetchInterval: 10_000, retry: false })
   const m = useQuery({ queryKey: ['com-lista'], queryFn: () => api.comLista(), enabled: !!perfil, refetchInterval: 60_000, retry: false })
-  return (c.data ?? []).reduce((s, x) => s + x.naoLidas, 0) + (m.data ?? []).reduce((s, x) => s + x.naoLidas, 0)
+  return (c.data ?? []).reduce((s, x) => s + x.naoLidas, 0) + naoLidasComunidades(m.data ?? [])
 }

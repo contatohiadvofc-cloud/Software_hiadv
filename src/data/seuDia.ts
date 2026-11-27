@@ -1,3 +1,6 @@
+import type { ItemAtencao } from './atencao'
+import { nomeLimpo } from './clientes'
+
 export type TipoItem = 'prazo' | 'tarefa' | 'pericia' | 'audiencia'
 
 export type ItemDia = {
@@ -10,6 +13,7 @@ export type ItemDia = {
   /** HH:MM em Brasília, quando houver horário */
   hora: string | null
   quem: string
+  clienteId?: string | null
 }
 
 export type Grupos = { atrasados: ItemDia[]; hoje: ItemDia[]; proximos7: ItemDia[]; semPrazo: ItemDia[] }
@@ -63,4 +67,53 @@ export function quandoTexto(it: ItemDia, agora: Date = new Date()): string {
   const dt = new Date(Date.UTC(a, m - 1, d, 12))
   const sem = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(dt).replace('.', '')
   return `${sem.charAt(0).toUpperCase()}${sem.slice(1)}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+}
+
+/** Para onde um item do "Seu dia" aponta. O id do item é "t:<id>", "p:<id>" ou "a:<id>" (tarefa, perícia, audiência). */
+export type AlvoDia = {
+  origem: 'tarefa' | 'pericia' | 'audiencia' | 'atencao'
+  /** id da tarefa/perícia/audiência no servidor, quando dá para saber */
+  refId: string | null
+  titulo: string
+  sub: string
+  dia: string | null
+  hora: string | null
+  quem: string
+  tipoRotulo: string
+  clienteId?: string | null
+  casoId?: string | null
+}
+
+export function refDoItem(id: string): { prefixo: 't' | 'p' | 'a' | null; id: string } {
+  const m = id.match(/^([tpa]):(.+)$/)
+  return m ? { prefixo: m[1] as 't' | 'p' | 'a', id: m[2] } : { prefixo: null, id }
+}
+
+const ROTULO_TIPO: Record<TipoItem, string> = { prazo: 'Prazo', tarefa: 'Tarefa', pericia: 'Perícia', audiencia: 'Audiência' }
+
+/** Na perícia o texto de apoio começa pelo nome do cliente ("02739 Rita Moura · Fórum"): tira o código só desse primeiro trecho. */
+export function subSemCodigo(it: Pick<ItemDia, 'tipo' | 'sub'>): string {
+  if (it.tipo !== 'pericia') return it.sub
+  const [primeiro, ...resto] = it.sub.split(' · ')
+  return [nomeLimpo(primeiro), ...resto].join(' · ')
+}
+
+export function alvoDeItem(it: ItemDia): AlvoDia {
+  const r = refDoItem(it.id)
+  const origem: AlvoDia['origem'] = r.prefixo === 'p' || it.tipo === 'pericia' ? 'pericia' : r.prefixo === 'a' || it.tipo === 'audiencia' ? 'audiencia' : 'tarefa'
+  return { origem, refId: r.prefixo ? r.id : null, titulo: it.titulo, sub: subSemCodigo(it), dia: it.dia, hora: it.hora, quem: it.quem, tipoRotulo: ROTULO_TIPO[it.tipo], clienteId: it.clienteId ?? null }
+}
+
+/** dd/mm/aaaa a partir de AAAA-MM-DD. */
+export function dataBR(dia: string | null): string {
+  return dia && /^\d{4}-\d{2}-\d{2}/.test(dia) ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : 'Sem data'
+}
+
+
+export function alvoDeAtencao(a: ItemAtencao, rotulo: string): AlvoDia {
+  const origem: AlvoDia['origem'] = a.tipo === 'prazo' ? 'tarefa' : a.tipo === 'preparo' ? (a.evento === 'audiencia' ? 'audiencia' : 'pericia') : 'atencao'
+  return {
+    origem, refId: a.tipo === 'parado' ? null : a.id, titulo: a.tipo === 'prazo' ? a.titulo : nomeLimpo(a.titulo), sub: a.detalhe, dia: a.dia, hora: null,
+    quem: a.responsavel ?? '', tipoRotulo: rotulo, clienteId: a.clienteId, casoId: a.casoId,
+  }
 }

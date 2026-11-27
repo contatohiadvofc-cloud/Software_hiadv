@@ -5,7 +5,7 @@ export function ErrorState({ message = 'Não foi possível carregar.', onRetry }
     <div className="hv-errorstate" role="alert">
       <p className="t">{message}</p>
       <p className="muted">Confira a internet e tente de novo. Se continuar, avise o suporte do HiAdv.</p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>Tentar de novo</Button>
+      <Button variant="secondary" size="sm" onClick={onRetry}>Tentar novamente</Button>
     </div>
   )
 }

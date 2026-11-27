@@ -30,6 +30,12 @@ export type Conversa = {
   ultima: { autor: string; texto: string | null; anexo: Anexo | null; criadoEm: string } | null
   naoLidas: number
   ultimaEm: string
+  /** Quando a pessoa fixou a conversa no topo (null = não fixada). */
+  fixadaEm?: string | null
+  /** Até quando as notificações estão silenciadas: data, 'sempre' ou null. */
+  silenciadaAte?: string | null
+  icone?: string | null
+  cor?: string | null
 }
 
 export type Comunidade = {
@@ -60,7 +66,27 @@ export type Comunidade = {
   entrada: 'pendente' | 'aprovado' | 'recusado' | null
   /** Pedidos esperando decisão (só a moderação vê). */
   pedidos: number
+  /** Ícone (emoji) e cor da comunidade; vazio = iniciais. */
+  icone?: string | null
+  cor?: string | null
+  /** Comunidade oficial do núcleo HiAdv (Novidades, Mestres...): só quem tem papel de gestão edita; remover é mais restrito. */
+  oficial?: boolean
+  /** Arquivada para todos (só gestão vê, em "Arquivadas"). */
+  arquivadaEm?: string | null
+  /** Preferências só de quem está logado, como nas conversas. */
+  fixadaEm?: string | null
+  silenciadaAte?: string | null
+  /** "Sair": tirou a comunidade da própria lista. */
+  ocultaEm?: string | null
+  /** O servidor diz quem pode; sem a informação, vale a regra de papel de comunidadeRegras. */
+  podeEditar?: boolean
+  podeRemover?: boolean
+  /** Quantas pessoas enxergam a comunidade. */
+  membros?: number
 }
+export type MembroComunidade = { nome: string; escritorio: string | null; papel: string | null; email: string | null; silenciadoAte: string | null }
+export type PreferenciaComunidade = { fixada?: boolean; silenciar?: 'nao' | '8h' | '1sem' | 'sempre'; ocultar?: boolean }
+export type DadosComunidade = { nome: string; descricao: string; icone: string; cor: string }
 
 export type ComunidadeForm = {
   id?: string; nome: string; descricao: string; areas: string[]; soMasters: boolean
@@ -267,8 +293,8 @@ export function publicoComunidade(c: Pick<Comunidade, 'soMasters' | 'areas'>): s
 }
 
 // ---------- contatos do escritório ----------
-export type Contato = { id: string; tipo: 'equipe' | 'externo'; email: string | null; telefone: string | null; nome: string; obs: string | null; editadoPor: string | null; editadoEm: string }
-export type ContatoForm = { id?: string; tipo: 'equipe' | 'externo'; email?: string; telefone?: string; nome: string; obs?: string }
+export type Contato = { id: string; tipo: 'equipe' | 'externo'; email: string | null; telefone: string | null; emailContato?: string | null; nome: string; obs: string | null; editadoPor: string | null; editadoEm: string }
+export type ContatoForm = { id?: string; tipo: 'equipe' | 'externo'; email?: string; telefone?: string; emailContato?: string; nome: string; obs?: string }
 
 /** Mesmo critério do servidor: só dígitos; sem "+" vira Brasil (+55). */
 export function normalizarTelefone(t: string): string | null {
@@ -307,7 +333,7 @@ export type Fala = { autor: string; texto: string; faladoEm: string }
 
 // ===== Grupos no padrão do WhatsApp =====
 export type MembroGrupo = { email: string; admin: boolean; entrouEm: string }
-export type GrupoInfo = { id: string; titulo: string; descricao: string | null; criadoPor: string | null; criadoEm: string
+export type GrupoInfo = { id: string; titulo: string; descricao: string | null; criadoPor: string | null; criadoEm: string; icone?: string | null; cor?: string | null
   soAdminsEnviam: boolean; soAdminsEditam: boolean; euAdmin: boolean; membros: MembroGrupo[] }
 export const AUTOR_SISTEMA = 'sistema'
 export const ehAviso = (m: Pick<Mensagem, 'autor'>) => m.autor === AUTOR_SISTEMA
@@ -318,4 +344,122 @@ export function podeNoGrupo(g: Pick<GrupoInfo, 'euAdmin' | 'soAdminsEnviam' | 's
 /** Admins primeiro, depois por ordem de entrada (como a lista de participantes do WhatsApp), com "Você" no topo do seu grupo. */
 export function ordenarMembros(lista: MembroGrupo[], eu: string): MembroGrupo[] {
   return [...lista].sort((a, b) => Number(b.email === eu) - Number(a.email === eu) || Number(b.admin) - Number(a.admin) || a.entrouEm.localeCompare(b.entrouEm) || a.email.localeCompare(b.email))
+}
+
+
+// ===== Edição de grupos, contatos e preferências (como no WhatsApp) =====
+export const LIMITE_NOME_GRUPO = 80
+export const LIMITE_DESC_GRUPO = 500
+export const LIMITE_APELIDO = 60
+export const LIMITE_OBS_CONTATO = 200
+export const LIMITE_EMAIL = 120
+
+/** Mesmas regras do servidor (chat_grupo_editar): devolve a mensagem de erro ou null. */
+export function validarDadosGrupo(titulo: string, descricao: string): string | null {
+  const t = titulo.trim()
+  if (!t) return 'Dê um nome ao grupo.'
+  if (t.length < 2 || t.length > LIMITE_NOME_GRUPO) return `O nome do grupo precisa ter entre 2 e ${LIMITE_NOME_GRUPO} caracteres.`
+  if (descricao.trim().length > LIMITE_DESC_GRUPO) return `A descrição pode ter até ${LIMITE_DESC_GRUPO} caracteres.`
+  return null
+}
+
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+/** Mesmas regras do servidor (contato_salvar). Telefone e e-mail são opcionais, exceto o telefone de número externo. */
+export function validarContato(f: { nome: string; telefone?: string; emailContato?: string; obs?: string }, exigeTelefone: boolean): string | null {
+  const n = f.nome.trim()
+  if (!n) return 'Dê um nome ao contato.'
+  if (n.length > LIMITE_APELIDO) return `O nome pode ter até ${LIMITE_APELIDO} caracteres.`
+  const tel = (f.telefone ?? '').trim()
+  if ((exigeTelefone || tel) && !normalizarTelefone(tel)) return 'Confira o número: DDD e telefone, como (49) 99999-0000.'
+  const mail = (f.emailContato ?? '').trim()
+  if (mail && (mail.length > LIMITE_EMAIL || !EMAIL.test(mail))) return 'Confira o e-mail.'
+  if ((f.obs ?? '').trim().length > LIMITE_OBS_CONTATO) return `A observação pode ter até ${LIMITE_OBS_CONTATO} caracteres.`
+  return null
+}
+
+/** Ícones e cores do grupo (no lugar da foto, que precisa de armazenamento próprio). */
+export const ICONES_GRUPO = ['⚖️', '📁', '📌', '💬', '📞', '🧾', '🏛️', '🩺', '📅', '⭐', '🔔', '🤝'] as const
+export const CORES_GRUPO = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be123c', '#475569'] as const
+export const corValida = (c: string | null | undefined): c is string => !!c && /^#[0-9a-fA-F]{6}$/.test(c)
+
+export type Silencio = 'nao' | '8h' | '1sem' | 'sempre'
+export const OPCOES_SILENCIO: { valor: Silencio; rotulo: string }[] = [
+  { valor: '8h', rotulo: '8 horas' }, { valor: '1sem', rotulo: '1 semana' }, { valor: 'sempre', rotulo: 'Sempre' },
+]
+/** Está silenciada agora? ("sempre" ou data no futuro). */
+export function estaSilenciada(ate: string | null | undefined, agora = Date.now()): boolean {
+  if (!ate) return false
+  if (ate === 'sempre' || ate === 'infinity') return true
+  const t = new Date(ate).getTime()
+  return Number.isFinite(t) && t > agora
+}
+/** "Silenciada até hoje às 18:00" / "Silenciada sempre". */
+export function silencioTela(ate: string | null | undefined, agora = new Date()): string {
+  if (!estaSilenciada(ate, agora.getTime())) return 'Notificações ligadas'
+  if (ate === 'sempre' || ate === 'infinity') return 'Silenciada sempre'
+  const d = new Date(ate!)
+  const hora = d.toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })
+  return diaChave(d) === diaChave(agora) ? `Silenciada até hoje às ${hora}` : `Silenciada até ${d.toLocaleDateString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit' })} às ${hora}`
+}
+/** Fixadas primeiro (a fixada mais recente no topo), depois por última mensagem. */
+export function ordenarConversas<T extends Pick<Conversa, 'fixadaEm' | 'ultimaEm'>>(lista: T[]): T[] {
+  return [...lista].sort((a, b) => Number(!!b.fixadaEm) - Number(!!a.fixadaEm) || (b.fixadaEm ?? '').localeCompare(a.fixadaEm ?? '') || b.ultimaEm.localeCompare(a.ultimaEm))
+}
+
+// ===== Comunidades de verdade: permissões, lista, seleção em massa =====
+export const LIMITE_NOME_COMUNIDADE = 60
+export const LIMITE_DESC_COMUNIDADE = 200
+
+/** Mesmas regras do servidor (comunidade_editar): devolve a mensagem de erro ou null. */
+export function validarDadosComunidade(nome: string, descricao: string): string | null {
+  const n = nome.trim()
+  if (n.length < 2 || n.length > LIMITE_NOME_COMUNIDADE) return `O nome precisa ter entre 2 e ${LIMITE_NOME_COMUNIDADE} caracteres.`
+  if (descricao.trim().length > LIMITE_DESC_COMUNIDADE) return `A descrição pode ter até ${LIMITE_DESC_COMUNIDADE} caracteres.`
+  return null
+}
+
+/**
+ * O que cada pessoa pode fazer numa comunidade.
+ * Editar (nome, descrição, ícone): papel code ou master. Remover/arquivar para todos: code sempre; master só se a comunidade
+ * NÃO for oficial do núcleo HiAdv. Todos podem fixar, silenciar e sair (tirar da própria lista).
+ */
+export function comunidadeRegras(c: Pick<Comunidade, 'oficial' | 'podeEditar' | 'podeRemover' | 'moderador'>, papel: string | null | undefined, code = false) {
+  const ehCode = code || !!c.moderador
+  return {
+    editar: c.podeEditar ?? (ehCode || (papel === 'master' && !c.oficial)),
+    remover: c.podeRemover ?? (ehCode || (papel === 'master' && !c.oficial)),
+    gerirMembros: ehCode,
+    verMembros: true,
+    sair: true, silenciar: true, fixar: true,
+  }
+}
+
+/** Lista mostrada: sem as que a pessoa tirou da lista e sem as arquivadas (a gestão pode pedir as arquivadas). Fixadas primeiro. */
+export function listaComunidades<T extends Pick<Comunidade, 'ordem' | 'nome' | 'fixadaEm' | 'ocultaEm' | 'arquivadaEm' | 'ultimaEm'>>(lista: T[], opc: { arquivadas?: boolean; ocultas?: boolean } = {}): T[] {
+  return lista
+    .filter((c) => (opc.arquivadas ? !!c.arquivadaEm : !c.arquivadaEm) && (opc.ocultas ? true : !c.ocultaEm))
+    .sort((a, b) => Number(!!b.fixadaEm) - Number(!!a.fixadaEm) || (b.fixadaEm ?? '').localeCompare(a.fixadaEm ?? '') || a.ordem - b.ordem || a.nome.localeCompare(b.nome))
+}
+
+/** Quantas comunidades com mensagem nova contam para o aviso: as silenciadas e as tiradas da lista não contam. */
+export function naoLidasComunidades(lista: Pick<Comunidade, 'naoLidas' | 'silenciadaAte' | 'ocultaEm' | 'arquivadaEm'>[], agora = Date.now()): number {
+  return lista.filter((c) => !c.ocultaEm && !c.arquivadaEm && !estaSilenciada(c.silenciadaAte, agora)).reduce((n, c) => n + c.naoLidas, 0)
+}
+
+/** Seleção em massa (segurar para selecionar): alterna um item e devolve um novo conjunto. */
+export function alternarSelecao(sel: ReadonlySet<string>, id: string): Set<string> {
+  const n = new Set(sel); if (n.has(id)) n.delete(id); else n.add(id); return n
+}
+
+/** O que a seleção permite fazer de uma vez: remover só se TODAS puderem ser removidas; fixar/silenciar/sair sempre. */
+export function acoesSelecao(itens: Comunidade[], papel: string | null | undefined, code = false) {
+  const regras = itens.map((c) => comunidadeRegras(c, papel, code))
+  return {
+    sair: itens.length > 0,
+    remover: itens.length > 0 && regras.every((r) => r.remover),
+    fixar: itens.length > 0,
+    silenciar: itens.length > 0,
+    todasFixadas: itens.length > 0 && itens.every((c) => !!c.fixadaEm),
+    todasSilenciadas: itens.length > 0 && itens.every((c) => estaSilenciada(c.silenciadaAte)),
+  }
 }

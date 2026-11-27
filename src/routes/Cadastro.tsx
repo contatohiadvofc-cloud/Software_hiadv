@@ -7,6 +7,7 @@ import { useLigarArea } from './AreasDeAtuacao'
 import { PRODUTOS_PREV, areaPrevidenciaria, lerPlanilha, validarCliente, type NovoCliente, type ResultadoImportacao } from '../data/cadastro'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
+import { nomeLimpo, separarCodigoNome } from '../data/clientes'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
 
@@ -129,7 +130,7 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
         <fieldset className="cad-grupo">
           <legend>Cliente</legend>
           {cliente ? (
-            <p className="cad-escolhido"><strong>{cliente.nome}</strong>
+            <p className="cad-escolhido"><strong>{nomeLimpo(cliente.nome)}</strong>
               {!clienteId && <Button size="sm" variant="ghost" onClick={() => setCliente(null)}>Trocar</Button>}</p>
           ) : modo === 'buscar' ? <>
             <div className="hv-field">
@@ -140,7 +141,7 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
               achados.data.length === 0 ? <p className="hv-hint">Nenhum cliente com esse nome.</p> : (
                 <ul className="cad-achados">
                   {achados.data.slice(0, 6).map((c) => (
-                    <li key={c.id}><button type="button" className="hv-row" onClick={() => setCliente({ id: c.id, nome: c.nome })}>{c.nome}</button></li>
+                    <li key={c.id}><button type="button" className="hv-row" onClick={() => setCliente({ id: c.id, nome: c.nome })}>{nomeLimpo(c.nome)}{separarCodigoNome(c.nome).codigo && <span className="sub"> · Pasta {separarCodigoNome(c.nome).codigo}</span>}</button></li>
                   ))}
                 </ul>
               )

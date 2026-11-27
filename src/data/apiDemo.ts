@@ -20,7 +20,7 @@ import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAten
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { Pessoa, Tarefa } from './tarefas'
-import type { ClienteResumo } from './clientes'
+import { casaBuscaCliente, type ClienteResumo } from './clientes'
 import type { Compromisso } from './agenda'
 import type { Agente, Integracao, ItemBiblioteca } from './escritorio'
 import { validarLead, type Lead } from './atendimentos'
@@ -437,9 +437,15 @@ export function criarApiDemo(): Api {
       if (!t) throw new Error('Tarefa não encontrada.')
       t.status = status
     },
+    async editarTarefa(id, d) {
+      const t = tarefasDemo().find((x) => x.id === id)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      if (d.titulo.trim().length < 2) throw new Error('Escreva o que precisa ser feito.')
+      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.prazo = d.prazo || null; t.responsavel = d.responsavel || null
+    },
     async clientes(termo) {
       const t = termo.trim().toLowerCase()
-      return CLIENTES.filter((c) => t.length < 2 || c.nome.toLowerCase().includes(t)).sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => ({ ...c }))
+      return CLIENTES.filter((c) => t.length < 2 || casaBuscaCliente(c.nome, t)).sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => ({ ...c }))
     },
     async cliente(id) {
       const c = CLIENTES.find((x) => x.id === id)

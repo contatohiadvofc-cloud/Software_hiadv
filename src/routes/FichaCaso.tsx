@@ -11,6 +11,9 @@ import { BENEFICIO_DEFS, diferencas, etapaDeExigencia, prazoInterno, protocoloDo
 import { useAreas } from '../data/consultas'
 import { diaSP } from '../data/seuDia'
 import { rotuloEtapa } from '../data/quadro'
+import { separarCodigoNome } from '../data/clientes'
+import { numeroProcessoTela } from '../data/processos'
+import { BotaoCopiar } from './DetalheProcesso'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -324,7 +327,9 @@ function Conteudo({ f, aoAbrirCaso }: { f: Ficha; aoAbrirCaso: (id: string) => v
       <div className="ficha-topo">
         <Badge tone="info">{rotuloEtapa(f.status)}</Badge>
         {f.produto && <span className="muted">{f.produto}</span>}
-        {f.numeroCnj && <span className="muted">Processo {f.numeroCnj}</span>}
+        {separarCodigoNome(f.cliente).codigo && <span className="hv-badge" title="Código da pasta no escritório">Pasta {separarCodigoNome(f.cliente).codigo}</span>}
+        {f.numeroCnj && <span className="muted processo-cnj">Processo {numeroProcessoTela(f.numeroCnj)}</span>}
+        {f.numeroCnj && <BotaoCopiar texto={numeroProcessoTela(f.numeroCnj)} />}
       </div>
 
       <Andamento key={`an-${f.id}`} f={f} aoMudar={atualizar} aoAbrirCaso={aoAbrirCaso} />
@@ -364,7 +369,7 @@ export function FichaCaso({ casoId, nome, aoFechar }: { casoId: string | null; n
   useEffect(() => { setAberto(casoId) }, [casoId])
   const q = useQuery({ queryKey: ['ficha', perfil?.escritorioId, aberto], queryFn: () => api.ficha(aberto!), enabled: !!aberto })
   return (
-    <Dialog open={!!aberto} onOpenChange={(v) => !v && aoFechar()} title={q.data?.cliente ?? nome} variant="painel">
+    <Dialog open={!!aberto} onOpenChange={(v) => !v && aoFechar()} title={separarCodigoNome(q.data?.cliente ?? nome).nome} variant="painel">
       {q.isLoading && <p className="hv-dialog-body muted" role="status">Abrindo a ficha…</p>}
       {q.isError && <div className="hv-dialog-body"><ErrorState onRetry={() => q.refetch()} /></div>}
       {q.data && <Conteudo f={q.data} aoAbrirCaso={setAberto} />}

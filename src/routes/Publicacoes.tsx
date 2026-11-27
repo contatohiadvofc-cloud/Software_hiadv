@@ -1,6 +1,7 @@
 import { Carregando } from '../design/components/Carregando'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { nomeLimpo } from '../data/clientes'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { cnjTela, dataTela, porDia, prazoNoTexto, type Publicacao } from '../data/publicacoes'
@@ -33,7 +34,7 @@ function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicaca
         <strong className="pub-titulo">{p.titulo}</strong>
       </div>
       <p className="pub-meta">
-        {p.clienteId ? <Link to="/clientes/$id" params={{ id: p.clienteId }}>{p.cliente}</Link> : <span>Processo sem cliente vinculado</span>}
+        {p.clienteId ? <Link to="/clientes/$id" params={{ id: p.clienteId }}>{nomeLimpo(p.cliente)}</Link> : <span>Processo sem cliente vinculado</span>}
         {p.numeroCnj && <span className="pub-cnj">{cnjTela(p.numeroCnj)}</span>}
       </p>
       {p.texto && (
@@ -70,12 +71,12 @@ export function Publicacoes() {
   const gestor = perfil?.papel === 'master' || !!perfil?.code
 
   function abrirPrazo(p: Publicacao) {
-    setPrazo({ inicio: diaSP(new Date(p.quando)), dias: prazoNoTexto(p.texto), disponibilizacao: true, titulo: `${p.titulo}${p.cliente ? ` · ${p.cliente}` : ''}`.slice(0, 160), detalhe: (p.texto ?? '').slice(0, 900), processoId: p.processoId })
+    setPrazo({ inicio: diaSP(new Date(p.quando)), dias: prazoNoTexto(p.texto), disponibilizacao: true, titulo: `${p.titulo}${p.cliente ? ` · ${nomeLimpo(p.cliente)}` : ''}`.slice(0, 160), detalhe: (p.texto ?? '').slice(0, 900), processoId: p.processoId })
   }
 
   return (
     <div className="pagina">
-      {resumir && <AssistenteIA open onOpenChange={(v) => { if (!v) setResumir(null) }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', resumir.texto ?? ''].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: resumir.cliente ?? '' } : undefined }} />}
+      {resumir && <AssistenteIA open onOpenChange={(v) => { if (!v) setResumir(null) }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', resumir.texto ?? ''].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
       <div className="pagina-cabeca">
         <div>
           <h1>Publicações</h1>

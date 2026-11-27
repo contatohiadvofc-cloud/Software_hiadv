@@ -1,7 +1,7 @@
 // Conversas e comunidades da prévia (dados fictícios, só na memória deste aparelho).
 import type { Api } from './api'
 import { canalLocal } from './canalLocal'
-import { normalizarTelefone, type Anexo, type Comunidade, type Contato, type Conversa, type Mensagem } from './conversas'
+import { normalizarTelefone, ordenarConversas, validarContato, validarDadosComunidade, type MembroComunidade, type Anexo, type Comunidade, type Contato, type Conversa, type Mensagem } from './conversas'
 
 const EU = 'ana@silvaprado.exemplo.br'
 const PESSOAS = [
@@ -17,7 +17,7 @@ const novoId = () => `m${++seq}`
 const msg = (autor: string, texto: string, ha: number, extra: Partial<Mensagem> = {}): Mensagem =>
   ({ id: novoId(), autor, texto, anexo: null, respostaA: null, reacoes: {}, criadoEm: min(ha), editadoEm: null, ...extra })
 
-type Conv = Conversa & { msgs: Mensagem[]; admins?: string[]; descricao?: string | null; soAdminsEnviam?: boolean; soAdminsEditam?: boolean; entrou?: Record<string, string> }
+type Conv = Conversa & { msgs: Mensagem[]; ocultaEm?: string | null; admins?: string[]; descricao?: string | null; soAdminsEnviam?: boolean; soAdminsEditam?: boolean; entrou?: Record<string, string> }
 const CONVERSAS: Conv[] = [
   { id: 'cv-equipe', tipo: 'equipe', titulo: 'Equipe Silva & Prado', membros: [], naoLidas: 2, ultima: null, ultimaEm: '', msgs: [
     msg('rafael@silvaprado.exemplo.br', 'Bom dia! Meta da semana: protocolar os 6 requerimentos que estão em "Fazendo req adm".', 190),
@@ -49,27 +49,35 @@ const com = (id: string, nome: string, descricao: string, areas: string[] | null
 const de = (nome: string, esc: string, texto: string, ha: number, extra: Partial<Mensagem> = {}) =>
   msg(`${nome.split(' ')[0]!.toLowerCase()}@exemplo.br`, texto, ha, { autorNome: nome, autorEscritorio: esc, ...extra })
 const COMUNIDADES: Com[] = [
-  com('co-avisos', 'Avisos do HiAdv', 'Novidades do sistema, manutenções e dicas. Só a moderação publica.', null, false, 'moderadores', [
+  com('co-avisos', 'Novidades do HiAdv', 'Novidades do sistema, manutenções e dicas. Só a moderação publica.', null, false, 'moderadores', [
     de('Equipe HiAdv', '', 'Chegaram as Conversas da equipe: texto, áudio, arquivos e chamada de voz e vídeo, tudo dentro do HiAdv.', 300),
   ], 1),
-  com('co-masters', 'Gestores HiAdv', 'Gestores de todos os escritórios: gestão, equipe e rotina.', null, true, 'todos', [
+  com('co-masters', 'Mestres HiAdv', 'Gestores de todos os escritórios: gestão, equipe e rotina.', null, true, 'todos', [
     de('Carla Nunes', 'Nunes Advocacia', 'Como vocês dividem a triagem de documentos entre a equipe? Aqui estamos usando o rodízio por carga.', 400),
     de('Bruno Alves', 'Alves & Costa', 'Rodízio por carga aqui também. Reduziu muito caso parado na etapa de documentos.', 380),
   ]),
-  com('co-prev', 'Gestores Previdenciários HiAdv', 'Para quem atua no previdenciário administrativo e judicial.', ['administrativo', 'judicial'], true, 'todos', [
+  com('co-prev', 'Mestres Previdenciários', 'Para quem atua no previdenciário administrativo e judicial.', ['administrativo', 'judicial'], true, 'todos', [
     de('Paula Ramos', 'Ramos Previdenciário', 'Alguém já organizou a lista de documentos padrão para auxílio-acidente no checklist da etapa?', 220),
     de('Rafael Souza', 'Silva & Prado Advocacia', 'Sim, usamos CAT, laudos com CID e CNIS. Posso compartilhar o checklist.', 205),
   ], 2),
-  com('co-trab', 'Gestores Trabalhistas HiAdv', 'Para quem atua no trabalhista.', ['trabalhista'], true, 'todos', [
+  com('co-trab', 'Mestres Trabalhistas', 'Para quem atua no trabalhista.', ['trabalhista'], true, 'todos', [
     de('Diego Martins', 'Martins Trabalhista', 'Dica: coloquem a audiência inicial como compromisso com 5 dias de preparação nas regras de atenção.', 1500),
   ]),
 ]
+
+for (const c of COMUNIDADES) { c.oficial = true; c.membros = 4 + c.id.length }
+COMUNIDADES.push(Object.assign(com('co-local', 'Troca de modelos entre parceiros', 'Grupo criado por escritórios parceiros para trocar modelos de peças.', null, false, 'todos', [
+  de('Paula Ramos', 'Ramos Previdenciário', 'Subi o modelo de réplica ao laudo na Biblioteca. Fiquem à vontade.', 700),
+]), { oficial: false, membros: 3 }))
+const ESCRITORIOS_DEMO = ['Silva & Prado Advocacia', 'Nunes Advocacia', 'Alves & Costa', 'Ramos Previdenciário']
+const EH_CODE = false  // na prévia quem vê é Gestor Master do escritório de exemplo
 
 const ARQUIVOS = new Map<string, string>()
 const resumoConv = (c: Conv): Conversa => {
   const u = c.msgs.at(-1)
   return { id: c.id, tipo: c.tipo, titulo: c.titulo, membros: c.tipo === 'equipe' ? PESSOAS.map((p) => p.email) : c.membros, naoLidas: c.naoLidas,
-    ultima: u ? { autor: u.autor, texto: u.texto, anexo: u.anexo, criadoEm: u.criadoEm } : null, ultimaEm: u?.criadoEm ?? new Date(0).toISOString() }
+    ultima: u ? { autor: u.autor, texto: u.texto, anexo: u.anexo, criadoEm: u.criadoEm } : null, ultimaEm: u?.criadoEm ?? new Date(0).toISOString(),
+    fixadaEm: c.fixadaEm ?? null, silenciadaAte: c.silenciadaAte ?? null, icone: c.icone ?? null, cor: c.cor ?? null }
 }
 const resumoCom = (c: Com): Comunidade => {
   const u = c.msgs.at(-1)
@@ -88,8 +96,8 @@ function responder(c: Conv) {
   setTimeout(() => { c.msgs.push(msg(outro, 'Combinado! 👍', 0)); avisar(c.id) }, 1800)
 }
 
-type ConversasApi = Pick<Api, 'grupoInfo' | 'grupoEditar' | 'grupoRegras' | 'grupoAdicionar' | 'grupoRemover' | 'grupoAdmin' | 'grupoSair' | 'chatLista' | 'chatPessoas' | 'chatMensagens' | 'chatEnviar' | 'chatDireta' | 'chatGrupo' | 'chatLido' | 'chatReagir' | 'chatApagar' | 'chatSubir' | 'chatUrl' | 'chatAssinar'
-  | 'comLista' | 'comMensagens' | 'comEnviar' | 'comLido' | 'comReagir' | 'comApagar' | 'comSalvar' | 'comPessoas' | 'comSilenciar' | 'comPedirEntrada' | 'contatoLista' | 'chatTranscrever' | 'chatTranscreverPrevia' | 'presencaPing' | 'reuniaoRecusar' | 'chatTranscricaoSalvar' | 'chatBuscar' | 'reuniaoMinhasAtivas' | 'reuniaoFalaEnviar' | 'reuniaoHistorico' | 'reuniaoFalas' | 'contatoSalvar' | 'contatoApagar' | 'comPedidos' | 'comDecidirEntrada' | 'reuniaoAtiva' | 'reuniaoIniciar' | 'reuniaoEncerrar' | 'reuniaoCanal' | 'reuniaoIce'>
+type ConversasApi = Pick<Api, 'grupoInfo' | 'grupoEditar' | 'grupoRegras' | 'grupoAdicionar' | 'grupoRemover' | 'grupoAdmin' | 'grupoSair' | 'grupoIcone' | 'chatPreferencia' | 'chatLista' | 'chatPessoas' | 'chatMensagens' | 'chatEnviar' | 'chatDireta' | 'chatGrupo' | 'chatLido' | 'chatReagir' | 'chatApagar' | 'chatSubir' | 'chatUrl' | 'chatAssinar'
+  | 'comEditar' | 'comPreferencia' | 'comArquivar' | 'comMembros' | 'comLista' | 'comMensagens' | 'comEnviar' | 'comLido' | 'comReagir' | 'comApagar' | 'comSalvar' | 'comPessoas' | 'comSilenciar' | 'comPedirEntrada' | 'contatoLista' | 'chatTranscrever' | 'chatTranscreverPrevia' | 'presencaPing' | 'reuniaoRecusar' | 'chatTranscricaoSalvar' | 'chatBuscar' | 'reuniaoMinhasAtivas' | 'reuniaoFalaEnviar' | 'reuniaoHistorico' | 'reuniaoFalas' | 'contatoSalvar' | 'contatoApagar' | 'comPedidos' | 'comDecidirEntrada' | 'reuniaoAtiva' | 'reuniaoIniciar' | 'reuniaoEncerrar' | 'reuniaoCanal' | 'reuniaoIce'>
 
 export function conversasDemo(): ConversasApi {
   const reagir = (lista: Mensagem[], id: string, e: string) => {
@@ -102,7 +110,7 @@ export function conversasDemo(): ConversasApi {
   return {
     async grupoInfo(id) {
       const c = grupo(id)
-      return { id, titulo: c.titulo ?? 'Grupo', descricao: c.descricao ?? null, criadoPor: EU, criadoEm: min(9000), soAdminsEnviam: !!c.soAdminsEnviam, soAdminsEditam: c.soAdminsEditam ?? true,
+      return { id, icone: c.icone ?? null, cor: c.cor ?? null, titulo: c.titulo ?? 'Grupo', descricao: c.descricao ?? null, criadoPor: EU, criadoEm: min(9000), soAdminsEnviam: !!c.soAdminsEnviam, soAdminsEditam: c.soAdminsEditam ?? true,
         euAdmin: souAdmin(c), membros: c.membros.map((e, i) => ({ email: e, admin: (c.admins ?? []).includes(e), entrouEm: c.entrou?.[e] ?? min(9000 - i) })) }
     },
     async grupoEditar(id, titulo, descricao) {
@@ -137,7 +145,19 @@ export function conversasDemo(): ConversasApi {
       if (!c.admins.length && c.membros[0]) { c.admins = [c.membros[0]]; aviso(c, `${nome(c.membros[0])} agora é administrador`) }
       const i = CONVERSAS.indexOf(c); if (i >= 0) CONVERSAS.splice(i, 1)
     },
-    async chatLista() { return CONVERSAS.map(resumoConv).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)) },
+    async grupoIcone(id, icone, cor) {
+      const c = grupo(id); if ((c.soAdminsEditam ?? true) && !souAdmin(c)) throw new Error('Só administradores podem editar os dados do grupo.')
+      if (cor && !/^#[0-9a-fA-F]{6}$/.test(cor)) throw new Error('Cor inválida.')
+      c.icone = icone || null; c.cor = cor || null; aviso(c, `${nome(EU)} mudou o ícone do grupo`)
+    },
+    async chatPreferencia(id, p) {
+      const c = achar(id); if (!c) throw new Error('Conversa não encontrada.')
+      if (p.ocultar && c.tipo === 'equipe') throw new Error('A conversa da equipe toda não pode ser apagada.')
+      if (p.fixada !== undefined) c.fixadaEm = p.fixada ? (c.fixadaEm ?? new Date().toISOString()) : null
+      if (p.silenciar !== undefined) c.silenciadaAte = p.silenciar === 'nao' ? null : p.silenciar === 'sempre' ? 'sempre' : new Date(Date.now() + (p.silenciar === '8h' ? 8 * 36e5 : 7 * 864e5)).toISOString()
+      if (p.ocultar !== undefined) c.ocultaEm = p.ocultar ? new Date().toISOString() : null
+    },
+    async chatLista() { return ordenarConversas(CONVERSAS.filter((c) => !c.ocultaEm || (c.msgs.at(-1)?.criadoEm ?? '') > c.ocultaEm).map(resumoConv)) },
     async chatPessoas() { return PESSOAS.map((p, i) => ({ ...p, vistoEm: p.email === EU || i % 2 ? new Date().toISOString() : new Date(Date.now() - 47 * 6e4).toISOString() })) },
     async chatMensagens(id) { return [...(achar(id)?.msgs ?? [])] },
     async chatEnviar(id, texto, anexo, respostaA) {
@@ -174,6 +194,28 @@ export function conversasDemo(): ConversasApi {
       return () => { s.delete(fn) }
     },
     async comLista() { return COMUNIDADES.map(resumoCom) },
+    async comEditar(id, d) {
+      const c = acharCom(id); if (!c) throw new Error('Comunidade não encontrada.')
+      const erro = validarDadosComunidade(d.nome, d.descricao); if (erro) throw new Error(erro)
+      if (d.cor && !/^#[0-9a-fA-F]{6}$/.test(d.cor)) throw new Error('Cor inválida.')
+      c.nome = d.nome.trim(); c.descricao = d.descricao.trim() || null; c.icone = d.icone.trim() || null; c.cor = d.cor || null
+    },
+    async comPreferencia(id, p) {
+      const c = acharCom(id); if (!c) throw new Error('Comunidade não encontrada.')
+      if (p.fixada !== undefined) c.fixadaEm = p.fixada ? (c.fixadaEm ?? new Date().toISOString()) : null
+      if (p.silenciar !== undefined) c.silenciadaAte = p.silenciar === 'nao' ? null : p.silenciar === 'sempre' ? 'sempre' : new Date(Date.now() + (p.silenciar === '8h' ? 8 * 36e5 : 7 * 864e5)).toISOString()
+      if (p.ocultar !== undefined) c.ocultaEm = p.ocultar ? new Date().toISOString() : null
+    },
+    async comArquivar(id, arquivar) {
+      const c = acharCom(id); if (!c) throw new Error('Comunidade não encontrada.')
+      if (c.oficial && !EH_CODE) throw new Error('Comunidades oficiais do HiAdv só a moderação do HiAdv arquiva.')
+      c.arquivadaEm = arquivar ? new Date().toISOString() : null
+    },
+    async comMembros(id): Promise<MembroComunidade[]> {
+      const c = acharCom(id); if (!c) return []
+      const n = c.membros ?? 3
+      return Array.from({ length: n }, (_, i) => ({ nome: i === 0 ? 'Ana Prado' : ['Carla Nunes', 'Bruno Alves', 'Paula Ramos', 'Rafael Souza', 'Diego Martins', 'Júlia Reis', 'Marcos Lima'][i % 7]!, escritorio: ESCRITORIOS_DEMO[i % ESCRITORIOS_DEMO.length]!, papel: 'master', email: null, silenciadoAte: null }))
+    },
     async comMensagens(id) { return [...(acharCom(id)?.msgs ?? [])] },
     async comEnviar(id, texto, anexo, respostaA) {
       const c = acharCom(id); if (!c) throw new Error('Comunidade não encontrada.')
@@ -214,12 +256,12 @@ export function conversasDemo(): ConversasApi {
     },
     async contatoLista() { return CONTATOS.map((c) => ({ ...c })) },
     async contatoSalvar(f) {
-      const tel = f.tipo === 'externo' ? normalizarTelefone(f.telefone ?? '') : null
-      if (f.tipo === 'externo' && !tel) throw new Error('Confira o número: DDD e telefone, como (49) 99999-0000.')
+      const erro = validarContato(f, f.tipo === 'externo'); if (erro) throw new Error(erro)
+      const tel = f.telefone?.trim() ? normalizarTelefone(f.telefone) : null
       const atual = CONTATOS.find((c) => (f.id && c.id === f.id) || (f.tipo === 'equipe' && c.email === f.email))
-      if (atual) { Object.assign(atual, { nome: f.nome, obs: f.obs ?? null, telefone: tel ?? atual.telefone, editadoPor: EU, editadoEm: new Date().toISOString() }); return atual.id }
+      if (atual) { Object.assign(atual, { nome: f.nome, obs: f.obs ?? null, telefone: f.tipo === 'externo' ? (tel ?? atual.telefone) : tel, emailContato: f.emailContato?.trim() || null, editadoPor: EU, editadoEm: new Date().toISOString() }); return atual.id }
       const id = 'ct-' + Math.random().toString(36).slice(2)
-      CONTATOS.push({ id, tipo: f.tipo, email: f.email ?? null, telefone: tel, nome: f.nome, obs: f.obs ?? null, editadoPor: EU, editadoEm: new Date().toISOString() })
+      CONTATOS.push({ id, tipo: f.tipo, email: f.email ?? null, telefone: tel, emailContato: f.emailContato?.trim() || null, nome: f.nome, obs: f.obs ?? null, editadoPor: EU, editadoEm: new Date().toISOString() })
       return id
     },
     async contatoApagar(id) { const i = CONTATOS.findIndex((c) => c.id === id); if (i >= 0) CONTATOS.splice(i, 1) },

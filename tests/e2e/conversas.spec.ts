@@ -62,7 +62,7 @@ test('grupo no padrão WhatsApp: regras, admins, remover e sair com avisos na co
   await expect(d.getByRole('alertdialog')).toContainText('Remover Marcos Lima do grupo?')
   await d.getByRole('button', { name: 'Confirmar' }).click()
   await expect(d.getByRole('button', { name: /Marcos Lima/ })).toHaveCount(0)
-  await d.getByRole('button', { name: 'Editar nome e descrição' }).click()
+  await d.getByRole('button', { name: /Editar nome, descrição e ícone/ }).click()
   await d.getByLabel('Nome do grupo').fill('Previdenciário SC')
   await d.getByRole('button', { name: 'Salvar' }).click()
   await expect(d.getByRole('heading', { name: 'Previdenciário SC' })).toBeVisible()

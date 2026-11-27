@@ -81,6 +81,55 @@ test('chamada de vídeo entre duas pessoas: conecta, mostra vídeo, mudo e alto-
   await expect(julia.locator('.ch-tile:not([data-eu])')).toHaveCount(0, { timeout: 15_000 })
 })
 
+test('tela compartilhada: o microfone e o som seguem funcionando, palco sem cortes e janela reduzida arrastável', async ({ context }, info) => {
+  test.skip(info.project.name !== 'computador', 'um projeto basta: as duas abas dividem o mesmo navegador')
+  test.setTimeout(120_000)
+  const ana = await context.newPage()
+  const julia = await context.newPage()
+  await abrirChamada(ana)
+  await abrirChamada(julia, 'Júlia Ramos')
+  await expect(ana.locator('.ch-tile:not([data-eu])')).toHaveCount(1, { timeout: 20_000 })
+  await expect(julia.locator('.ch-tile:not([data-eu])')).toHaveCount(1, { timeout: 20_000 })
+  const audioVivo = (pg: Page, seletor: string) => pg.locator(seletor).evaluate((v: HTMLVideoElement) => (v.srcObject as MediaStream).getAudioTracks().some((t) => t.readyState === 'live' && t.enabled && !t.muted))
+
+  // quem compartilha continua falando e ouvindo
+  await ana.getByRole('button', { name: 'Compartilhar tela' }).click()
+  await expect(julia.locator('.ch-tile[data-tipo="tela"]')).toHaveCount(1, { timeout: 20_000 })
+  await expect(ana.locator('.ch-grade[data-modo="palco"]')).toBeVisible()
+  await ana.waitForTimeout(1500)
+  expect(await audioVivo(ana, '.ch-tile[data-eu] video')).toBe(true)                 // microfone de quem compartilha
+  await expect.poll(() => audioVivo(ana, '.ch-tile[data-tipo="cam"]:not([data-eu]) video'), { timeout: 10_000 }).toBe(true) // ele ainda recebe o áudio da Júlia
+  await expect.poll(() => audioVivo(julia, '.ch-tile[data-tipo="cam"]:not([data-eu]) video'), { timeout: 10_000 }).toBe(true) // a Júlia ainda recebe o áudio dele
+  // o som fica num elemento próprio, tocando
+  expect(await ana.locator('audio.ch-voz').evaluate((a: HTMLAudioElement) => !a.paused && !a.muted)).toBe(true)
+  // tela aparece inteira (contain) e dentro da área
+  expect(await julia.locator('.ch-tile[data-tipo="tela"] video').evaluate((v) => getComputedStyle(v).objectFit)).toBe('contain')
+  const cx = await julia.locator('.ch-grade').boundingBox(); const tx = await julia.locator('.ch-tile[data-tipo="tela"]').boundingBox()
+  expect(tx!.x).toBeGreaterThanOrEqual(cx!.x - 1); expect(tx!.x + tx!.width).toBeLessThanOrEqual(cx!.x + cx!.width + 1)
+  await julia.screenshot({ path: 'test-results/chamada-palco-computador.png' })
+  await julia.setViewportSize({ width: 390, height: 844 })
+  await julia.waitForTimeout(800)
+  const rolagem = await julia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
+  expect(rolagem).toBe(true)
+  await julia.screenshot({ path: 'test-results/chamada-palco-celular.png' })
+  await julia.setViewportSize({ width: 1440, height: 900 })
+
+  // parar a tela: o áudio dos dois lados segue
+  await ana.getByRole('button', { name: 'Compartilhar tela' }).click()
+  await expect(julia.locator('.ch-tile[data-tipo="tela"]')).toHaveCount(0, { timeout: 15_000 })
+  expect(await audioVivo(ana, '.ch-tile[data-eu] video')).toBe(true)
+  await expect.poll(() => audioVivo(julia, '.ch-tile[data-tipo="cam"]:not([data-eu]) video'), { timeout: 10_000 }).toBe(true)
+
+  // janela reduzida: arrasta, lembra a posição e continua dentro da tela
+  await julia.getByRole('button', { name: 'Reduzir a chamada' }).click()
+  const topo = julia.locator('.ch[data-mini] .ch-topo')
+  const antes = await julia.locator('.ch').boundingBox()
+  await topo.hover(); await julia.mouse.down(); await julia.mouse.move(antes!.x - 300, antes!.y - 200, { steps: 8 }); await julia.mouse.up()
+  const depois = await julia.locator('.ch').boundingBox()
+  expect(depois!.x).toBeLessThan(antes!.x - 100)
+  expect(await julia.evaluate(() => JSON.parse(localStorage.getItem('hiadv-chamada-mini') ?? 'null')?.x)).toBeLessThan(antes!.x - 100)
+})
+
 test('áudio: grava, ouve e lê a transcrição antes de enviar, ou exclui', async ({ page }, info) => {
   test.skip(info.project.name !== 'celular', 'conferido no celular')
   await page.addInitScript(() => localStorage.removeItem('hiadv-previa-ultima'))

@@ -64,7 +64,9 @@ function lerConversa(c: Record<string, unknown>): Conversa {
   const u = c.ultima as Record<string, unknown> | null
   return { id: String(c.id), tipo: c.tipo as Conversa['tipo'], titulo: (c.titulo as string) ?? null, membros: (c.membros as string[]) ?? [],
     ultima: u ? { autor: String(u.autor), texto: (u.texto as string) ?? null, anexo: lerAnexo(u.anexo), criadoEm: String(u.criado_em) } : null,
-    naoLidas: Number(c.nao_lidas ?? 0), ultimaEm: String(c.ultima_em) }
+    naoLidas: Number(c.nao_lidas ?? 0), ultimaEm: String(c.ultima_em),
+    fixadaEm: (c.fixada_em as string) ?? null, silenciadaAte: c.silenciada_ate === 'infinity' ? 'sempre' : ((c.silenciada_ate as string) ?? null),
+    icone: (c.icone as string) ?? null, cor: (c.cor as string) ?? null }
 }
 function lerComunidade(c: Record<string, unknown>): Comunidade {
   const u = c.ultima as Record<string, unknown> | null
@@ -188,14 +190,14 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async itensDoDia(email): Promise<ItemDia[]> {
       const limite = new Date(Date.now() + 8 * 86400000).toISOString()
       const [tarefas, pericias, audiencias] = await Promise.all([
-        sb.from('tarefas').select('id, tipo, titulo, detalhe, prazo, prazo_fatal, responsavel').eq('status', 'aberta').eq('responsavel', email).limit(200),
+        sb.from('tarefas').select('id, tipo, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id').eq('status', 'aberta').eq('responsavel', email).limit(200),
         sb.rpc('pericias_lista', { p_dias: 14 }),
         sb.from('audiencias').select('id, tipo, data_hora, local, responsavel, status').gte('data_hora', new Date(Date.now() - 86400000).toISOString()).lte('data_hora', limite).limit(100),
       ])
       const itens: ItemDia[] = []
       for (const t of verificar(tarefas) ?? []) {
         const prazo = (t.prazo_fatal ?? t.prazo) as string | null
-        itens.push({ id: `t:${t.id}`, tipo: t.prazo_fatal ? 'prazo' : 'tarefa', titulo: t.titulo as string, sub: (t.detalhe as string) ?? '', dia: prazo, hora: null, quem: '' })
+        itens.push({ id: `t:${t.id}`, tipo: t.prazo_fatal ? 'prazo' : 'tarefa', titulo: t.titulo as string, sub: (t.detalhe as string) ?? '', dia: prazo, hora: null, quem: '', clienteId: (t.cliente_id as string) ?? null })
       }
       for (const p of (verificar(pericias) as Array<Record<string, unknown>> | null) ?? []) {
         if (p.status === 'cancelada' || p.status === 'realizada' || !p.data_hora) continue
@@ -287,11 +289,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return (verificar(await sb.from('equipe').select('email, nome').order('nome')) ?? []).map((p) => ({ email: String(p.email), nome: String(p.nome || p.email) }))
     },
     async tarefas(pessoa): Promise<Tarefa[]> {
-      let q = sb.from('tarefas').select('id, titulo, detalhe, prazo, prazo_fatal, responsavel').eq('status', 'aberta').limit(500)
+      let q = sb.from('tarefas').select('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id').eq('status', 'aberta').limit(500)
       if (pessoa) q = q.eq('responsavel', pessoa)
       return (verificar(await q) ?? []).map((t) => ({
         id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null,
-        prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, responsavel: (t.responsavel as string) ?? null,
+        prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, responsavel: (t.responsavel as string) ?? null, clienteId: (t.cliente_id as string) ?? null,
       }))
     },
     async criarTarefa(n) {
@@ -300,10 +302,16 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async mudarTarefa(id, status) {
       verificar(await sb.rpc('tarefa_atualizar', { p_id: id, p_status: status }))
     },
+    async editarTarefa(id, d) {
+      verificar(await sb.rpc('tarefa_editar', { p_id: id, p_titulo: d.titulo, p_detalhe: d.detalhe, p_prazo: d.prazo || null, p_responsavel: d.responsavel || null }))
+    },
     async clientes(termo): Promise<ClienteResumo[]> {
       let q = sb.from('clientes').select('id, nome, telefone, origem, criado_em').order('nome').limit(100)
       const t = termoBusca(termo)
-      if (t.length >= 2) q = q.ilike('nome', `%${t}%`)
+      if (t.length >= 2) {
+        // Cada palavra (e o código do escritório) precisa aparecer no nome salvo, mesmo com o código colado nele.
+        for (const parte of t.split(' ').filter(Boolean)) q = q.ilike('nome', `%${parte}%`)
+      }
       return (verificar(await q) ?? []).map((c) => ({ id: c.id as string, nome: String(c.nome ?? ''), telefone: (c.telefone as string) ?? null, origem: (c.origem as string) ?? null, desde: (c.criado_em as string) ?? null }))
     },
     async cliente(id): Promise<ClienteFicha> {
@@ -827,6 +835,8 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async grupoRemover(conversa, email) { okOuErro(verificar(await sb.rpc('chat_grupo_remover', { p_conversa: conversa, p_email: email }))) },
     async grupoAdmin(conversa, email, admin) { okOuErro(verificar(await sb.rpc('chat_grupo_admin', { p_conversa: conversa, p_email: email, p_admin: admin }))) },
     async grupoSair(conversa) { okOuErro(verificar(await sb.rpc('chat_grupo_sair', { p_conversa: conversa }))) },
+    async grupoIcone(conversa, icone, cor) { okOuErro(verificar(await sb.rpc('chat_grupo_icone', { p_conversa: conversa, p_icone: icone, p_cor: cor }))) },
+    async chatPreferencia(conversa, p) { okOuErro(verificar(await sb.rpc('chat_preferencia', { p_conversa: conversa, p_fixar: p.fixada ?? null, p_silenciar: p.silenciar ?? null, p_ocultar: p.ocultar ?? null }))) },
     async suporteGerar() { const r = okOuErro(verificar(await sb.rpc('suporte_gerar'))); return Number(r.novas ?? 0) },
     async suporteFila(status) { return (verificar(await sb.rpc('suporte_fila', { p_status: status })) ?? []) as GrupoAtualizacoes[] },
     async suporteSalvar(id, titulo, texto) { okOuErro(verificar(await sb.rpc('suporte_salvar', { p_id: id, p_titulo: titulo, p_texto: texto }))) },
@@ -861,9 +871,26 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return () => { void sb.removeChannel(canal) }
     },
     async comLista() {
-      const r = await sb.rpc('comunidade_lista')
+      const [r, ex] = await Promise.all([sb.rpc('comunidade_lista'), sb.rpc('comunidade_extras')])
       if (r.error && /Could not find|does not exist/i.test(r.error.message)) return []
-      return ((verificar(r) ?? []) as Record<string, unknown>[]).map(lerComunidade)
+      const base = ((verificar(r) ?? []) as Record<string, unknown>[]).map(lerComunidade)
+      // comunidade_extras vem do hiadv25-comunidades.sql; se ainda não foi aplicado, as comunidades aparecem como antes
+      const extras = new Map((ex.error ? [] : ((ex.data ?? []) as Record<string, unknown>[])).map((x) => [String(x.id), x]))
+      return base.map((c) => {
+        const x = extras.get(c.id)
+        return x ? { ...c, icone: (x.icone as string) ?? null, cor: (x.cor as string) ?? null, oficial: !!x.oficial, arquivadaEm: (x.arquivada_em as string) ?? null,
+          fixadaEm: (x.fixada_em as string) ?? null, silenciadaAte: (x.silenciada_ate as string) ?? null, ocultaEm: (x.oculta_em as string) ?? null,
+          podeEditar: !!x.pode_editar, podeRemover: !!x.pode_remover, membros: Number(x.membros ?? 0) } : c
+      })
+    },
+    async comEditar(id, d) { okOuErro(verificar(await sb.rpc('comunidade_editar', { p_id: id, p_nome: d.nome, p_descricao: d.descricao, p_icone: d.icone || null, p_cor: d.cor || null }))) },
+    async comPreferencia(id, p) {
+      okOuErro(verificar(await sb.rpc('comunidade_preferencia', { p_id: id, p_fixada: p.fixada ?? null, p_silenciar: p.silenciar ?? null, p_ocultar: p.ocultar ?? null })))
+    },
+    async comArquivar(id, arquivar) { okOuErro(verificar(await sb.rpc('comunidade_arquivar', { p_id: id, p_arquivar: arquivar }))) },
+    async comMembros(id) {
+      const r = (verificar(await sb.rpc('comunidade_membros', { p_id: id })) ?? []) as Record<string, unknown>[]
+      return r.map((x) => ({ nome: String(x.nome ?? ''), escritorio: (x.escritorio as string) ?? null, papel: (x.papel as string) ?? null, email: (x.email as string) ?? null, silenciadoAte: (x.silenciado_ate as string) ?? null }))
     },
     async comMensagens(id, antes) {
       const r = (verificar(await sb.rpc('comunidade_mensagens_de', { p_id: id, p_antes: antes ?? null })) ?? []) as Record<string, unknown>[]
@@ -933,9 +960,9 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const r = await sb.rpc('contato_lista')
       if (r.error && /function|does not exist/i.test(r.error.message)) return []
       return ((verificar(r) ?? []) as Record<string, unknown>[]).map((c) => ({ id: String(c.id), tipo: c.tipo === 'equipe' ? 'equipe' : 'externo', email: (c.email as string) ?? null,
-        telefone: (c.telefone as string) ?? null, nome: String(c.nome), obs: (c.obs as string) ?? null, editadoPor: (c.editado_por as string) ?? null, editadoEm: String(c.editado_em) }) satisfies Contato)
+        telefone: (c.telefone as string) ?? null, emailContato: (c.email_contato as string) ?? null, nome: String(c.nome), obs: (c.obs as string) ?? null, editadoPor: (c.editado_por as string) ?? null, editadoEm: String(c.editado_em) }) satisfies Contato)
     },
-    async contatoSalvar(f) { return String(okOuErro(verificar(await sb.rpc('contato_salvar', { p: { id: f.id ?? null, tipo: f.tipo, email: f.email ?? null, telefone: f.telefone ?? null, nome: f.nome, obs: f.obs ?? null } }))).id) },
+    async contatoSalvar(f) { return String(okOuErro(verificar(await sb.rpc('contato_salvar', { p: { id: f.id ?? null, tipo: f.tipo, email: f.email ?? null, telefone: f.telefone ?? null, emailContato: f.emailContato ?? null, nome: f.nome, obs: f.obs ?? null } }))).id) },
     async contatoApagar(id) { okOuErro(verificar(await sb.rpc('contato_apagar', { p_id: id }))) },
     async comPedirEntrada(id) { okOuErro(verificar(await sb.rpc('comunidade_pedir_entrada', { p_id: id }))) },
     async comPedidos(id) {

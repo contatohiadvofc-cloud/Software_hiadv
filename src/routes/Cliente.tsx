@@ -4,7 +4,9 @@ import { Link, useParams } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useAreas, useRecursos } from '../data/consultas'
-import { linkWhatsapp, telefoneTela, type CasoDoCliente } from '../data/clientes'
+import { linkWhatsapp, separarCodigoNome, telefoneTela, type CasoDoCliente, type ProcessoDoCliente } from '../data/clientes'
+import { numeroProcessoTela } from '../data/processos'
+import { DetalheProcesso } from './DetalheProcesso'
 import { rotuloEtapa } from '../data/quadro'
 import { nomeDe } from '../data/tarefas'
 import { quandoTexto } from '../data/seuDia'
@@ -32,6 +34,7 @@ export function Cliente() {
   const q = useQuery({ queryKey: ['cliente', perfil?.escritorioId, id], queryFn: () => api.cliente(id), enabled: !!perfil })
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const [aberto, setAberto] = useState<CasoDoCliente | null>(null)
+  const [processoAberto, setProcessoAberto] = useState<ProcessoDoCliente | null>(null)
   const [novoCaso, setNovoCaso] = useState(false)
   const [gerarDoc, setGerarDoc] = useState(false)
   const [ia, setIa] = useState(false)
@@ -43,14 +46,16 @@ export function Cliente() {
   if (!q.data) return null
   const { cliente: c, casos, processos, tarefas } = q.data
   const wa = linkWhatsapp(c.telefone)
+  const { nome: nomeC, codigo } = separarCodigoNome(c.nome)
 
   return (
     <div className="pagina">
       <p className="migalha"><Link to="/clientes">Clientes</Link></p>
       <div className="pagina-cabeca">
         <div>
-          <h1>{c.nome}</h1>
-          <p className="muted cliente-contato">
+          <h1 data-selecionavel="sim">{nomeC}</h1>
+          <p className="muted cliente-contato" data-selecionavel="sim">
+            {codigo && <span className="hv-badge" title="Código da pasta no escritório">Pasta {codigo}</span>}{codigo && ' '}
             {c.telefone ? telefoneTela(c.telefone) : 'Sem telefone cadastrado'}
             {wa && <> · <a href={wa} target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a></>}
           </p>
@@ -62,11 +67,11 @@ export function Cliente() {
         </div>
       </div>
       {ia && <AssistenteIA open={ia} onOpenChange={setIa} ctx={{
-        cliente: { id: c.id, nome: c.nome },
+        cliente: { id: c.id, nome: nomeC },
         casos: casos.map((k) => ({ id: k.id, descricao: [k.produto, nomeArea(k.area)].filter(Boolean).join(' · '), dados: { 'benefício': k.produto, 'área': nomeArea(k.area), 'etapa': rotuloEtapa(k.status) } })),
       }} />}
-      <GerarDocumentoDialog aberto={gerarDoc} aoFechar={() => setGerarDoc(false)} cliente={{ id: c.id, nome: c.nome }} />
-      <NovoCasoDialog aberto={novoCaso} aoFechar={() => setNovoCaso(false)} clienteId={c.id} clienteNome={c.nome}
+      <GerarDocumentoDialog aberto={gerarDoc} aoFechar={() => setGerarDoc(false)} cliente={{ id: c.id, nome: nomeC }} />
+      <NovoCasoDialog aberto={novoCaso} aoFechar={() => setNovoCaso(false)} clienteId={c.id} clienteNome={nomeC}
         aoCriar={(id, area) => { setNovoCaso(false); setAberto({ id, area, status: '', produto: null }) }} />
 
       <div className="cliente-grade">
@@ -89,9 +94,11 @@ export function Cliente() {
           {processos.length === 0 ? <Empty title="Nenhum processo cadastrado.">Os processos entram quando são protocolados ou pelas publicações das OABs do escritório.</Empty> : (
             <ul className="seu-dia-lista">
               {processos.map((p) => (
-                <li key={p.id} className="hv-row cliente-caso">
-                  <span className="texto"><span className="titulo">{p.numeroCnj ?? 'Sem número'}</span><span className="sub">{[p.classe, p.orgao].filter(Boolean).join(' · ')}</span></span>
-                  {!p.ativo && <Badge>Encerrado</Badge>}
+                <li key={p.id}>
+                  <button type="button" className="hv-row cliente-caso hv-row-botao" onClick={() => setProcessoAberto(p)}>
+                    <span className="texto"><span className="titulo processo-cnj">{numeroProcessoTela(p.numeroCnj)}</span><span className="sub">{[p.classe, p.orgao].filter(Boolean).join(' · ') || 'Toque para ver o processo'}</span></span>
+                    {!p.ativo && <Badge>Encerrado</Badge>}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -99,7 +106,7 @@ export function Cliente() {
         </Panel>
 
         <DadosCliente clienteId={c.id} />
-        {gestor && recursos.pode('financeiro') && <HonorariosCliente cliente={{ id: c.id, nome: c.nome }} />}
+        {gestor && recursos.pode('financeiro') && <HonorariosCliente cliente={{ id: c.id, nome: nomeC }} />}
         {recursos.pode('acompanhamento') && <AcompanhamentoCliente cliente={{ id: c.id, nome: c.nome, telefone: c.telefone }} />}
         {recursos.pode('horas') && <HorasCliente clienteId={c.id} />}
         <Panel title="Tarefas abertas" labelId="cli-tar">
@@ -116,7 +123,8 @@ export function Cliente() {
         </Panel>
       </div>
 
-      <FichaCaso casoId={aberto?.id ?? null} nome={c.nome} aoFechar={() => setAberto(null)} />
+      <FichaCaso casoId={aberto?.id ?? null} nome={nomeC} aoFechar={() => setAberto(null)} />
+      <DetalheProcesso processo={processoAberto} cliente={{ id: c.id, nome: nomeC }} casos={casos} aoFechar={() => setProcessoAberto(null)} aoAbrirCaso={(k) => { setProcessoAberto(null); setAberto(k) }} />
     </div>
   )
 }
