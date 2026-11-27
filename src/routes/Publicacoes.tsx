@@ -1,4 +1,6 @@
 import { Carregando } from '../design/components/Carregando'
+import { Copiar } from '../design/components/Copiar'
+import './trabalho.css'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { nomeLimpo } from '../data/clientes'
@@ -35,7 +37,7 @@ function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicaca
       </div>
       <p className="pub-meta">
         {p.clienteId ? <Link to="/clientes/$id" params={{ id: p.clienteId }}>{nomeLimpo(p.cliente)}</Link> : <span>Processo sem cliente vinculado</span>}
-        {p.numeroCnj && <span className="pub-cnj">{cnjTela(p.numeroCnj)}</span>}
+        {p.numeroCnj && <span className="pub-cnj">{cnjTela(p.numeroCnj)}<Copiar texto={cnjTela(p.numeroCnj)} rotulo="número do processo" /></span>}
       </p>
       {p.texto && (
         <p className="pub-texto">{longo && !aberto ? `${p.texto.slice(0, 220).trimEnd()}…` : p.texto}

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearch } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useApi } from '../lib/contexto'
-import { IMPLANTACAO, PERGUNTAS, PLANOS, WHATSAPP_HIADV, alternar, codigoValido, plano as dadosPlano, preco, recomendar, validarAdesao,
+import { IMPLANTACAO, PERGUNTAS, PLANOS, WHATSAPP_HIADV, alternar, codigoValido, plano as dadosPlano, preco, recomendar, errosAdesao, mascaraWhatsapp, type ErrosAdesao,
   type FormAdesao, type PlanoId, type Respostas } from '../data/adesao'
 import { Field } from '../design/components/Field'
 
@@ -25,6 +25,8 @@ export function Aderir() {
   const [escolhido, setEscolhido] = useState<PlanoId | null>(null)
   const [f, setF] = useState<FormAdesao>(VAZIO)
   const [erro, setErro] = useState<string | null>(null)
+  const [erros, setErros] = useState<ErrosAdesao>({})
+  const muda = (campo: keyof FormAdesao, v: string | boolean) => { setF({ ...f, [campo]: v }); if (erros[campo as keyof ErrosAdesao]) setErros({ ...erros, [campo]: undefined }) }
   const rec = useMemo(() => recomendar(r), [r])
   const plano = escolhido ?? rec.plano
   const fundador = (vagas.data ?? 0) > 0
@@ -39,8 +41,16 @@ export function Aderir() {
   })
   function pedir(e: FormEvent) {
     e.preventDefault()
-    const m = validarAdesao(f); setErro(m)
-    if (!m) enviar.mutate()
+    setErro(null)
+    const e2 = errosAdesao(f); setErros(e2)
+    const primeiro = (['nome', 'email', 'whatsapp', 'uf', 'consentimento'] as const).find((k) => e2[k])
+    if (primeiro) {
+      // Leva até o primeiro campo com erro, com o foco nele.
+      const el = document.getElementById(`ad-${primeiro}`)
+      el?.focus(); el?.scrollIntoView?.({ block: 'center' })
+      return
+    }
+    enviar.mutate()
   }
 
   const passo = typeof etapa === 'number' ? PERGUNTAS[etapa] : null
@@ -149,21 +159,23 @@ export function Aderir() {
               <h2 id="ad-dados">{p.emBreve ? `Entrar na lista do ${p.nome}` : 'Pedir adesão'}</h2>
               <p className="ad-dica">{p.emBreve ? `Avisamos você pelo WhatsApp assim que o ${p.nome} for liberado. Nada é cobrado agora.` : 'A equipe do HiAdv chama você pelo WhatsApp para liberar o acesso e ajudar na configuração.'}</p>
               <form className="ad-form" onSubmit={pedir} noValidate>
-                <Field label="Nome completo" autoComplete="name" maxLength={160} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} />
-                <Field label="E-mail" type="email" autoComplete="email" maxLength={160} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-                <Field label="WhatsApp" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="(49) 99999-0000" value={f.whatsapp} onChange={(e) => setF({ ...f, whatsapp: e.target.value })} />
+                <Field label="Nome completo" id="ad-nome" name="name" autoComplete="name" enterKeyHint="next" maxLength={160} value={f.nome} onChange={(e) => muda('nome', e.target.value)} error={erros.nome} />
+                <Field label="E-mail" id="ad-email" name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" autoComplete="email" maxLength={160} value={f.email} onChange={(e) => muda('email', e.target.value)} error={erros.email} />
+                <Field label="WhatsApp" id="ad-whatsapp" name="tel" type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={20} placeholder="(49) 99999-0000" value={f.whatsapp} onChange={(e) => muda('whatsapp', mascaraWhatsapp(e.target.value))} error={erros.whatsapp} />
                 <div className="ad-duas">
                   <Field label="OAB (opcional)" maxLength={20} placeholder="SC 12.345" value={f.oab} onChange={(e) => setF({ ...f, oab: e.target.value })} />
                   <Field label="Escritório (opcional)" maxLength={160} value={f.escritorio} onChange={(e) => setF({ ...f, escritorio: e.target.value })} />
                 </div>
                 <div className="ad-duas ad-cidade">
                   <Field label="Cidade (opcional)" maxLength={80} value={f.cidade} onChange={(e) => setF({ ...f, cidade: e.target.value })} />
-                  <Field label="UF" maxLength={2} value={f.uf} onChange={(e) => setF({ ...f, uf: e.target.value.toUpperCase() })} />
+                  <Field label="UF" id="ad-uf" maxLength={2} autoCapitalize="characters" value={f.uf} onChange={(e) => muda('uf', e.target.value.toUpperCase())} error={erros.uf} />
                 </div>
-                <label className="ad-consent">
-                  <input type="checkbox" checked={f.consentimento} onChange={(e) => setF({ ...f, consentimento: e.target.checked })} />
+                <label className="ad-consent" data-erro={erros.consentimento ? '' : undefined}>
+                  <input type="checkbox" id="ad-consentimento" checked={f.consentimento} onChange={(e) => muda('consentimento', e.target.checked)}
+                    aria-invalid={erros.consentimento ? 'true' : undefined} aria-describedby={erros.consentimento ? 'ad-consentimento-erro' : undefined} />
                   <span>Concordo que o HiAdv use estes dados só para falar comigo sobre a adesão, como explica a <a href="/privacidade/" target="_blank" rel="noopener">Política de Privacidade</a>.</span>
                 </label>
+                {erros.consentimento && <p className="ad-erro" id="ad-consentimento-erro" role="alert">{erros.consentimento}</p>}
                 {erro && <p className="ad-erro" role="alert">{erro}</p>}
                 <div className="ad-navega">
                   <button type="button" className="ad-voltar" onClick={() => setEtapa(PERGUNTAS.length - 1)}>Voltar</button>

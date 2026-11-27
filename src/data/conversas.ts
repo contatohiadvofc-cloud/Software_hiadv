@@ -19,6 +19,8 @@ export type Mensagem = {
   transcricao?: string | null
   /** só na tela, enquanto o envio não termina */
   enviando?: boolean
+  /** Apagada: o balão vira "Mensagem apagada" (o registro fica no histórico). */
+  apagadaEm?: string | null
 }
 
 export type TipoConversa = 'equipe' | 'direta' | 'grupo'
@@ -34,6 +36,8 @@ export type Conversa = {
   fixadaEm?: string | null
   /** Até quando as notificações estão silenciadas: data, 'sempre' ou null. */
   silenciadaAte?: string | null
+  /** Arquivada por quem está vendo: sai da lista principal e fica em "Arquivadas" (não volta sozinha). */
+  arquivadaEm?: string | null
   icone?: string | null
   cor?: string | null
 }
@@ -252,9 +256,11 @@ export function contarReacoes(r: Reacoes, eu: string): [string, number, boolean]
 }
 
 /** Confere o arquivo antes de subir. Devolve a mensagem de erro ou null. */
-export function validarArquivo(f: { size: number; type: string }, permite: { anexos: boolean; audios: boolean } = { anexos: true, audios: true }): string | null {
-  if (f.size > LIMITE_ARQUIVO) return 'O arquivo passa de 25 MB. Envie um menor ou um link.'
-  if (f.size === 0) return 'O arquivo está vazio.'
+export function validarArquivo(f: { size: number; type: string; name?: string }, permite: { anexos: boolean; audios: boolean } = { anexos: true, audios: true }): string | null {
+  const qual = f.name ? `"${f.name}"` : 'O arquivo'
+  if (f.name && extensaoPerigosa(f.name)) return `${qual} não pode ser enviado: programas e scripts (.exe, .bat, .js, .apk...) são bloqueados por segurança.`
+  if (f.size > LIMITE_ARQUIVO) return `${qual} passa de 25 MB. Envie um menor ou um link.`
+  if (f.size === 0) return `${qual} está vazio.`
   const audio = f.type.startsWith('audio/')
   if (audio && !permite.audios) return 'Esta conversa não aceita áudios.'
   if (!audio && !permite.anexos) return 'Esta conversa não aceita arquivos.'
@@ -293,7 +299,9 @@ export function publicoComunidade(c: Pick<Comunidade, 'soMasters' | 'areas'>): s
 }
 
 // ---------- contatos do escritório ----------
-export type Contato = { id: string; tipo: 'equipe' | 'externo'; email: string | null; telefone: string | null; emailContato?: string | null; nome: string; obs: string | null; editadoPor: string | null; editadoEm: string }
+export type Contato = { id: string; tipo: 'equipe' | 'externo'; email: string | null; telefone: string | null; emailContato?: string | null; nome: string; obs: string | null; editadoPor: string | null; editadoEm: string
+  /** Ficha no padrão ConversApp (hiadv29): etiquetas coloridas, arquivado e bloqueado (só números externos). */
+  etiquetas?: Etiqueta[]; arquivadoEm?: string | null; bloqueadoEm?: string | null }
 export type ContatoForm = { id?: string; tipo: 'equipe' | 'externo'; email?: string; telefone?: string; emailContato?: string; nome: string; obs?: string }
 
 /** Mesmo critério do servidor: só dígitos; sem "+" vira Brasil (+55). */
@@ -438,7 +446,7 @@ export function comunidadeRegras(c: Pick<Comunidade, 'oficial' | 'podeEditar' | 
 export function listaComunidades<T extends Pick<Comunidade, 'ordem' | 'nome' | 'fixadaEm' | 'ocultaEm' | 'arquivadaEm' | 'ultimaEm'>>(lista: T[], opc: { arquivadas?: boolean; ocultas?: boolean } = {}): T[] {
   return lista
     .filter((c) => (opc.arquivadas ? !!c.arquivadaEm : !c.arquivadaEm) && (opc.ocultas ? true : !c.ocultaEm))
-    .sort((a, b) => Number(!!b.fixadaEm) - Number(!!a.fixadaEm) || (b.fixadaEm ?? '').localeCompare(a.fixadaEm ?? '') || a.ordem - b.ordem || a.nome.localeCompare(b.nome))
+    .sort((a, b) => Number(!!b.fixadaEm) - Number(!!a.fixadaEm) || (b.fixadaEm ?? '').localeCompare(a.fixadaEm ?? '') || (b.ultimaEm ?? '').localeCompare(a.ultimaEm ?? '') || a.ordem - b.ordem || a.nome.localeCompare(b.nome))
 }
 
 /** Quantas comunidades com mensagem nova contam para o aviso: as silenciadas e as tiradas da lista não contam. */
@@ -462,4 +470,82 @@ export function acoesSelecao(itens: Comunidade[], papel: string | null | undefin
     todasFixadas: itens.length > 0 && itens.every((c) => !!c.fixadaEm),
     todasSilenciadas: itens.length > 0 && itens.every((c) => estaSilenciada(c.silenciadaAte)),
   }
+}
+
+// ===== Busca, anexos perigosos e lista de conversas no padrão WhatsApp =====
+/** Tira acentos e caixa: "Júlia" e "julia" se encontram; "Previdenciário" acha "previdenciario". */
+export const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+/** Mesma regra de busca em todas as listas (conversas, contatos, comunidades, pessoas). */
+export function casaBusca(alvo: string | null | undefined, termo: string): boolean {
+  const t = semAcento(termo.trim())
+  return !t || semAcento(alvo ?? '').includes(t)
+}
+
+/** Programas e scripts não entram no chat (WhatsApp faz o mesmo). Vale também no servidor (hiadv29). */
+export const EXTENSOES_BLOQUEADAS = ['exe', 'bat', 'cmd', 'com', 'msi', 'scr', 'pif', 'cpl', 'js', 'jse', 'vbs', 'vbe', 'wsf', 'wsh', 'ps1', 'psm1', 'hta', 'jar', 'apk', 'app', 'dmg', 'sh', 'reg', 'lnk', 'dll', 'iso'] as const
+export function extensaoPerigosa(nome: string): boolean {
+  const partes = nome.trim().toLowerCase().replace(/[\s.]+$/, '').split('.')
+  if (partes.length < 2) return false
+  return (EXTENSOES_BLOQUEADAS as readonly string[]).includes(partes[partes.length - 1]!)
+}
+/** Quantos arquivos dá para mandar de uma vez. */
+export const LIMITE_ANEXOS_VEZ = 10
+
+export type FiltroConversa = 'todas' | 'nao-lidas' | 'grupos' | 'arquivadas'
+export const FILTROS_CONVERSA: { id: FiltroConversa; rotulo: string }[] = [
+  { id: 'todas', rotulo: 'Todas' }, { id: 'nao-lidas', rotulo: 'Não lidas' }, { id: 'grupos', rotulo: 'Grupos' }, { id: 'arquivadas', rotulo: 'Arquivadas' },
+]
+/** Conversas mostradas para o filtro e a busca. Arquivadas só aparecem no filtro "Arquivadas" (ou ao buscar). */
+export function filtrarConversas<T extends Pick<Conversa, 'tipo' | 'naoLidas' | 'arquivadaEm'>>(lista: T[], filtro: FiltroConversa, casa: (c: T) => boolean = () => true): T[] {
+  return lista.filter((c) => {
+    if (!casa(c)) return false
+    if (filtro === 'arquivadas') return !!c.arquivadaEm
+    if (c.arquivadaEm) return false
+    if (filtro === 'nao-lidas') return c.naoLidas > 0
+    if (filtro === 'grupos') return c.tipo !== 'direta'
+    return true
+  })
+}
+/** O que dá para fazer com as conversas selecionadas: a conversa da equipe toda não pode ser apagada da lista. */
+export function acoesSelecaoConversas(itens: Pick<Conversa, 'tipo' | 'fixadaEm' | 'silenciadaAte' | 'arquivadaEm'>[], agora = Date.now()) {
+  const tem = itens.length > 0
+  return {
+    fixar: tem, silenciar: tem, arquivar: tem,
+    apagar: tem && itens.every((c) => c.tipo !== 'equipe'),
+    todasFixadas: tem && itens.every((c) => !!c.fixadaEm),
+    todasSilenciadas: tem && itens.every((c) => estaSilenciada(c.silenciadaAte, agora)),
+    todasArquivadas: tem && itens.every((c) => !!c.arquivadaEm),
+  }
+}
+
+/** Etiquetas do contato (ConversApp): nome curto e cor da paleta. */
+export type Etiqueta = { nome: string; cor: string }
+export const CORES_ETIQUETA = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be123c', '#475569', '#15803d', '#c2410c'] as const
+export const LIMITE_ETIQUETAS = 8
+export const LIMITE_NOME_ETIQUETA = 24
+export const LIMITE_NOTA = 1000
+export function validarEtiquetas(lista: Etiqueta[]): string | null {
+  if (lista.length > LIMITE_ETIQUETAS) return `Use até ${LIMITE_ETIQUETAS} etiquetas por contato.`
+  const vistos = new Set<string>()
+  for (const e of lista) {
+    const n = e.nome.trim()
+    if (n.length < 1 || n.length > LIMITE_NOME_ETIQUETA) return `Cada etiqueta precisa ter de 1 a ${LIMITE_NOME_ETIQUETA} caracteres.`
+    if (!corValida(e.cor)) return 'Escolha uma cor para a etiqueta.'
+    const k = semAcento(n)
+    if (vistos.has(k)) return `A etiqueta "${n}" está repetida.`
+    vistos.add(k)
+  }
+  return null
+}
+export function validarNota(texto: string): string | null {
+  const t = texto.trim()
+  if (!t) return 'Escreva a nota.'
+  if (t.length > LIMITE_NOTA) return `A nota pode ter até ${LIMITE_NOTA} caracteres.`
+  return null
+}
+export type NotaContato = { id: string; texto: string; autor: string; criadoEm: string }
+export type EventoContato = { quando: string; quem: string | null; oque: string }
+/** Mais recentes primeiro, para a aba Histórico. */
+export function ordenarHistorico<T extends { quando: string }>(l: T[]): T[] {
+  return [...l].sort((a, b) => b.quando.localeCompare(a.quando))
 }

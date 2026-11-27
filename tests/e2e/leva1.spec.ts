@@ -28,7 +28,12 @@ test('modo foco mostra só o mais urgente e sai com o botão', async ({ page }) 
 
 test('sem internet: aparece o aviso e some quando volta', async ({ page, context }) => {
   await context.setOffline(true)
-  await expect(page.getByText(/Sem internet\. Você vê o último estado salvo/)).toBeVisible({ timeout: 10_000 })
+  const aviso = page.getByRole('status').filter({ hasText: 'Sem internet. Mostrando dados salvos' })
+  await expect(aviso).toBeVisible({ timeout: 10_000 })
+  // faixa de uma linha, que não cobre o topo
+  expect((await aviso.boundingBox())!.height).toBeLessThan(48)
+  await aviso.getByRole('button', { name: 'Detalhes' }).click()
+  await expect(page.getByText(/Você vê o último estado guardado/)).toBeVisible()
   await context.setOffline(false)
   await expect(page.getByText('Internet de volta. Tudo sincronizado.')).toBeVisible()
 })

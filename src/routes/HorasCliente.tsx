@@ -7,6 +7,7 @@ import { diaSP } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
 import { Button } from '../design/components/Button'
 import { Field } from '../design/components/Field'
+import { CampoData } from '../design/components/CampoData'
 import { useToast } from '../design/components/Toast'
 
 const CHAVE_CRONO = 'hiadv-cronometro'
@@ -38,9 +39,9 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
 
   const lancar = useMutation({
     mutationFn: async (minutos: number) => {
-      await api.lancarHoras({ cliente: clienteId, caso: null, descricao, dia, minutos })
-      // editar = lançar o corrigido e tirar o antigo (o servidor não tem "editar" ainda)
-      if (editando) { try { await api.removerHoras(editando.id) } catch { throw new Error('O registro corrigido foi salvo, mas não deu para apagar o antigo. Remova o antigo na lista.') } }
+      // Editar é uma operação só no servidor (hiadv28, hiadv_horas_editar): nada fica pela metade.
+      if (editando) await api.editarHoras(editando.id, { descricao, dia, minutos })
+      else await api.lancarHoras({ cliente: clienteId, caso: null, descricao, dia, minutos })
     },
     onSuccess: (_r, m) => { toast(editando ? `Registro atualizado para ${duracaoTela(m)}.` : `${duracaoTela(m)} registrados.`); setDuracao(''); setDescricao(''); setErro(null); setEditando(null); qc.invalidateQueries({ queryKey: chave }) },
     onError: (e) => setErro((e as Error).message),
@@ -55,7 +56,11 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
   })
   function editar(h: RegistroHoras) { setEditando(h); setDuracao(String(h.minutos)); setDescricao(h.descricao ?? ''); setDia(h.dia); setErro(null) }
   function cancelarEdicao() { setEditando(null); setDuracao(''); setDescricao(''); setDia(diaSP(new Date())); setErro(null) }
-  function iniciar() { const c = { cliente: clienteId, inicio: Date.now() }; gravarCrono(c); setCrono(c); setAgora(Date.now()) }
+  const outro = !crono ? lerCrono() : null
+  function iniciar() {
+    if (outro && !window.confirm('Já há um cronômetro contando em outro cliente. Começar aqui descarta aquele. Continuar?')) return
+    const c = { cliente: clienteId, inicio: Date.now() }; gravarCrono(c); setCrono(c); setAgora(Date.now())
+  }
   function parar() {
     const m = minutosDecorridos(crono!.inicio, Date.now())
     gravarCrono(null); setCrono(null); setDuracao(String(m)); setDia(diaSP(new Date()))
@@ -65,6 +70,8 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
     e.preventDefault()
     const m = lerDuracao(duracao)
     if (!m) return setErro('Informe o tempo, por exemplo 45, 1h30 ou 1:15.')
+    if (!dia) return setErro('Informe o dia (dd/mm/aaaa).')
+    if (dia > diaSP(new Date())) return setErro('O dia não pode ser no futuro.')
     lancar.mutate(m)
   }
   const lista = q.data ?? []
@@ -75,12 +82,13 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
           {crono
             ? <><span className="horas-crono" role="timer" aria-live="off">Contando há {duracaoTela(minutosDecorridos(crono.inicio, agora))}</span><Button size="sm" onClick={parar}>Parar</Button></>
             : <Button size="sm" variant="secondary" onClick={iniciar}>Iniciar cronômetro</Button>}
-          {lista.length > 0 && <span className="muted">Total: {duracaoTela(somaMinutos(lista))}</span>}
+          {lista.length > 0 && <span className="muted">Total: {duracaoTela(somaMinutos(lista))} · hoje: {duracaoTela(somaMinutos(lista.filter((h) => h.dia === diaSP(new Date()))))}</span>}
+          {outro && <span className="muted">Há um cronômetro contando em outro cliente.</span>}
         </div>
         <form className="ficha-form" onSubmit={enviar} noValidate>
           <div className="ficha-campos">
-            <Field label="Tempo" inputMode="text" maxLength={8} placeholder="1h30" value={duracao} onChange={(e) => setDuracao(e.target.value)} />
-            <Field label="Dia" type="date" max={diaSP(new Date())} value={dia} onChange={(e) => setDia(e.target.value)} />
+            <Field label="Tempo (minutos ou 1h30)" inputMode="text" maxLength={8} placeholder="1h30" value={duracao} onChange={(e) => setDuracao(e.target.value)} />
+            <div className="hv-field"><label htmlFor="horas-dia">Dia</label><CampoData id="horas-dia" valor={dia} aoMudar={setDia} /></div>
           </div>
           <Field label="O que foi feito (opcional)" maxLength={300} value={descricao} placeholder="Ex.: Reunião e análise do CNIS" onChange={(e) => setDescricao(e.target.value)} />
           {erro && <p className="hv-error" role="alert">{erro}</p>}

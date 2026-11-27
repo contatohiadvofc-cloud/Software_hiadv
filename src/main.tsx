@@ -3,6 +3,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './design/base.css'
 import './shell/shell.css'
+import './shell/navegacao.css'
+import { aplicarPreferencia, lerPreferencia } from './lib/tema'
 import { App, definirSemSessao } from './app'
 import { lerEnv } from './env'
 import type { Api } from './data/api'
@@ -22,10 +24,7 @@ if (location.pathname === '/experimentar') {
   else history.replaceState(null, '', '/aderir?previa=usada')
 }
 
-try {
-  const t = localStorage.getItem('hiadv-tema')
-  document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'
-} catch { document.documentElement.dataset.theme = 'dark' }
+aplicarPreferencia(lerPreferencia(), false)
 
 const pediuDemo = new URLSearchParams(location.search).has('demo')
 try { if (pediuDemo) sessionStorage.setItem('hiadv-modo-demo', '1') } catch { /* sem armazenamento */ }

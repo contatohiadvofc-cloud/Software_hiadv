@@ -24,6 +24,8 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
   await page.getByRole('button', { name: 'Audiências' }).click()
   await expect(page.getByText('Perícia médica · Rita Moura')).toBeHidden()
   await page.getByRole('button', { name: 'Tudo' }).click()
+  // tocar no compromisso abre o detalhe do dia; o nome do cliente leva à ficha dele
   await page.getByText('Perícia médica · Rita Moura').click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Rita Moura' }).click()
   await expect(page).toHaveURL(/\/clientes\/c1$/)
 })

@@ -25,6 +25,9 @@ export type Cenario = {
   recusarCampos?: string
   camposCasos?: Array<{ id: string; campos: Record<string, unknown> }>
   clientes?: Array<Record<string, unknown>>
+  /** Resposta do RPC hiadv_clientes_buscar (hiadv28); sem ela o RPC "não existe". */
+  clientesBusca?: Array<Record<string, unknown>>
+  casosArquivados?: Array<Record<string, unknown>>
   casosCliente?: Array<Record<string, unknown>>
   processos?: Array<Record<string, unknown>>
   pericias?: Array<Record<string, unknown>>
@@ -57,6 +60,9 @@ export type Cenario = {
   rhPublica?: Record<string, unknown> | null
   rhErroEnvio?: string
   rhResposta?: Record<string, unknown> | null
+  /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
+  permissoes?: Record<string, unknown> | null
+  acessosEquipe?: Array<Record<string, unknown>>
 }
 
 function b64url(o: object) {
@@ -119,6 +125,14 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_sou_code') return json(r, (c.papel ?? 'master') === 'code')
       if (nome === 'hiadv_escritorios_disponiveis') return json(r, (c.escritorios ?? []).map((e) => ({ ...e, atual: e.id === estado.atual })))
       if (nome === 'hiadv_trocar_escritorio') { estado.atual = (req.postDataJSON() as { p_escritorio: string }).p_escritorio; return json(r, { ok: true }) }
+      // hiadv28 (auditoria B): sem c.clientesBusca, simula o SQL ainda não aplicado (o app cai no select antigo).
+      if (nome === 'hiadv_clientes_buscar') {
+        if (!c.clientesBusca) return json(r, { code: 'PGRST202', message: 'Could not find the function public.hiadv_clientes_buscar' }, 404)
+        estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.clientesBusca)
+      }
+      if (['tarefa_editar', 'hiadv_tarefa_arquivar', 'hiadv_cliente_arquivar', 'hiadv_caso_arquivar', 'hiadv_cliente_editar', 'hiadv_horas_editar', 'hiadv_cliente_codigo'].includes(nome)) {
+        estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true })
+      }
       if (nome === 'busca_geral') { estado.chamadasBusca++; return json(r, c.busca ?? []) }
       if (nome === 'pericias_lista') return json(r, c.pericias ?? [])
       if (nome === 'audiencias_lista') return json(r, c.audienciasLista ?? [])
@@ -230,6 +244,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'ia_avaliar' || nome === 'ia_orientacao_salvar' || nome === 'ia_orientacao_ativa' || nome === 'ia_feedback_recusar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 9 }) }
       if (nome === 'ia_aprendizado') return json(r, { pendentes: [{ id: 5, quem: 'ana@exemplo.com', acao: 'quesitos', pedido: 'Quesitos de joelho', comoQueria: 'Numere os quesitos no formato 1 -, 2 - e use no máximo 15.', em: '2026-11-25T14:00:00Z' }], orientacoes: [], resumo: { uteis: 3, naoUteis: 1 } })
       if (nome === 'hiadv_config_google') return json(r, { client_id: null, api_key: null, app_id: null, drive_ligado: false })
+      if (nome === 'hiadv_minhas_permissoes') return json(r, c.permissoes === undefined ? null : { ativo: true, permissoes: c.permissoes })
+      if (nome === 'hiadv_acessos_equipe') { registrar(); return json(r, c.acessosEquipe ?? []) }
+      if (nome === 'hiadv_acesso_salvar' || nome === 'hiadv_acesso_convidar' || nome === 'hiadv_acesso_ativo') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_meus_recursos') return json(r, c.meusRecursos ?? null)
       if (nome === 'hiadv_central_escritorios') return json(r, c.central ?? [])
       if (nome === 'hiadv_central_escritorio') return json(r, c.centralDetalhe ?? { ajustes: [], recursos: [], pessoas: [], historico: [] })
@@ -267,6 +284,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       return json(r, (c.tarefas ?? []).filter((t) => !feitas.has(t.id as string)))
     }
     if (p.endsWith('/rest/v1/audiencias')) return json(r, [])
+    if (p.endsWith('/rest/v1/casos') && url.searchParams.has('arquivado_em') && !url.searchParams.has('cliente_id')) return json(r, c.casosArquivados ?? [])
     if (p.endsWith('/rest/v1/casos')) return json(r, url.searchParams.has('cliente_id') ? c.casosCliente ?? [] : c.camposCasos ?? [])
     if (p.endsWith('/rest/v1/processos')) return json(r, c.processos ?? [])
     if (p.endsWith('/rest/v1/clientes')) {
@@ -293,4 +311,6 @@ export async function entrar(page: Page, senha = 'certa') {
   await page.getByLabel('E-mail').fill('ana@silvaprado.exemplo.br')
   await page.getByLabel('Senha', { exact: true }).fill(senha)
   await page.getByRole('button', { name: 'Entrar' }).click()
+  // espera o login terminar (sem isso, um page.goto logo depois corta a sessão e volta ao /login)
+  if (senha === 'certa') await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 10000 }).catch(() => {})
 }

@@ -14,7 +14,7 @@ export type DadosDocumento = {
   advogado: { nome: string | null; oab: string | null }
 }
 export const CAMPOS_QUALIFICACAO: { chave: keyof DadosCliente; rotulo: string; dica?: string }[] = [
-  { chave: 'nacionalidade', rotulo: 'Nacionalidade', dica: 'brasileiro(a)' }, { chave: 'estado_civil', rotulo: 'Estado civil' },
+  { chave: 'nacionalidade', rotulo: 'Nacionalidade', dica: 'Ex.: brasileiro(a)' }, { chave: 'estado_civil', rotulo: 'Estado civil' },
   { chave: 'profissao', rotulo: 'Profissão' }, { chave: 'rg', rotulo: 'RG' }, { chave: 'nascimento', rotulo: 'Nascimento' },
   { chave: 'endereco', rotulo: 'Endereço (rua e número)' }, { chave: 'bairro', rotulo: 'Bairro' }, { chave: 'cidade', rotulo: 'Cidade' },
   { chave: 'uf', rotulo: 'UF' }, { chave: 'cep', rotulo: 'CEP' },

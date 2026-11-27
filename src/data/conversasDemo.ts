@@ -1,7 +1,7 @@
 // Conversas e comunidades da prévia (dados fictícios, só na memória deste aparelho).
 import type { Api } from './api'
 import { canalLocal } from './canalLocal'
-import { normalizarTelefone, ordenarConversas, validarContato, validarDadosComunidade, type MembroComunidade, type Anexo, type Comunidade, type Contato, type Conversa, type Mensagem } from './conversas'
+import { normalizarTelefone, ordenarConversas, validarContato, validarDadosComunidade, validarEtiquetas, validarNota, type EventoContato, type NotaContato, type MembroComunidade, type Anexo, type Comunidade, type Contato, type Conversa, type Mensagem } from './conversas'
 
 const EU = 'ana@silvaprado.exemplo.br'
 const PESSOAS = [
@@ -35,6 +35,23 @@ const CONVERSAS: Conv[] = [
     msg(EU, 'Pedi a CTPS pelo app do cliente. Prazo de 30 dias.', 590),
   ] },
 ]
+
+const NOTAS = new Map<string, NotaContato[]>()
+const HISTORICO = new Map<string, EventoContato[]>()
+const evento = (id: string, oque: string) => HISTORICO.set(id, [...(HISTORICO.get(id) ?? []), { quando: new Date().toISOString(), quem: EU, oque }])
+/** Contato pelo id ou, para pessoa da equipe, pelo e-mail (cria o cadastro se ainda não existe, como no servidor). */
+function contatoDe(ref: { id?: string; email?: string }): Contato {
+  const c = ref.id ? CONTATOS.find((x) => x.id === ref.id) : CONTATOS.find((x) => x.tipo === 'equipe' && x.email === ref.email)
+  if (c) return c
+  const p = PESSOAS.find((x) => x.email === ref.email); if (!p) throw new Error('Contato não encontrado.')
+  const novo: Contato = { id: 'ct-' + Math.random().toString(36).slice(2), tipo: 'equipe', email: p.email, telefone: null, nome: p.nome, obs: null, editadoPor: EU, editadoEm: new Date().toISOString() }
+  CONTATOS.push(novo); return novo
+}
+function externo(id: string): Contato {
+  const c = CONTATOS.find((x) => x.id === id); if (!c) throw new Error('Contato não encontrado.')
+  if (c.tipo !== 'externo') throw new Error('Só números externos podem ser arquivados ou bloqueados.')
+  return c
+}
 
 let demoAtiva: { id: string; conversa: string; video: boolean; inicio: number } | null = null
 
@@ -77,7 +94,7 @@ const resumoConv = (c: Conv): Conversa => {
   const u = c.msgs.at(-1)
   return { id: c.id, tipo: c.tipo, titulo: c.titulo, membros: c.tipo === 'equipe' ? PESSOAS.map((p) => p.email) : c.membros, naoLidas: c.naoLidas,
     ultima: u ? { autor: u.autor, texto: u.texto, anexo: u.anexo, criadoEm: u.criadoEm } : null, ultimaEm: u?.criadoEm ?? new Date(0).toISOString(),
-    fixadaEm: c.fixadaEm ?? null, silenciadaAte: c.silenciadaAte ?? null, icone: c.icone ?? null, cor: c.cor ?? null }
+    fixadaEm: c.fixadaEm ?? null, silenciadaAte: c.silenciadaAte ?? null, arquivadaEm: c.arquivadaEm ?? null, icone: c.icone ?? null, cor: c.cor ?? null }
 }
 const resumoCom = (c: Com): Comunidade => {
   const u = c.msgs.at(-1)
@@ -97,7 +114,8 @@ function responder(c: Conv) {
 }
 
 type ConversasApi = Pick<Api, 'grupoInfo' | 'grupoEditar' | 'grupoRegras' | 'grupoAdicionar' | 'grupoRemover' | 'grupoAdmin' | 'grupoSair' | 'grupoIcone' | 'chatPreferencia' | 'chatLista' | 'chatPessoas' | 'chatMensagens' | 'chatEnviar' | 'chatDireta' | 'chatGrupo' | 'chatLido' | 'chatReagir' | 'chatApagar' | 'chatSubir' | 'chatUrl' | 'chatAssinar'
-  | 'comEditar' | 'comPreferencia' | 'comArquivar' | 'comMembros' | 'comLista' | 'comMensagens' | 'comEnviar' | 'comLido' | 'comReagir' | 'comApagar' | 'comSalvar' | 'comPessoas' | 'comSilenciar' | 'comPedirEntrada' | 'contatoLista' | 'chatTranscrever' | 'chatTranscreverPrevia' | 'presencaPing' | 'reuniaoRecusar' | 'chatTranscricaoSalvar' | 'chatBuscar' | 'reuniaoMinhasAtivas' | 'reuniaoFalaEnviar' | 'reuniaoHistorico' | 'reuniaoFalas' | 'contatoSalvar' | 'contatoApagar' | 'comPedidos' | 'comDecidirEntrada' | 'reuniaoAtiva' | 'reuniaoIniciar' | 'reuniaoEncerrar' | 'reuniaoCanal' | 'reuniaoIce'>
+  | 'comEditar' | 'comPreferencia' | 'comArquivar' | 'comMembros' | 'comLista' | 'comMensagens' | 'comEnviar' | 'comLido' | 'comReagir' | 'comApagar' | 'comSalvar' | 'comPessoas' | 'comSilenciar' | 'comPedirEntrada' | 'contatoLista' | 'chatTranscrever' | 'chatTranscreverPrevia' | 'presencaPing' | 'reuniaoRecusar' | 'chatTranscricaoSalvar' | 'chatBuscar' | 'reuniaoMinhasAtivas' | 'reuniaoFalaEnviar' | 'reuniaoHistorico' | 'reuniaoFalas' | 'contatoSalvar' | 'contatoApagar' | 'comPedidos' | 'comDecidirEntrada' | 'reuniaoAtiva' | 'reuniaoIniciar' | 'reuniaoEncerrar' | 'reuniaoCanal' | 'reuniaoIce'
+  | 'chatArquivar' | 'contatoEtiquetas' | 'contatoNotas' | 'contatoNotaSalvar' | 'contatoNotaApagar' | 'contatoArquivar' | 'contatoBloquear'>
 
 export function conversasDemo(): ConversasApi {
   const reagir = (lista: Mensagem[], id: string, e: string) => {
@@ -182,7 +200,8 @@ export function conversasDemo(): ConversasApi {
     },
     async chatLido(id) { const c = achar(id); if (c) c.naoLidas = 0 },
     async chatReagir(id, e) { for (const c of CONVERSAS) reagir(c.msgs, id, e) },
-    async chatApagar(id) { for (const c of CONVERSAS) c.msgs = c.msgs.filter((m) => m.id !== id) },
+    // como no servidor: a mensagem fica, sem conteúdo, marcada como apagada
+    async chatApagar(id) { for (const c of CONVERSAS) for (const m of c.msgs) if (m.id === id) Object.assign(m, { texto: null, anexo: null, reacoes: {}, apagadaEm: new Date().toISOString() }) },
     async chatSubir(_onde, pasta, arquivo, nome, extra) {
       const path = `${pasta}/${Date.now()}-${nome}`
       ARQUIVOS.set(path, URL.createObjectURL(arquivo))
@@ -225,7 +244,7 @@ export function conversasDemo(): ConversasApi {
     },
     async comLido(id) { const c = acharCom(id); if (c) c.naoLidas = 0 },
     async comReagir(id, e) { for (const c of COMUNIDADES) reagir(c.msgs, id, e) },
-    async comApagar(id) { for (const c of COMUNIDADES) c.msgs = c.msgs.filter((m) => m.id !== id) },
+    async comApagar(id) { for (const c of COMUNIDADES) for (const m of c.msgs) if (m.id === id) Object.assign(m, { texto: null, anexo: null, reacoes: {}, apagadaEm: new Date().toISOString() }) },
     async comSalvar() { throw new Error('Na prévia, as comunidades não podem ser alteradas.') },
     async comPessoas() { return [] },
     async comSilenciar() { throw new Error('Na prévia, a moderação não está disponível.') },
@@ -265,6 +284,27 @@ export function conversasDemo(): ConversasApi {
       return id
     },
     async contatoApagar(id) { const i = CONTATOS.findIndex((c) => c.id === id); if (i >= 0) CONTATOS.splice(i, 1) },
+    async chatArquivar(id, arquivar) { const c = achar(id); if (!c) throw new Error('Conversa não encontrada.'); c.arquivadaEm = arquivar ? new Date().toISOString() : null },
+    async contatoEtiquetas(ref, etiquetas) {
+      const erro = validarEtiquetas(etiquetas); if (erro) throw new Error(erro)
+      const c = contatoDe(ref); c.etiquetas = etiquetas.map((e) => ({ nome: e.nome.trim(), cor: e.cor })); evento(c.id, 'mudou as etiquetas'); return c.id
+    },
+    async contatoNotas(ref) {
+      const c = ref.id ? CONTATOS.find((x) => x.id === ref.id) : CONTATOS.find((x) => x.tipo === 'equipe' && x.email === ref.email)
+      if (!c) return { notas: [], historico: [] }
+      return { notas: [...(NOTAS.get(c.id) ?? [])].reverse(), historico: [...(HISTORICO.get(c.id) ?? []), { quando: c.editadoEm, quem: c.editadoPor, oque: 'editou o cadastro' }].sort((a, b) => b.quando.localeCompare(a.quando)) }
+    },
+    async contatoNotaSalvar(ref, texto) {
+      const erro = validarNota(texto); if (erro) throw new Error(erro)
+      const c = contatoDe(ref); const n = { id: 'nt-' + Math.random().toString(36).slice(2), texto: texto.trim(), autor: EU, criadoEm: new Date().toISOString() }
+      NOTAS.set(c.id, [...(NOTAS.get(c.id) ?? []), n]); evento(c.id, 'escreveu uma nota interna'); return n.id
+    },
+    async contatoNotaApagar(nota) {
+      for (const [k, l] of NOTAS) { const n = l.find((x) => x.id === nota); if (n) { if (n.autor !== EU) throw new Error('Só quem escreveu apaga a nota.'); NOTAS.set(k, l.filter((x) => x.id !== nota)); evento(k, 'apagou uma nota interna') } }
+    },
+    async contatoArquivar(id, arquivar) { const c = externo(id); c.arquivadoEm = arquivar ? new Date().toISOString() : null; evento(id, arquivar ? 'arquivou o contato' : 'desarquivou o contato') },
+    async contatoBloquear(id, bloquear) { const c = externo(id); c.bloqueadoEm = bloquear ? new Date().toISOString() : null; evento(id, bloquear ? 'bloqueou o contato' : 'desbloqueou o contato') },
+
     async comPedirEntrada() { throw new Error('Na prévia, os pedidos de entrada não estão disponíveis.') },
     async comPedidos() { return [] },
     async comDecidirEntrada() { throw new Error('Na prévia, a moderação não está disponível.') },

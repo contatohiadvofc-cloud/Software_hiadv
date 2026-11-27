@@ -1,3 +1,4 @@
+import { EquipeAcessos } from './EquipeAcessos'
 import { Carregando } from '../design/components/Carregando'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -263,7 +264,7 @@ function AbaResumo({ e }: { e: EscritorioCentral }) {
   )
 }
 
-const ABAS = ['Resumo', 'Pessoas', 'Assinatura', 'Controle', 'Automações', 'Histórico'] as const
+const ABAS = ['Resumo', 'Pessoas', 'Acessos', 'Assinatura', 'Controle', 'Automações', 'Histórico'] as const
 type Aba = (typeof ABAS)[number]
 
 function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) {
@@ -289,6 +290,7 @@ function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) 
         <div id="ct-aba-corpo" role="tabpanel" aria-labelledby={`ct-tab-${aba}`}>
           {aba === 'Resumo' && <AbaResumo e={e} />}
           {aba === 'Pessoas' && <AbaPessoas e={e} />}
+          {aba === 'Acessos' && <div className="ct-aba"><p className="muted">Como fundador, você ajusta papéis e permissões deste escritório como se fosse o ADM dele. Tudo fica na auditoria.</p><EquipeAcessos escritorioId={e.id} /></div>}
           {aba === 'Assinatura' && <AbaAssinatura e={e} />}
           {aba === 'Controle' && <AbaControle e={e} />}
           {aba === 'Automações' && <p className="muted ct-aba">As automações deste escritório aparecem aqui quando o motor de automações for ligado (editor em frase e em fluxo). Você poderá ver, pausar e corrigir cada regra.</p>}

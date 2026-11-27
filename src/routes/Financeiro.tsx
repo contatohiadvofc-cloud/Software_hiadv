@@ -17,6 +17,7 @@ import { Dialog } from '../design/components/Dialog'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
 import { EscolherCliente } from './EscolherCliente'
+import { usePermissoes } from '../lib/acessos'
 
 function useInvalidarFinanceiro() {
   const qc = useQueryClient()
@@ -139,7 +140,9 @@ export function Financeiro() {
   const toast = useToast()
   const invalidar = useInvalidarFinanceiro()
   const { perfil } = useSessao()
-  const gestor = perfil?.papel === 'master' || !!perfil?.code
+  const permissoes = usePermissoes()
+  const gestor = permissoes.pode('financeiro') // ADM, fundador ou quem o ADM liberou (Equipe e acessos)
+  const podeCriar = permissoes.pode('financeiro', 'criar')
   const hoje = diaSP(new Date())
   const [mes, setMes] = useState(hoje.slice(0, 7))
   const [dialogo, setDialogo] = useState<'contrato' | 'lancamento' | null>(null)
@@ -158,7 +161,7 @@ export function Financeiro() {
   const aoBaixar = (l: Lancamento, pago: boolean) => baixar.mutate({ l, pago })
   const escritorio = perfil?.escritorioNome ?? 'escritório'
 
-  if (perfil && !gestor) return <div className="pagina"><Panel><Empty title="O financeiro fica com o Gestor." /></Panel></div>
+  if (perfil && !gestor) return <div className="pagina"><Panel><Empty title="Sem acesso a esta área. Peça ao administrador do escritório." /></Panel></div>
 
   const cartoes: [string, number, string?][] = [
     ['Recebido no mês', r.recebido], ['A receber no mês', r.aReceber], ['Em atraso', r.atrasado, 'alerta'], ['Despesas do mês', r.despesas], ['Resultado (recebido − pago)', r.resultado],
@@ -168,8 +171,8 @@ export function Financeiro() {
       <div className="pagina-cabeca">
         <div><h1>Financeiro</h1></div>
         <div className="pagina-acoes">
-          <Button variant="secondary" onClick={() => setDialogo('lancamento')}>Nova entrada ou saída</Button>
-          <Button onClick={() => setDialogo('contrato')}>Novo contrato</Button>
+          {podeCriar && <Button variant="secondary" onClick={() => setDialogo('lancamento')}>Nova entrada ou saída</Button>}
+          {podeCriar && <Button onClick={() => setDialogo('contrato')}>Novo contrato</Button>}
         </div>
       </div>
       <div className="fin-mes" role="group" aria-label="Mês">

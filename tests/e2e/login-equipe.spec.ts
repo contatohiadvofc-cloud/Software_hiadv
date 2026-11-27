@@ -38,7 +38,7 @@ test('primeiro acesso: a senha mestra leva a criar a senha pessoal e já entra',
   await expect(page.getByText('A nova senha ainda não cumpre todos os itens da lista.')).toBeVisible()
   await page.getByLabel('Nova senha pessoal', { exact: true }).fill('Pessoal2026')
   await page.getByLabel('Repita a nova senha', { exact: true }).fill('Pessoal2026')
-  await expect(page.getByText('✓ As duas digitações iguais')).toBeVisible()
+  await expect(page.locator('.login-regras li[data-ok]', { hasText: 'As duas digitações iguais' })).toBeVisible()
   await page.getByRole('button', { name: 'Salvar e entrar' }).click()
   await expect(page).toHaveURL(/\/seu-dia$/)
   expect(est.funcao.find((x) => x.equipeNovaSenha)).toEqual({ equipeNovaSenha: true, email: 'ana@silvaprado.exemplo.br', mestra: 'mestra-ficticia', nova: 'Pessoal2026' })

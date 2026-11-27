@@ -42,7 +42,7 @@ test('nova tarefa: confere o título e envia ao servidor', async ({ page }) => {
   await expect(dlg.getByText('Escreva o que precisa ser feito.')).toBeVisible()
   expect(est.tarefasCriadas).toHaveLength(0)
   await dlg.getByLabel('O que precisa ser feito').fill('Ligar para o perito')
-  await dlg.getByLabel('Prazo').fill(hoje)
+  await dlg.getByLabel('Prazo').fill(`${hoje.slice(8, 10)}/${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`)
   await dlg.getByRole('button', { name: 'Criar tarefa' }).click()
   await expect(page.getByText('Tarefa criada.')).toBeVisible()
   expect(est.tarefasCriadas[0]).toMatchObject({ p_titulo: 'Ligar para o perito', p_responsavel: 'ana@silvaprado.exemplo.br', p_prazo: hoje })

@@ -85,6 +85,8 @@ test('clientes: gestor revisa possíveis duplicados sem juntar nada sozinho', as
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/clientes')
   const dup = page.getByRole('region', { name: 'Possíveis duplicados' })
+  // no celular o painel começa recolhido (para não empurrar a lista); abre tocando no título
+  if (!(await dup.evaluate((el) => (el as HTMLDetailsElement).open))) await dup.locator('summary').click()
   await expect(dup.getByText('mesmo telefone · mesmo nome')).toBeVisible()
   await dup.getByRole('button', { name: 'São pessoas diferentes' }).click()
   await expect(page.getByText('Marcado como pessoas diferentes.')).toBeVisible()

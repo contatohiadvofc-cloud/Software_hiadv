@@ -1,10 +1,12 @@
 import { Carregando } from '../design/components/Carregando'
-import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type HTMLAttributes } from 'react'
+import { useArrastarCartao } from '../lib/useArrastarCartao'
+import './trabalho.css'
 import { useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useAreas } from '../data/consultas'
-import { ETAPAS_ABERTAS, MOTIVOS_PERDA, ORIGENS, colunasDoFunil, contatoAtrasado, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
+import { ETAPAS_ABERTAS, MOTIVOS_PERDA, ORIGENS, colunasDoFunil, contatoAtrasado, filtrarLeads, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
 import { PRODUTOS_PREV, areaPrevidenciaria } from '../data/cadastro'
 import { linkWhatsapp, telefoneTela } from '../data/clientes'
 import { dataTela } from '../data/publicacoes'
@@ -17,6 +19,7 @@ import { Button } from '../design/components/Button'
 import { Dialog } from '../design/components/Dialog'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
+import { usePermissoes } from '../lib/acessos'
 
 const VAZIO: NovoLead = { nome: '', telefone: '', origem: '', area: '', assunto: '', responsavel: '', proximoContato: '' }
 const chaveLeads = (esc?: string | null) => ['leads', esc]
@@ -173,12 +176,12 @@ function PerdidoDialog({ lead, aoFechar }: { lead: Lead | null; aoFechar: () => 
   )
 }
 
-function CartaoLead({ l, hoje, equipe, aoEditar, aoMover }: { l: Lead; hoje: string; equipe: Map<string, string>; aoEditar: (l: Lead) => void; aoMover: (l: Lead, e: EtapaLead) => void }) {
+function CartaoLead({ l, hoje, equipe, aoEditar, aoMover, arrasto, engolirClique }: { l: Lead; hoje: string; equipe: Map<string, string>; aoEditar: (l: Lead) => void; aoMover: (l: Lead, e: EtapaLead) => void; arrasto: HTMLAttributes<HTMLLIElement>; engolirClique: () => boolean }) {
   const wa = linkWhatsapp(l.telefone)
   const atrasado = contatoAtrasado(l, hoje)
   return (
-    <li className="cartao" draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', l.id); e.dataTransfer.effectAllowed = 'move' }}>
-      <button type="button" className="cartao-nome" onClick={() => aoEditar(l)}>{l.nome}</button>
+    <li className="cartao" {...arrasto}>
+      <button type="button" className="cartao-nome" onClick={() => { if (!engolirClique()) aoEditar(l) }}>{l.nome}</button>
       {l.assunto && <span className="cartao-sub lead-assunto">{l.assunto}</span>}
       <span className="cartao-meta">
         {l.origem && <span>{l.origem}</span>}
@@ -204,6 +207,7 @@ function CartaoLead({ l, hoje, equipe, aoEditar, aoMover }: { l: Lead; hoje: str
 /** Atendimentos: quem entrou em contato e ainda não é cliente, do primeiro contato até contratar (ou não). */
 export function Atendimentos() {
   const api = useApi()
+  const permissoes = usePermissoes()
   const qc = useQueryClient()
   const toast = useToast()
   const { perfil } = useSessao()
@@ -215,10 +219,11 @@ export function Atendimentos() {
   const [converter, setConverter] = useState<Lead | null>(null)
   const [perdido, setPerdido] = useState<Lead | null>(null)
   const [aba, setAba] = useState<EtapaLead>('novo')
-  const [alvo, setAlvo] = useState<EtapaLead | null>(null)
   const [fechados, setFechados] = useState(false)
+  const [busca, setBusca] = useState('')
+  const [origem, setOrigem] = useState('')
   const hoje = diaSP(new Date())
-  const cols = useMemo(() => colunasDoFunil(q.data ?? []), [q.data])
+  const cols = useMemo(() => colunasDoFunil(filtrarLeads(q.data ?? [], busca, origem)), [q.data, busca, origem])
 
   const mover = useMutation({
     mutationFn: ({ l, etapa }: { l: Lead; etapa: Exclude<EtapaLead, 'contratou' | 'perdido'> }) => api.etapaLead(l.id, etapa),
@@ -239,14 +244,15 @@ export function Atendimentos() {
     if (etapa === 'perdido') return setPerdido(l)
     mover.mutate({ l, etapa })
   }
-  function soltar(e: DragEvent, etapa: EtapaLead) {
-    e.preventDefault(); setAlvo(null)
-    const l = q.data?.find((x) => x.id === e.dataTransfer.getData('text/plain'))
-    if (l) pedir(l, etapa)
-  }
+  const arr = useArrastarCartao((id, etapa) => {
+    const l = q.data?.find((x) => x.id === id)
+    if (l) pedir(l, etapa as EtapaLead)
+  })
+  const alvo = arr.estado.alvo
   const abertos = ETAPAS_ABERTAS.reduce((n, e) => n + cols[e].length, 0)
   const encerrados = [...cols.contratou, ...cols.perdido].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
 
+  const podeCriarLead = permissoes.pode('atendimentos', 'criar')
   return (
     <div className="pagina pagina-larga">
       <div className="pagina-cabeca">
@@ -254,13 +260,13 @@ export function Atendimentos() {
           <h1>Atendimentos</h1>
           <p className="muted">{q.isSuccess ? `${abertos} em andamento. ` : ''}Quem entrou em contato e ainda não é cliente.</p>
         </div>
-        <div className="pagina-acoes"><Button onClick={() => setNovo(true)}>Novo atendimento</Button></div>
+        {podeCriarLead && <div className="pagina-acoes"><Button onClick={() => setNovo(true)}>Novo atendimento</Button></div>}
       </div>
 
       {q.isLoading && <Carregando texto="Carregando os atendimentos…" />}
       {q.isError && <Panel><ErrorState onRetry={() => q.refetch()} /></Panel>}
       {q.isSuccess && q.data.length === 0 && (
-        <Panel><Empty title="Nenhum atendimento ainda." action={<Button onClick={() => setNovo(true)}>Incluir o primeiro</Button>}>Inclua aqui cada pessoa que chamar no WhatsApp, Instagram ou telefone, para ninguém ficar sem resposta.</Empty></Panel>
+        <Panel><Empty title="Nenhum atendimento ainda." action={podeCriarLead ? <Button onClick={() => setNovo(true)}>Incluir o primeiro</Button> : undefined}>Inclua aqui cada pessoa que chamar no WhatsApp, Instagram ou telefone, para ninguém ficar sem resposta.</Empty></Panel>
       )}
       {q.isSuccess && q.data.length > 0 && <>
         <Indicadores rotulo="Resumo dos atendimentos" itens={[
@@ -269,9 +275,17 @@ export function Atendimentos() {
           { id: 'ct', rotulo: 'Viraram clientes (60 dias)', valor: cols.contratou.length, tom: 'ok' as const },
           { id: 'pd', rotulo: 'Não fecharam (60 dias)', valor: cols.perdido.length },
         ]} />
+        <div className="hv-barra clientes-barra">
+          <label htmlFor="ld-busca" className="sr-only">Buscar atendimento por nome, assunto ou telefone</label>
+          <input id="ld-busca" type="search" className="hv-input tarefas-busca" placeholder="Nome, assunto ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <label htmlFor="ld-filtro-origem" className="sr-only">Origem</label>
+          <select id="ld-filtro-origem" className="hv-input clientes-ordem" value={origem} onChange={(e) => setOrigem(e.target.value)}>
+            <option value="">Todas as origens</option>{ORIGENS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
         <div className="etapas-abas" role="tablist" aria-label="Etapas do atendimento">
           {ETAPAS_ABERTAS.map((e) => (
-            <button key={e} type="button" role="tab" className="etapa-aba" aria-selected={aba === e} data-vazia={cols[e].length === 0 ? 'true' : undefined} onClick={() => setAba(e)}>
+            <button key={e} type="button" role="tab" className="etapa-aba" aria-selected={aba === e} data-etapa={e} data-alvo={alvo === e ? 'true' : undefined} data-vazia={cols[e].length === 0 ? 'true' : undefined} onClick={() => setAba(e)}>
               {nomeEtapaLead(e)} <span className="etapa-aba-n">{cols[e].length}</span>
             </button>
           ))}
@@ -279,9 +293,9 @@ export function Atendimentos() {
         <div className="quadro quadro-3" role="region" aria-label="Quadro de atendimentos" tabIndex={0}>
           {ETAPAS_ABERTAS.map((e) => (
             <section key={e} className="coluna" data-ativa={aba === e ? 'true' : undefined} data-alvo={alvo === e ? 'true' : undefined} aria-label={`${nomeEtapaLead(e)}: ${cols[e].length}`}
-              onDragOver={(ev) => { ev.preventDefault(); setAlvo(e) }} onDragLeave={() => setAlvo(null)} onDrop={(ev) => soltar(ev, e)}>
+              data-etapa={e}>
               <h2 className="coluna-titulo"><span>{nomeEtapaLead(e)}</span><span className="coluna-n">{cols[e].length}</span></h2>
-              <ul className="coluna-lista">{cols[e].map((l) => <CartaoLead key={l.id} l={l} hoje={hoje} equipe={nomes} aoEditar={setEditar} aoMover={pedir} />)}</ul>
+              <ul className="coluna-lista">{cols[e].map((l) => <CartaoLead key={l.id} l={l} hoje={hoje} equipe={nomes} aoEditar={setEditar} aoMover={pedir} arrasto={arr.props(l.id, l.etapa) as HTMLAttributes<HTMLLIElement>} engolirClique={arr.engolirClique} />)}</ul>
               {cols[e].length === 0 && <p className="coluna-vazia">Ninguém nesta etapa.</p>}
             </section>
           ))}

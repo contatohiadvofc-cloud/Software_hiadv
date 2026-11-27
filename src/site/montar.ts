@@ -202,7 +202,7 @@ export function avisoCookies(doc: Document, win: Window) {
   caixa.className = 'sv-cookies'
   caixa.setAttribute('role', 'region')
   caixa.setAttribute('aria-label', 'Aviso de cookies')
-  caixa.innerHTML = '<p>Usamos só o armazenamento essencial para o site e o sistema funcionarem. Nada de rastreamento ou publicidade. <a href="/privacidade/#pp-10">Saiba mais</a></p><button type="button" class="sv-btn sv-btn-vinho">Entendi</button>'
+  caixa.innerHTML = '<p><span class="sv-cookies-longo">Usamos só o armazenamento essencial para o site e o sistema funcionarem. Nada de rastreamento ou publicidade.</span><span class="sv-cookies-curto">Só cookies essenciais, sem rastreamento.</span> <a href="/privacidade/#pp-10">Saiba mais</a></p><button type="button" class="sv-btn sv-btn-vinho">Entendi</button>'
   caixa.querySelector('button')!.addEventListener('click', () => { try { win.localStorage.setItem('hiadv-aviso-cookies', '1') } catch { /* sem armazenamento */ } caixa.remove() })
   doc.body.appendChild(caixa)
 }

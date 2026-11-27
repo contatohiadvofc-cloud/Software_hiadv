@@ -11,6 +11,8 @@ export type Pressionar = {
   cancelar(): void
   /** true uma única vez logo depois de um "segurar": o clique que vem em seguida não deve abrir o item. */
   engolirClique(): boolean
+  /** O "segurar" já disparou neste toque? (o menu do sistema que chega depois não deve repetir a ação). */
+  jaSegurou(): boolean
 }
 
 export function criarPressionar(aoSegurar: () => void, ms = TEMPO_SEGURAR_MS, agendar: (f: () => void, ms: number) => unknown = setTimeout, limpar: (t: unknown) => void = (t) => clearTimeout(t as ReturnType<typeof setTimeout>)): Pressionar {
@@ -24,5 +26,6 @@ export function criarPressionar(aoSegurar: () => void, ms = TEMPO_SEGURAR_MS, ag
     soltar() { parar() },
     cancelar() { parar(); segurou = false },
     engolirClique() { const v = segurou; segurou = false; return v },
+    jaSegurou() { return segurou },
   }
 }

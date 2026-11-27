@@ -9,6 +9,8 @@ import { conversasDemo } from './conversasDemo'
 import { suporteDemo } from './suporteDemo'
 import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
+import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
+import { papelDemo } from '../lib/verComo'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
 import { oabTela, validarPrazo, type Publicacao } from './publicacoes'
 import { nomeDaArea } from './areas'
@@ -20,7 +22,8 @@ import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAten
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { Pessoa, Tarefa } from './tarefas'
-import { casaBuscaCliente, type ClienteResumo } from './clientes'
+import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
+import { cpfValido } from './cadastro'
 import type { Compromisso } from './agenda'
 import type { Agente, Integracao, ItemBiblioteca } from './escritorio'
 import { validarLead, type Lead } from './atendimentos'
@@ -30,6 +33,13 @@ import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, ty
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
 
+/** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
+const EQUIPE_DEMO: MembroAcesso[] = [
+  { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', papel: 'master', fundador: false, ativo: true, preset: 'personalizado', permissoes: {}, ultimoAcesso: '2026-11-27T08:10:00Z' },
+  { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
+  { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis', papel: 'colaborador', fundador: false, ativo: true, preset: 'estagiario', permissoes: PRESETS.estagiario.matriz, ultimoAcesso: null },
+  { email: 'paulo@parceiro.exemplo.br', nome: 'Paulo Nunes', papel: 'parceiro', fundador: false, ativo: true, preset: 'leitura', permissoes: limitarMatriz('parceiro', PRESETS.leitura.matriz), ultimoAcesso: null },
+]
 const hojeDemo = () => new Date().toISOString().slice(0, 10)
 const LEADS: Lead[] = [
   { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString() },
@@ -147,6 +157,11 @@ const CHECK = ['Procuração assinada', 'Documento com foto', 'CTPS digital', 'H
 
 const CLIENTE_DO_CASO: Record<string, string> = { k1: 'c2', k2: 'c4', k3: 'c5', k4: 'c6', k5: 'c7', k6: 'c1', k7: 'c8', k8: 'c3' }
 const CPFS: Record<string, string> = { c1: '52998224725' }
+const CODIGOS: Record<string, string> = { c1: '02739', c2: '02811' }
+const EMAILS: Record<string, string> = {}
+const ARQUIVADOS = new Set<string>()
+const CASOS_ARQUIVADOS = new Set<string>()
+const comExtras = (c: ClienteResumo): ClienteResumo => ({ ...c, codigo: CODIGOS[c.id] ?? null, cpf: CPFS[c.id] ?? null, email: EMAILS[c.id] ?? null })
 const OABS_DEMO: string[] = ['OAB/SP 123.456']
 const DADOS_CLIENTE: Record<string, Record<string, string>> = { c1: { nacionalidade: 'brasileira', estado_civil: 'casada', profissao: 'costureira', cidade: 'São Paulo', uf: 'SP' } }
 const mesAtual = () => new Date().toISOString().slice(0, 7)
@@ -244,7 +259,7 @@ const PREPAROS = new Set<string>()
 const DOS_PACOTES = new Map<string, Set<string>>()
 const IGNORADOS = new Set<string>()
 const RESOLVIDAS = new Set<number>()
-const DUPLICADOS: ParDuplicado[] = [{ a: { id: 'c1', nome: 'Paulo Henrique Dias' }, b: { id: 'c9', nome: 'Paulo Henrique Dias' }, motivos: ['mesmo telefone', 'mesmo nome'] }]
+const DUPLICADOS: ParDuplicado[] = [{ a: { id: 'c1', nome: 'Paulo Henrique Dias', telefone: '49999110001', cpf: '52998224725', codigo: '02739', desde: '2026-08-02T12:00:00Z' }, b: { id: 'c9', nome: 'Paulo Henrique Dias', telefone: '49999110001', cpf: null, codigo: null, desde: '2026-11-20T12:00:00Z' }, motivos: ['mesmo telefone', 'mesmo nome'] }]
 const FALHAS: Falha[] = [{ id: 1, casoId: 'k3', cliente: 'Rosa Maria Lima', area: 'judicial', etapa: 'fazendo inicial', origem: 'Agente', detalhe: 'Agente interno não concluiu: modelo da petição não encontrado na Biblioteca', em: '2026-11-20T14:05:00Z' }]
 let REGRAS_DEMO: RegrasAtencao = { ...REGRAS_PADRAO }
 
@@ -273,7 +288,15 @@ export function criarApiDemo(): Api {
       // a prévia pública mostra a Ana como Gestora; o acesso de Coder (Central, Adesões) só nas capturas do manual
       let coder = false
       try { coder = sessionStorage.getItem('hiadv-demo-coder') === '1' } catch { /* sem armazenamento */ }
-      return { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', papel: coder ? 'code' : 'master', code: coder, escritorioId: atual, escritorioNome: ESCRITORIOS.find((e) => e.id === atual)!.nome }
+      const nomeEsc = ESCRITORIOS.find((e) => e.id === atual)!.nome
+      // "Ver como" (Configurações › Equipe e acessos, ou o menu da conta): mostra a visão de cada papel
+      const ver = papelDemo()
+      if (!coder && ver !== 'master') {
+        const m = ver === 'fundador' ? null : EQUIPE_DEMO.find((x) => x.papel === ver)
+        if (ver === 'fundador') return { email: 'fundador@hiadv.exemplo.br', nome: 'Fundador (demonstração)', papel: 'master', code: true, escritorioId: atual, escritorioNome: nomeEsc }
+        if (m) return { email: m.email, nome: m.nome, papel: m.papel, code: false, escritorioId: atual, escritorioNome: nomeEsc }
+      }
+      return { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', papel: coder ? 'code' : 'master', code: coder, escritorioId: atual, escritorioNome: nomeEsc }
     },
     async escritorios() { return ESCRITORIOS.map((e) => ({ ...e, atual: e.id === atual })) },
     async trocarEscritorio(id) { atual = id },
@@ -307,7 +330,7 @@ export function criarApiDemo(): Api {
       ]
     },
     async quadro(area) {
-      return { etapas: ETAPAS[area] ?? [], casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
+      return { etapas: ETAPAS[area] ?? [], casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
     },
     async moverCaso(id, status) {
       const c = CASOS.find((x) => x.id === id)
@@ -437,6 +460,31 @@ export function criarApiDemo(): Api {
       if (!t) throw new Error('Tarefa não encontrada.')
       t.status = status
     },
+    async excluirTarefa(id, desfazer = false) {
+      const t = tarefasDemo().find((x) => x.id === id)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      t.status = desfazer ? 'aberta' : 'arquivada'
+    },
+    async editarCliente(id, d) {
+      const c = CLIENTES.find((x) => x.id === id)
+      if (!c) throw new Error('Cliente não encontrado.')
+      for (const k of ['nome', 'codigo', 'cpf', 'telefone', 'email'] as const) { const e = erroCampoCliente(k, d[k], cpfValido); if (e) throw new Error(e) }
+      const cpf = soDigitos(d.cpf)
+      const outro = cpf ? CLIENTES.find((x) => x.id !== id && CPFS[x.id] === cpf) : undefined
+      if (outro) throw new Error(`Este CPF já é de outro cliente (${outro.nome}).`)
+      c.nome = d.nome.replace(/\s+/g, ' ').trim(); c.telefone = soDigitos(d.telefone).replace(/^55(?=\d{10,11}$)/, '') || null
+      if (cpf) CPFS[id] = cpf; else delete CPFS[id]
+      if (d.codigo.trim()) CODIGOS[id] = d.codigo.trim(); else delete CODIGOS[id]
+      if (d.email.trim()) EMAILS[id] = d.email.trim().toLowerCase(); else delete EMAILS[id]
+    },
+    async arquivarCliente(id, desfazer = false) {
+      if (!CLIENTES.some((x) => x.id === id)) throw new Error('Cliente não encontrado.')
+      if (desfazer) ARQUIVADOS.delete(id); else ARQUIVADOS.add(id)
+    },
+    async arquivarCaso(id, desfazer = false) {
+      if (!CASOS.some((x) => x.id === id)) throw new Error('Caso não encontrado.')
+      if (desfazer) CASOS_ARQUIVADOS.delete(id); else CASOS_ARQUIVADOS.add(id)
+    },
     async editarTarefa(id, d) {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
@@ -445,15 +493,16 @@ export function criarApiDemo(): Api {
     },
     async clientes(termo) {
       const t = termo.trim().toLowerCase()
-      return CLIENTES.filter((c) => t.length < 2 || casaBuscaCliente(c.nome, t)).sort((a, b) => a.nome.localeCompare(b.nome)).map((c) => ({ ...c }))
+      return CLIENTES.filter((c) => !ARQUIVADOS.has(c.id)).map(comExtras).filter((c) => t.length < 2 || casaClienteCompleto(c, t)).sort((a, b) => a.nome.localeCompare(b.nome))
+        .map((c) => ({ ...c, casos: CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === c.id && !CASOS_ARQUIVADOS.has(k.id)).length, processos: c.id === 'c2' ? 1 : 0 }))
     },
     async cliente(id) {
       const c = CLIENTES.find((x) => x.id === id)
       if (!c) throw new Error('Cliente não encontrado.')
-      const casos = CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === id).map((k) => ({ id: k.id, area: AREA_DO_CASO[k.id], status: k.status, produto: k.produto }))
+      const casos = CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === id && !CASOS_ARQUIVADOS.has(k.id)).map((k) => ({ id: k.id, area: AREA_DO_CASO[k.id], status: k.status, produto: k.produto }))
       const processos = id === 'c2' ? [{ id: 'p2', numeroCnj: '0000123-45.2026.5.12.0001', classe: 'Ação trabalhista', orgao: '2ª Vara do Trabalho de Exemplo', ativo: true }] : []
       const tarefas = tarefasDemo().filter((t) => t.status === 'aberta' && t.detalhe?.includes(c.nome)).map(({ status: _s, ...t }) => ({ ...t }))
-      return { cliente: { ...c }, casos, processos, tarefas }
+      return { cliente: comExtras(c), casos, processos, tarefas }
     },
     async agenda(): Promise<Compromisso[]> {
       const x = (id: string, tipo: Compromisso['tipo'], titulo: string, cid: string, n: number, hora: string, local: string, quem: string): Compromisso =>
@@ -667,6 +716,7 @@ export function criarApiDemo(): Api {
       const id = `c${CLIENTES.length + 1}-${Date.now() % 100000}`
       CLIENTES.push({ id, nome: c.nome.replace(/\s+/g, ' ').trim(), telefone: soDigitos(c.telefone).replace(/^55(?=\d{10,11}$)/, '') || null, origem: 'equipe', desde: new Date().toISOString() })
       if (cpf) CPFS[id] = cpf
+      if (c.codigo?.trim()) CODIGOS[id] = c.codigo.trim()
       return { id, ja: false }
     },
     async criarCaso(c) {
@@ -721,6 +771,14 @@ export function criarApiDemo(): Api {
       if (!h.minutos || h.minutos < 1 || h.minutos > 1440) throw new Error('Informe de 1 minuto a 24 horas.')
       if (h.dia > hojeDemo()) throw new Error('Data no futuro.')
       HORAS.unshift({ id: `hr${Date.now()}`, email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', descricao: h.descricao.trim() || null, dia: h.dia, minutos: h.minutos, minha: true, cliente: h.cliente ?? '' })
+    },
+    async editarHoras(id, h) {
+      const r = HORAS.find((x) => x.id === id)
+      if (!r) throw new Error('Registro não encontrado.')
+      if (!r.minha) throw new Error('Só quem lançou pode corrigir.')
+      if (!(h.minutos >= 1 && h.minutos <= 1440)) throw new Error('Informe de 1 minuto a 24 horas.')
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(h.dia)) throw new Error('Informe o dia.')
+      r.descricao = h.descricao.trim() || null; r.dia = h.dia; r.minutos = h.minutos
     },
     async removerHoras(id) { const i = HORAS.findIndex((h) => h.id === id); if (i < 0) throw new Error('Registro não encontrado.'); HORAS.splice(i, 1) },
     async portalGerar(clienteId) {
@@ -829,6 +887,29 @@ export function criarApiDemo(): Api {
     },
     async adesaoPlano(id, plano) { const a = ADESOES.find((x) => x.id === id); if (!a) throw new Error('Pedido não encontrado.'); a.plano = plano },
     async meusRecursos() { return null },
+    async minhasPermissoes() {
+      const ver = papelDemo()
+      const m = EQUIPE_DEMO.find((x) => x.papel === ver)
+      return ver === 'colaborador' || ver === 'parceiro' ? { ativo: m?.ativo ?? true, permissoes: m?.permissoes ?? {} } : { ativo: true, permissoes: {} }
+    },
+    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO)) as MembroAcesso[] },
+    async acessoConvidar(c) {
+      const email = c.email.trim().toLowerCase()
+      if (EQUIPE_DEMO.some((m) => m.email === email)) throw new Error('Essa pessoa já está na equipe.')
+      EQUIPE_DEMO.push({ email, nome: c.nome.trim(), papel: c.papel, fundador: false, ativo: true, preset: c.preset, permissoes: limitarMatriz(c.papel, c.permissoes), ultimoAcesso: null })
+    },
+    async acessoSalvar(email, a) {
+      const m = EQUIPE_DEMO.find((x) => x.email === email); if (!m) throw new Error('Pessoa não encontrada.')
+      if (m.fundador) throw new Error('O acesso de fundador só é alterado pela administração do HiAdv.')
+      if (m.papel === 'master' && a.papel !== 'master' && !EQUIPE_DEMO.some((x) => x !== m && x.papel === 'master' && x.ativo)) throw new Error('O escritório precisa de pelo menos um ADM ativo.')
+      Object.assign(m, { papel: a.papel, preset: a.preset, permissoes: a.papel === 'master' ? {} : limitarMatriz(a.papel, a.permissoes) })
+    },
+    async acessoAtivo(email, ativo) {
+      const m = EQUIPE_DEMO.find((x) => x.email === email); if (!m) throw new Error('Pessoa não encontrada.')
+      if (m.fundador) throw new Error('O acesso de fundador só é alterado pela administração do HiAdv.')
+      if (!ativo && m.papel === 'master' && !EQUIPE_DEMO.some((x) => x !== m && x.papel === 'master' && x.ativo)) throw new Error('O escritório precisa de pelo menos um ADM ativo.')
+      m.ativo = ativo
+    },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },
     async centralAssinatura(id, f) {

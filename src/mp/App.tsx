@@ -1,8 +1,38 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { CAMINHO, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpMensagem } from './dados'
+import { useVoltarFecha } from '../lib/historicoDialogo'
+import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpMensagem } from './dados'
 
 type Tela = 'inicio' | 'conversa'
 type InstalarEvento = Event & { prompt: () => Promise<void> }
+
+/** Cliente sem link (ou com link vencido): explica e aceita colar o link recebido pelo WhatsApp. */
+export function SemLink({ titulo = 'Meu Processo', texto = 'Para entrar, abra o link pessoal que o seu escritório enviou pelo WhatsApp. Depois disso, o app guarda o acesso neste aparelho.' }: { titulo?: string; texto?: string }) {
+  const [link, setLink] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  function abrir(e: FormEvent) {
+    e.preventDefault()
+    let token: string | null = null
+    try { const u = new URL(link.match(/https?:\/\/\S+/)?.[0] ?? link.trim(), location.origin); token = tokenDoEndereco(u.pathname, u.hash, u.search) } catch { token = null }
+    if (!token) { setErro('Este não parece o link do Meu Processo. Copie a mensagem inteira do escritório e cole de novo.'); document.getElementById('mp-link')?.focus(); return }
+    location.assign('/mp/' + token)
+  }
+  useEffect(() => { document.title = titulo === 'Meu Processo' ? titulo : `${titulo} · Meu Processo` }, [titulo])
+  return (
+    <main className="mp-fora">
+      <p className="mp-marca" aria-hidden="true">Meu Processo</p>
+      <h1>{titulo}</h1>
+      <p>{texto}</p>
+      <form className="mp-colar" onSubmit={abrir} noValidate>
+        <label htmlFor="mp-link">Já tem o link? Cole aqui</label>
+        <input id="mp-link" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go" placeholder="https://hiadv.com.br/mp/…"
+          value={link} onChange={(e) => { setLink(e.target.value); setErro(null) }} aria-invalid={erro ? 'true' : undefined} aria-describedby={erro ? 'mp-link-erro' : undefined} />
+        {erro && <p className="mp-erro" id="mp-link-erro" role="alert">{erro}</p>}
+        <button type="submit" className="mp-btn" disabled={!link.trim()}>Abrir meu processo</button>
+      </form>
+      <p className="mp-fora-nota">Não recebeu o link? Peça ao seu escritório pelo WhatsApp. O link é pessoal: não compartilhe.</p>
+    </main>
+  )
+}
 
 function Caminho({ caso }: { caso: MpCaso }) {
   const { indice, precisaDeVoce } = pontoNoCaminho(caso.fase, caso.concluido)
@@ -176,14 +206,12 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
   useEffect(() => { void carregar() }, [carregar])
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible') void carregar() }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [carregar])
   const zerarConversa = useCallback(() => setDados((d) => (d ? { ...d, naoLidas: 0 } : d)), [])
+  // Voltar do aparelho na conversa volta para "Meu caso" (e não fecha o app).
+  useVoltarFecha(tela === 'conversa', () => setTela('inicio'))
+  useEffect(() => { document.title = tela === 'conversa' ? 'Conversa · Meu Processo' : 'Meu Processo' }, [tela])
 
   if (dados === undefined && !erro) return <div className="mp-abrindo" role="status">Abrindo o seu processo…</div>
-  if (dados === null) return (
-    <main className="mp-fora">
-      <h1>Este link não está mais valendo</h1>
-      <p>Ele pode ter vencido ou sido trocado por um novo. Peça um link atualizado ao seu escritório.</p>
-    </main>
-  )
+  if (dados === null) return <SemLink titulo="Este link não está mais valendo" texto="Ele pode ter vencido ou sido trocado por um novo. Peça um link atualizado ao seu escritório e abra ou cole o novo link aqui." />
   if (!dados) return (
     <main className="mp-fora"><h1>Sem conexão</h1><p>{erro}</p><button type="button" className="mp-btn" onClick={() => void carregar()}>Tentar novamente</button></main>
   )

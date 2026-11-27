@@ -16,8 +16,10 @@ import { Kbd } from '../design/components/Kbd'
 import { useRecursos } from '../data/consultas'
 import { avisoAssinatura, recursoDaRota } from '../data/central'
 import { ForaDoPlano } from './ForaDoPlano'
+import { SemAcesso, usePermissoes } from '../lib/acessos'
 import { Atalhos, IR_PARA } from './Atalhos'
 import { AvisoSemInternet } from './SemInternet'
+import { PuxarParaAtualizar } from './PuxarParaAtualizar'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const sessao = useSessao()
@@ -29,6 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const indo = useRef(false)
   const [livre, setLivre] = useState(false)
   const recursos = useRecursos()
+  const permissoes = usePermissoes()
 
   // Sem sessão: vai ao login uma única vez, guardando para onde voltar.
   useEffect(() => {
@@ -77,9 +80,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app">
+      <a className="pular-conteudo" href="#conteudo" onClick={(e) => { e.preventDefault(); const m = document.getElementById('conteudo'); m?.focus(); m?.scrollIntoView() }}>Pular para o conteúdo</a>
       <Sidebar />
       <div className="app-col">
         <BarraPrevia />
+        <div className="topo-pilha">
+        <AvisoSemInternet />
         <header className="topo">
           {loc.pathname !== '/seu-dia' && (
             <button type="button" className="topo-voltar" aria-label="Voltar para a tela anterior" title="Voltar" onClick={() => voltar(nav)}>
@@ -87,22 +93,26 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span>Voltar</span>
             </button>
           )}
-          <button type="button" className="topo-busca" onClick={() => setBuscando(true)}>
+          <button type="button" className="topo-busca" aria-keyshortcuts="Control+K" onClick={() => setBuscando(true)}>
+            {/* nome acessível pelo texto (sem aria-label): o axe acusava o "Ctrl K" visível fora do nome */}
+            <span className="sr-only">Buscar cliente, caso, processo ou CPF</span>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <span>Buscar cliente, caso, processo ou CPF</span>
-            <Kbd>Ctrl K</Kbd>
+            <span className="topo-busca-longa" aria-hidden="true">Buscar cliente, caso, processo ou CPF</span>
+            <span className="topo-busca-curta" aria-hidden="true">Buscar</span>
+            <span aria-hidden="true"><Kbd>Ctrl K</Kbd></span>
           </button>
           <MenuConta />
         </header>
-        <main className="conteudo" id="conteudo"><OfertaDesbloqueio />
+        </div>
+        <PuxarParaAtualizar />
+        <main className="conteudo" id="conteudo" tabIndex={-1}><OfertaDesbloqueio />
           {aviso && <p className="aviso-assinatura" role="status">{aviso}</p>}
-          {bloqueado ? <ForaDoPlano recurso={bloqueado} /> : children}
+          {!permissoes.carregado ? <div className="carregando" role="status">Carregando…</div> : !permissoes.podeRota(loc.pathname) ? <SemAcesso /> : bloqueado ? <ForaDoPlano recurso={bloqueado} /> : children}
         </main>
       </div>
       <BottomBar />
       <AvisosConversas />
       <ChamadaGlobal />
-      <AvisoSemInternet />
       {atalhos && <Atalhos aoFechar={() => setAtalhos(false)} />}
       <CommandSearch open={buscando} onOpenChange={setBuscando} />
     </div>

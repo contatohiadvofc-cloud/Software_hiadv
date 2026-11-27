@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import './mp.css'
-import { MeuProcesso } from './App'
+import { MeuProcesso, SemLink } from './App'
 import { criarMpApi, criarRpc, tokenDoEndereco } from './dados'
 import { lerEnv } from '../env'
 
@@ -8,12 +8,7 @@ const CHAVE = 'mp-token'
 const raiz = createRoot(document.getElementById('mp')!)
 
 function semLink() {
-  raiz.render(
-    <main className="mp-fora">
-      <h1>Meu Processo</h1>
-      <p>Para entrar, abra o link pessoal que o seu escritório enviou pelo WhatsApp. Depois disso, o app guarda o acesso neste aparelho.</p>
-    </main>,
-  )
+  raiz.render(<SemLink />)
 }
 
 async function iniciar() {

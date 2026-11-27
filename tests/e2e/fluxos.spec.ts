@@ -107,12 +107,12 @@ test('catálogo sem violações sérias de acessibilidade nos dois temas', async
   }
 })
 
-test('celular: nada passa da largura da tela e Áreas lista as áreas', async ({ page, isMobile }) => {
+test('celular: nada passa da largura da tela e Mais lista as áreas', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'só no celular')
   await simularSupabase(page, { areas: [{ area: 'trabalhista', nome: 'Trabalhista', ordem: 10 }] })
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.getByRole('navigation', { name: 'Navegação do celular' }).getByRole('link', { name: 'Áreas' }).click()
+  await page.getByRole('navigation', { name: 'Navegação do celular' }).getByRole('link', { name: 'Mais' }).click()
   await expect(page.getByRole('link', { name: /Trabalhista/ })).toBeVisible()
 })

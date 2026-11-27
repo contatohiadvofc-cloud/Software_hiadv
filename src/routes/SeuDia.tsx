@@ -1,7 +1,8 @@
 import { Carregando } from '../design/components/Carregando'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useVoltarFecha } from '../lib/historicoDialogo'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useItensDoDia } from '../data/consultas'
 import { useApi, useSessao } from '../lib/contexto'
 import { rotuloAtencao, type ItemAtencao } from '../data/atencao'
@@ -58,6 +59,7 @@ function Atencao() {
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
+  const nav = useNavigate()
   const { perfil } = useSessao()
   const [ficha, setFicha] = useState<{ id: string; nome: string } | null>(null)
   const [alvo, setAlvo] = useState<AlvoDia | null>(null)
@@ -65,12 +67,15 @@ function Atencao() {
   const preparo = useMutation({
     mutationFn: (it: ItemAtencao) => api.criarPreparo(it.evento ?? 'pericia', it.id),
     onSuccess: (r) => {
-      toast(r.ja ? 'A preparação já tinha sido criada.' : 'Tarefa de preparação criada, com roteiro.')
+      toast(r.ja ? 'A preparação já tinha sido criada.' : 'Tarefa de preparação criada, com roteiro.', 'neutral', { rotulo: 'Ver tarefa', fazer: () => { void nav({ to: '/tarefas' }) } })
       qc.invalidateQueries({ queryKey: ['atencao'] }); qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] })
     },
     onError: (e) => toast((e as Error).message),
   })
   const itens = q.data ?? []
+  if (q.isError) return (
+    <p className="atencao-erro" role="status">Não deu para carregar o que precisa de atenção. <button type="button" className="hv-link" onClick={() => q.refetch()}>Tentar de novo</button></p>
+  )
   if (!q.isSuccess || itens.length === 0) return null
   return (
     <Panel title="Precisa de atenção" labelId="h-precisa">
@@ -85,8 +90,8 @@ function Atencao() {
               </button>
               <span className="atencao-acao">
                 {it.tipo === 'preparo' && <Button size="sm" variant="secondary" disabled={preparo.isPending} onClick={() => preparo.mutate(it)}>Criar preparação</Button>}
-                {it.tipo === 'parado' && it.casoId && <Button size="sm" variant="ghost" onClick={() => setFicha({ id: it.casoId!, nome: it.titulo })}>Abrir caso</Button>}
-                {it.tipo === 'prazo' && <Link to="/tarefas" className="hv-link">Ver tarefa</Link>}
+                {it.tipo === 'parado' && it.casoId && <Button size="sm" variant="secondary" onClick={() => setFicha({ id: it.casoId!, nome: it.titulo })}>Abrir caso</Button>}
+                {it.tipo === 'prazo' && <Link to="/tarefas" className="hv-btn" data-variant="secondary" data-size="sm">Ver tarefa</Link>}
               </span>
             </li>
           )
@@ -102,14 +107,30 @@ function Atencao() {
 export function focoDoDia(g: ReturnType<typeof agruparSeuDia>, n = 5): ItemDia[] {
   return [...g.atrasados, ...g.hoje, ...g.proximos7].slice(0, n)
 }
-function ModoFoco({ itens, agora, sair }: { itens: ItemDia[]; agora: Date; sair: () => void }) {
+function ModoFoco({ itens, agora, sair, aoAbrir }: { itens: ItemDia[]; agora: Date; sair: () => void; aoAbrir: (a: AlvoDia) => void }) {
+  const caixa = useRef<HTMLDivElement>(null)
+  // Voltar do aparelho sai do foco (e não da tela).
+  useVoltarFecha(true, sair)
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape' || (e.key.toLowerCase() === 'f' && !(e.target as HTMLElement).closest('input,textarea'))) sair() }
+    const origem = document.activeElement as HTMLElement | null
+    caixa.current?.querySelector<HTMLElement>('button')?.focus()
+    const f = (e: KeyboardEvent) => {
+      if (document.querySelector('.hv-dialog')) return
+      if (e.key === 'Escape' || (e.key.toLowerCase() === 'f' && !(e.target as HTMLElement).closest('input,textarea'))) { sair(); return }
+      // Tab fica dentro do foco.
+      if (e.key === 'Tab' && caixa.current) {
+        const bts = [...caixa.current.querySelectorAll<HTMLElement>('button')]
+        if (!bts.length) return
+        const i = bts.indexOf(document.activeElement as HTMLElement)
+        if (e.shiftKey && i <= 0) { e.preventDefault(); bts[bts.length - 1]!.focus() }
+        else if (!e.shiftKey && i === bts.length - 1) { e.preventDefault(); bts[0]!.focus() }
+      }
+    }
     addEventListener('keydown', f); document.body.style.overflow = 'hidden'
-    return () => { removeEventListener('keydown', f); document.body.style.overflow = '' }
+    return () => { removeEventListener('keydown', f); document.body.style.overflow = ''; origem?.focus?.() }
   }, [sair])
   return (
-    <div className="foco" role="dialog" aria-modal="true" aria-labelledby="foco-titulo">
+    <div className="foco" role="dialog" aria-modal="true" aria-labelledby="foco-titulo" ref={caixa}>
       <div className="foco-topo">
         <div><h2 id="foco-titulo">Modo foco</h2><p>{itens.length ? `${itens.length === 1 ? 'A coisa' : `As ${itens.length} coisas`} mais urgentes. O resto pode esperar.` : 'Nada urgente agora.'}</p></div>
         <Button variant="secondary" onClick={sair}>Sair do foco</Button>
@@ -118,12 +139,14 @@ function ModoFoco({ itens, agora, sair }: { itens: ItemDia[]; agora: Date; sair:
         <ol className="foco-lista">
           {itens.map((it, i) => (
             <li key={it.id} className="foco-item" data-atrasado={quandoTexto(it, agora).toLowerCase().includes('atras') || undefined}>
-              <span className="foco-n" aria-hidden="true">{i + 1}</span>
-              <span className="foco-txt">
-                <span className="foco-tipo"><span className="hv-dot" style={{ background: COR[it.tipo] }} aria-hidden="true" />{ROTULO[it.tipo]} · {quandoTexto(it, agora)}</span>
-                <b>{it.titulo}</b>
-                {it.sub && <span className="foco-sub">{it.sub}</span>}
-              </span>
+              <button type="button" className="foco-abrir" onClick={() => aoAbrir(alvoDeItem(it))}>
+                <span className="foco-n" aria-hidden="true">{i + 1}</span>
+                <span className="foco-txt">
+                  <span className="foco-tipo"><span className="hv-dot" style={{ background: COR[it.tipo] }} aria-hidden="true" />{ROTULO[it.tipo]} · {quandoTexto(it, agora)}</span>
+                  <b>{it.titulo}</b>
+                  {it.sub && <span className="foco-sub">{it.sub}</span>}
+                </span>
+              </button>
             </li>
           ))}
         </ol>
@@ -147,6 +170,13 @@ export function SeuDia() {
   const conta = (t: ItemDia['tipo']) => [...g.atrasados, ...g.hoje, ...g.proximos7, ...g.semPrazo].filter((x) => x.tipo === t).length
   const mostra = (f: string) => !faixa || faixa === f
   const [foco, setFoco] = useState(false)
+  const sairDoFoco = useMemo(() => () => setFoco(false), [])
+  const agendaRef = useRef<HTMLDivElement>(null)
+  const ROTULO_FAIXA: Record<string, string> = { atrasados: 'Atrasados', hoje: 'Para hoje', semana: 'Próximos 7 dias', sem: 'Sem data' }
+  const escolherFaixa = (f: string | null) => {
+    setFaixa(f)
+    if (f) requestAnimationFrame(() => agendaRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }))
+  }
   const [alvo, setAlvo] = useState<AlvoDia | null>(null)
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement).closest('input,textarea,[contenteditable]')) setFoco(true) }
@@ -162,9 +192,9 @@ export function SeuDia() {
         </div>
         <Button variant="secondary" onClick={() => setFoco(true)} title="Atalho: F">Modo foco</Button>
       </div>
-      {foco && <ModoFoco itens={focoDoDia(g)} agora={agora} sair={() => setFoco(false)} />}
+      {foco && <ModoFoco itens={focoDoDia(g)} agora={agora} sair={sairDoFoco} aoAbrir={(a) => { setFoco(false); setAlvo(a) }} />}
 
-      <Indicadores rotulo="Resumo do seu dia" ativo={faixa} aoEscolher={setFaixa} itens={[
+      <Indicadores rotulo="Resumo do seu dia" ativo={faixa} aoEscolher={escolherFaixa} itens={[
         { id: 'atrasados', rotulo: 'Atrasados', valor: q.isSuccess ? g.atrasados.length : '–', tom: g.atrasados.length ? 'risco' : undefined },
         { id: 'hoje', rotulo: 'Para hoje', valor: q.isSuccess ? g.hoje.length : '–', tom: g.hoje.length ? 'atencao' : undefined },
         { id: 'semana', rotulo: 'Próximos 7 dias', valor: q.isSuccess ? g.proximos7.length : '–' },
@@ -173,7 +203,14 @@ export function SeuDia() {
 
       <Atencao />
 
+      <div ref={agendaRef} className="seu-dia-ancora" />
       <Panel title="Sua agenda" labelId="h-agenda">
+        {faixa && (
+          <p className="seu-dia-filtro" role="status">
+            Mostrando só: <b>{ROTULO_FAIXA[faixa] ?? faixa}</b>
+            <button type="button" className="hv-chip" onClick={() => setFaixa(null)} aria-label={`Tirar o filtro ${ROTULO_FAIXA[faixa] ?? faixa}`}>Ver tudo <span aria-hidden="true">×</span></button>
+          </p>
+        )}
         {q.isSuccess && total > 0 && (
           <div className="hv-barra">
             <Filtros rotulo="Tipo" valor={tipo} aoMudar={setTipo} opcoes={[

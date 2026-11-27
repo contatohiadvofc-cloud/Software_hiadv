@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { Dialog } from '../design/components/Dialog'
@@ -7,12 +8,15 @@ import { Badge } from '../design/components/Badge'
 import { ErrorState } from '../design/components/ErrorState'
 import { useToast } from '../design/components/Toast'
 import { validarCampo, valorParaTela, type CampoDef } from '../data/campos'
-import { BENEFICIO_DEFS, diferencas, etapaDeExigencia, prazoInterno, protocoloDoCaso, textoEvento, validarExigencia, validarProtocolo, valorParaEdicao, type Ficha } from '../data/ficha'
+import { BENEFICIO_DEFS, diferencas, etapaDeExigencia, prazoInterno, protocoloDoCaso, proximaEtapa, resumoPassagem, textoEvento, validarExigencia, validarProtocolo, valorParaEdicao, type Ficha } from '../data/ficha'
+import { exigenciaDaMudanca } from '../data/quadro'
+import { CampoData } from '../design/components/CampoData'
+import { usePodeTela } from '../lib/podeTela'
 import { useAreas } from '../data/consultas'
 import { diaSP } from '../data/seuDia'
 import { rotuloEtapa } from '../data/quadro'
 import { separarCodigoNome } from '../data/clientes'
-import { numeroProcessoTela } from '../data/processos'
+import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
@@ -238,6 +242,7 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
 
   function enviar(e: FormEvent) {
     e.preventDefault()
+    if (acao === 'protocolo' && f.area === 'judicial' && numero.replace(/\D/g, '').length === 20 && !cnjValido(numero)) return setErro('O número do processo não confere (dígito verificador). Confira.')
     if (acao === 'protocolo') { const v = validarProtocolo(f.area, numero, data, hoje); if (v) return setErro(v); protocolar.mutate() }
     if (acao === 'exigencia') { const v = validarExigencia({ descricao, prazoFatal: fatal, folga, responsavel: null }, hoje); if (v) return setErro(v); exigir.mutate() }
     if (acao === 'via') { if (!via) return setErro('Escolha a via.'); mudar.mutate() }
@@ -264,12 +269,15 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
           {acao === 'protocolo' && <>
             <div className="hv-field">
               <label htmlFor="prot-num">{f.area === 'judicial' ? 'Número do processo (CNJ)' : 'Número do protocolo'}</label>
-              <input id="prot-num" className="hv-input" value={numero} maxLength={40} autoFocus onChange={(e) => setNumero(e.target.value)}
+              <input id="prot-num" className="hv-input" value={numero} maxLength={40} autoFocus inputMode={f.area === 'judicial' ? 'numeric' : undefined}
+                aria-invalid={f.area === 'judicial' && numero.replace(/\D/g, '').length === 20 && !cnjValido(numero) ? 'true' : undefined}
+                onChange={(e) => setNumero(f.area === 'judicial' ? mascaraCnj(e.target.value) : e.target.value)}
                 placeholder={f.area === 'judicial' ? '0000000-00.0000.0.00.0000' : ''} />
+              {f.area === 'judicial' && numero.replace(/\D/g, '').length === 20 && !cnjValido(numero) && <span className="hv-error" role="alert">O dígito verificador não confere. Confira o número.</span>}
             </div>
             <div className="hv-field">
               <label htmlFor="prot-data">Data do protocolo</label>
-              <input id="prot-data" type="date" className="hv-input" value={data} max={hoje} onChange={(e) => setData(e.target.value)} />
+              <CampoData id="prot-data" valor={data} aoMudar={setData} />
             </div>
             <p className="hv-hint">O caso vai para Protocolado com esta prova registrada no histórico.</p>
           </>}
@@ -280,7 +288,7 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
             </div>
             <div className="hv-field">
               <label htmlFor="exig-fatal">Prazo fatal</label>
-              <input id="exig-fatal" type="date" className="hv-input" value={fatal} min={hoje} onChange={(e) => setFatal(e.target.value)} />
+              <CampoData id="exig-fatal" valor={fatal} aoMudar={setFatal} />
             </div>
             <div className="hv-field">
               <label htmlFor="exig-folga">Folga antes do fatal (dias úteis)</label>
@@ -313,7 +321,82 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
   )
 }
 
-function Conteudo({ f, aoAbrirCaso }: { f: Ficha; aoAbrirCaso: (id: string) => void }) {
+/** Passagem de bastão (pedido B): leva o caso à próxima etapa com resumo automático e aviso do checklist que falta. */
+function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoFechar: () => void }) {
+  const api = useApi()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { perfil } = useSessao()
+  const pode = usePodeTela()
+  const sugestao = proximaEtapa(f.etapas, f.status)
+  const [aberto, setAberto] = useState(false)
+  const [destino, setDestino] = useState(sugestao ?? '')
+  const [nota, setNota] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [arquivar, setArquivar] = useState(false)
+  const faltam = f.checklist.filter((c) => !c.feito)
+  const etapa = f.etapas.find((e) => e.status === destino)
+  const ex = etapa ? exigenciaDaMudanca(etapa) : { motivo: false, confirmar: false }
+  const resumo = destino ? resumoPassagem(f, destino, nota, rotuloEtapa) : ''
+  const mover = useMutation({
+    mutationFn: () => api.moverCaso(f.id, destino, resumo),
+    onSuccess: () => { toast(`Caso passado para “${rotuloEtapa(destino)}”.`); setAberto(false); setNota(''); aoMudar() },
+    onError: (e) => setErro((e as Error).message),
+  })
+  const arq = useMutation({
+    mutationFn: (desfazer: boolean) => api.arquivarCaso(f.id, desfazer),
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['quadro', perfil?.escritorioId, f.area] }); qc.invalidateQueries({ queryKey: ['cliente'] }) },
+    onError: (e) => toast(`Não foi possível arquivar: ${(e as Error).message}`, 'danger'),
+  })
+  if (!pode('casos', 'editar')) return null
+  return (
+    <section aria-labelledby="ficha-passagem">
+      <div className="ficha-secao-cabeca"><h3 id="ficha-passagem">Passar adiante</h3></div>
+      {!aberto ? (
+        <div className="catalogo-linha">
+          <Button size="sm" onClick={() => { setDestino(sugestao ?? f.etapas.find((e) => e.status !== f.status)?.status ?? ''); setErro(null); setAberto(true) }}>{sugestao ? `Passar para ${rotuloEtapa(sugestao)}` : 'Mudar de etapa'}</Button>
+          {pode('casos', 'excluir') && !arquivar && <Button size="sm" variant="ghost" onClick={() => setArquivar(true)}>Arquivar caso</Button>}
+        </div>
+      ) : (
+        <form className="ficha-form" noValidate onSubmit={(e) => {
+          e.preventDefault()
+          if (!destino) return setErro('Escolha a etapa.')
+          if (ex.motivo && nota.trim().length < 3) return setErro('Esta etapa pede o motivo: escreva na nota.')
+          mover.mutate()
+        }}>
+          <div className="hv-field">
+            <label htmlFor="pb-destino">Para a etapa</label>
+            <select id="pb-destino" className="hv-input" value={destino} onChange={(e) => setDestino(e.target.value)}>
+              {f.etapas.filter((e) => e.status !== f.status).map((e) => <option key={e.status} value={e.status}>{rotuloEtapa(e.status)}{e.final ? ' (encerra)' : ''}</option>)}
+            </select>
+          </div>
+          {faltam.length > 0 && <p className="tarefa-aviso-fatal" role="status">Checklist de saída incompleto: falta {faltam.map((c) => c.rotulo).join(', ')}. Dá para passar mesmo assim; fica registrado.</p>}
+          <div className="hv-field">
+            <label htmlFor="pb-nota">{ex.motivo ? 'Motivo (obrigatório)' : 'Nota para quem recebe (opcional)'}</label>
+            <textarea id="pb-nota" className="hv-input textarea" rows={3} maxLength={600} value={nota} onChange={(e) => setNota(e.target.value)} />
+          </div>
+          <div className="hv-field"><span className="hv-hint">Resumo que vai no histórico:</span><p className="ficha-relato muted">{resumo}</p></div>
+          {erro && <p className="hv-error" role="alert">{erro}</p>}
+          <div className="catalogo-linha">
+            <Button type="submit" disabled={mover.isPending}>{mover.isPending ? 'Passando…' : ex.confirmar ? 'Confirmar encerramento' : 'Passar o caso'}</Button>
+            <Button variant="ghost" onClick={() => setAberto(false)}>Cancelar</Button>
+          </div>
+        </form>
+      )}
+      {arquivar && (
+        <div className="tarefa-confirmar" role="alertdialog" aria-label="Confirmar arquivamento do caso">
+          <p>Arquivar este caso? Ele sai do quadro; histórico, checklist e documentos ficam guardados. Dá para desfazer logo em seguida.</p>
+          <div className="catalogo-linha">
+            <Button variant="danger" onClick={() => arq.mutate(false, { onSuccess: () => { toast('Caso arquivado.', 'neutral', { rotulo: 'Desfazer', fazer: () => arq.mutate(true) }); aoFechar() } })}>Arquivar caso</Button>
+            <Button variant="ghost" onClick={() => setArquivar(false)}>Manter</Button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: string) => void; aoFechar: () => void }) {
   const api = useApi()
   const { perfil } = useSessao()
   const qc = useQueryClient()
@@ -331,6 +414,8 @@ function Conteudo({ f, aoAbrirCaso }: { f: Ficha; aoAbrirCaso: (id: string) => v
         {f.numeroCnj && <span className="muted processo-cnj">Processo {numeroProcessoTela(f.numeroCnj)}</span>}
         {f.numeroCnj && <BotaoCopiar texto={numeroProcessoTela(f.numeroCnj)} />}
       </div>
+
+      <Passagem key={`pb-${f.id}-${f.status}`} f={f} aoMudar={atualizar} aoFechar={aoFechar} />
 
       <Andamento key={`an-${f.id}`} f={f} aoMudar={atualizar} aoAbrirCaso={aoAbrirCaso} />
 
@@ -372,7 +457,7 @@ export function FichaCaso({ casoId, nome, aoFechar }: { casoId: string | null; n
     <Dialog open={!!aberto} onOpenChange={(v) => !v && aoFechar()} title={separarCodigoNome(q.data?.cliente ?? nome).nome} variant="painel">
       {q.isLoading && <p className="hv-dialog-body muted" role="status">Abrindo a ficha…</p>}
       {q.isError && <div className="hv-dialog-body"><ErrorState onRetry={() => q.refetch()} /></div>}
-      {q.data && <Conteudo f={q.data} aoAbrirCaso={setAberto} />}
+      {q.data && <Conteudo f={q.data} aoAbrirCaso={setAberto} aoFechar={aoFechar} />}
     </Dialog>
   )
 }

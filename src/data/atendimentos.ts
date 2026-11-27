@@ -47,3 +47,17 @@ export function taxaConversao(contratou: number, perdido: number): number | null
   const base = contratou + perdido
   return base ? Math.round((contratou / base) * 100) : null
 }
+
+const semAcentoLead = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+/** Busca por nome, assunto ou telefone (só dígitos) e filtro por origem ('' = todas). */
+export function filtrarLeads(lista: Lead[], busca: string, origem = ''): Lead[] {
+  const t = semAcentoLead(busca.trim())
+  const dig = t.replace(/\D/g, '')
+  return lista.filter((l) => {
+    if (origem && (l.origem ?? '') !== origem) return false
+    if (!t) return true
+    if (dig.length >= 3 && /^[\d\s().\-+]+$/.test(t)) return (l.telefone ?? '').replace(/\D/g, '').includes(dig)
+    const alvo = semAcentoLead(`${l.nome} ${l.assunto ?? ''}`)
+    return t.split(/\s+/).every((p) => alvo.includes(p))
+  })
+}

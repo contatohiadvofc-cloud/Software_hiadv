@@ -450,3 +450,48 @@ body.sv { overflow-x: clip; }
 @media (max-width: 720px) { .sv-comecar-grade { grid-template-columns: 1fr; gap: 10px; } .sv-comecar-item { min-height: 0; padding: 14px 16px; } }
 @media (prefers-reduced-motion: reduce) { .sv-comecar-item { transition: none; } .sv-comecar-item:hover { transform: none; } }
 .sv-apartir { font-size: 13px; margin-right: 4px; }
+
+/* Celular: aviso de cookies em faixa de 2 linhas na base e o botão do WhatsApp sobe enquanto ele aparece; rodapé com folga para o botão */
+@media (max-width: 600px) {
+  .sv-cookies { left: 0; right: 0; bottom: 0; border-radius: 0; border-width: 1px 0 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); font-size: 13px; line-height: 1.35; gap: 12px; box-shadow: inset 0 3px 0 #c9a872, 0 -12px 32px -16px rgb(0 0 0 / .8); }
+  .sv-cookies .sv-btn { min-height: 44px; }
+  body:has(.sv-cookies) .sv-whats { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .sv-rodape { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+.sv-cookies-curto { display: none; }
+@media (max-width: 600px) { .sv-cookies-longo { display: none; } .sv-cookies-curto { display: inline; } }
+
+/* Reposicionamento (27/11/2026): grafite com bordô como única cor de destaque, sem gradientes nem sombras pesadas. */
+:root { --rose: #d0607a; --bordo: #8e2340; }
+.sv-heroi { background: #0e0e0e; }
+.sv-heroi::before { display: none; }
+.sv-janela { box-shadow: 0 0 0 1px rgb(255 255 255 / .12); }
+.sv-celular { box-shadow: none; border-color: #2a2a29; }
+.sv-whats { box-shadow: none; }
+.sv-heroi h1 { max-width: 16ch; }
+.sv-planos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .sv-planos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .sv-planos { grid-template-columns: 1fr; } }
+.sv-plano-destaque { border-color: var(--bordo); border-top: 4px solid var(--bordo); }
+.sv-blocos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px); margin-top: 40px; }
+.sv-bloco { border-top: 3px solid var(--bordo); padding-top: 22px; }
+.sv-bloco h3 { font-size: 22px; margin-bottom: 12px; max-width: 22ch; }
+.sv-bloco p { margin: 0; color: var(--tinta-2); max-width: 46ch; }
+@media (max-width: 900px) { .sv-blocos { grid-template-columns: 1fr; gap: 36px; } }
+.sv-link-botao { all: unset; cursor: pointer; color: var(--rose); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.sv-link-botao:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; border-radius: 4px; }
+.sv-comecar-item:hover { transform: none; }
+.sv-comecar-grade { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 720px) { .sv-comecar-grade { grid-template-columns: 1fr; } }
+@media (max-width: 400px) { .sv-topo-acoes { gap: 10px; } .sv-topo .sv-btn { padding: 0 12px; } .sv-experimentar { font-size: 14px; } }
+/* destaque único em bordô (o dourado fica só na marca) */
+.sv-plano-destaque { box-shadow: none; border-color: var(--bordo); }
+.sv-plano-destaque li::before, .sv-plano li::before { border-color: var(--rose); }
+.sv-fundador-preco, .sv-exp-lista small, .sv-seo-trilha a { color: var(--rose); }
+.sv-exp-lista button[aria-selected="true"] { box-shadow: inset 0 3px 0 var(--bordo); }
+.sv-exp-lista button[aria-selected="true"] .sv-exp-n { background: var(--rose); border-color: var(--rose); color: #161616; }
+.sv-seo-blocos article { box-shadow: inset 0 3px 0 var(--bordo); }
+.sv-seo-mais a:hover { border-color: var(--rose); }
+.sv-pasta, .sv-pasta::before { background: var(--rose); }
+.man-caixa { fill: rgb(208 96 122 / .06); stroke: var(--rose); } .man-linha { stroke: var(--rose); } .man-ponta, .man-bola { fill: var(--rose); } .man-legenda-n { background: var(--bordo); }
+.sv-exp-lista small { color: #e48aa0; }

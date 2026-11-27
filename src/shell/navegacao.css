@@ -1,0 +1,186 @@
+/* Navegação, janelas e entrada no app (auditorias A e D, 27/11/2026). Mantém a identidade preto/grafite com bordô. */
+
+/* ---------- janela: fechar com alvo de 44 px ---------- */
+.hv-dialog-x { min-width: 44px; min-height: 44px; padding: 0; font-size: 26px; line-height: 1; }
+.hv-dialog-alca { display: none; }
+
+/* ---------- janela no celular: folha inferior do tamanho do conteúdo, fecha arrastando ---------- */
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+  .hv-dialog, .hv-dialog[data-variant='painel'] {
+    left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; height: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top)); border-radius: 18px 18px 0 0; border-width: 1px 0 0;
+    padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain;
+    transition: transform .22s ease;
+  }
+  .hv-dialog[data-celular='folha'] .hv-dialog-alca {
+    display: flex; justify-content: center; align-items: center; height: 22px; position: sticky; top: 0; z-index: 2;
+    background: var(--surface); touch-action: none; cursor: grab;
+  }
+  .hv-dialog-alca i { width: 40px; height: 5px; border-radius: 3px; background: var(--line-strong, var(--line)); }
+  .hv-dialog[data-celular='folha'] .hv-dialog-head { position: sticky; top: 22px; background: var(--surface); z-index: 1; padding-top: var(--s-2); touch-action: pan-x; }
+  /* Busca: tela cheia com "Cancelar" */
+  .hv-dialog[data-celular='tela'] { top: 0; max-height: none; height: 100dvh; border-radius: 0; border-width: 0; padding-top: env(safe-area-inset-top); }
+}
+@media (prefers-reduced-motion: reduce) { .hv-dialog { transition: none !important; } }
+
+/* ---------- menu da conta (avatar) ---------- */
+.conta { position: relative; }
+.conta-avatar-bt { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: inherit; }
+.conta-avatar-bt:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.conta-avatar-bt[aria-expanded='true'] .conta-avatar { border-color: var(--accent-text); }
+.conta .conta-avatar-bt .conta-avatar { display: grid; }
+.conta-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(300px, calc(100vw - 16px));
+  display: flex; flex-direction: column; padding: 6px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
+}
+.conta-menu-quem { display: flex; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.conta-menu-quem .conta-avatar { display: grid; flex: none; }
+.conta-menu-quem > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.conta-menu-quem b, .conta-menu-quem small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conta-menu-quem small { color: var(--ink-2); font-size: var(--fs-sm); }
+.conta-menu-tema { padding: 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.conta-menu-rotulo { display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); margin-bottom: 6px; }
+.conta-menu-opcoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.conta-menu-opcoes button { min-height: 44px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.conta-menu-opcoes button[aria-checked='true'] { border-color: var(--accent-text); background: var(--accent-soft); color: var(--accent-soft-ink); font-weight: 600; }
+.conta-menu-nota { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--ink-3); }
+.conta-menu-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; text-align: left; }
+.conta-menu-item:hover, .conta-menu-item:focus-visible, .conta-menu-opcoes button:focus-visible { background: var(--surface-2); outline: none; }
+.conta-menu-sair { color: var(--danger); }
+.conta-sair p { margin: 0 0 var(--s-4); }
+.conta-sair-acoes { display: flex; justify-content: flex-end; gap: var(--s-2); flex-wrap: wrap; }
+@media (max-width: 768px) { .conta-avatar-bt .conta-avatar { display: grid !important; } }
+
+/* ---------- aviso "Sem internet": uma linha que empurra o conteúdo ---------- */
+.topo-pilha { position: sticky; top: 0; z-index: 10; }
+.topo-pilha > .topo { position: static; }
+.sem-net {
+  position: static; top: auto; z-index: 12; left: auto; transform: none; max-width: none; width: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 30px; padding: 4px 12px;
+  border-radius: 0; border: 0; border-bottom: 1px solid #6b5520; box-shadow: none; font-size: .8rem; line-height: 1.25; text-align: center;
+}
+.sem-net[data-voltou] { border-bottom-color: #1f6b40; }
+.sem-net button { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; min-height: 30px; cursor: pointer; padding: 0 4px; }
+.sem-net-detalhe { flex-basis: 100%; margin: 0; font-size: .78rem; opacity: .9; }
+.sem-net { flex-wrap: wrap; }
+
+/* ---------- pular para o conteúdo ---------- */
+.pular-conteudo { position: absolute; left: 8px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: var(--r); background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; }
+.pular-conteudo:focus { top: 8px; }
+
+/* ---------- topo no celular ---------- */
+.topo-busca-curta { display: none; }
+@media (max-width: 768px) {
+  .topo-busca-longa { display: none; }
+  .topo-busca-curta { display: inline; }
+}
+
+/* ---------- lateral: meio rola, Configurações e Ajuda sempre visíveis ---------- */
+.lateral { overflow: hidden; }
+.lateral-meio { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-4); margin: 0 calc(var(--s-3) * -1); padding: 0 var(--s-3); scrollbar-width: thin; }
+.lateral-rodape { margin-top: 0; flex: none; }
+.lateral-sara { margin: 0; padding: 0 var(--s-3); display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink-3); font-size: var(--fs-sm); }
+.lateral-sara small { font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+
+/* ---------- "Mais" (celular) ---------- */
+.areas-item { gap: 12px; justify-content: flex-start; }
+.areas-item > svg { flex: none; color: var(--ink-2); }
+.areas-item-nome { flex: 1; }
+.areas-item > span[aria-hidden] { margin-left: auto; }
+.areas-ligar { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ---------- celular deitado (paisagem): continua com a barra inferior ---------- */
+@media (pointer: coarse) and (max-height: 500px) and (min-width: 769px) {
+  .lateral { display: none; }
+  .topo { padding: var(--s-1) var(--s-3); }
+  .topo-busca .hv-kbd { display: none; }
+  .conteudo { padding: var(--s-3) var(--s-4) calc(64px + env(safe-area-inset-bottom)); padding-left: max(var(--s-4), env(safe-area-inset-left)); padding-right: max(var(--s-4), env(safe-area-inset-right)); }
+  .inferior {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--surface); border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .inferior-item {
+    display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
+    min-height: 48px; border: 0; background: none; color: var(--ink-2); text-decoration: none; font-size: var(--fs-xs); font-weight: 600;
+  }
+  .inferior-item[aria-current='page'] { color: var(--accent-text); box-shadow: inset 0 3px 0 var(--brand-deep); }
+}
+
+/* ---------- busca no celular ---------- */
+.busca-linha { display: flex; align-items: center; }
+.busca-linha .busca-campo { flex: 1; min-width: 0; }
+.busca-cancelar { display: none; }
+.busca-voz { min-width: 44px; min-height: 44px; }
+.busca-recentes { padding: var(--s-2) var(--s-2) 0; }
+.busca-recentes-cabeca { display: flex; justify-content: space-between; align-items: center; padding: 0 var(--s-3); }
+.busca-recentes-cabeca h3 { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
+.busca-recentes-cabeca button { border: 0; background: none; color: var(--accent-text); font: inherit; font-size: var(--fs-sm); min-height: 44px; padding: 0 4px; cursor: pointer; }
+.busca-recentes ul { list-style: none; margin: 0; padding: 0; }
+.busca-recentes li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 var(--s-3); border: 0; border-radius: var(--r); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.busca-recentes li button:hover, .busca-recentes li button:focus-visible { background: var(--surface-2); outline: none; }
+.busca-recentes li svg { color: var(--ink-3); flex: none; }
+@media (max-width: 768px) {
+  .busca-cancelar { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-3); border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; flex: none; }
+  .hv-dialog[data-celular='tela'] .busca { height: 100%; }
+  .hv-dialog[data-celular='tela'] .busca-lista { max-height: none; flex: 1; }
+}
+
+/* ---------- puxar para atualizar ---------- */
+.puxar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); z-index: 30; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-pop); color: var(--accent-text); pointer-events: none; transition: opacity .15s; }
+.puxar svg { transition: transform .1s linear; }
+.puxar[data-pronto] svg { color: var(--accent); }
+.puxar[data-girando] svg { animation: hv-girar .8s linear infinite; }
+@keyframes hv-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .puxar[data-girando] svg { animation: none; } }
+
+/* ---------- página não encontrada ---------- */
+.nao-achou { min-height: 100dvh; display: grid; place-items: center; padding: var(--s-5); background: var(--bg); color: var(--ink); }
+.nao-achou > div { max-width: 460px; display: flex; flex-direction: column; gap: var(--s-3); }
+.nao-achou h1 { margin: 0; font-size: clamp(26px, 6vw, 36px); letter-spacing: -0.02em; }
+.nao-achou p { margin: 0; color: var(--ink-2); }
+.nao-achou code { overflow-wrap: anywhere; }
+.nao-achou-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.nao-achou-acoes a { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* ---------- login ---------- */
+.hv-senha-ver { min-height: 44px; }
+.login-regras li::before { content: '○'; display: inline-block; width: 1.3em; color: var(--ink-3); }
+.login-regras li[data-ok]::before { content: '✓'; color: var(--success); font-weight: 700; }
+
+/* ---------- Configurações sem rolagem lateral no celular ---------- */
+.cfg-grade > * { min-width: 0; }
+@media (max-width: 768px) {
+  .cfg-menu { margin: 0 calc(var(--s-3) * -1); padding: 0 var(--s-3); max-width: calc(100% + 2 * var(--s-3)); }
+}
+
+
+/* ---------- alvos de toque de 44 px que faltavam ---------- */
+@media (pointer: coarse) {
+  .hv-link, .voltar-site, .login-link, .cfg-atalhos a, .areas-ligar { min-height: 44px; display: inline-flex; align-items: center; }
+  .cfg-menu button { min-height: 44px; }
+  summary { min-height: 44px; padding-block: 10px; box-sizing: border-box; }
+  input[type='checkbox'], input[type='radio'] { min-width: 22px; min-height: 22px; }
+}
+.busca-linha { position: relative; border-bottom: 1px solid var(--line); }
+.busca-linha .busca-campo { border-bottom: 0; }
+.busca-linha .busca-voz { position: static; width: 44px; height: 44px; flex: none; margin-right: 6px; }
+.conteudo:focus { outline: none; }
+
+/* ---------- Seu dia ---------- */
+.foco-abrir { display: flex; gap: 16px; align-items: flex-start; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.foco-abrir:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 6px; }
+.foco-item:has(.foco-abrir:hover) { border-color: var(--accent-text); }
+.seu-dia-ancora { scroll-margin-top: 72px; height: 0; }
+.seu-dia-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: var(--s-3) var(--s-4) 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.atencao-erro { margin: 0; padding: var(--s-3) var(--s-4); border: 1px dashed var(--line); border-radius: var(--r-lg); color: var(--ink-2); font-size: var(--fs-sm); }
+.atencao-erro .hv-link { border: 0; background: none; font: inherit; padding: 0; cursor: pointer; }
+.atencao-acao a.hv-btn { text-decoration: none; }
+.hv-dialog-x span { font-size: 28px; line-height: 1; font-weight: 400; }
+.ad-consent[data-erro] input { outline: 2px solid var(--danger); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .hv-btn { min-width: 44px; }
+  main button:not([class]), main [role='tab'] { min-height: 44px; }
+  .man-indice a { display: inline-flex; align-items: center; min-height: 44px; }
+  .sp-cliente { display: inline-block; line-height: 44px; max-width: 100%; }
+}

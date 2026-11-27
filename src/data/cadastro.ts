@@ -1,4 +1,4 @@
-export type NovoCliente = { nome: string; cpf?: string; telefone?: string; email?: string }
+export type NovoCliente = { nome: string; cpf?: string; telefone?: string; email?: string; /** Código da pasta no escritório (campo próprio, não vai no nome). */ codigo?: string }
 export type NovoCaso = { cliente: string; area: string; produto: string | null; relato: string; responsavel: string | null }
 export type LinhaImportacao = { linha: number; nome: string; resultado: 'novo' | 'ja' | 'erro'; motivo: string | null }
 export type ResultadoImportacao = { simulado: boolean; novos: number; existentes: number; erros: number; linhas: LinhaImportacao[] }
@@ -31,6 +31,7 @@ export function validarCliente(c: NovoCliente): string | null {
   const nome = c.nome.replace(/\s+/g, ' ').trim()
   if (nome.length < 2) return 'Informe o nome.'
   if (nome.length > 160) return 'Nome com mais de 160 letras.'
+  if (c.codigo && c.codigo.trim() && !/^[\p{L}\d./-]{1,20}$/u.test(c.codigo.trim())) return 'Código da pasta: até 20 letras ou números, sem espaço.'
   if (c.cpf && soDigitos(c.cpf) && !cpfValido(c.cpf)) return 'CPF inválido.'
   if (c.telefone) {
     let t = soDigitos(c.telefone)
@@ -47,6 +48,7 @@ const NOMES_COLUNA: Record<Coluna, RegExp> = {
   cpf: /^(cpf|documento|cpf do cliente)$/,
   telefone: /^(telefone|celular|whatsapp|whats|fone|contato|tel)$/,
   email: /^(e-?mail|correio)$/,
+  codigo: /^(codigo|cod|pasta|codigo da pasta|n(o|º|°)? ?(da )?pasta|numero da pasta)$/,
 }
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
@@ -88,7 +90,7 @@ export function lerPlanilha(texto: string): Planilha {
   if (!comCabecalho) { colunas.nome = 0; colunas.cpf = 1; colunas.telefone = 2; colunas.email = 3 }
   const corpo = comCabecalho ? linhas.slice(1) : linhas
   const pega = (l: string[], k: Coluna) => (colunas[k] !== undefined ? l[colunas[k]!] ?? '' : '')
-  const clientes = corpo.map((l) => ({ nome: pega(l, 'nome'), cpf: pega(l, 'cpf'), telefone: pega(l, 'telefone'), email: pega(l, 'email') }))
+  const clientes = corpo.map((l) => ({ nome: pega(l, 'nome'), cpf: pega(l, 'cpf'), telefone: pega(l, 'telefone'), email: pega(l, 'email'), ...(colunas.codigo !== undefined ? { codigo: pega(l, 'codigo') } : {}) }))
   let aviso: string | null = null
   if (!comCabecalho) aviso = 'Não achei o cabeçalho. Li as colunas na ordem: nome, CPF, telefone, e-mail.'
   if (clientes.length > 1000) aviso = 'A planilha tem mais de 1.000 linhas. Importe em partes de até 1.000.'

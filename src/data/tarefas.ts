@@ -51,3 +51,36 @@ export function validarNovaTarefa(n: NovaTarefa, hoje: string = diaSP(new Date()
   if (n.prazo && n.prazo < somaDias(hoje, -365)) return 'A data parece errada (mais de um ano atrás).'
   return null
 }
+
+/** Novo prazo ao adiar: a partir do prazo atual, ou de hoje se a tarefa está atrasada ou sem data. */
+export function prazoAdiado(prazo: string | null, dias: number, hoje: string = diaSP(new Date())): string {
+  const base = prazo && prazo >= hoje ? prazo : hoje
+  return somaDias(base, dias)
+}
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Busca por título ou detalhe (sem acento); responsável = e-mail, '' para "sem responsável", null para todos. */
+export function filtrarTarefas(lista: Tarefa[], busca: string, responsavel: string | null = null): Tarefa[] {
+  const partes = semAcento(busca.trim()).split(/\s+/).filter(Boolean)
+  return lista.filter((t) => {
+    if (responsavel !== null && (t.responsavel ?? '') !== responsavel) return false
+    if (!partes.length) return true
+    const alvo = semAcento(`${t.titulo} ${t.detalhe ?? ''}`)
+    return partes.every((p) => alvo.includes(p))
+  })
+}
+
+/** Tarefas por dia (AAAA-MM-DD) para a visão calendário. */
+export function tarefasPorDia(lista: Tarefa[]): Map<string, Tarefa[]> {
+  const m = new Map<string, Tarefa[]>()
+  for (const t of lista) if (t.prazo) m.set(t.prazo, [...(m.get(t.prazo) ?? []), t].sort(ordem))
+  return m
+}
+
+/** Mesma validação da edição, com o campo que está errado (para marcar e focar). */
+export function validarTarefaCampo(n: NovaTarefa, hoje?: string): { campo: 'titulo' | 'prazo'; mensagem: string } | null {
+  const m = validarNovaTarefa(n, hoje)
+  if (!m) return null
+  return { campo: /data/i.test(m) ? 'prazo' : 'titulo', mensagem: m }
+}

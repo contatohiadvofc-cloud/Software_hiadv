@@ -129,7 +129,6 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
               {alvo.origem === 'tarefa' && tarefa && <Button disabled={concluir.isPending} onClick={() => concluir.mutate(tarefa.id)}>{concluir.isPending ? 'Concluindo…' : 'Concluir tarefa'}</Button>}
               {alvo.origem === 'tarefa' && <Link to="/tarefas" className="hv-link" onClick={aoFechar}>Ver em Tarefas</Link>}
               {clienteId && <Link to="/clientes/$id" params={{ id: clienteId }} className="hv-link" onClick={aoFechar}>Abrir cliente</Link>}
-              <Button variant="ghost" onClick={aoFechar}>Fechar</Button>
             </div>
             </>)}
           </div>

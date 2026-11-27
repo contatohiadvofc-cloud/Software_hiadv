@@ -48,3 +48,95 @@
 .cv-extra-lista button { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .cv-dica { list-style: none; padding: 10px 16px; font-size: var(--fs-xs); color: var(--ink-3); text-align: center; }
 .cartao-pasta { font-size: var(--fs-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* ===== Auditoria C (27/11/2026): layout, toque, apagadas, filtros e ficha do contato ===== */
+
+/* C-002 / C-045: a tela de conversas ocupa exatamente a altura disponível (com ou sem a barra da prévia); só a lista de mensagens rola */
+.app:has(.conteudo > .cv) { height: 100dvh; min-height: 0; overflow: hidden; }
+.app:has(.conteudo > .cv) .app-col { height: 100%; min-height: 0; }
+.conteudo:has(> .cv) { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+.conteudo > .cv { flex: 1; min-height: 0; height: auto; }
+.cv-lado, .cv-conversa { min-height: 0; }
+@media (max-width: 768px) {
+  .conteudo > .cv, .conteudo > .cv[data-aberta] { height: auto; }
+  .conteudo:has(> .cv:not([data-aberta])) { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  /* C-044: conversa aberta no celular = tela cheia com o cabeçalho próprio (WhatsApp); a barra global volta ao sair */
+  .app:has(.cv[data-aberta]) .topo { display: none; }
+}
+
+/* C-017: segurar a mensagem não seleciona texto nem abre o menu do sistema no celular */
+@media (pointer: coarse) {
+  .cv-balao { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .cv-balao .cv-texto { -webkit-user-select: none; user-select: none; }
+}
+
+/* C-012: mensagem apagada */
+.cv-balao.cv-apagada { background: transparent !important; color: var(--ink-3) !important; box-shadow: inset 0 0 0 1px var(--line) !important; font-style: italic; }
+.cv-balao.cv-apagada .cv-texto { display: inline-flex; align-items: center; gap: 6px; }
+/* C-015: citação leva à original, que pisca em destaque */
+button.cv-citada { width: 100%; border: 0; border-left: 3px solid var(--gold); color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+button.cv-citada:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cv-linha[data-destaque] .cv-balao { animation: cv-destaque 1.6s ease-out; }
+@keyframes cv-destaque { 0%, 40% { box-shadow: 0 0 0 3px var(--gold); } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .cv-linha[data-destaque] .cv-balao { animation: none; outline: 3px solid var(--gold); } }
+
+/* C-018: filtros da lista */
+.cv-filtros { list-style: none; display: flex; gap: 6px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; }
+.cv-filtros::-webkit-scrollbar { display: none; }
+.cv-filtros button { flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.cv-filtros button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-ink, var(--ink)); }
+.cv-filtros button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cv-pausada { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink-3); font-size: 11px; font-weight: 600; }
+
+/* C-022: todo interruptor (role=switch) desliza, em qualquer painel das conversas */
+input[type="checkbox"][role="switch"] { appearance: none; -webkit-appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer; transition: background .15s; }
+input[type="checkbox"][role="switch"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform .15s; }
+input[type="checkbox"][role="switch"]:checked { background: var(--accent); }
+input[type="checkbox"][role="switch"]:checked::after { transform: translateX(18px); }
+input[type="checkbox"][role="switch"]:disabled { opacity: .5; cursor: not-allowed; }
+input[type="checkbox"][role="switch"]:focus-visible { outline: 2px solid var(--focus, var(--gold)); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"][role="switch"], input[type="checkbox"][role="switch"]::after { transition: none; } }
+
+/* C-021 / C-023: margem lateral nos painéis e botões que não cortam o texto */
+.gp, .cd-dados, .cv-contato-form { padding-inline: 16px; }
+.gp-icones button, .cv-seg button { flex-shrink: 0; width: auto; min-width: 44px; white-space: nowrap; }
+
+/* C-020: alvos de toque de pelo menos 44 px no celular */
+@media (pointer: coarse) {
+  .cv-reacoes button { height: 32px; min-width: 44px; position: relative; }
+  .cv-reacoes button::after { content: ''; position: absolute; inset: -6px 0; }
+  .cv-audio-play { min-width: 44px; min-height: 44px; }
+  .cv-vel { min-width: 44px; min-height: 44px; }
+  .cv-enviar { width: 44px; height: 44px; }
+  .cv-seg button, .cv-sel-acoes button, .cv-extra-lista button, .cv-mod-bts button, .cv-filtros button { min-height: 44px; }
+  .cv-menu button { min-height: 44px; }
+  .cv-transcricao-bt, .cv-link { min-height: 44px; }
+}
+
+/* C-025: ficha do contato (Detalhes / Notas / Histórico) */
+.cv-contato-abas { width: 100%; max-width: 420px; }
+.cv-contato-painel { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--s-3); }
+.cv-contato-aviso { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-sm); text-align: center; }
+.cv-contato-perigo { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; list-style: none; padding: 0; }
+.cv-etiquetas > i, .cv-etiquetas > li { font-style: normal; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; background: var(--c, var(--ink-3)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-etiquetas-grandes > li { font-size: 13px; padding: 2px 4px 2px 10px; min-height: 32px; }
+.cv-etiquetas-grandes button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
+.cv-etiquetas-grandes button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.cv-etiq-nova { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cv-etiq-nova .hv-input { flex: 1 1 160px; min-width: 0; }
+.cv-notas { display: flex; flex-direction: column; gap: var(--s-3); }
+.cv-notas form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cv-notas form .hv-field { width: 100%; }
+.cv-notas-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cv-notas-lista li { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.cv-notas-lista p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-notas-lista small { color: var(--ink-3); }
+.cv-historico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cv-historico li { padding: 10px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.cv-historico time { display: block; color: var(--ink-3); font-size: 12px; }
+/* C-019: no celular o "dados" sai do cabeçalho (tocar no nome abre os dados) e o nome ganha espaço */
+.cv-fio-tit { min-width: 0; flex: 1; }
+.cv-fio-tit h2, .cv-fio-tit p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 768px) { .cv-fio-acoes .cv-so-pc { display: none; } .cv-fio-cabeca { gap: 8px; padding-inline: 8px; } }
+.cv-sel-barra-in { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }

@@ -1,3 +1,5 @@
+import { EquipeAcessos, VerComo } from './EquipeAcessos'
+import { emDemo } from '../lib/verComo'
 import { AprendizadoIA } from './AprendizadoIA'
 import { ExportarDados } from './ExportarDados'
 import { Carregando } from '../design/components/Carregando'
@@ -412,7 +414,8 @@ export function Configuracoes() {
   const titulo = <h1>Configurações</h1>
 
   if (perfil && !gestor) return (
-    <Paginado grupos={[{ ...seuAcesso, secoes: [...seuAcesso.secoes, { id: 'escritorio-aviso', titulo: 'Configurações do escritório', dica: 'Contato, OABs, áreas, regras e integrações.', corpo: <Empty title="As configurações do escritório ficam com o Gestor." /> }] }, ajuda]}
+    <Paginado grupos={[{ ...seuAcesso, secoes: [...seuAcesso.secoes, { id: 'escritorio-aviso', titulo: 'Configurações do escritório', dica: 'Contato, OABs, áreas, regras e integrações.', corpo: <Empty title="As configurações do escritório ficam com o Gestor." /> },
+      ...(emDemo() ? [{ id: 'ver-como', titulo: 'Ver como (demonstração)', dica: 'Volte à visão do ADM ou teste outro papel.', corpo: <div className="hv-panel-body"><VerComo /></div> }] : [])] }, ajuda]}
       cabeca={<div className="pagina-cabeca"><div>{titulo}</div></div>} />
   )
 
@@ -442,6 +445,9 @@ export function Configuracoes() {
         </div>) },
       ...(gestor ? [{ id: 'aprendizado-ia', titulo: 'Aprendizado da IA', dica: 'O que a equipe pediu e o que a IA do escritório já aprendeu. Vale só para este escritório.', corpo: <AprendizadoIA /> }] : []),
       { id: 'agentes', titulo: 'Agentes', dica: 'Preparam o trabalho; quem decide e assina é o advogado. “Sem custo” funciona sem IA.', corpo: agentes },
+    ] },
+    { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [
+      { id: 'acessos', titulo: 'Equipe e acessos', dica: 'Convide, mude o papel, libere áreas e desative sem apagar o histórico.', corpo: <EquipeAcessos /> },
     ] },
     seuAcesso, ajuda,
   ]

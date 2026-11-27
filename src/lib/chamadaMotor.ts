@@ -50,12 +50,19 @@ export class ChamadaMotor {
     canal.aoPresenca((vivos) => this.sincronizar(vivos))
   }
 
+  /** Saiu (ou a tela fechou) antes do navegador entregar o microfone/câmera: o que chegar depois é desligado na hora. */
+  private encerrado = false
+  get saiu() { return this.encerrado }
+
   async iniciar(video: boolean) {
-    this.local = await navigator.mediaDevices.getUserMedia({
+    const fluxo = await navigator.mediaDevices.getUserMedia({
       // cancelamento de eco e de ruído ligados; isolamento de voz onde o navegador oferece (corta vozes e sons ao redor)
       audio: AUDIO_MIC,
       video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 }, facingMode: 'user' } : false,
     })
+    // privacidade: microfone e câmera não ficam ligados se a pessoa já saiu da chamada
+    if (this.encerrado) { fluxo.getTracks().forEach((t) => t.stop()); return }
+    this.local = fluxo
     this.local.getVideoTracks().forEach((t) => { t.contentHint = 'motion' })
     await this.canal.entrar({ id: this.meuId, email: this.eu.email, nome: this.eu.nome, video } satisfies Presenca)
     this.vigia = setInterval(() => this.garantirAudio(), 4000)
@@ -197,6 +204,7 @@ export class ChamadaMotor {
   private tentarIce(p: Par) { try { p.pc.restartIce() } catch { /* sem suporte */ } }
 
   sair() {
+    this.encerrado = true
     clearInterval(this.vigia); clearInterval(this.monitor)
     this.pares.forEach((_p, id) => this.fechar(id))
     this.local?.getTracks().forEach((t) => t.stop())

@@ -1,12 +1,12 @@
 import type { AprendizadoIA } from './iaAprendizado'
-import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade } from './conversas'
+import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade, Etiqueta, NotaContato, EventoContato } from './conversas'
 import type { CanalChamada } from './chamada'
 import type { ItemDia } from './seuDia'
 import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, NovaTarefa, Pessoa, Tarefa } from './tarefas'
-import type { ClienteFicha, ClienteResumo } from './clientes'
+import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso } from './agenda'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
@@ -22,6 +22,7 @@ import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, Statu
 import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
+import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
 export type Papel = 'code' | 'master' | 'colaborador' | 'parceiro'
@@ -107,6 +108,14 @@ export interface Api {
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
   editarTarefa(id: string, d: EdicaoTarefa): Promise<void>
+  /** Tira a tarefa das listas (guarda com arquivado_em; nada é apagado). desfazer = true traz de volta. */
+  excluirTarefa(id: string, desfazer?: boolean): Promise<void>
+  /** Nome, código da pasta, CPF, telefone e e-mail do cliente. */
+  editarCliente(id: string, d: EdicaoCliente): Promise<void>
+  /** Arquiva o cliente (some das listas e da busca; casos e processos ficam guardados). desfazer = true traz de volta. */
+  arquivarCliente(id: string, desfazer?: boolean): Promise<void>
+  /** Arquiva o caso (sai do quadro; histórico fica guardado). desfazer = true traz de volta. */
+  arquivarCaso(id: string, desfazer?: boolean): Promise<void>
   /** Até 100 clientes, em ordem alfabética; termo filtra pelo nome. */
   clientes(termo: string): Promise<ClienteResumo[]>
   cliente(id: string): Promise<ClienteFicha>
@@ -165,6 +174,8 @@ export interface Api {
   horasCliente(clienteId: string): Promise<RegistroHoras[]>
   lancarHoras(h: NovasHoras): Promise<void>
   removerHoras(id: string): Promise<void>
+  /** Corrige um lançamento de horas (descrição, dia e minutos) numa operação só no servidor. */
+  editarHoras(id: string, h: Pick<NovasHoras, 'descricao' | 'dia' | 'minutos'>): Promise<void>
   /** Gera um link novo de acompanhamento (o anterior deixa de valer). O token só aparece aqui. */
   portalGerar(clienteId: string): Promise<{ token: string; expiraEm: string }>
   portalSituacao(clienteId: string): Promise<SituacaoPortal>
@@ -205,6 +216,14 @@ export interface Api {
   candidaturaEnviar(vaga: string, f: FormCandidatura, curriculo: File | null): Promise<void>
   /** O que a pessoa logada pode usar (null = escritório sem assinatura na Central: tudo aberto). */
   meusRecursos(): Promise<MeusRecursos | null>
+  /** Controladoria de acessos (docs/acessos.md). null = servidor ainda sem o SQL hiadv26: a equipe mantém o acesso de antes. */
+  minhasPermissoes(): Promise<{ ativo: boolean; permissoes: Matriz } | null>
+  /** ADM: a própria equipe. Fundador: a de qualquer escritório (escritorioId). */
+  acessosEquipe(escritorioId?: string): Promise<MembroAcesso[]>
+  acessoConvidar(c: ConviteMembro, escritorioId?: string): Promise<void>
+  acessoSalvar(email: string, a: AjusteMembro, escritorioId?: string): Promise<void>
+  /** Desativar não apaga nada: a pessoa só deixa de entrar. */
+  acessoAtivo(email: string, ativo: boolean, escritorioId?: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
   centralEscritorio(id: string): Promise<DetalheCentral>
@@ -294,6 +313,16 @@ export interface Api {
   reuniaoFalas(reuniao: string): Promise<Fala[]>
   contatoSalvar(f: ContatoForm): Promise<string>
   contatoApagar(id: string): Promise<void>
+  /** Conversas (hiadv29): arquivar só para mim; não volta sozinha quando chega mensagem. */
+  chatArquivar(conversa: string, arquivar: boolean): Promise<void>
+  /** Ficha do contato (hiadv29). Para pessoa da equipe sem cadastro, informe o e-mail: o cadastro é criado. Devolve o id do contato. */
+  contatoEtiquetas(ref: { id?: string; email?: string }, etiquetas: Etiqueta[]): Promise<string>
+  contatoNotas(ref: { id?: string; email?: string }): Promise<{ notas: NotaContato[]; historico: EventoContato[] }>
+  contatoNotaSalvar(ref: { id?: string; email?: string }, texto: string): Promise<string>
+  contatoNotaApagar(nota: string): Promise<void>
+  /** Só números externos. */
+  contatoArquivar(id: string, arquivar: boolean): Promise<void>
+  contatoBloquear(id: string, bloquear: boolean): Promise<void>
   comPedidos(id: string): Promise<PedidoEntrada[]>
   comDecidirEntrada(id: string, escritorio: string, aprovar: boolean): Promise<void>
   /** horas: null = até liberar; 0 = liberar. */

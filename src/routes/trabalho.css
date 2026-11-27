@@ -1,0 +1,102 @@
+/* Clientes, casos (quadro), tarefas e horas: ajustes da auditoria B (27/11/2026). */
+
+/* ---------- quadro: arrastar por toque ---------- */
+.cartao { touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cartao[data-arrastando='true'] { box-shadow: 0 12px 28px rgb(0 0 0 / 0.22); border-color: var(--accent-text); cursor: grabbing; opacity: 0.95; }
+.etapa-aba[data-alvo='true'] { outline: 2px dashed var(--accent-text); outline-offset: 2px; }
+.cartao-mover select { min-height: var(--touch, 44px); }
+@media (min-width: 721px) {
+  .quadro { align-items: stretch; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); padding-right: 24px; }
+  .quadro .coluna { min-height: 240px; }
+}
+
+/* ---------- tarefas ---------- */
+.hv-row.tarefa { grid-template-columns: 44px minmax(0, 1fr) 120px 96px; }
+@media (max-width: 720px) {
+  .hv-row.tarefa { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .hv-row.tarefa .tarefa-check-44 { grid-area: check; align-self: start; margin-top: -9px; }
+  .hv-row.tarefa .tarefa-abrir { grid-area: texto; }
+}
+.tarefa-check.tarefa-check-44 { width: 44px; height: 44px; border: 0; background: none; border-radius: 999px; display: grid; place-items: center; color: transparent; }
+span.tarefa-check-44 { width: 44px; }
+.tarefa-check-bola { width: 26px; height: 26px; border-radius: 999px; border: 2px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; }
+.tarefa-check-44:hover .tarefa-check-bola, .tarefa-check-44:focus-visible .tarefa-check-bola { border-color: var(--accent-text); color: var(--accent-text); }
+.tarefa-check-44:focus-visible { outline: none; box-shadow: var(--focus); }
+.tarefa-abrir { display: flex; flex-direction: column; min-width: 0; min-height: 44px; justify-content: center; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.tarefa-abrir:hover .titulo { text-decoration: underline; text-underline-offset: 3px; }
+.tarefa-abrir:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
+.tarefas-barra { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.tarefas-busca { flex: 1 1 220px; min-height: 44px; max-width: 420px; }
+.tarefa-aviso-fatal { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
+.tarefa-confirmar { padding: var(--s-3); border: 1px solid var(--danger); border-radius: var(--r); background: var(--danger-soft); }
+.tarefa-confirmar p { margin: 0 0 var(--s-2); }
+.tarefa-acoes { flex-wrap: wrap; }
+.tarefas-quadro .coluna-tarefas { min-height: 160px; }
+
+/* calendário de tarefas */
+.tcal-cabeca { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-bottom: var(--s-2); }
+.tcal-cabeca h3 { margin: 0; font-size: 1rem; }
+.tcal-cabeca h3::first-letter { text-transform: uppercase; }
+.tcal-cabeca .hv-btn { min-width: 44px; min-height: 44px; font-size: 1.25rem; }
+.tcal-grade { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-sm); }
+.tcal-grade th { padding: var(--s-1); color: var(--ink-3); font-weight: 600; text-transform: capitalize; }
+.tcal-grade td { vertical-align: top; height: 96px; padding: 4px; border: 1px solid var(--line); }
+.tcal-grade td[data-fora] { background: var(--surface-2); color: var(--ink-3); }
+.tcal-grade td[data-hoje] .tcal-n { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 6px; }
+.tcal-n { display: inline-block; font-size: var(--fs-xs); font-weight: 600; margin-bottom: 2px; }
+.tcal-item { display: block; width: 100%; margin-top: 2px; padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tcal-item[data-fatal] { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.tcal-mais { font-size: var(--fs-xs); color: var(--ink-3); }
+.tcal-lista { display: none; list-style: none; margin: 0; padding: 0; }
+@media (max-width: 720px) {
+  .tcal-grade td { height: 44px; }
+  .tcal-grade .tcal-item, .tcal-grade .tcal-mais { display: none; }
+  .tcal-grade td:has(.tcal-item) .tcal-n::after { content: '•'; display: block; text-align: center; color: var(--accent-text); line-height: 0.6; }
+  .tcal-lista { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-3); }
+  .tcal-lista b { display: block; text-transform: capitalize; margin-bottom: 2px; }
+  .tcal-lista .tcal-item { min-height: 44px; font-size: var(--fs-sm); padding: var(--s-2) var(--s-3); }
+}
+
+/* ---------- clientes ---------- */
+.clientes-barra { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.clientes-ordem { min-height: 44px; width: auto; }
+.cliente-selos { display: inline-flex; flex-wrap: wrap; gap: var(--s-1); }
+.dup-linha { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.dup-item { display: flex; flex-direction: column; min-height: 44px; justify-content: center; padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); text-decoration: none; color: inherit; }
+.dup-item small { color: var(--ink-2); }
+@media (max-width: 520px) { .dup-linha { grid-template-columns: 1fr; } }
+
+/* ficha do cliente */
+.migalha a { display: inline-flex; align-items: center; min-height: 44px; padding-right: var(--s-3); }
+.cliente-contato-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.cliente-contato-acoes a { text-decoration: none; }
+.cliente-dados-topo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s-2) var(--s-4); margin: var(--s-2) 0 0; }
+.cliente-dados-topo dt { font-size: var(--fs-xs); color: var(--ink-3); }
+.cliente-dados-topo dd { margin: 0; display: flex; align-items: center; gap: var(--s-1); min-height: 32px; overflow-wrap: anywhere; }
+.copiar { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-2); cursor: pointer; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-xs); }
+.copiar:hover, .copiar:focus-visible { color: var(--accent-text); outline: none; box-shadow: var(--focus); }
+.cliente-abas-painel { display: flex; flex-direction: column; gap: var(--s-4); margin-top: var(--s-3); }
+.processo-linha { display: flex; align-items: stretch; gap: var(--s-1); }
+.processo-linha > .hv-row { flex: 1; min-width: 0; }
+.processo-cnj { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hist-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.hist-lista li { padding-left: var(--s-3); border-left: 2px solid var(--line); display: flex; flex-direction: column; }
+.hist-lista small { color: var(--ink-3); }
+.cliente-arquivar { margin-top: var(--s-4); display: flex; justify-content: flex-end; }
+
+/* formulários: erro junto do campo */
+.campo-erro { margin: 4px 0 0; }
+.dup-resumo { cursor: pointer; min-height: 44px; font-weight: 600; list-style-position: inside; }
+.dup-par { grid-template-columns: 1fr; }
+
+/* publicações: alvo de toque do nome do cliente e copiar CNJ */
+.pub-meta a { display: inline-flex; align-items: center; min-height: 44px; }
+.pub-cnj { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+
+/* celular: números do topo em uma linha rolável, sem empurrar a lista (Atendimentos e Quadro) */
+@media (max-width: 720px) {
+  .pagina-larga { overflow-x: clip; }
+  .pagina-larga .hv-kpis { display: flex; overflow-x: auto; scrollbar-width: none; gap: var(--s-2); }
+  .pagina-larga .hv-kpis > * { flex: 0 0 auto; min-width: 140px; }
+  .lead-acoes .cartao-mover select { min-height: 44px; }
+}

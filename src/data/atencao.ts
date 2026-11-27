@@ -55,7 +55,8 @@ export function validarRegras(r: RegrasAtencao): string | null {
 }
 
 /** Par de clientes que parecem ser a mesma pessoa (para o gestor revisar; nada é juntado sozinho). */
-export type ParDuplicado = { a: { id: string; nome: string }; b: { id: string; nome: string }; motivos: string[] }
+type LadoDuplicado = { id: string; nome: string; telefone?: string | null; cpf?: string | null; codigo?: string | null; desde?: string | null }
+export type ParDuplicado = { a: LadoDuplicado; b: LadoDuplicado; motivos: string[] }
 export type CargaPessoa = { email: string; nome: string; tarefas: number; casos: number; total: number }
 export type Falha = { id: number; casoId: string; cliente: string; area: string; etapa: string | null; origem: string; detalhe: string; em: string }
 

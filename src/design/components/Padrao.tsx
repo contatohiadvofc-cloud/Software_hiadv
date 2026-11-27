@@ -9,7 +9,8 @@ export type Indicador = { id: string; rotulo: string; valor: ReactNode; tom?: 'a
 
 export function Indicadores({ itens, ativo, aoEscolher, rotulo = 'Resumo' }: { itens: Indicador[]; ativo?: string | null; aoEscolher?: (id: string | null) => void; rotulo?: string }) {
   return (
-    <div className="hv-kpis" role={aoEscolher ? 'group' : undefined} aria-label={rotulo}>
+    // no celular a faixa rola de lado; sem botões dentro, precisa ser focável para rolar pelo teclado (axe: scrollable-region-focusable)
+    <div className="hv-kpis" role="group" aria-label={rotulo} tabIndex={aoEscolher ? undefined : 0}>
       {itens.map((k) => {
         const corpo = (<><span className="hv-kpi-rot">{k.rotulo}</span><strong>{k.valor}</strong>{k.dica && <small>{k.dica}</small>}</>)
         return aoEscolher ? (

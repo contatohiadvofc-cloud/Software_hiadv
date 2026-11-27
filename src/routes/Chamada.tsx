@@ -10,6 +10,10 @@ import { iniciarTranscritor } from '../lib/transcritorReuniao'
 import { AltoFalante, temFone } from '../lib/somChamada'
 import { FALANDO, MINI_CHAVE, atalhoChamada, caber, cronometro, layoutPalco, lerMini, limitarMini, melhorGrade, miniInicial, nivelVoz, proporcaoQuadro, type Mini } from '../data/chamada'
 import { iniciais } from '../data/conversas'
+import './chamada.css'
+
+/** Tempo do toque: sem ninguém entrar, a chamada de quem ligou encerra (o mesmo do aviso de chamada recebida). */
+const LIMITE_CHAMANDO_MS = 45_000
 import { Ic } from './Conversas'
 
 const D = {
@@ -78,7 +82,7 @@ function Voz({ chave, stream, ligado, tocar, mudoSaida, tentativa, aoFalar, aoBl
   return tocar ? <audio ref={a} autoPlay className="ch-voz" aria-hidden="true" /> : null
 }
 
-type Item = { chave: string; tipo: 'cam' | 'tela'; nome: string; stream: MediaStream | null; eu?: boolean; instavel?: boolean; mudo?: boolean; semCamera?: boolean }
+type Item = { chave: string; tipo: 'cam' | 'tela'; nome: string; /** nome de verdade para a inicial (o rótulo pode ser "Você") */ nomeReal?: string; stream: MediaStream | null; eu?: boolean; instavel?: boolean; mudo?: boolean; semCamera?: boolean }
 
 /** Um quadro. Câmera: enche o quadro, enquadrada no rosto (cover). Tela compartilhada: aparece inteira, sem cortar (contain). O som não passa por aqui. */
 function Tile({ item, tamanho, falando, principal, fixado, aoFixar, mini }: { item: Item; tamanho?: { w: number; h: number }; falando?: boolean; principal?: boolean; fixado?: boolean; aoFixar?: () => void; mini?: boolean }) {
@@ -95,7 +99,7 @@ function Tile({ item, tamanho, falando, principal, fixado, aoFixar, mini }: { it
     <div className="ch-tile" data-tipo={tipo} data-instavel={item.instavel || undefined} data-video={temVideo || undefined} data-falando={falando || undefined}
       data-eu={(item.eu && tipo === 'cam') || undefined} data-principal={principal || undefined} style={tamanho && tamanho.w > 0 ? { width: tamanho.w, height: tamanho.h } : undefined}>
       <video ref={v} autoPlay playsInline muted aria-hidden="true" />
-      {!temVideo && <span className="ch-av" aria-hidden="true">{iniciais(item.nome)}</span>}
+      {!temVideo && <span className="ch-av" aria-hidden="true">{iniciais(item.nomeReal ?? item.nome)}</span>}
       <span className="ch-nome">
         {item.mudo && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-label="microfone desligado" role="img"><path d={D.micOff} /></svg>}
         {falando && !item.mudo && <i className="ch-eq" aria-hidden="true"><b /><b /><b /></i>}
@@ -148,6 +152,7 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
     let pararTranscricao: (() => void) | null = null
     let voltar: (() => Promise<void>) | null = null
     api.reuniaoIce().then((ice) => { if (ice.length) m.iceServers = ice }).catch(() => {}).then(() => m.iniciar(video)).then(async () => {
+      if (m.saiu) return
       setPronta(true)
       const transcrever = () => {
         pararTranscricao?.()
@@ -175,6 +180,7 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
       m.local?.getTracks().forEach((t) => t.addEventListener('ended', () => void voltar?.()))
       try { trava = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null } catch { /* sem suporte */ }
     }).catch((e: Error) => {
+      if (m.saiu) return
       toast(/Permission|NotAllowed|denied/i.test(e.name + e.message) ? `Sem acesso ao ${video ? 'microfone ou à câmera' : 'microfone'}. Libere a permissão do navegador e tente de novo.` : e.message, 'danger')
       m.sair(); aoSair()
     })
@@ -225,9 +231,15 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
   // ---- gravação
   const gravacao = useRef<Gravacao | null>(null)
   const [gravando, setGravando] = useState(false)
+  const [perguntaGravar, setPerguntaGravar] = useState(false)
+  const cancelarGravar = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (perguntaGravar) cancelarGravar.current?.focus() }, [perguntaGravar])
   async function alternarGravacao() {
     if (gravacao.current) { await terminarGravacao(); return }
-    if (!confirm('Gravar a chamada? Todos na chamada verão o aviso "gravando". O arquivo fica só no seu computador. Na próxima janela, escolha esta aba (ou a tela inteira) e marque "Compartilhar áudio".')) return
+    setPerguntaGravar(true)
+  }
+  async function comecarGravacao() {
+    setPerguntaGravar(false)
     try {
       const g = await gravarChamada(() => ({ local: motor.current?.local ?? null, remotas: (motor.current?.participantes() ?? []).map((p) => p.stream).filter((x): x is MediaStream => !!x) }))
       gravacao.current = g; setGravando(true); motor.current?.marcarGravacao(true)
@@ -279,6 +291,22 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
     aoSair()
   }
   sairRef.current = sair
+  // Esc: fecha a pergunta de gravar; senão reduz a chamada para o canto (C-046: a tela cheia não prende o foco)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      if (perguntaGravar) { e.preventDefault(); setPerguntaGravar(false) } else if (!mini) { e.preventDefault(); setMini(true) }
+    }
+    addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
+  }, [perguntaGravar, mini])
+  // quem liga vê "Chamando…"; se ninguém entrar no tempo do toque, encerra sozinha (C-030)
+  const alguemEntrou = useRef(false)
+  if (pessoas.length > 0) alguemEntrou.current = true
+  useEffect(() => {
+    if (!pronta || alguemEntrou.current || pessoas.length > 0 || agora - inicio < LIMITE_CHAMANDO_MS) return
+    toast('Ninguém atendeu. A chamada foi encerrada.')
+    void sairRef.current()
+  }, [agora, pronta, pessoas.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- atalhos: M liga/desliga o microfone, V a câmera (fora de campos de texto)
   useEffect(() => {
@@ -298,7 +326,7 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
     ...pessoas.map((p): Item => ({ chave: p.id, tipo: 'cam', nome: p.nome, stream: p.stream, instavel: p.instavel, mudo: !p.mic, semCamera: !p.cam })),
     ...pessoas.filter((p) => p.tela).map((p): Item => ({ chave: `${p.id}-tela`, tipo: 'tela', nome: `Tela de ${p.nome.split(' ')[0]}`, stream: p.tela })),
     ...(m?.tela ? [{ chave: 'tela-eu', tipo: 'tela', nome: 'Sua tela', stream: m.tela, eu: true } as Item] : []),
-    { chave: 'eu', tipo: 'cam', nome: 'Você', stream: m?.local ?? null, eu: true, mudo: !m?.micLigado(), semCamera: !m?.camLigada() },
+    { chave: 'eu', tipo: 'cam', nome: 'Você', nomeReal: eu.nome, stream: m?.local ?? null, eu: true, mudo: !m?.micLigado(), semCamera: !m?.camLigada() },
   ]
   const palcoItem = itens.find((i) => i.chave === fixado) ?? itens.find((i) => i.tipo === 'tela')
   const falante1 = pessoas.find((p) => falam[p.id])
@@ -366,7 +394,7 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
   const qtdTela = itens.filter((i) => i.tipo === 'tela').length
 
   return (
-    <div className="ch" ref={miniRef} data-mini={mini || undefined} style={estiloMini} role="dialog" aria-modal={!mini} aria-label={`Chamada: ${titulo}`}>
+    <div className="ch" ref={miniRef} data-mini={mini || undefined} style={estiloMini} role="dialog" aria-label={`Chamada: ${titulo}`}>
       <header className="ch-topo" onPointerDown={iniciarArrasto('mover')} onPointerMove={moverArrasto} onPointerUp={soltarArrasto} onPointerCancel={soltarArrasto}
         {...(mini ? { tabIndex: 0, role: 'group', 'aria-label': 'Mover a janela da chamada: arraste ou use as setas do teclado', onKeyDown: (e: React.KeyboardEvent) => tecladoMini(e, 'mover') } : {})}>
         <div><b>{titulo}</b><span><span role="status" aria-live="polite" className="ch-contagem">{pronta ? `${n} ${n === 1 ? 'pessoa' : 'pessoas'} na chamada` : 'Conectando…'}</span>{pronta && ` · ${cronometro(agora - inicio)}`}</span></div>
@@ -394,12 +422,24 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
             </div>
           </>
         )}
-        {pronta && pessoas.length === 0 && !mini && <p className="ch-espera">Esperando alguém entrar. Quem está na conversa vê o aviso para entrar.</p>}
+        {pronta && pessoas.length === 0 && !mini && <p className="ch-espera" role="status">{alguemEntrou.current ? 'Todos saíram. Você ainda está na chamada.' : `Chamando… Quem está na conversa vê o aviso para atender. Encerra sozinha em ${Math.max(0, Math.ceil((LIMITE_CHAMANDO_MS - (agora - inicio)) / 1000))} s se ninguém entrar.`}</p>}
       </div>
       {mini && <button type="button" className="ch-redim" aria-label="Redimensionar a janela da chamada: arraste ou use as setas do teclado" title="Redimensionar" onPointerDown={iniciarArrasto('redim')} onPointerMove={moverArrasto} onPointerUp={soltarArrasto} onPointerCancel={soltarArrasto} onKeyDown={(e) => tecladoMini(e, 'redim')}><Ic d={D.redim} /></button>}
+      {perguntaGravar && (
+        <div className="ch-pergunta" role="alertdialog" aria-modal="true" aria-labelledby="ch-pergunta-t" aria-describedby="ch-pergunta-d">
+          <div>
+            <h2 id="ch-pergunta-t">Gravar a chamada?</h2>
+            <p id="ch-pergunta-d">Todos na chamada verão o aviso "gravando" (LGPD: avise antes e só grave com o consentimento de quem participa). O arquivo fica só no seu computador. Na próxima janela, escolha esta aba (ou a tela inteira) e marque "Compartilhar áudio".</p>
+            <div className="ch-pergunta-bts">
+              <button type="button" ref={cancelarGravar} onClick={() => setPerguntaGravar(false)}>Cancelar</button>
+              <button type="button" className="ch-pergunta-sim" onClick={() => void comecarGravacao()}>Gravar</button>
+            </div>
+          </div>
+        </div>
+      )}
       <footer className="ch-controles">
-        <button type="button" className="ch-ctl-essencial" aria-pressed={!m?.micLigado()} aria-keyshortcuts="M" aria-label={m?.micLigado() ? 'Desligar microfone' : 'Ligar microfone'} title={`${m?.micLigado() ? 'Desligar' : 'Ligar'} o microfone (M)`} onClick={() => m?.alternarMic()}><Ic d={m?.micLigado() ? D.mic : D.micOff} /><small>{m?.micLigado() ? 'Mudo' : 'Falar'}</small></button>
-        {m?.temCamera() && <button type="button" className="ch-ctl-extra" aria-pressed={!m.camLigada()} aria-keyshortcuts="V" aria-label={m.camLigada() ? 'Desligar câmera' : 'Ligar câmera'} title={`${m.camLigada() ? 'Desligar' : 'Ligar'} a câmera (V)`} onClick={() => m.alternarCam()}><Ic d={m.camLigada() ? D.cam : D.camOff} /><small>Câmera</small></button>}
+        <button type="button" className="ch-ctl-essencial" aria-pressed={!m?.micLigado()} aria-keyshortcuts="M" aria-label="Silenciar microfone" title={`${m?.micLigado() ? 'Microfone ligado: toque para silenciar' : 'Você está no mudo: toque para falar'} (M)`} onClick={() => m?.alternarMic()}><Ic d={m?.micLigado() ? D.mic : D.micOff} /><small>{m?.micLigado() ? 'Microfone' : 'No mudo'}</small></button>
+        {m?.temCamera() && <button type="button" className="ch-ctl-extra" aria-pressed={!m.camLigada()} aria-keyshortcuts="V" aria-label="Desligar câmera" title={`${m.camLigada() ? 'Desligar' : 'Ligar'} a câmera (V)`} onClick={() => m.alternarCam()}><Ic d={m.camLigada() ? D.cam : D.camOff} /><small>{m.camLigada() ? 'Câmera' : 'Sem câmera'}</small></button>}
         {m?.temCamera() && celular && <button type="button" className="ch-ctl-extra" aria-label="Virar câmera" onClick={() => void m.virarCamera()}><Ic d={D.virar} /><small>Virar</small></button>}
         {'getDisplayMedia' in (navigator.mediaDevices ?? {}) && !celular && <button type="button" className="ch-ctl-extra" aria-pressed={!!m?.tela} aria-label="Compartilhar tela" onClick={() => void alternarTela()}><Ic d={D.tela} /><small>{m?.tela ? 'Parar tela' : 'Tela'}</small></button>}
         {'getDisplayMedia' in (navigator.mediaDevices ?? {}) && typeof MediaRecorder !== 'undefined' && !celular && <button type="button" className={`ch-ctl-extra${gravando ? ' ch-rec' : ''}`} aria-pressed={gravando} aria-label={gravando ? 'Parar a gravação e salvar' : 'Gravar a chamada'} onClick={() => void alternarGravacao()}><Ic d={D.gravar} /><small>{gravando ? 'Parar' : 'Gravar'}</small></button>}

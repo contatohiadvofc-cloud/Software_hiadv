@@ -1,8 +1,14 @@
 import { Carregando } from '../design/components/Carregando'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparTarefas, nomeDe, validarNovaTarefa, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { agruparTarefas, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { diaSP } from '../data/seuDia'
+import { diaSemanaBR, mesBR, semanasDoMes } from '../data/datas'
+import { CampoData } from '../design/components/CampoData'
+import { usePodeTela } from '../lib/podeTela'
+import { DetalheTarefa } from './DetalheTarefa'
 import { quandoTexto } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -15,19 +21,69 @@ import { Filtros, Indicadores } from '../design/components/Padrao'
 
 const VAZIA: NovaTarefa = { titulo: '', responsavel: '', prazo: '', detalhe: '' }
 
-function Linha({ t, equipe, urgente, agora, aoConcluir }: { t: Tarefa; equipe: Pessoa[]; urgente: boolean; agora: Date; aoConcluir: (t: Tarefa) => void }) {
+function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }: { t: Tarefa; equipe: Pessoa[]; urgente: boolean; agora: Date; aoConcluir: (t: Tarefa) => void; aoAbrir: (t: Tarefa) => void; podeConcluir: boolean }) {
   return (
     <li className="hv-row tarefa">
-      <button type="button" className="tarefa-check" aria-label={`Concluir: ${t.titulo}`} onClick={() => aoConcluir(t)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
-      </button>
-      <span className="texto">
+      {podeConcluir ? (
+        <button type="button" className="tarefa-check tarefa-check-44" aria-label={`Concluir: ${t.titulo}`} onClick={() => aoConcluir(t)}>
+          <span className="tarefa-check-bola"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg></span>
+        </button>
+      ) : <span className="tarefa-check-44" aria-hidden="true" />}
+      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
         <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}</span>
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
-      </span>
+      </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>
       <span className="quem">{nomeDe(t.responsavel, equipe)}</span>
     </li>
+  )
+}
+
+type VisaoTarefas = 'lista' | 'quadro' | 'calendario'
+
+function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t: Tarefa) => void; hoje: string }) {
+  const [mes, setMes] = useState(() => ({ ano: Number(hoje.slice(0, 4)), mes: Number(hoje.slice(5, 7)) }))
+  const por = useMemo(() => tarefasPorDia(tarefas), [tarefas])
+  const semanas = semanasDoMes(mes.ano, mes.mes)
+  const passo = (n: number) => setMes((m) => { const d = new Date(Date.UTC(m.ano, m.mes - 1 + n, 1)); return { ano: d.getUTCFullYear(), mes: d.getUTCMonth() + 1 } })
+  const doMes = semanas.flat().filter((d) => !d.fora && por.has(d.iso))
+  return (
+    <div className="tcal">
+      <div className="tcal-cabeca">
+        <Button size="sm" variant="ghost" onClick={() => passo(-1)} aria-label="Mês anterior">‹</Button>
+        <h3 aria-live="polite">{mesBR(mes.ano, mes.mes)}</h3>
+        <Button size="sm" variant="ghost" onClick={() => passo(1)} aria-label="Próximo mês">›</Button>
+      </div>
+      <table className="tcal-grade" aria-label={`Tarefas de ${mesBR(mes.ano, mes.mes)}`}>
+        <thead><tr>{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d) => <th key={d} scope="col">{d}</th>)}</tr></thead>
+        <tbody>
+          {semanas.map((s) => (
+            <tr key={s[0].iso}>
+              {s.map((d) => {
+                const itens = por.get(d.iso) ?? []
+                return (
+                  <td key={d.iso} data-fora={d.fora || undefined} data-hoje={d.iso === hoje || undefined}>
+                    <span className="tcal-n">{Number(d.iso.slice(8))}</span>
+                    {itens.slice(0, 3).map((t) => <button key={t.id} type="button" className="tcal-item" data-fatal={t.fatal || undefined} onClick={() => aoAbrir(t)} title={t.titulo}>{t.titulo}</button>)}
+                    {itens.length > 3 && <span className="tcal-mais">+{itens.length - 3}</span>}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {/* No celular a grade fica pequena: lista dos dias com tarefa logo abaixo. */}
+      <ul className="tcal-lista">
+        {doMes.length === 0 && <li className="muted">Nenhuma tarefa com prazo neste mês.</li>}
+        {doMes.map((d) => (
+          <li key={d.iso}>
+            <b>{diaSemanaBR(d.iso)}</b>
+            {(por.get(d.iso) ?? []).map((t) => <button key={t.id} type="button" className="tcal-item" data-fatal={t.fatal || undefined} onClick={() => aoAbrir(t)}>{t.titulo}</button>)}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -42,14 +98,23 @@ export function Tarefas() {
   const [novaAberta, setNovaAberta] = useState(false)
   const [prazoAberto, setPrazoAberto] = useState(false)
   const [nova, setNova] = useState<NovaTarefa>(VAZIA)
-  const [erro, setErro] = useState<string | null>(null)
+  const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo'; mensagem: string } | null>(null)
+  const [busca, setBusca] = useState('')
+  const [visao, setVisao] = useState<VisaoTarefas>('lista')
+  const [aberta, setAberta] = useState<Tarefa | null>(null)
+  const refTitulo = useRef<HTMLInputElement>(null)
+  const refPrazo = useRef<HTMLInputElement>(null)
+  const pode = usePodeTela()
+  const podeCriar = pode('tarefas', 'criar')
+  const podeConcluir = pode('tarefas', 'editar')
 
   const pessoa = quem === 'minhas' ? perfil?.email ?? null : quem === 'todas' ? null : quem
   const chave = ['tarefas', perfil?.escritorioId, pessoa]
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const q = useQuery({ queryKey: chave, queryFn: () => api.tarefas(pessoa), enabled: !!perfil })
   const agora = useMemo(() => new Date(), [q.dataUpdatedAt])
-  const g = useMemo(() => agruparTarefas(q.data ?? [], agora), [q.data, agora])
+  const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca), [q.data, busca])
+  const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
   const total = q.data?.length ?? 0
   const pessoas = equipe.data ?? []
 
@@ -80,14 +145,15 @@ export function Tarefas() {
   const criar = useMutation({
     mutationFn: (n: NovaTarefa) => api.criarTarefa(n),
     onSuccess: () => { toast('Tarefa criada.'); setNovaAberta(false); setNova(VAZIA); atualizarListas() },
-    onError: (e) => setErro((e as Error).message),
+    onError: (e) => setErro({ campo: 'titulo', mensagem: (e as Error).message }),
   })
 
   function enviar(e: FormEvent) {
     e.preventDefault()
-    const m = validarNovaTarefa(nova)
+    const m = validarTarefaCampo(nova)
     setErro(m)
-    if (!m) criar.mutate(nova)
+    if (m) (m.campo === 'prazo' ? refPrazo : refTitulo).current?.focus()
+    else criar.mutate(nova)
   }
 
   function abrirNova() {
@@ -107,7 +173,7 @@ export function Tarefas() {
         </div>
         <div className="pagina-acoes">
           <Button variant="secondary" onClick={() => setPrazoAberto(true)}>Calcular prazo</Button>
-          <Button onClick={abrirNova}>Nova tarefa</Button>
+          {podeCriar && <Button onClick={abrirNova}>Nova tarefa</Button>}
         </div>
       </div>
 
@@ -127,23 +193,53 @@ export function Tarefas() {
           ]} />
           {grupo && <Button size="sm" variant="ghost" onClick={() => setGrupo(null)}>Mostrar todos os prazos</Button>}
         </div>
+        <div className="hv-barra tarefas-barra">
+          <label className="sr-only" htmlFor="t-busca">Buscar tarefa</label>
+          <input id="t-busca" type="search" className="hv-input tarefas-busca" placeholder="Buscar por título, cliente ou detalhe" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <Filtros rotulo="Forma de ver" valor={visao} aoMudar={setVisao} opcoes={[{ id: 'lista', rotulo: 'Lista' }, { id: 'quadro', rotulo: 'Quadro' }, { id: 'calendario', rotulo: 'Calendário' }]} />
+        </div>
         {q.isLoading && <Carregando painel texto="Carregando…" />}
         {q.isError && <ErrorState onRetry={() => q.refetch()} />}
-        {q.isSuccess && total === 0 && <Empty title="Nenhuma tarefa aberta aqui." action={<Button onClick={() => setNovaAberta(true)}>Nova tarefa</Button>}>Tudo em dia. Crie uma tarefa para lembrar alguém da equipe, com prazo e caso ligado.</Empty>}
-        {q.isSuccess && total > 0 && grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => itens.length > 0 && (
+        {q.isSuccess && total === 0 && <Empty title="Nenhuma tarefa aberta aqui." action={podeCriar ? <Button onClick={abrirNova}>Nova tarefa</Button> : undefined}>Tudo em dia. Crie uma tarefa para lembrar alguém da equipe, com prazo e caso ligado.</Empty>}
+        {q.isSuccess && total > 0 && filtradas.length === 0 && <Empty title="Nenhuma tarefa encontrada.">Nada com “{busca}”. Tente outra palavra ou limpe a busca.</Empty>}
+        {q.isSuccess && filtradas.length > 0 && visao === 'lista' && grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => itens.length > 0 && (
           <div key={titulo}>
             <h3 className="hv-group-title"><span>{titulo}</span><span>{itens.length}</span></h3>
-            <ul className="seu-dia-lista">{itens.map((t) => <Linha key={t.id} t={t} equipe={pessoas} urgente={urgente} agora={agora} aoConcluir={concluir} />)}</ul>
+            <ul className="seu-dia-lista">{itens.map((t) => <Linha key={t.id} t={t} equipe={pessoas} urgente={urgente} agora={agora} aoConcluir={concluir} aoAbrir={setAberta} podeConcluir={podeConcluir} />)}</ul>
           </div>
         ))}
+        {q.isSuccess && filtradas.length > 0 && visao === 'quadro' && (
+          <div className="quadro tarefas-quadro" role="region" aria-label="Tarefas por prazo">
+            {grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => (
+              <section key={titulo} className="coluna coluna-tarefas" aria-label={`${titulo}: ${itens.length}`}>
+                <h2 className="coluna-titulo"><span>{titulo}</span><span className="coluna-n">{itens.length}</span></h2>
+                <ul className="coluna-lista">
+                  {itens.map((t) => (
+                    <li key={t.id} className="cartao">
+                      <button type="button" className="cartao-nome" onClick={() => setAberta(t)}>{t.titulo}</button>
+                      {t.detalhe && <span className="cartao-sub">{t.detalhe}</span>}
+                      <span className="cartao-meta"><span data-parado={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span><span>{nomeDe(t.responsavel, pessoas)}</span>{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+                {itens.length === 0 && <p className="coluna-vazia">Nada aqui.</p>}
+              </section>
+            ))}
+          </div>
+        )}
+        {q.isSuccess && filtradas.length > 0 && visao === 'calendario' && <Calendario tarefas={filtradas} aoAbrir={setAberta} hoje={diaSP(agora)} />}
       </Panel>
 
+      <DetalheTarefa tarefa={aberta} equipe={pessoas} aoFechar={() => setAberta(null)} />
       <PrazoDialog aberto={prazoAberto} aoFechar={() => setPrazoAberto(false)} />
       <Dialog open={novaAberta} onOpenChange={setNovaAberta} title="Nova tarefa">
         <form className="hv-dialog-body catalogo-pilha" onSubmit={enviar} noValidate>
           <div className="hv-field">
             <label htmlFor="nt-titulo">O que precisa ser feito</label>
-            <input id="nt-titulo" className="hv-input" value={nova.titulo} maxLength={200} autoFocus onChange={(e) => setNova({ ...nova, titulo: e.target.value })} />
+            <input ref={refTitulo} id="nt-titulo" className="hv-input" value={nova.titulo} maxLength={200} autoFocus
+              aria-invalid={erro?.campo === 'titulo' || undefined} aria-describedby={erro?.campo === 'titulo' ? 'nt-erro-t' : undefined}
+              onChange={(e) => { setNova({ ...nova, titulo: e.target.value }); if (erro?.campo === 'titulo') setErro(null) }} />
+            {erro?.campo === 'titulo' && <p id="nt-erro-t" className="hv-error" role="alert">{erro.mensagem}</p>}
           </div>
           <div className="ficha-campos">
             <div className="hv-field">
@@ -155,14 +251,14 @@ export function Tarefas() {
             </div>
             <div className="hv-field">
               <label htmlFor="nt-prazo">Prazo</label>
-              <input id="nt-prazo" type="date" className="hv-input" value={nova.prazo} onChange={(e) => setNova({ ...nova, prazo: e.target.value })} />
+              <CampoData ref={refPrazo} id="nt-prazo" valor={nova.prazo} aoMudar={(v) => { setNova({ ...nova, prazo: v }); if (erro?.campo === 'prazo') setErro(null) }} invalido={erro?.campo === 'prazo'} descritoPor={erro?.campo === 'prazo' ? 'nt-erro-p' : undefined} />
+              {erro?.campo === 'prazo' && <p id="nt-erro-p" className="hv-error" role="alert">{erro.mensagem}</p>}
             </div>
           </div>
           <div className="hv-field">
             <label htmlFor="nt-detalhe">Detalhe (opcional)</label>
             <textarea id="nt-detalhe" className="hv-input textarea" rows={3} value={nova.detalhe} onChange={(e) => setNova({ ...nova, detalhe: e.target.value })} />
           </div>
-          {erro && <p className="hv-error" role="alert">{erro}</p>}
           <div className="catalogo-linha">
             <Button type="submit" disabled={criar.isPending}>{criar.isPending ? 'Criando…' : 'Criar tarefa'}</Button>
             <Button variant="ghost" onClick={() => setNovaAberta(false)}>Cancelar</Button>

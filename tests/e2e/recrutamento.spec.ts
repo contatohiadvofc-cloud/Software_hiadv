@@ -145,7 +145,7 @@ test('manuais do Coder: master não abre', async ({ page }) => {
   await simularSupabase(page, { papel: 'master' })
   await entrar(page); await page.waitForURL(/seu-dia/)
   await page.goto('/central/manuais')
-  await expect(page.getByText('Esta tela é da administração do HiAdv.')).toBeVisible()
+  await expect(page.getByText('Sem acesso a esta área. Peça ao administrador do escritório.')).toBeVisible()
 })
 
 test('gestor: chama para entrevista por vídeo e faz proposta com mensagem pronta (nada sai sozinho)', async ({ page }) => {

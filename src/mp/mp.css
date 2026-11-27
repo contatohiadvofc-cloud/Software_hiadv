@@ -119,3 +119,10 @@ button { font: inherit; }
 .mp-abrindo { color: var(--ink-2); }
 .mp-fora h1 { font: 600 28px/1.2 var(--serif); margin: 0 0 12px; }
 .mp-fora p { color: var(--ink-2); }
+.mp-marca { margin: 0 0 18px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--acc); }
+.mp-colar { display: flex; flex-direction: column; gap: 8px; margin: 24px 0 16px; }
+.mp-colar label { font-weight: 600; color: var(--ink); }
+.mp-colar input { min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+.mp-colar input[aria-invalid='true'] { border-color: #c0392b; }
+.mp-colar .mp-btn:disabled { opacity: .5; }
+.mp-fora-nota { font-size: 14px; }

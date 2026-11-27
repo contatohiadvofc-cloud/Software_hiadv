@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
-import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, RouterProvider } from '@tanstack/react-router'
+import { createHashHistory, createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, RouterProvider, useMatches } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { NaoEncontrada } from './routes/NaoEncontrada'
 import type { Api } from './data/api'
 import { SessaoExpirada } from './data/api'
 import { ApiProvider, SessaoProvider } from './lib/contexto'
@@ -41,7 +43,20 @@ const LAppShell = lazyRouteComponent(() => import('./shell/AppShell'), 'AppShell
 let semSessaoSalva: () => boolean = () => false
 export function definirSemSessao(fn: () => boolean) { semSessaoSalva = fn }
 
-const raiz = createRootRoute({ component: () => <Outlet />, head: () => ({ meta: [{ title: 'HiAdv' }] }) })
+/** Título da aba/janela por tela ("Tarefas · HiAdv"): o último `head` com título vence. */
+export function tituloDasTelas(metas: unknown[]): string {
+  let t = 'HiAdv'
+  for (const m of metas) if (Array.isArray(m)) for (const x of m) if (x && typeof x === 'object' && typeof (x as { title?: unknown }).title === 'string') t = (x as { title: string }).title
+  return t
+}
+function Raiz() {
+  const metas = useMatches({ select: (ms) => ms.map((m) => m.meta) })
+  const titulo = tituloDasTelas(metas)
+  useEffect(() => { document.title = titulo }, [titulo])
+  return <Outlet />
+}
+
+const raiz = createRootRoute({ component: Raiz, head: () => ({ meta: [{ title: 'HiAdv' }] }) })
 const inicio = createRoute({ getParentRoute: () => raiz, path: '/', beforeLoad: () => { throw redirect({ to: '/seu-dia', replace: true }) } })
 const login = createRoute({
   getParentRoute: () => raiz, path: '/login', component: Login, head: () => ({ meta: [{ title: 'Entrar · HiAdv' }] }),
@@ -56,7 +71,7 @@ const dentro = createRoute({
 })
 const seuDia = createRoute({ getParentRoute: () => dentro, path: '/seu-dia', component: LSeuDia, head: () => ({ meta: [{ title: 'Seu dia · HiAdv' }] }) })
 const area = createRoute({ getParentRoute: () => dentro, path: '/area/$slug', component: LArea, head: () => ({ meta: [{ title: 'Área · HiAdv' }] }) })
-const listaAreas = createRoute({ getParentRoute: () => dentro, path: '/areas', component: LAreas, head: () => ({ meta: [{ title: 'Áreas · HiAdv' }] }) })
+const listaAreas = createRoute({ getParentRoute: () => dentro, path: '/areas', component: LAreas, head: () => ({ meta: [{ title: 'Mais · HiAdv' }] }) })
 const tarefas = createRoute({ getParentRoute: () => dentro, path: '/tarefas', component: LTarefas, head: () => ({ meta: [{ title: 'Tarefas · HiAdv' }] }) })
 const clientes = createRoute({ getParentRoute: () => dentro, path: '/clientes', component: LClientes, head: () => ({ meta: [{ title: 'Clientes · HiAdv' }] }) })
 const cliente = createRoute({ getParentRoute: () => dentro, path: '/clientes/$id', component: LCliente, head: () => ({ meta: [{ title: 'Cliente · HiAdv' }] }) })
@@ -84,7 +99,7 @@ const suporte = createRoute({ getParentRoute: () => dentro, path: '/suporte', co
 const manualCoder = createRoute({ getParentRoute: () => dentro, path: '/central/manuais', component: LManualCoder, head: () => ({ meta: [{ title: 'Manuais do Coder · HiAdv' }] }) })
 const vagaPublica = createRoute({ getParentRoute: () => raiz, path: '/vagas/$escritorio/$vaga', component: LVagaPublica, head: () => ({ meta: [{ title: 'Vaga' }, { name: 'referrer', content: 'no-referrer' }] }) })
 const resposta = createRoute({ getParentRoute: () => raiz, path: '/resposta/$token', component: LResposta, head: () => ({ meta: [{ title: 'Resposta' }, { name: 'robots', content: 'noindex' }, { name: 'referrer', content: 'no-referrer' }] }) })
-const naoEncontrada = createRoute({ getParentRoute: () => raiz, path: '$', beforeLoad: () => { throw redirect({ to: '/seu-dia', replace: true }) } })
+const naoEncontrada = createRoute({ getParentRoute: () => raiz, path: '$', component: NaoEncontrada, head: () => ({ meta: [{ title: 'Página não encontrada · HiAdv' }, { name: 'robots', content: 'noindex' }] }) })
 
 const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, vagaPublica, resposta, dentro.addChildren([suporte, recrutamento, manualCoder, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, biblioteca, publicacoes, financeiro, relatorios, integracoes, configuracoes, manual, area, listaAreas]), naoEncontrada])
 

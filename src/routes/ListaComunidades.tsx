@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  acoesSelecao, alternarSelecao, comunidadeRegras, estaSilenciada, listaComunidades, primeiroNome, quandoCurto, resumo, type Comunidade,
+  acoesSelecao, alternarSelecao, casaBusca, comunidadeRegras, estaSilenciada, listaComunidades, primeiroNome, quandoCurto, resumo, type Comunidade,
 } from '../data/conversas'
 import { useSessao } from '../lib/contexto'
 import { usePressionar } from '../lib/usePressionar'
@@ -48,7 +48,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
   const [confirmar, setConfirmar] = useState<'sair' | 'arquivar' | null>(null)
   const [verOcultas, setVerOcultas] = useState(false)
   const [verArquivadas, setVerArquivadas] = useState(false)
-  const casa = (c: Comunidade) => !termo || c.nome.toLowerCase().includes(termo)
+  const casa = (c: Comunidade) => casaBusca(c.nome, termo) || casaBusca(c.descricao, termo)
   const visiveis = useMemo(() => listaComunidades(todas).filter(casa), [todas, termo]) // eslint-disable-line react-hooks/exhaustive-deps
   const ocultas = useMemo(() => listaComunidades(todas.filter((c) => !!c.ocultaEm), { ocultas: true }), [todas])
   const arquivadas = useMemo(() => listaComunidades(todas, { arquivadas: true, ocultas: true }).filter((c) => comunidadeRegras(c, perfil?.papel, !!perfil?.code).remover), [todas, perfil?.papel, perfil?.code])
@@ -76,7 +76,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
           <span className="cv-sel-acoes">
             <button type="button" disabled={!pode.fixar} onClick={() => { void acoes.preferir(ids, { fixada: !pode.todasFixadas }); setSelecao(null) }}>{pode.todasFixadas ? 'Desafixar' : 'Fixar'}</button>
             <button type="button" disabled={!pode.silenciar} onClick={() => { void acoes.preferir(ids, { silenciar: pode.todasSilenciadas ? 'nao' : 'sempre' }); setSelecao(null) }}>{pode.todasSilenciadas ? 'Ligar som' : 'Silenciar'}</button>
-            <button type="button" disabled={!pode.sair} onClick={() => setConfirmar('sair')}>Sair</button>
+            <button type="button" disabled={!pode.sair} onClick={() => setConfirmar('sair')}>Sair da comunidade</button>
             {pode.remover && <button type="button" data-perigo onClick={() => setConfirmar('arquivar')}>Arquivar</button>}
           </span>
         </li>
@@ -103,7 +103,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
         </li>
       )}
       {!selecao && <li className="cv-dica" aria-hidden="true">Segure uma comunidade para selecionar várias.</li>}
-      <ConfirmarComunidade aberto={confirmar === 'sair'} titulo="Sair das comunidades" rotulo="Sair" aoFechar={() => setConfirmar(null)}
+      <ConfirmarComunidade aberto={confirmar === 'sair'} titulo="Sair das comunidades" rotulo="Sair da comunidade" aoFechar={() => setConfirmar(null)}
         texto={escolhidas.length === 1 ? `Sair de "${escolhidas[0]?.nome}"? Ela some da sua lista e dá para voltar depois.` : `Sair de ${escolhidas.length} comunidades? Elas somem da sua lista e dá para voltar depois.`}
         aoConfirmar={async () => { await acoes.sair(escolhidas); setSelecao(null) }} />
       <ConfirmarComunidade aberto={confirmar === 'arquivar'} titulo="Arquivar comunidades" rotulo="Arquivar" aoFechar={() => setConfirmar(null)}

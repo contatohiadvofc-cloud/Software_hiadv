@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test('o site de apresentação abre em hiadv.com.br e leva ao questionário e ao acesso', async ({ page }) => {
   await page.goto('/?ref=ABC2345')
-  await expect(page.getByRole('heading', { level: 1, name: 'Seu escritório inteiro, num só lugar.' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Seu escritório no controle, direto do celular.' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Aderir ao HiAdv' }).first()).toHaveAttribute('href', '/aderir?ref=ABC2345')
   await expect(page.getByRole('link', { name: 'Ver o sistema por dentro' })).toHaveAttribute('href', '#experimentar')
   await expect(page.getByRole('link', { name: 'Falar com o HiAdv no WhatsApp' })).toHaveAttribute('href', /wa\.me\/5549999730572/)
@@ -35,18 +35,32 @@ test('login e questionário têm caminho de volta ao site', async ({ page }) => 
   await page.goto('/login')
   await page.locator('[data-estatico]').waitFor({ state: 'detached' })
   await page.getByRole('link', { name: 'Voltar ao site' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Seu escritório inteiro, num só lugar.' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Seu escritório no controle, direto do celular.' })).toBeVisible()
 })
 
-test('áreas de atuação: as abas trocam o caminho do caso', async ({ page }) => {
+test('o que faz: três blocos diretos, sem promessa de recurso futuro', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Para todas as áreas da advocacia' })).toBeVisible()
-  await expect(page.getByRole('tabpanel', { name: 'Trabalhista' })).toContainText('Aguardando audiência')
-  await page.getByRole('tab', { name: 'Penal' }).click()
-  await expect(page.getByRole('tabpanel', { name: 'Penal' })).toContainText('Fazendo a defesa')
-  await expect(page.getByRole('tabpanel', { name: 'Trabalhista' })).toBeHidden()
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByRole('tab', { name: 'Previdenciário' })).toHaveAttribute('aria-selected', 'true')
+  const secao = page.locator('#o-que-faz')
+  await expect(secao.getByRole('heading', { level: 2 })).toBeVisible()
+  for (const t of ['Captura automática de intimações', 'Controladoria sem perder prazos', 'Cliente informado sem precisar chamar no WhatsApp']) await expect(secao.getByRole('heading', { level: 3, name: t })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Para todas as áreas da advocacia' })).toHaveCount(0)
+  const texto = await page.locator('body').innerText()
+  for (const proibido of [/em breve/i, /Master/, /Sara/, /quando forem lançad/i, /recrutamento/i, /chamadas? de (voz|vídeo)/i, /lista de espera/i]) expect(texto).not.toMatch(proibido)
+  await expect(page.locator('#planos .sv-plano h3')).toHaveText(['Júnior', 'Pleno', 'Sênior'])
+})
+
+test('links e imagens do site são válidos', async ({ page, request }) => {
+  await page.goto('/')
+  const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
+  expect(hrefs.filter((h) => h.startsWith('http://'))).toEqual([])
+  for (const h of hrefs.filter((h) => h.startsWith('#') && h.length > 1)) expect(await page.locator(h).count(), h).toBe(1)
+  for (const h of [...new Set(hrefs.filter((h) => h.startsWith('/') && !h.startsWith('//')))]) {
+    const r = await request.get(h.split('#')[0]); expect(r.status(), h).toBeLessThan(400)
+  }
+  for (const img of await page.locator('img').all()) {
+    expect(await img.getAttribute('src')).toBeTruthy()
+    expect(await img.getAttribute('alt')).not.toBeNull()
+  }
 })
 
 test('por dentro do HiAdv: cada tela tem título e abre em tamanho grande', async ({ page }) => {
@@ -95,12 +109,15 @@ test('aviso de cookies aparece uma vez, leva à política e some ao confirmar', 
   await expect(page.getByText(/Felipe Schena Lanhi e Deividy Ryan de Jesus Batista/).first()).toBeVisible()
 })
 
-test('site enxuto: testar, instalar e abrir à mão em qualquer aparelho', async ({ page }, info) => {
+test('site enxuto: testar e abrir no topo, instalar nas dúvidas à mão em qualquer aparelho', async ({ page }, info) => {
   await page.goto('/')
   const testar = page.getByRole('link', { name: /Testar grátis/ })
   await expect(testar).toHaveAttribute('href', /\/aderir/)
   await expect(page.getByRole('link', { name: /Abrir o HiAdv/ })).toHaveAttribute('href', /\/login|\/seu-dia/)
-  await page.getByRole('button', { name: /Instalar o app/ }).click()
+  // a instalação fica nas Dúvidas, não no primeiro bloco
+  await expect(page.locator('.sv-comecar [data-instalar-guia]')).toHaveCount(0)
+  await page.locator('#duvidas summary', { hasText: 'Como instalo o app' }).click()
+  await page.locator('#duvidas [data-instalar-guia]').click()
   const d = page.getByRole('dialog', { name: 'Instalar o HiAdv' })
   await expect(d).toBeVisible()
   const esperado = info.project.name === 'iphone' ? /Safari/ : info.project.name === 'celular' ? /três pontinhos/ : /barra de endereço/

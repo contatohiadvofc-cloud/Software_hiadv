@@ -6,6 +6,19 @@ import { useSessao } from '../lib/contexto'
 import { CredencialInvalida, PrimeiroAcesso } from '../data/api'
 import { regrasSenha, senhaPronta, TEXTO_REGRAS, type RegrasSenha } from '../data/senha'
 import { Marca } from '../shell/Marca'
+import { aplicarPreferencia, corDaBarra, lerPreferencia } from '../lib/tema'
+
+type CampoLogin = 'email' | 'senha' | 'emailCriar' | 'mestra' | 'nova' | 'nova2'
+const ID_CAMPO: Record<CampoLogin, string> = { email: 'login-email', senha: 'login-senha', emailCriar: 'criar-email', mestra: 'criar-mestra', nova: 'criar-nova', nova2: 'criar-nova2' }
+/** Teclado certo no celular para e-mail: sem maiúscula automática nem corretor. */
+export const ATRIBUTOS_EMAIL = { type: 'email', inputMode: 'email', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const
+
+/** Qual campo falta no "Entrar" (o primeiro vazio recebe o erro e o foco). */
+export function faltaNoLogin(email: string, senha: string): { campo: 'email' | 'senha'; texto: string } | null {
+  if (!email.trim()) return { campo: 'email', texto: 'Informe o seu e-mail.' }
+  if (!senha) return { campo: 'senha', texto: 'Informe a sua senha.' }
+  return null
+}
 
 function modoDemo() {
   if (import.meta.env.VITE_DEMO === '1') return true
@@ -42,14 +55,30 @@ export function Login() {
   const [nova, setNova] = useState('')
   const [nova2, setNova2] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  // Erro de um campo específico: aparece junto dele e o foco vai até ele.
+  const [erroCampo, setErroCampo] = useState<{ campo: CampoLogin; texto: string } | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const regras = regrasSenha(nova, nova2, mestra)
 
   const irDepois = () => {
     const volta = busca.volta && busca.volta.startsWith('/') && !busca.volta.startsWith('//') ? busca.volta : '/seu-dia'
-    nav({ to: volta })
+    nav({ to: volta, replace: true })
   }
+
+  // O login é sempre escuro (visual aprovado): a barra de status acompanha e volta ao tema escolhido ao sair daqui.
+  useEffect(() => { corDaBarra('dark'); return () => { aplicarPreferencia(lerPreferencia(), false) } }, [])
+
+  // Quem já está logado não vê o login (Voltar do aparelho no Seu dia não cai aqui com a sessão aberta).
+  useEffect(() => {
+    if (sessao.estado === 'dentro') irDepois()
+  }, [sessao.estado]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function marcar(campo: CampoLogin, texto: string) {
+    setErroCampo({ campo, texto })
+    requestAnimationFrame(() => document.getElementById(ID_CAMPO[campo])?.focus())
+  }
+  const erroDe = (c: CampoLogin) => (erroCampo?.campo === c ? erroCampo.texto : undefined)
 
   // Prévia "Experimente": entra sozinho no escritório fictício.
   useEffect(() => {
@@ -60,8 +89,9 @@ export function Login() {
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    setErro(null)
-    if (!email.trim() || !senha) { setErro('Informe o e-mail e a senha.'); return }
+    setErro(null); setErroCampo(null)
+    const falta = faltaNoLogin(email, senha)
+    if (falta) { marcar(falta.campo, falta.texto); return }
     setEnviando(true)
     try {
       await sessao.entrar(email, senha)
@@ -71,6 +101,7 @@ export function Login() {
         setMestra(senha); setSenha(''); setModo('criar'); setInfo(x.message)
       } else {
         setErro(x instanceof CredencialInvalida ? x.message : (x as Error).message || 'Não foi possível entrar agora.')
+        if (x instanceof CredencialInvalida) requestAnimationFrame(() => document.getElementById(ID_CAMPO.senha)?.focus())
       }
     } finally {
       setEnviando(false)
@@ -79,10 +110,10 @@ export function Login() {
 
   async function criar(e: FormEvent) {
     e.preventDefault()
-    setErro(null)
-    if (!email.trim()) { setErro('Informe o seu e-mail do escritório.'); return }
-    if (!mestra) { setErro('Digite a senha mestra.'); return }
-    if (!senhaPronta(regras)) { setErro('A nova senha ainda não cumpre todos os itens da lista.'); return }
+    setErro(null); setErroCampo(null)
+    if (!email.trim()) { marcar('emailCriar', 'Informe o seu e-mail do escritório.'); return }
+    if (!mestra) { marcar('mestra', 'Digite a senha mestra.'); return }
+    if (!senhaPronta(regras)) { marcar(nova ? 'nova2' : 'nova', 'A nova senha ainda não cumpre todos os itens da lista.'); return }
     setEnviando(true)
     try {
       await sessao.criarSenha(email, mestra, nova)
@@ -94,8 +125,8 @@ export function Login() {
     }
   }
 
-  const abrirCriar = () => { setErro(null); setInfo(null); setMestra(''); setModo('criar') }
-  const voltar = () => { setErro(null); setInfo(null); setNova(''); setNova2(''); setModo('entrar') }
+  const abrirCriar = () => { setErro(null); setErroCampo(null); setInfo(null); setMestra(''); setModo('criar') }
+  const voltar = () => { setErro(null); setErroCampo(null); setInfo(null); setNova(''); setNova2(''); setModo('entrar') }
 
   return (
     <div className="login" data-theme="dark">
@@ -109,9 +140,10 @@ export function Login() {
         {modo === 'entrar' ? (
           <>
             <form onSubmit={enviar} noValidate className="login-form">
-              <Field label="E-mail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <Field label="Senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)}
-                error={erro ?? undefined} />
+              <Field label="E-mail" id={ID_CAMPO.email} name="email" {...ATRIBUTOS_EMAIL} enterKeyHint="next" autoComplete="username" value={email}
+                onChange={(e) => { setEmail(e.target.value); if (erroCampo?.campo === 'email') setErroCampo(null) }} error={erroDe('email')} />
+              <Field label="Senha" id={ID_CAMPO.senha} name="password" type="password" enterKeyHint="go" autoComplete="current-password" value={senha}
+                onChange={(e) => { setSenha(e.target.value); if (erroCampo?.campo === 'senha') setErroCampo(null) }} error={erroDe('senha') ?? erro ?? undefined} />
               <Button type="submit" loading={enviando}>Entrar</Button>
             </form>
             <button type="button" className="login-link" onClick={abrirCriar}>Primeiro acesso ou esqueci a senha</button>
@@ -120,15 +152,17 @@ export function Login() {
           <>
             {info && <p className="login-aviso" role="status">{info}</p>}
             <form onSubmit={criar} noValidate className="login-form">
-              <Field label="E-mail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <Field label="Senha mestra" type="password" autoComplete="off" value={mestra} onChange={(e) => setMestra(e.target.value)}
-                hint="Recebida do Gestor do escritório." />
-              <Field label="Nova senha pessoal" type="password" autoComplete="new-password" value={nova} onChange={(e) => setNova(e.target.value)} />
-              <Field label="Repita a nova senha" type="password" autoComplete="new-password" value={nova2} onChange={(e) => setNova2(e.target.value)}
-                error={erro ?? undefined} />
+              <Field label="E-mail" id={ID_CAMPO.emailCriar} name="email" {...ATRIBUTOS_EMAIL} enterKeyHint="next" autoComplete="username" value={email}
+                onChange={(e) => setEmail(e.target.value)} error={erroDe('emailCriar')} />
+              <Field label="Senha mestra" id={ID_CAMPO.mestra} type="password" enterKeyHint="next" autoComplete="off" value={mestra} onChange={(e) => setMestra(e.target.value)}
+                hint="Recebida do Gestor do escritório." error={erroDe('mestra')} />
+              <Field label="Nova senha pessoal" id={ID_CAMPO.nova} name="new-password" type="password" enterKeyHint="next" autoComplete="new-password" value={nova}
+                onChange={(e) => setNova(e.target.value)} error={erroDe('nova')} />
+              <Field label="Repita a nova senha" id={ID_CAMPO.nova2} type="password" enterKeyHint="go" autoComplete="new-password" value={nova2}
+                onChange={(e) => setNova2(e.target.value)} error={erroDe('nova2') ?? erro ?? undefined} />
               <ul className="login-regras" aria-label="A nova senha precisa ter">
                 {(Object.keys(TEXTO_REGRAS) as Array<keyof RegrasSenha>).map((k) => (
-                  <li key={k} data-ok={regras[k] ? 'true' : undefined}>{regras[k] ? '✓ ' : ''}{TEXTO_REGRAS[k]}</li>
+                  <li key={k} data-ok={regras[k] ? 'true' : undefined}>{TEXTO_REGRAS[k]}<span className="sr-only">{regras[k] ? ': cumprido' : ': falta'}</span></li>
                 ))}
               </ul>
               <Button type="submit" loading={enviando}>Salvar e entrar</Button>

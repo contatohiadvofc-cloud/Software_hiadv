@@ -1,6 +1,6 @@
 import { Carregando } from '../design/components/Carregando'
 import { assumir, picos, proximaVelocidade, salvarVelocidade, soltar, tocarProximo, velocidadeSalva } from '../lib/audioPlayer'
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useToast } from '../design/components/Toast'
@@ -9,7 +9,8 @@ import { Button } from '../design/components/Button'
 import {
   INTERVALOS, LIMITE_AUDIO_SEG, linkWhatsApp, nomesComApelidos, dataHoraCompleta, trecho, eventoChamada, textoChamada, estaOnline, vistoTela, type EventoChamada, telefoneTela, type Contato, type PessoaEquipe, type ReuniaoPassada, LIMITE_CHAMADA, LIMITE_TEXTO, temLink, NOMES_AREAS, REACOES, contarReacoes, duracaoTela, formatoAudio, horaMensagem, iniciais, montarBlocos,
   primeiroNome, publicoComunidade, quandoCurto, resumo, tamanhoTela, tipoAnexo, tituloConversa, validarArquivo, validarComunidade,
-  listaComunidades, naoLidasComunidades, type Anexo, type Comunidade, type ComunidadeForm, type Conversa, type Mensagem, ehAviso, podeNoGrupo, corValida, estaSilenciada, LIMITE_APELIDO, LIMITE_EMAIL, validarContato,
+  listaComunidades, naoLidasComunidades, casaBusca, semAcento, filtrarConversas, FILTROS_CONVERSA, acoesSelecaoConversas, alternarSelecao, LIMITE_ANEXOS_VEZ, type FiltroConversa,
+  CORES_ETIQUETA, LIMITE_NOTA, LIMITE_NOME_ETIQUETA, validarEtiquetas, validarNota, ordenarHistorico, type Etiqueta, type Anexo, type Comunidade, type ComunidadeForm, type Conversa, type Mensagem, ehAviso, podeNoGrupo, corValida, estaSilenciada, LIMITE_APELIDO, LIMITE_EMAIL, validarContato,
 } from '../data/conversas'
 import { nomeLimpo } from '../data/clientes'
 import { GrupoPainel } from './GrupoPainel'
@@ -19,6 +20,9 @@ import { ContatoDialog } from './ContatoDialog'
 import './conversas.css'
 import { abrirChamada, useChamadaAtiva } from '../lib/chamadaAtiva'
 import { abrirMicLimpo, type MicLimpo } from '../lib/audioLimpo'
+import { usePressionar } from '../lib/usePressionar'
+import { usePermissoes } from '../lib/acessos'
+import { ConfirmarComunidade } from './ComunidadePainel'
 import { SONS, lerPrefs, marcarAberta, salvarPrefs, tocar, type PrefsAvisos } from '../lib/avisos'
 
 type Sel = { tipo: 'conv'; id: string } | { tipo: 'com'; id: string } | { tipo: 'pessoa'; id: string } | { tipo: 'contato'; id: string } | { tipo: 'novo-contato'; id: '' } | null
@@ -66,6 +70,9 @@ function Avatar({ nome, tipo, tam = 44, online, emoji, cor }: { nome: string; ti
   )
 }
 
+/** Tempo para desfazer o apagar antes de ir ao servidor. */
+const ESPERA_DESFAZER_MS = 6000
+
 // ---------- página ----------
 export function Conversas() {
   const api = useApi()
@@ -99,9 +106,13 @@ export function Conversas() {
 
   const termo = busca.trim().toLowerCase()
   const termoBusca = useDeferredValue(termo)
+  const [filtro, setFiltro] = useState<FiltroConversa>('todas')
   const achados = useQuery({ queryKey: ['chat-busca', termoBusca], queryFn: () => api.chatBuscar(termoBusca), enabled: aba === 'equipe' && termoBusca.length >= 3, staleTime: 30_000 })
-  const listaConv = (convs.data ?? []).filter((c) => !termo || tituloConversa(c, eu, nomes).toLowerCase().includes(termo))
-  const listaCom = listaComunidades(coms.data ?? []).filter((c) => !termo || c.nome.toLowerCase().includes(termo))
+  // busca sem acento; ao buscar, as arquivadas também aparecem (como no WhatsApp)
+  const listaConv = filtrarConversas(convs.data ?? [], termo && filtro !== 'arquivadas' ? 'todas' : filtro, (c) => casaBusca(tituloConversa(c, eu, nomes), termo))
+    .concat(termo && filtro !== 'arquivadas' ? (convs.data ?? []).filter((c) => c.arquivadaEm && casaBusca(tituloConversa(c, eu, nomes), termo)) : [])
+  const arquivadasN = (convs.data ?? []).filter((c) => c.arquivadaEm).length
+  const listaCom = listaComunidades(coms.data ?? []).filter((c) => casaBusca(c.nome, termo))
   const conv = sel?.tipo === 'conv' ? convs.data?.find((c) => c.id === sel.id) : undefined
   const comu = sel?.tipo === 'com' ? coms.data?.find((c) => c.id === sel.id) : undefined
 
@@ -126,24 +137,12 @@ export function Conversas() {
         <ul className="cv-lista" role="list">
           {aba === 'equipe' && convs.isLoading && <li><Carregando avatar linhas={4} /></li>}
           {aba === 'equipe' && convs.isError && <li className="cv-vazio">Não deu para carregar as conversas. <button type="button" className="cv-link" onClick={() => convs.refetch()}>Tentar novamente</button></li>}
-          {aba === 'equipe' && listaConv.map((c) => (
-            <li key={c.id}>
-              <button type="button" className="cv-item" aria-current={sel?.id === c.id || undefined} onClick={() => setSel({ tipo: 'conv', id: c.id })}>
-                <Avatar nome={tituloConversa(c, eu, nomes)} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo} emoji={c.icone} cor={c.cor}
-                  online={c.tipo === 'direta' ? estaOnline((pessoas.data ?? []).find((x) => x.email !== eu && c.membros.includes(x.email))?.vistoEm) : undefined} />
-                <span className="cv-item-meio">
-                  <span className="cv-item-nome">{tituloConversa(c, eu, nomes)}{estaSilenciada(c.silenciadaAte) && <small className="cv-mudo" title="Notificações silenciadas" aria-label="notificações silenciadas">🔕</small>}</span>
-                  <span className="cv-item-prev" data-nao={c.naoLidas > 0 || undefined}>{c.ultima && c.tipo !== 'direta' && c.ultima.autor !== eu && c.ultima.autor !== 'sistema' ? `${primeiroNome(nomes.get(c.ultima.autor) ?? c.ultima.autor)}: ` : c.ultima?.autor === eu ? 'Você: ' : ''}{resumo(c.ultima)}</span>
-                </span>
-                <span className="cv-item-fim">
-                  {c.ultima && <time>{quandoCurto(c.ultima.criadoEm)}</time>}
-                  {c.naoLidas > 0 && <b className="cv-badge" data-mudo={estaSilenciada(c.silenciadaAte) || undefined} aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</b>}
-                  {c.fixadaEm && c.naoLidas === 0 && <span className="cv-fixa" role="img" aria-label="fixada">📌</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-          {aba === 'equipe' && convs.isSuccess && listaConv.length === 0 && !(termo.length >= 3) && <li className="cv-vazio">{termo ? 'Nenhuma conversa com esse nome.' : 'Nenhuma conversa ainda.'}</li>}
+          {aba === 'equipe' && convs.isSuccess && (
+            <ListaEquipe lista={listaConv} eu={eu} nomes={nomes} pessoas={pessoas.data ?? []} abertaId={sel?.tipo === 'conv' ? sel.id : null}
+              abrir={(id) => setSel({ tipo: 'conv', id })} aoFechar={(id) => { if (sel?.tipo === 'conv' && sel.id === id) setSel(null) }}
+              filtro={filtro} setFiltro={setFiltro} arquivadasN={arquivadasN} buscando={!!termo} />
+          )}
+          {aba === 'equipe' && convs.isSuccess && listaConv.length === 0 && !(termo.length >= 3) && <li className="cv-vazio">{termo ? 'Nenhuma conversa com esse nome.' : filtro === 'nao-lidas' ? 'Tudo lido por aqui.' : filtro === 'arquivadas' ? 'Nenhuma conversa arquivada.' : filtro === 'grupos' ? 'Nenhum grupo ainda.' : 'Nenhuma conversa ainda.'}</li>}
           {aba === 'equipe' && termo.length >= 3 && (
             <>
               <li className="cv-sep">Mensagens e áudios com “{busca.trim()}”</li>
@@ -151,7 +150,7 @@ export function Conversas() {
               {achados.data?.map((r) => {
                 const conversa = convs.data?.find((c) => c.id === r.conversaId)
                 const onde = conversa ? tituloConversa(conversa, eu, nomes) : (r.titulo ?? 'Conversa')
-                const falado = !(r.texto ?? '').toLowerCase().includes(termo) && !!r.transcricao
+                const falado = !semAcento(r.texto ?? '').includes(semAcento(termo)) && !!r.transcricao
                 return (
                   <li key={r.id}>
                     <button type="button" className="cv-item cv-achado" onClick={() => setSel({ tipo: 'conv', id: r.conversaId })}>
@@ -207,6 +206,113 @@ export function Conversas() {
   )
 }
 
+// ---------- lista de conversas da equipe (padrão WhatsApp: segurar para selecionar, fixar, silenciar, arquivar, apagar, filtros) ----------
+function ItemConversa({ c, titulo, prev, online, aberta, selecionando, marcada, abrir, alternar, iniciarSelecao }: {
+  c: Conversa; titulo: string; prev: string; online?: boolean; aberta: boolean; selecionando: boolean; marcada: boolean
+  abrir: () => void; alternar: () => void; iniciarSelecao: () => void
+}) {
+  const { props, engolirClique } = usePressionar(iniciarSelecao)
+  const muda = estaSilenciada(c.silenciadaAte)
+  return (
+    <li>
+      <button type="button" className="cv-item" data-selecionada={marcada || undefined} aria-current={(!selecionando && aberta) || undefined} aria-pressed={selecionando ? marcada : undefined}
+        {...props}
+        onClick={() => { if (engolirClique()) return; if (selecionando) alternar(); else abrir() }}
+        onKeyDown={(e) => { if (e.key === ' ' && e.shiftKey) { e.preventDefault(); iniciarSelecao() } }}>
+        <span className="cv-sel-av">
+          <Avatar nome={titulo} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo} emoji={c.icone} cor={c.cor} online={online} />
+          {selecionando && <i className="cv-sel-marca" data-on={marcada || undefined} aria-hidden="true">{marcada ? '✓' : ''}</i>}
+        </span>
+        <span className="cv-item-meio">
+          <span className="cv-item-nome">{titulo}{muda && <small className="cv-mudo" title="Notificações silenciadas" aria-label="notificações silenciadas">🔕</small>}{c.arquivadaEm && <small className="cv-pausada">arquivada</small>}</span>
+          <span className="cv-item-prev" data-nao={c.naoLidas > 0 || undefined}>{prev}</span>
+        </span>
+        <span className="cv-item-fim">
+          {c.ultima && <time>{quandoCurto(c.ultima.criadoEm)}</time>}
+          {c.naoLidas > 0 && <b className="cv-badge" data-mudo={muda || undefined} aria-label={`${c.naoLidas} não lidas`}>{c.naoLidas}</b>}
+          {c.fixadaEm && c.naoLidas === 0 && <span className="cv-fixa" role="img" aria-label="fixada">📌</span>}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function ListaEquipe({ lista, eu, nomes, pessoas, abertaId, abrir, aoFechar, filtro, setFiltro, arquivadasN, buscando }: {
+  lista: Conversa[]; eu: string; nomes: Map<string, string>; pessoas: PessoaEquipe[]; abertaId: string | null
+  abrir: (id: string) => void; aoFechar: (id: string) => void; filtro: FiltroConversa; setFiltro: (f: FiltroConversa) => void; arquivadasN: number; buscando: boolean
+}) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [selecao, setSelecao] = useState<Set<string> | null>(null)
+  const [confirmar, setConfirmar] = useState(false)
+  const escolhidas = lista.filter((c) => selecao?.has(c.id))
+  const pode = acoesSelecaoConversas(escolhidas)
+  useEffect(() => { if (selecao && selecao.size === 0) setSelecao(null) }, [selecao])
+  useEffect(() => {
+    if (!selecao) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelecao(null) }
+    addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
+  }, [selecao])
+  const recarregar = () => qc.invalidateQueries({ queryKey: ['chat-lista'] })
+  async function emTodas(ids: string[], fazer: (id: string) => Promise<void>) {
+    try { for (const id of ids) await fazer(id) } catch (e) { toast((e as Error).message, 'danger') }
+    await recarregar()
+  }
+  const ids = escolhidas.map((c) => c.id)
+  const nomeDe = (c: Conversa) => tituloConversa(c, eu, nomes)
+  const rotulo = (n: number, um: string, varios: string) => (n === 1 ? um : varios)
+  async function arquivar(lista: string[], sim: boolean) {
+    setSelecao(null)
+    await emTodas(lista, (id) => api.chatArquivar(id, sim))
+    if (sim) { lista.forEach(aoFechar); toast(rotulo(lista.length, 'Conversa arquivada.', `${lista.length} conversas arquivadas.`), 'neutral', { rotulo: 'Desfazer', fazer: () => void emTodas(lista, (id) => api.chatArquivar(id, false)) }) }
+    else toast(rotulo(lista.length, 'Conversa desarquivada.', `${lista.length} conversas desarquivadas.`))
+  }
+  async function apagar() {
+    const lista = ids
+    setSelecao(null)
+    await emTodas(lista, (id) => api.chatPreferencia(id, { ocultar: true }))
+    lista.forEach(aoFechar)
+    toast(rotulo(lista.length, 'Conversa apagada da sua lista.', `${lista.length} conversas apagadas da sua lista.`), 'neutral', { rotulo: 'Desfazer', fazer: () => void emTodas(lista, (id) => api.chatPreferencia(id, { ocultar: false })) })
+  }
+  return (
+    <>
+      {selecao ? (
+        <li className="cv-sel-barra"><div className="cv-sel-barra-in" role="toolbar" aria-label="Ações para as conversas selecionadas">
+          <button type="button" className="cv-icone-bt" aria-label="Cancelar seleção" onClick={() => setSelecao(null)}><Ic d={I.fechar} t={18} /></button>
+          <b aria-live="polite">{escolhidas.length} {rotulo(escolhidas.length, 'selecionada', 'selecionadas')}</b>
+          <span className="cv-sel-acoes">
+            <button type="button" disabled={!pode.fixar} onClick={() => { setSelecao(null); void emTodas(ids, (id) => api.chatPreferencia(id, { fixada: !pode.todasFixadas })) }}>{pode.todasFixadas ? 'Desafixar' : 'Fixar'}</button>
+            <button type="button" disabled={!pode.silenciar} onClick={() => { setSelecao(null); void emTodas(ids, (id) => api.chatPreferencia(id, { silenciar: pode.todasSilenciadas ? 'nao' : 'sempre' })).then(() => toast(pode.todasSilenciadas ? 'Notificações ligadas.' : 'Silenciada. As chamadas continuam tocando.')) }}>{pode.todasSilenciadas ? 'Ligar som' : 'Silenciar'}</button>
+            <button type="button" disabled={!pode.arquivar} onClick={() => void arquivar(ids, !pode.todasArquivadas)}>{pode.todasArquivadas ? 'Desarquivar' : 'Arquivar'}</button>
+            <button type="button" data-perigo disabled={!pode.apagar} title={pode.apagar ? undefined : 'A conversa da equipe toda não pode ser apagada'} onClick={() => setConfirmar(true)}>Apagar</button>
+          </span>
+        </div></li>
+      ) : !buscando && (
+        <li className="cv-filtros" role="group" aria-label="Filtrar conversas">
+          {FILTROS_CONVERSA.filter((f) => f.id !== 'arquivadas' || arquivadasN > 0 || filtro === 'arquivadas').map((f) => (
+            <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.rotulo}{f.id === 'arquivadas' && arquivadasN > 0 ? ` (${arquivadasN})` : ''}</button>
+          ))}
+        </li>
+      )}
+      {lista.map((c) => {
+        const titulo = nomeDe(c)
+        const prev = `${c.ultima && c.tipo !== 'direta' && c.ultima.autor !== eu && c.ultima.autor !== 'sistema' ? `${primeiroNome(nomes.get(c.ultima.autor) ?? c.ultima.autor)}: ` : c.ultima?.autor === eu ? 'Você: ' : ''}${resumo(c.ultima)}`
+        return (
+          <ItemConversa key={c.id} c={c} titulo={titulo} prev={prev} aberta={abertaId === c.id} selecionando={!!selecao} marcada={!!selecao?.has(c.id)}
+            online={c.tipo === 'direta' ? estaOnline(pessoas.find((x) => x.email !== eu && c.membros.includes(x.email))?.vistoEm) : undefined}
+            abrir={() => abrir(c.id)} alternar={() => setSelecao((x) => alternarSelecao(x ?? new Set(), c.id))}
+            iniciarSelecao={() => setSelecao((x) => (x?.has(c.id) ? x : new Set([...(x ?? []), c.id])))} />
+        )
+      })}
+      {!selecao && lista.length > 1 && <li className="cv-dica" aria-hidden="true">Segure uma conversa para selecionar várias.</li>}
+      <ConfirmarComunidade aberto={confirmar} titulo={rotulo(escolhidas.length, 'Apagar conversa', 'Apagar conversas')} rotulo="Apagar" aoFechar={() => setConfirmar(false)}
+        texto={`${escolhidas.length === 1 ? `"${nomeDe(escolhidas[0]!)}" sai` : `${escolhidas.length} conversas saem`} só da sua lista. As mensagens continuam guardadas para quem participa e a conversa volta quando chegar mensagem nova.`}
+        aoConfirmar={apagar} />
+    </>
+  )
+}
+
 // ---------- conversa da equipe ----------
 function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conversarCom }: { c: Conversa; eu: string; nomes: Map<string, string>; pessoas: PessoaEquipe[]; contatos: Contato[]; voltar: () => void; atender?: string | null; conversarCom: (email: string) => void }) {
   const api = useApi()
@@ -216,6 +322,10 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
   const gestor = papel === 'master' || papel === 'code'
   const ativaGlobal = useChamadaAtiva()
   const chamada = ativaGlobal?.conversa === c.id ? ativaGlobal : null
+  // permissões do escritório (src/data/permissoes.ts): ligar exige Chamadas/criar; escrever exige Conversas/criar
+  const permissoes = usePermissoes()
+  const podeLigar = permissoes.pode('chamadas', 'criar')
+  const podeEscrever = permissoes.pode('conversas', 'criar')
   const [historico, setHistorico] = useState(false)
   const [dadosGrupo, setDadosGrupo] = useState(false)
   const grupo = useQuery({ queryKey: ['grupo', c.id], queryFn: () => api.grupoInfo(c.id), enabled: c.tipo === 'grupo' })
@@ -251,20 +361,20 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
         assinar={(fn) => api.chatAssinar(c.id, fn)} onde="chat" pasta={c.id} permite={{ anexos: true, audios: true, postar: true }}
         chamadas={eventos} nomePessoa={(e) => nomes.get(e) ?? e}
         aoEntrarChamada={ativa.data ? () => setChamada({ id: ativa.data!.id, video: ativa.data!.video }) : undefined}
-        bloqueio={podeGrupo && !podeGrupo.enviar ? 'Só administradores podem enviar mensagens neste grupo.' : undefined}
+        bloqueio={!podeEscrever ? 'Seu acesso a Conversas é só para leitura. Peça ao gestor do escritório para liberar o envio.' : podeGrupo && !podeGrupo.enviar ? 'Só administradores podem enviar mensagens neste grupo.' : undefined}
         aoTocarTitulo={c.tipo !== 'equipe' ? () => setDadosGrupo(true) : undefined}
         acoes={<>
-          {c.tipo !== 'equipe' && <button type="button" className="cv-icone-bt" aria-label={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} title={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} onClick={() => setDadosGrupo(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>}
+          {c.tipo !== 'equipe' && <button type="button" className="cv-icone-bt cv-so-pc" aria-label={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} title={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} onClick={() => setDadosGrupo(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>}
           <button type="button" className="cv-icone-bt" aria-label="Chamadas anteriores e transcrições" title="Chamadas anteriores" onClick={() => setHistorico(true)}><Ic d={I.relogio} /></button>
-          <button type="button" className="cv-icone-bt" aria-label="Chamada de voz" title="Chamada de voz" onClick={() => ligar(false)}><Ic d={I.fone} /></button>
-          <button type="button" className="cv-icone-bt" aria-label="Chamada de vídeo" title="Chamada de vídeo" onClick={() => ligar(true)}><Ic d={I.video} /></button>
+          {podeLigar && <button type="button" className="cv-icone-bt" aria-label="Chamada de voz" title="Chamada de voz" onClick={() => ligar(false)}><Ic d={I.fone} /></button>}
+          {podeLigar && <button type="button" className="cv-icone-bt" aria-label="Chamada de vídeo" title="Chamada de vídeo" onClick={() => ligar(true)}><Ic d={I.video} /></button>}
         </>}
         faixa={ativa.data && !chamada ? (
           <div className="cv-faixa-chamada">
             <span><i className="cv-pulso" aria-hidden="true" />{ativa.data.video ? 'Chamada de vídeo' : 'Chamada de voz'} em andamento · {ativa.data.participantes.map((p) => primeiroNome(nomes.get(p) ?? p)).join(', ')}</span>
             {ativa.data.participantes.length >= LIMITE_CHAMADA && !ativa.data.participantes.includes(eu)
               ? <button type="button" disabled title={`A chamada comporta até ${LIMITE_CHAMADA} pessoas por vez`}>Cheia ({LIMITE_CHAMADA}/{LIMITE_CHAMADA})</button>
-              : <button type="button" onClick={() => setChamada({ id: ativa.data!.id, video: ativa.data!.video })}>Entrar</button>}
+              : podeLigar && <button type="button" onClick={() => setChamada({ id: ativa.data!.id, video: ativa.data!.video })}>Entrar</button>}
           </div>
         ) : null}
       />
@@ -318,7 +428,7 @@ function ConversaComunidade({ c, eu, voltar, moderar }: { c: Comunidade; eu: str
       lido={() => api.comLido(c.id).then(() => qc.invalidateQueries({ queryKey: ['com-lista'] }))}
       intervalo={6000} onde="comunidade" pasta={c.id} permite={{ anexos: c.anexos, audios: c.audios, postar: c.podePostar }} bloqueio={bloqueio}
       acoes={<>
-        <button type="button" className="cv-icone-bt" aria-label="Dados da comunidade" title="Dados da comunidade" onClick={() => setDados(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>
+        <button type="button" className="cv-icone-bt cv-so-pc" aria-label="Dados da comunidade" title="Dados da comunidade" onClick={() => setDados(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>
         {c.moderador && <button type="button" className="cv-icone-bt" aria-label="Moderar comunidade" title="Moderar" onClick={moderar}><Ic d={I.escudo} /></button>}
       </>}
       faixa={c.descricao ? <p className="cv-faixa-desc">{c.descricao}</p> : null}
@@ -367,18 +477,62 @@ function Fio(p: FioProps) {
   }, [msgs.length, pendentes.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const aoRolar = () => { const el = lista.current; if (!el) return; const l = el.scrollHeight - el.scrollTop - el.clientHeight > 400; setLonge(l); if (!l) setNovas(0) }
   const descer = () => { fim.current?.scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); setNovas(0) }
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [q.isSuccess])
+  // abre já na última mensagem, sem animação (C-001); fotos que terminam de carregar não tiram do fim
+  useLayoutEffect(() => {
+    const el = lista.current; if (!el || !q.isSuccess) return
+    const irFim = () => { el.style.scrollBehavior = 'auto'; el.scrollTop = el.scrollHeight; el.style.scrollBehavior = '' }
+    irFim()
+    const r = requestAnimationFrame(irFim)
+    const t = setTimeout(irFim, 400)
+    return () => { cancelAnimationFrame(r); clearTimeout(t) }
+  }, [q.isSuccess])
+  // Esc fecha o menu da mensagem
+  useEffect(() => {
+    if (!menu) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(null) } }
+    addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
+  }, [menu])
+  // apagar: confirma, mostra "Mensagem apagada" na hora e só apaga de verdade depois do "Desfazer" (C-012)
+  const [confirmarApagar, setConfirmarApagar] = useState<Mensagem | null>(null)
+  const [apagadas, setApagadas] = useState<Set<string>>(() => new Set())
+  const adiadas = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const apagarRef = useRef(p.apagar); apagarRef.current = p.apagar
+  // saiu da conversa: os apagamentos pendentes continuam no tempo deles (o "Desfazer" do aviso ainda vale); fechar o app apaga na hora
+  useEffect(() => {
+    const agora = () => { for (const [id, t] of adiadas.current) { clearTimeout(t); void apagarRef.current(id).catch(() => {}) } adiadas.current.clear() }
+    addEventListener('pagehide', agora); return () => removeEventListener('pagehide', agora)
+  }, [])
+  function apagarComDesfazer(m: Mensagem) {
+    setApagadas((x) => new Set(x).add(m.id))
+    const efetivar = async () => {
+      adiadas.current.delete(m.id)
+      try { await apagarRef.current(m.id); await atualizar() }
+      catch (x) { setApagadas((s) => { const n = new Set(s); n.delete(m.id); return n }); toast((x as Error).message, 'danger') }
+    }
+    adiadas.current.set(m.id, setTimeout(() => void efetivar(), ESPERA_DESFAZER_MS))
+    toast('Mensagem apagada.', 'neutral', { rotulo: 'Desfazer', fazer: () => {
+      const t = adiadas.current.get(m.id); if (t) clearTimeout(t); adiadas.current.delete(m.id)
+      setApagadas((s) => { const n = new Set(s); n.delete(m.id); return n })
+    } })
+  }
+  const irPara = (id: string) => {
+    const alvo = lista.current?.querySelector<HTMLElement>(`[data-msg="${CSS.escape(id)}"]`)
+    if (!alvo) return toast('A mensagem original é mais antiga do que as carregadas aqui.')
+    alvo.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    alvo.dataset.destaque = 'sim'; setTimeout(() => { delete alvo.dataset.destaque }, 1600)
+  }
 
   const blocos = montarBlocos(msgs, new Date(), p.chamadas ?? [])
   const porId = new Map(msgs.map((m) => [m.id, m]))
 
-  async function mandar(texto: string | null, anexo: Anexo | null) {
+  /** Devolve false se não foi: o compositor devolve o texto ao campo e a resposta citada volta (C-011). */
+  async function mandar(texto: string | null, anexo: Anexo | null): Promise<boolean> {
     const tmp: Mensagem = { id: `tmp-${Date.now()}`, autor: p.eu, texto, anexo, respostaA: resp?.id ?? null, reacoes: {}, criadoEm: new Date().toISOString(), editadoEm: null, enviando: true }
     setPendentes((x) => [...x, tmp])
-    const r = resp?.id ?? null
+    const citada = resp
     setResp(null)
-    try { await p.enviar(texto, anexo, r); await atualizar() }
-    catch (e) { toast((e as Error).message, 'danger') }
+    try { await p.enviar(texto, anexo, citada?.id ?? null); await atualizar(); return true }
+    catch (e) { toast(`Não foi enviada: ${(e as Error).message}${texto ? ' O texto voltou para o campo.' : ''}`, 'danger'); setResp((r) => r ?? citada); return false }
     finally { setPendentes((x) => x.filter((m) => m.id !== tmp.id)) }
   }
 
@@ -403,12 +557,12 @@ function Fio(p: FioProps) {
           ? <CartaoChamada key={`c-${b.e.id}`} e={b.e} meu={b.e.iniciadaPor === p.eu} nome={p.nomePessoa?.(b.e.iniciadaPor) ?? b.e.iniciadaPor} entrar={p.aoEntrarChamada} />
           : ehAviso(b.m)
           ? <div key={b.m.id} className="cv-aviso" role="note">{b.m.texto}</div>
-          : <Balao key={b.m.id} m={b.m} meu={b.m.autor === p.eu} eu={p.eu} agrupada={b.agrupada} ultima={b.ultimaDoGrupo}
+          : <Balao key={b.m.id} m={b.m} apagada={!!b.m.apagadaEm || apagadas.has(b.m.id)} irPara={irPara} meu={b.m.autor === p.eu} eu={p.eu} agrupada={b.agrupada} ultima={b.ultimaDoGrupo}
               nome={p.mostrarAutor ? p.nomeDe(b.m) : null} escritorio={p.escritorioDe?.(b.m) ?? null}
               citada={b.m.respostaA ? porId.get(b.m.respostaA) ?? null : null} nomeCitada={(m) => (m.autor === p.eu ? 'Você' : p.nomeDe(m))}
               onde={p.onde} menuAberto={menu === b.m.id} abrirMenu={(v) => setMenu(v ? b.m.id : null)}
               responder={() => setResp(b.m)} reagir={async (e) => { setMenu(null); try { await p.reagir(b.m.id, e); await atualizar() } catch (x) { toast((x as Error).message, 'danger') } }}
-              apagar={p.podeApagar(b.m) ? async () => { setMenu(null); try { await p.apagar(b.m.id); await atualizar() } catch (x) { toast((x as Error).message, 'danger') } } : null} />)}
+              apagar={p.podeApagar(b.m) ? () => { setMenu(null); setConfirmarApagar(b.m) } : null} />)}
         <div ref={fim} />
       </div>
       {(longe || novas > 0) && (
@@ -418,32 +572,44 @@ function Fio(p: FioProps) {
       )}
       {p.bloqueio
         ? <p className="cv-bloqueio">{p.bloqueio}</p>
-        : <Compositor onde={p.onde} pasta={p.pasta} permite={p.permite} resposta={resp} nomeResposta={resp ? (resp.autor === p.eu ? 'você' : p.nomeDe(resp)) : ''} cancelarResposta={() => setResp(null)} aoEnviar={mandar} subir={(b, n, x) => api.chatSubir(p.onde, p.pasta, b, n, x)} />}
+        : <Compositor key={p.pasta} onde={p.onde} pasta={p.pasta} permite={p.permite} resposta={resp} nomeResposta={resp ? (resp.autor === p.eu ? 'você' : p.nomeDe(resp)) : ''} cancelarResposta={() => setResp(null)} aoEnviar={mandar} subir={(b, n, x) => api.chatSubir(p.onde, p.pasta, b, n, x)} />}
+      <ConfirmarComunidade aberto={!!confirmarApagar} titulo="Apagar mensagem" rotulo="Apagar para todos" aoFechar={() => setConfirmarApagar(null)}
+        texto={`Apagar ${confirmarApagar?.autor === p.eu ? 'a sua mensagem' : 'esta mensagem'} para todos na conversa? No lugar fica "Mensagem apagada" e o registro continua no histórico do escritório. Dá para desfazer por alguns segundos.`}
+        aoConfirmar={() => { if (confirmarApagar) apagarComDesfazer(confirmarApagar) }} />
     </div>
   )
 }
 
 // ---------- balão ----------
 function Balao(p: {
-  m: Mensagem; meu: boolean; eu: string; agrupada: boolean; ultima: boolean; nome: string | null; escritorio: string | null
+  m: Mensagem; apagada: boolean; irPara: (id: string) => void; meu: boolean; eu: string; agrupada: boolean; ultima: boolean; nome: string | null; escritorio: string | null
   citada: Mensagem | null; nomeCitada: (m: Mensagem) => string; onde: 'chat' | 'comunidade'
   menuAberto: boolean; abrirMenu: (v: boolean) => void; responder: () => void; reagir: (e: string) => void; apagar: (() => void) | null
 }) {
   const { m } = p
   const reac = contarReacoes(m.reacoes, p.eu)
-  const pressionar = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // segurar abre o menu; o "clique" que o celular dispara ao soltar é engolido aqui e não fecha o menu (C-017)
+  const { props: segurar, engolirClique } = usePressionar(() => p.abrirMenu(true))
   const linha = useRef<HTMLDivElement>(null)
   const baixo = p.menuAberto && (linha.current?.getBoundingClientRect().top ?? 999) < 320
+  if (p.apagada) return (
+    <div className="cv-linha" data-meu={p.meu || undefined} data-agrupada={p.agrupada || undefined} data-msg={m.id}>
+      {!p.meu && p.nome && <span className="cv-linha-av" />}
+      <div className="cv-balao-caixa">
+        <div className="cv-balao cv-apagada"><p className="cv-texto"><Ic d={I.lixo} t={14} /> {p.meu ? 'Você apagou esta mensagem' : 'Mensagem apagada'}</p><span className="cv-hora">{horaMensagem(m.criadoEm)}</span></div>
+      </div>
+    </div>
+  )
   return (
-    <div ref={linha} className="cv-linha" data-meu={p.meu || undefined} data-agrupada={p.agrupada || undefined} data-enviando={m.enviando || undefined}>
+    <div ref={linha} className="cv-linha" data-meu={p.meu || undefined} data-agrupada={p.agrupada || undefined} data-enviando={m.enviando || undefined} data-msg={m.id}>
       {!p.meu && p.nome && <span className="cv-linha-av">{p.ultima ? <Avatar nome={p.nome} tam={30} /> : null}</span>}
       <div className="cv-balao-caixa">
         {!p.meu && p.nome && !p.agrupada && <span className="cv-autor">{p.nome}{p.escritorio && <small> · {p.escritorio}</small>}</span>}
         <div className="cv-balao" data-so-midia={(!m.texto && m.anexo && tipoAnexo(m.anexo.tipo) === 'imagem') || undefined}
-          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); p.abrirMenu(true) }}
-          onTouchStart={() => { pressionar.current = setTimeout(() => p.abrirMenu(true), 450) }} onTouchEnd={() => clearTimeout(pressionar.current)} onTouchMove={() => clearTimeout(pressionar.current)}
+          {...segurar}
+          onClick={(e) => { if (engolirClique()) e.stopPropagation() }}
           onDoubleClick={() => p.reagir('❤️')}>
-          {p.citada && <div className="cv-citada"><b>{p.nomeCitada(p.citada)}</b><span>{resumo(p.citada)}</span></div>}
+          {p.citada && <button type="button" className="cv-citada" onClick={(e) => { e.stopPropagation(); p.irPara(p.citada!.id) }} aria-label={`Ir para a mensagem de ${p.nomeCitada(p.citada)}`}><b>{p.nomeCitada(p.citada)}</b><span>{p.citada.apagadaEm ? 'Mensagem apagada' : resumo(p.citada)}</span></button>}
           {m.anexo && <AnexoView a={m.anexo} onde={p.onde} meu={p.meu} />}
           {m.anexo && p.onde === 'chat' && tipoAnexo(m.anexo.tipo) === 'audio' && !m.enviando && <Transcricao m={m} meu={p.meu} />}
           {m.texto && <p className="cv-texto">{m.texto}</p>}
@@ -613,7 +779,7 @@ async function reduzirImagem(f: File): Promise<{ blob: Blob; largura: number; al
 function Compositor(p: {
   onde: 'chat' | 'comunidade'; pasta: string; permite: { anexos: boolean; audios: boolean; postar: boolean }
   resposta: Mensagem | null; nomeResposta: string; cancelarResposta: () => void
-  aoEnviar: (texto: string | null, anexo: Anexo | null) => Promise<void>
+  aoEnviar: (texto: string | null, anexo: Anexo | null) => Promise<boolean>
   subir: (b: Blob, nome: string, extra?: Partial<Anexo>) => Promise<Anexo>
 }) {
   const toast = useToast()
@@ -628,6 +794,21 @@ function Compositor(p: {
   const arq = useRef<HTMLInputElement>(null)
 
   useEffect(() => { if (p.resposta) area.current?.focus() }, [p.resposta])
+  // privacidade (C-009): saiu da conversa ou da tela durante a gravação → cancela e libera o microfone na hora
+  const montado = useRef(true)
+  const revisaoRef = useRef(revisao); revisaoRef.current = revisao
+  useEffect(() => {
+    montado.current = true
+    const largarMic = () => { const r = rec.current; if (!r) return; r.cancelado = true; try { r.mr.stop() } catch { /* já parado */ } r.mic.parar(); rec.current = null }
+    const aoEsconder = () => { if (document.visibilityState === 'hidden' && rec.current) { largarMic(); setGravando(null); toast('A gravação foi cancelada porque o HiAdv saiu da tela.') } }
+    document.addEventListener('visibilitychange', aoEsconder); addEventListener('pagehide', largarMic)
+    return () => {
+      montado.current = false
+      document.removeEventListener('visibilitychange', aoEsconder); removeEventListener('pagehide', largarMic)
+      largarMic()
+      if (revisaoRef.current) URL.revokeObjectURL(revisaoRef.current.url)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!gravando) return; const t = setInterval(() => { setAgora(Date.now()); setNivel(rec.current?.mic.nivel() ?? 0); if (Date.now() - gravando.inicio > LIMITE_AUDIO_SEG * 1000) pararGravacao(true) }, 120); return () => clearInterval(t) }, [gravando]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 140)}px` }, [texto])
 
@@ -637,12 +818,15 @@ function Compositor(p: {
     if (!t) return
     if (t.length > LIMITE_TEXTO) return toast(`A mensagem pode ter até ${LIMITE_TEXTO} caracteres.`, 'danger')
     setTexto('')
-    await p.aoEnviar(t, null)
+    const foi = await p.aoEnviar(t, null)
+    // não foi: o texto volta para o campo (se a pessoa não começou outro)
+    if (!foi && montado.current) { setTexto((atual) => (atual.trim() ? atual : t)); area.current?.focus() }
   }
 
   async function enviarArquivos(lista: FileList | null) {
     if (!lista?.length) return
-    for (const f of [...lista].slice(0, 10)) {
+    if (lista.length > LIMITE_ANEXOS_VEZ) toast(`Dá para mandar até ${LIMITE_ANEXOS_VEZ} arquivos de uma vez. Foram enviados os ${LIMITE_ANEXOS_VEZ} primeiros; mande o resto em seguida.`, 'danger')
+    for (const f of [...lista].slice(0, LIMITE_ANEXOS_VEZ)) {
       const erro = validarArquivo(f, p.permite)
       if (erro) { toast(erro, 'danger'); continue }
       setSubindo(true)
@@ -652,8 +836,7 @@ function Compositor(p: {
           try { const r = await reduzirImagem(f); blob = r.blob; extra = { largura: r.largura, altura: r.altura } } catch { /* manda o original */ }
         }
         const a = await p.subir(blob, f.name, { ...extra, tipo: blob.type || f.type })
-        await p.aoEnviar(texto.trim() || null, a)
-        setTexto('')
+        if (await p.aoEnviar(texto.trim() || null, a)) setTexto('')
       } catch (e) { toast((e as Error).message, 'danger') }
       finally { setSubindo(false) }
     }
@@ -665,6 +848,8 @@ function Compositor(p: {
     if (typeof MediaRecorder === 'undefined') return toast('Este navegador não grava áudio. Use o Chrome, o Edge ou o Safari atualizados.', 'danger')
     try {
       const mic = await abrirMicLimpo()
+      // saiu da tela enquanto o navegador pedia o microfone: solta na hora
+      if (!montado.current) { mic.parar(); return }
       const tipo = formatoAudio((t) => MediaRecorder.isTypeSupported(t))
       const mr = new MediaRecorder(mic.stream, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 48000 })
       const r = { mr, partes: [] as Blob[], cancelado: false, direto: false, mic }
@@ -672,9 +857,11 @@ function Compositor(p: {
       mr.onstop = () => {
         mic.parar()
         const seg = (Date.now() - inicio) / 1000
-        if (r.cancelado || seg < 0.8) return
+        if (r.cancelado) return
+        if (seg < 0.8) { if (montado.current) toast('Áudio muito curto. Grave por pelo menos 1 segundo.'); return }
         const blob = new Blob(r.partes, { type: (mr.mimeType || 'audio/webm').split(';')[0] })
-        if (r.direto) void enviarAudio(blob, seg, null)
+        // envio direto que falhou: o áudio não se perde, abre para ouvir e tentar de novo
+        if (r.direto) void enviarAudio(blob, seg, null).then((ok) => { if (!ok && montado.current) abrirRevisao(blob, seg) })
         else abrirRevisao(blob, seg)
       }
       rec.current = r
@@ -683,13 +870,13 @@ function Compositor(p: {
       setGravando({ inicio }); setAgora(inicio)
     } catch { toast('Sem acesso ao microfone. Libere a permissão do navegador e tente de novo.', 'danger') }
   }
-  async function enviarAudio(blob: Blob, seg: number, texto: string | null) {
+  async function enviarAudio(blob: Blob, seg: number, texto: string | null): Promise<boolean> {
     setSubindo(true)
     try {
       const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'
       const a = await p.subir(blob, `audio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${ext}`, { duracao: Math.round(seg), tipo: blob.type, ...(texto ? { texto } : {}) })
-      await p.aoEnviar(null, a)
-    } catch (e) { toast((e as Error).message, 'danger') } finally { setSubindo(false) }
+      return await p.aoEnviar(null, a)
+    } catch (e) { toast((e as Error).message, 'danger'); return false } finally { setSubindo(false) }
   }
   function abrirRevisao(blob: Blob, seg: number) {
     const url = URL.createObjectURL(blob)
@@ -730,7 +917,7 @@ function Compositor(p: {
           {revisao.estado === 'sem' && p.onde === 'chat' && <p className="cv-revisao-dica">Ouça antes de enviar. O texto do áudio aparece logo depois do envio.</p>}
           <div className="cv-revisao-bts">
             <button type="button" className="cv-revisao-excluir" onClick={fecharRevisao}><Ic d={I.lixo} t={16} />Excluir</button>
-            <button type="button" className="cv-revisao-enviar" disabled={subindo} onClick={() => { const r = revisao; void enviarAudio(r.blob, r.seg, r.texto).then(() => { URL.revokeObjectURL(r.url); setRevisao(null) }) }}><Ic d={I.enviar} t={16} />{subindo ? 'Enviando…' : 'Enviar áudio'}</button>
+            <button type="button" className="cv-revisao-enviar" disabled={subindo} onClick={() => { const r = revisao; void enviarAudio(r.blob, r.seg, r.texto).then((ok) => { if (ok) { URL.revokeObjectURL(r.url); setRevisao(null) } }) }}><Ic d={I.enviar} t={16} />{subindo ? 'Enviando…' : 'Enviar áudio'}</button>
           </div>
         </div>
       ) : (
@@ -765,7 +952,7 @@ function NovaConversa({ eu, aoAbrir, aoFechar }: { eu: string; aoAbrir: (id: str
   const [nome, setNome] = useState('')
   const [escolhidos, setEscolhidos] = useState<string[]>([])
   const [filtro, setFiltro] = useState('')
-  const outros = (pessoas.data ?? []).filter((x) => x.email !== eu && (!filtro || x.nome.toLowerCase().includes(filtro.toLowerCase())))
+  const outros = (pessoas.data ?? []).filter((x) => x.email !== eu && casaBusca(x.nome, filtro))
   const direta = useMutation({ mutationFn: (email: string) => api.chatDireta(email), onSuccess: (id) => { qc.invalidateQueries({ queryKey: ['chat-lista'] }); aoAbrir(id) }, onError: (e) => toast((e as Error).message, 'danger') })
   const grupo = useMutation({ mutationFn: () => api.chatGrupo(nome.trim(), escolhidos), onSuccess: (id) => { qc.invalidateQueries({ queryKey: ['chat-lista'] }); aoAbrir(id) }, onError: (e) => toast((e as Error).message, 'danger') })
   return (
@@ -885,10 +1072,28 @@ function AjustesAvisos({ aoFechar }: { aoFechar: () => void }) {
 }
 
 // ---------- contatos ----------
+function Etiquetas({ lista }: { lista?: Etiqueta[] }) {
+  if (!lista?.length) return null
+  return <span className="cv-etiquetas">{lista.map((e) => <i key={e.nome} style={{ ['--c' as string]: e.cor }}>{e.nome}</i>)}</span>
+}
+
 function ListaContatos({ termo, eu, pessoas, contatos, nomes, sel, escolher }: { termo: string; eu: string; pessoas: PessoaEquipe[]; contatos: Contato[]; nomes: Map<string, string>; sel: Sel; escolher: (s: Sel) => void }) {
+  const [verArquivados, setVerArquivados] = useState(false)
   const digitos = termo.replace(/\D/g, '')
-  const equipe = pessoas.filter((p) => p.email !== eu && (!termo || (nomes.get(p.email) ?? p.nome).toLowerCase().includes(termo)))
-  const externos = contatos.filter((c) => c.tipo === 'externo' && (!termo || c.nome.toLowerCase().includes(termo) || (!!digitos && (c.telefone ?? '').includes(digitos))))
+  const casaEtiqueta = (c?: Contato) => !!c?.etiquetas?.some((e) => casaBusca(e.nome, termo))
+  const doTime = (email: string) => contatos.find((c) => c.tipo === 'equipe' && c.email === email)
+  const equipe = pessoas.filter((p) => p.email !== eu && (casaBusca(nomes.get(p.email) ?? p.nome, termo) || casaBusca(p.nome, termo) || (!!termo && casaEtiqueta(doTime(p.email)))))
+  const casaExterno = (c: Contato) => casaBusca(c.nome, termo) || (!!digitos && (c.telefone ?? '').includes(digitos)) || (!!termo && casaEtiqueta(c))
+  const externos = contatos.filter((c) => c.tipo === 'externo' && !c.arquivadoEm && casaExterno(c))
+  const arquivados = contatos.filter((c) => c.tipo === 'externo' && !!c.arquivadoEm && casaExterno(c))
+  const itemExterno = (c: Contato) => (
+    <li key={c.id}>
+      <button type="button" className="cv-item" aria-current={(sel?.tipo === 'contato' && sel.id === c.id) || undefined} onClick={() => escolher({ tipo: 'contato', id: c.id })}>
+        <span className="cv-av" data-tipo="externo" style={{ width: 44, height: 44 }} aria-hidden="true"><Ic d={I.telefone} t={19} /></span>
+        <span className="cv-item-meio"><span className="cv-item-nome">{nomeLimpo(c.nome)}{c.bloqueadoEm && <small className="cv-pausada">bloqueado</small>}</span><span className="cv-item-prev">{telefoneTela(c.telefone ?? '')}</span><Etiquetas lista={c.etiquetas} /></span>
+      </button>
+    </li>
+  )
   return (
     <>
       <li className="cv-sep">Equipe do escritório</li>
@@ -896,25 +1101,34 @@ function ListaContatos({ termo, eu, pessoas, contatos, nomes, sel, escolher }: {
         <li key={p.email}>
           <button type="button" className="cv-item" aria-current={(sel?.tipo === 'pessoa' && sel.id === p.email) || undefined} onClick={() => escolher({ tipo: 'pessoa', id: p.email })}>
             <Avatar nome={nomes.get(p.email) ?? p.nome} online={estaOnline(p.vistoEm)} />
-            <span className="cv-item-meio"><span className="cv-item-nome">{nomes.get(p.email) ?? p.nome}</span><span className="cv-item-prev">{p.papel === 'master' ? 'Gestor' : p.papel === 'code' ? 'Coder' : 'Colaborador'} · {vistoTela(p.vistoEm)}</span></span>
+            <span className="cv-item-meio"><span className="cv-item-nome">{nomes.get(p.email) ?? p.nome}</span><span className="cv-item-prev">{p.papel === 'master' ? 'Gestor' : p.papel === 'code' ? 'Coder' : 'Colaborador'} · {vistoTela(p.vistoEm)}</span><Etiquetas lista={doTime(p.email)?.etiquetas} /></span>
           </button>
         </li>
       ))}
       {!equipe.length && <li className="cv-vazio">{termo ? 'Ninguém da equipe com esse nome.' : 'Só você na equipe por enquanto.'}</li>}
       <li className="cv-sep">Números externos</li>
-      {externos.map((c) => (
-        <li key={c.id}>
-          <button type="button" className="cv-item" aria-current={(sel?.tipo === 'contato' && sel.id === c.id) || undefined} onClick={() => escolher({ tipo: 'contato', id: c.id })}>
-            <span className="cv-av" data-tipo="externo" style={{ width: 44, height: 44 }} aria-hidden="true"><Ic d={I.telefone} t={19} /></span>
-            <span className="cv-item-meio"><span className="cv-item-nome">{nomeLimpo(c.nome)}</span><span className="cv-item-prev">{telefoneTela(c.telefone ?? '')}</span></span>
-          </button>
-        </li>
-      ))}
+      {externos.map(itemExterno)}
       {!externos.length && <li className="cv-vazio">{termo ? 'Nenhum número com esse nome.' : 'Nenhum número externo ainda. Toque em + para cadastrar.'}</li>}
+      {arquivados.length > 0 && (
+        <li className="cv-extra">
+          <button type="button" className="gp-linha" aria-expanded={verArquivados || !!termo} onClick={() => setVerArquivados((v) => !v)}>Arquivados ({arquivados.length})</button>
+          {(verArquivados || !!termo) && <ul className="cv-lista">{arquivados.map(itemExterno)}</ul>}
+        </li>
+      )}
     </>
   )
 }
 
+type CampoContato = 'nome' | 'tel' | 'mail' | 'obs'
+/** Erro da validação → campo que precisa de ajuste (o erro aparece embaixo dele). */
+function campoDoErro(m: string): CampoContato {
+  if (/n[uú]mero|telefone|DDD/i.test(m)) return 'tel'
+  if (/e-mail/i.test(m)) return 'mail'
+  if (/observa/i.test(m)) return 'obs'
+  return 'nome'
+}
+
+/** Ficha do contato no padrão ConversApp: abas Detalhes / Notas / Histórico, etiquetas com cor, arquivar e bloquear (C-025). */
 function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConversa, aoSalvar }: {
   sel: Exclude<Sel, null>; eu: string; pessoas: PessoaEquipe[]; contatos: Contato[]; nomes: Map<string, string>
   voltar: () => void; abrirConversa: (id: string) => void; aoSalvar: (id: string) => void
@@ -926,74 +1140,209 @@ function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConvers
   const contato = sel.tipo === 'contato' ? contatos.find((c) => c.id === sel.id) : undefined
   const apelido = pessoa ? contatos.find((c) => c.tipo === 'equipe' && c.email === pessoa.email) : undefined
   const novo = sel.tipo === 'novo-contato'
-  const [editando, setEditando] = useState(novo)
-  const [nome, setNome] = useState(pessoa ? (nomes.get(pessoa.email) ?? pessoa.nome) : contato?.nome ?? '')
   const dono = pessoa ? apelido : contato
+  const ref = pessoa ? (apelido ? { id: apelido.id } : { email: pessoa.email }) : contato ? { id: contato.id } : null
+  const [aba, setAba] = useState<'detalhes' | 'notas' | 'historico'>('detalhes')
+  // edição: o campo tocado recebe o foco (C-026)
+  const [editando, setEditando] = useState<CampoContato | null>(novo ? 'nome' : null)
+  const [nome, setNome] = useState(pessoa ? (nomes.get(pessoa.email) ?? pessoa.nome) : contato?.nome ?? '')
   const [tel, setTel] = useState(dono?.telefone ? telefoneTela(dono.telefone) : '')
   const [mail, setMail] = useState(dono?.emailContato ?? '')
-  const [obs, setObs] = useState((pessoa ? apelido?.obs : contato?.obs) ?? '')
-  const [erro, setErro] = useState<string | null>(null)
-  const [confirmar, setConfirmar] = useState(false)
+  const [obs, setObs] = useState(dono?.obs ?? '')
+  const [erro, setErro] = useState<{ campo: CampoContato; msg: string } | null>(null)
+  const [confirmar, setConfirmar] = useState<'remover' | 'bloquear' | null>(null)
+  const recarregar = () => qc.invalidateQueries({ queryKey: ['contatos'] })
   const salvar = useMutation({
     mutationFn: () => api.contatoSalvar(pessoa ? { tipo: 'equipe', email: pessoa.email, nome: nome.trim(), telefone: tel.trim() || undefined, emailContato: mail.trim() || undefined, obs: obs.trim() } : { id: contato?.id, tipo: 'externo', telefone: tel, emailContato: mail.trim() || undefined, nome: nome.trim(), obs: obs.trim() }),
-    onSuccess: (id) => { toast('Contato salvo.'); qc.invalidateQueries({ queryKey: ['contatos'] }); setEditando(false); if (!pessoa) aoSalvar(id) },
-    onError: (e) => setErro((e as Error).message),
+    onSuccess: (id) => { toast('Contato salvo.'); void recarregar(); setEditando(null); if (!pessoa) aoSalvar(id) },
+    onError: (e) => { const m = (e as Error).message; setErro({ campo: campoDoErro(m), msg: m }) },
   })
   const apagar = useMutation({
     mutationFn: () => api.contatoApagar(contato!.id),
-    onSuccess: () => { toast('Contato removido.'); qc.invalidateQueries({ queryKey: ['contatos'] }); voltar() },
+    onSuccess: () => {
+      const c = contato!
+      void recarregar(); voltar()
+      toast('Contato removido.', 'neutral', { rotulo: 'Desfazer', fazer: () => {
+        void api.contatoSalvar({ tipo: 'externo', telefone: c.telefone ?? '', emailContato: c.emailContato ?? undefined, nome: c.nome, obs: c.obs ?? undefined })
+          .then(() => { void recarregar(); toast('Contato de volta.') }, (e) => toast((e as Error).message, 'danger'))
+      } })
+    },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  const arquivar = useMutation({
+    mutationFn: (sim: boolean) => api.contatoArquivar(contato!.id, sim),
+    onSuccess: (_r, sim) => { void recarregar(); toast(sim ? 'Contato arquivado.' : 'Contato desarquivado.', 'neutral', sim ? { rotulo: 'Desfazer', fazer: () => arquivar.mutate(false) } : undefined) },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  const bloquear = useMutation({
+    mutationFn: (sim: boolean) => api.contatoBloquear(contato!.id, sim),
+    onSuccess: (_r, sim) => { void recarregar(); toast(sim ? 'Contato bloqueado. Ligar e WhatsApp ficam escondidos.' : 'Contato desbloqueado.') },
     onError: (e) => toast((e as Error).message, 'danger'),
   })
   const direta = useMutation({ mutationFn: () => api.chatDireta(pessoa!.email), onSuccess: (id) => { qc.invalidateQueries({ queryKey: ['chat-lista'] }); abrirConversa(id) }, onError: (e) => toast((e as Error).message, 'danger') })
+  // foco no campo tocado (C-026)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => { if (editando) formRef.current?.querySelector<HTMLInputElement>(`[data-campo="${editando}"]`)?.focus() }, [editando])
   if (!pessoa && !contato && !novo) return null
   const titulo = novo ? 'Novo contato' : pessoa ? (nomes.get(pessoa.email) ?? pessoa.nome) : contato!.nome
+  const bloqueado = !!contato?.bloqueadoEm
   function enviar(e: FormEvent) {
     e.preventDefault()
-    const m = validarContato({ nome, telefone: tel, emailContato: mail, obs }, !pessoa); if (m) return setErro(m)
+    const m = validarContato({ nome, telefone: tel, emailContato: mail, obs }, !pessoa); if (m) return setErro({ campo: campoDoErro(m), msg: m })
     setErro(null); salvar.mutate()
   }
+  const erroDe = (c: CampoContato) => (erro?.campo === c ? <span className="hv-error" role="alert" id={`ct-erro-${c}`}>{erro.msg}</span> : null)
+  const invalido = (c: CampoContato) => (erro?.campo === c ? { 'aria-invalid': true, 'aria-describedby': `ct-erro-${c}` } as const : {})
   return (
     <div className="cv-contato">
       <header className="cv-fio-cabeca">
         <button type="button" className="cv-icone-bt cv-so-cel" aria-label="Voltar para a lista" onClick={voltar}><Ic d={I.voltar} /></button>
         <div className="cv-fio-tit"><h2>{titulo}</h2><p>{pessoa ? `Equipe · ${pessoa.email}` : novo ? 'Número de fora do escritório' : telefoneTela(contato!.telefone ?? '')}</p></div>
-        {!editando && <div className="cv-fio-acoes"><button type="button" className="cv-icone-bt" aria-label="Editar contato" title="Editar" onClick={() => setEditando(true)}><Ic d={I.lapis} /></button></div>}
+        {!editando && <div className="cv-fio-acoes"><button type="button" className="cv-icone-bt" aria-label="Editar contato" title="Editar" onClick={() => setEditando('nome')}><Ic d={I.lapis} /></button></div>}
       </header>
       <div className="cv-contato-corpo">
         {pessoa ? <Avatar nome={titulo} tam={88} /> : <span className="cv-av" data-tipo="externo" style={{ width: 88, height: 88 }} aria-hidden="true"><Ic d={I.telefone} t={36} /></span>}
+        {bloqueado && <p className="cv-contato-aviso" role="status">Contato bloqueado. Ligar e WhatsApp ficam escondidos até desbloquear.</p>}
+        {contato?.arquivadoEm && <p className="cv-contato-aviso">Arquivado em {new Date(contato.arquivadoEm).toLocaleDateString('pt-BR')}.</p>}
         {editando ? (
-          <form className="cv-contato-form" noValidate onSubmit={enviar} onKeyDown={(e) => { if (e.key === 'Escape' && !novo) { e.stopPropagation(); setEditando(false); setErro(null) } }}>
-            <label className="hv-field"><span>{pessoa ? 'Nome que a equipe vê' : 'Nome'}</span><input className="hv-input" autoFocus maxLength={LIMITE_APELIDO} value={nome} onChange={(e) => setNome(e.target.value)} placeholder={pessoa ? pessoa.nome : 'Ex.: Perito Dr. Fulano'} /></label>
-            <label className="hv-field"><span>{pessoa ? 'Telefone (opcional)' : 'Número'}</span><input className="hv-input" inputMode="tel" autoComplete="off" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(49) 99999-0000" /></label>
-            <label className="hv-field"><span>E-mail de contato (opcional)</span><input className="hv-input" type="email" maxLength={LIMITE_EMAIL} value={mail} onChange={(e) => setMail(e.target.value)} /></label>
-            <label className="hv-field"><span>Observação (opcional)</span><input className="hv-input" maxLength={200} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: atende só à tarde" /></label>
+          <form ref={formRef} className="cv-contato-form" noValidate onSubmit={enviar} onKeyDown={(e) => { if (e.key === 'Escape' && !novo) { e.stopPropagation(); setEditando(null); setErro(null) } }}>
+            <label className="hv-field"><span>{pessoa ? 'Nome que a equipe vê' : 'Nome'}</span><input className="hv-input" data-campo="nome" maxLength={LIMITE_APELIDO} value={nome} onChange={(e) => setNome(e.target.value)} placeholder={pessoa ? pessoa.nome : 'Ex.: Perito Dr. Fulano'} {...invalido('nome')} />{erroDe('nome')}</label>
+            <label className="hv-field"><span>{pessoa ? 'Telefone (opcional)' : 'Número'}</span><input className="hv-input" data-campo="tel" inputMode="tel" autoComplete="off" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(49) 99999-0000" {...invalido('tel')} />{erroDe('tel')}</label>
+            <label className="hv-field"><span>E-mail de contato (opcional)</span><input className="hv-input" data-campo="mail" type="email" maxLength={LIMITE_EMAIL} value={mail} onChange={(e) => setMail(e.target.value)} {...invalido('mail')} />{erroDe('mail')}</label>
+            <label className="hv-field"><span>Observação (opcional)</span><input className="hv-input" data-campo="obs" maxLength={200} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: atende só à tarde" {...invalido('obs')} />{erroDe('obs')}</label>
             {pessoa && <p className="cv-mod-dica">O nome vale para toda a equipe do escritório. O cadastro original ({pessoa.nome}) continua igual.</p>}
-            {erro && <p className="hv-error" role="alert">{erro}</p>}
             <div className="cv-contato-bts">
-              {!novo && <Button type="button" variant="secondary" onClick={() => setEditando(false)}>Cancelar</Button>}
+              {!novo && <Button type="button" variant="secondary" onClick={() => { setEditando(null); setErro(null) }}>Cancelar</Button>}
               <Button type="submit" loading={salvar.isPending}>Salvar</Button>
             </div>
           </form>
         ) : (
           <>
-            <div className="cd-linhas" style={{ width: '100%', maxWidth: 420 }}>
-              <button type="button" className="cd-linha" title="Editar" onClick={() => setEditando(true)}><small>Telefone</small><span data-vazio={!dono?.telefone || undefined}>{dono?.telefone ? telefoneTela(dono.telefone) : 'Não informado'}</span></button>
-              <button type="button" className="cd-linha" title="Editar" onClick={() => setEditando(true)}><small>E-mail de contato</small><span data-vazio={!dono?.emailContato || undefined}>{dono?.emailContato || 'Não informado'}</span></button>
-              <button type="button" className="cd-linha" title="Editar" onClick={() => setEditando(true)}><small>Observação</small><span data-vazio={!(pessoa ? apelido?.obs : contato?.obs) || undefined}>{(pessoa ? apelido?.obs : contato?.obs) || 'Nenhuma observação'}</span></button>
-            </div>
             <div className="cv-contato-acoes">
               {pessoa && pessoa.email !== eu && <button type="button" onClick={() => direta.mutate()} disabled={direta.isPending}><Ic d={I.balao} /><span>Mensagem</span></button>}
-              {dono?.telefone && <a href={`tel:${dono.telefone}`}><Ic d={I.telefone} /><span>Ligar</span></a>}
-              {dono?.telefone && <a href={linkWhatsApp(dono.telefone)} target="_blank" rel="noopener noreferrer"><Ic d={I.balao} /><span>WhatsApp</span></a>}
-              {dono?.emailContato && <a href={`mailto:${dono.emailContato}`}><span>E-mail</span></a>}
+              {dono?.telefone && !bloqueado && <a href={`tel:${dono.telefone}`}><Ic d={I.telefone} /><span>Ligar</span></a>}
+              {dono?.telefone && !bloqueado && <a href={linkWhatsApp(dono.telefone)} target="_blank" rel="noopener noreferrer"><Ic d={I.balao} /><span>WhatsApp</span></a>}
+              {dono?.emailContato && <a href={`mailto:${dono.emailContato}`}><Ic d={I.arquivo} /><span>E-mail</span></a>}
             </div>
-            {contato && (confirmar
-              ? <span className="cv-contato-conf" role="group" aria-label="Confirmar remoção"><span>Remover {contato.nome}?</span><Button size="sm" variant="secondary" onClick={() => setConfirmar(false)}>Não</Button><Button size="sm" loading={apagar.isPending} onClick={() => apagar.mutate()}>Remover</Button></span>
-              : <button type="button" className="cv-link cv-perigo" onClick={() => setConfirmar(true)}>Remover contato</button>)}
-            {(pessoa ? apelido : contato) && <small className="cv-contato-quem">Editado por {primeiroNome(nomes.get((pessoa ? apelido : contato)!.editadoPor ?? '') ?? (pessoa ? apelido : contato)!.editadoPor ?? '')} em {new Date((pessoa ? apelido : contato)!.editadoEm).toLocaleDateString('pt-BR')}</small>}
+            <div className="cv-abas cv-contato-abas" role="tablist" aria-label="Ficha do contato">
+              <button type="button" role="tab" id="ct-aba-detalhes" aria-controls="ct-painel" aria-selected={aba === 'detalhes'} onClick={() => setAba('detalhes')}>Detalhes</button>
+              <button type="button" role="tab" id="ct-aba-notas" aria-controls="ct-painel" aria-selected={aba === 'notas'} onClick={() => setAba('notas')}>Notas</button>
+              <button type="button" role="tab" id="ct-aba-historico" aria-controls="ct-painel" aria-selected={aba === 'historico'} onClick={() => setAba('historico')}>Histórico</button>
+            </div>
+            <div id="ct-painel" role="tabpanel" aria-labelledby={`ct-aba-${aba}`} className="cv-contato-painel">
+              {aba === 'detalhes' && (
+                <>
+                  <div className="cd-linhas">
+                    <button type="button" className="cd-linha" aria-label="Editar telefone" onClick={() => setEditando('tel')}><small>Telefone</small><span data-vazio={!dono?.telefone || undefined}>{dono?.telefone ? telefoneTela(dono.telefone) : 'Não informado'}</span></button>
+                    <button type="button" className="cd-linha" aria-label="Editar e-mail de contato" onClick={() => setEditando('mail')}><small>E-mail de contato</small><span data-vazio={!dono?.emailContato || undefined}>{dono?.emailContato || 'Não informado'}</span></button>
+                    <button type="button" className="cd-linha" aria-label="Editar observação" onClick={() => setEditando('obs')}><small>Observação</small><span data-vazio={!dono?.obs || undefined}>{dono?.obs || 'Nenhuma observação'}</span></button>
+                  </div>
+                  {ref && <EditorEtiquetas refContato={ref} atuais={dono?.etiquetas ?? []} aoMudar={() => void recarregar()} />}
+                  {contato && (
+                    <div className="cv-contato-perigo">
+                      <Button variant="secondary" loading={arquivar.isPending} onClick={() => arquivar.mutate(!contato.arquivadoEm)}>{contato.arquivadoEm ? 'Desarquivar' : 'Arquivar'}</Button>
+                      <Button variant="secondary" loading={bloquear.isPending} onClick={() => (bloqueado ? bloquear.mutate(false) : setConfirmar('bloquear'))}>{bloqueado ? 'Desbloquear' : 'Bloquear'}</Button>
+                      <Button variant="danger" onClick={() => setConfirmar('remover')}>Remover contato</Button>
+                    </div>
+                  )}
+                  {dono && <small className="cv-contato-quem">Editado por {primeiroNome(nomes.get(dono.editadoPor ?? '') ?? dono.editadoPor ?? '')} em {new Date(dono.editadoEm).toLocaleDateString('pt-BR')}</small>}
+                </>
+              )}
+              {aba !== 'detalhes' && ref && <NotasContato refContato={ref} aba={aba} eu={eu} nomes={nomes} aoMudar={() => void recarregar()} />}
+            </div>
           </>
         )}
       </div>
+      {contato && <ConfirmarComunidade aberto={confirmar === 'remover'} titulo="Remover contato" rotulo="Remover" aoFechar={() => setConfirmar(null)}
+        texto={`Remover "${contato.nome}" dos contatos do escritório? Some para toda a equipe. Dá para desfazer logo em seguida.`} aoConfirmar={() => apagar.mutateAsync().then(() => {}, () => {})} />}
+      {contato && <ConfirmarComunidade aberto={confirmar === 'bloquear'} titulo="Bloquear contato" rotulo="Bloquear" aoFechar={() => setConfirmar(null)}
+        texto={`Bloquear "${contato.nome}"? Ligar e WhatsApp ficam escondidos para toda a equipe e o bloqueio fica registrado. Dá para desbloquear depois.`} aoConfirmar={() => bloquear.mutateAsync(true).then(() => {}, () => {})} />}
+    </div>
+  )
+}
+
+function EditorEtiquetas({ refContato, atuais, aoMudar }: { refContato: { id?: string; email?: string }; atuais: Etiqueta[]; aoMudar: () => void }) {
+  const api = useApi()
+  const toast = useToast()
+  const [nova, setNova] = useState('')
+  const [cor, setCor] = useState<string>(CORES_ETIQUETA[0])
+  const [erro, setErro] = useState<string | null>(null)
+  const salvar = useMutation({
+    mutationFn: (l: Etiqueta[]) => api.contatoEtiquetas(refContato, l),
+    onSuccess: () => { setNova(''); setErro(null); aoMudar() },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  function adicionar(e: FormEvent) {
+    e.preventDefault()
+    const l = [...atuais, { nome: nova.trim(), cor }]
+    const m = validarEtiquetas(l); if (m) return setErro(m)
+    salvar.mutate(l)
+  }
+  return (
+    <fieldset className="cv-mod-grupo cv-etiq-editor">
+      <legend>Etiquetas</legend>
+      {atuais.length > 0
+        ? <ul className="cv-etiquetas cv-etiquetas-grandes">{atuais.map((e) => (
+            <li key={e.nome} style={{ ['--c' as string]: e.cor }}>{e.nome}<button type="button" aria-label={`Tirar a etiqueta ${e.nome}`} disabled={salvar.isPending} onClick={() => salvar.mutate(atuais.filter((x) => x.nome !== e.nome))}><Ic d={I.fechar} t={14} /></button></li>
+          ))}</ul>
+        : <p className="cv-mod-dica">Nenhuma etiqueta. Ex.: Perito, INSS, Parceiro.</p>}
+      <form className="cv-etiq-nova" onSubmit={adicionar}>
+        <input className="hv-input" aria-label="Nova etiqueta" placeholder="Nova etiqueta" maxLength={LIMITE_NOME_ETIQUETA} value={nova} onChange={(e) => { setNova(e.target.value); setErro(null) }} aria-invalid={!!erro || undefined} />
+        <span className="gp-icones" role="radiogroup" aria-label="Cor da etiqueta">
+          {CORES_ETIQUETA.map((c) => <button key={c} type="button" role="radio" aria-checked={cor === c} aria-label={`Cor ${CORES_ETIQUETA.indexOf(c) + 1}`} className="gp-cor" style={{ ['--c' as string]: c }} onClick={() => setCor(c)} />)}
+        </span>
+        <Button type="submit" variant="secondary" loading={salvar.isPending} disabled={!nova.trim()}>Adicionar</Button>
+      </form>
+      {erro && <p className="hv-error" role="alert">{erro}</p>}
+    </fieldset>
+  )
+}
+
+function NotasContato({ refContato, aba, eu, nomes, aoMudar }: { refContato: { id?: string; email?: string }; aba: 'notas' | 'historico'; eu: string; nomes: Map<string, string>; aoMudar: () => void }) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const chave = ['contato-notas', refContato.id ?? refContato.email]
+  const q = useQuery({ queryKey: chave, queryFn: () => api.contatoNotas(refContato) })
+  const [texto, setTexto] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const quem = (e: string | null) => (!e ? 'Alguém' : e === eu ? 'Você' : primeiroNome(nomes.get(e) ?? e))
+  const salvar = useMutation({
+    mutationFn: () => api.contatoNotaSalvar(refContato, texto),
+    onSuccess: () => { setTexto(''); void qc.invalidateQueries({ queryKey: chave }); aoMudar() },
+    onError: (e) => setErro((e as Error).message),
+  })
+  const apagar = useMutation({
+    mutationFn: (id: string) => api.contatoNotaApagar(id),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: chave }); toast('Nota apagada. Fica registrado no histórico.') },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  if (q.isLoading) return <Carregando linhas={3} />
+  if (q.isError) return <p className="cv-vazio">{(q.error as Error).message} <button type="button" className="cv-link" onClick={() => q.refetch()}>Tentar novamente</button></p>
+  if (aba === 'historico') {
+    const h = ordenarHistorico(q.data?.historico ?? [])
+    return h.length
+      ? <ol className="cv-historico">{h.map((x, i) => <li key={i}><b>{quem(x.quem)}</b> {x.oque}<time dateTime={x.quando}>{dataHoraCompleta(x.quando)}</time></li>)}</ol>
+      : <p className="cv-vazio">Nada registrado ainda. Edições, etiquetas, notas, arquivamento e bloqueio aparecem aqui.</p>
+  }
+  return (
+    <div className="cv-notas">
+      <form onSubmit={(e) => { e.preventDefault(); const m = validarNota(texto); if (m) return setErro(m); setErro(null); salvar.mutate() }}>
+        <label className="hv-field"><span>Nota interna (só a equipe vê)</span>
+          <textarea className="hv-input" rows={3} maxLength={LIMITE_NOTA} value={texto} onChange={(e) => { setTexto(e.target.value); setErro(null) }} placeholder="Ex.: prefere contato por e-mail; atende perícias às terças" aria-invalid={!!erro || undefined} aria-describedby={erro ? 'nota-erro' : undefined} />
+        </label>
+        {erro && <p className="hv-error" role="alert" id="nota-erro">{erro}</p>}
+        <Button type="submit" loading={salvar.isPending} disabled={!texto.trim()}>Salvar nota</Button>
+      </form>
+      {q.data?.notas.length ? (
+        <ul className="cv-notas-lista">{q.data.notas.map((n) => (
+          <li key={n.id}>
+            <p data-selecionavel="sim">{n.texto}</p>
+            <small>{quem(n.autor)} · {dataHoraCompleta(n.criadoEm)}</small>
+            {n.autor === eu && <button type="button" className="cv-link cv-perigo" disabled={apagar.isPending} onClick={() => apagar.mutate(n.id)}>Apagar nota</button>}
+          </li>
+        ))}</ul>
+      ) : <p className="cv-vazio">Nenhuma nota ainda.</p>}
     </div>
   )
 }

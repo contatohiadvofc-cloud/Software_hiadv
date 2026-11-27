@@ -34,14 +34,17 @@ test('chamada de vídeo entre duas pessoas: conecta, mostra vídeo, mudo e alto-
   await julia.screenshot({ path: 'test-results/chamada-video-computador.png' })
 
   // mudo de um lado aparece no outro
-  await ana.getByRole('button', { name: 'Desligar microfone' }).click()
+  // botões de estado (C-006): o nome não muda, aria-pressed diz se está no mudo
+  await ana.getByRole('button', { name: 'Silenciar microfone' }).click()
+  await expect(ana.getByRole('button', { name: 'Silenciar microfone' })).toHaveAttribute('aria-pressed', 'true')
   await expect(julia.locator('.ch-tile:not([data-eu]) .ch-nome svg[aria-label="microfone desligado"]')).toBeVisible({ timeout: 10_000 })
   // câmera desligada vira iniciais
   await ana.getByRole('button', { name: 'Desligar câmera' }).click()
   await expect(julia.locator('.ch-tile:not([data-eu]) .ch-av')).toBeVisible({ timeout: 10_000 })
   await julia.screenshot({ path: 'test-results/chamada-mudo-sem-camera.png' })
-  await ana.getByRole('button', { name: 'Ligar câmera' }).click()
-  await ana.getByRole('button', { name: 'Ligar microfone' }).click()
+  await ana.getByRole('button', { name: 'Desligar câmera' }).click()
+  await ana.getByRole('button', { name: 'Silenciar microfone' }).click()
+  await expect(ana.getByRole('button', { name: 'Silenciar microfone' })).toHaveAttribute('aria-pressed', 'false')
 
   // alto-falante: o som passa a sair reforçado (o vídeo fica mudo e o reforço toca)
   await julia.getByRole('button', { name: 'Alto-falante: som mais alto' }).click()

@@ -1,5 +1,7 @@
 import { Carregando } from '../design/components/Carregando'
-import { useMemo, useState, type DragEvent } from 'react'
+import { useMemo, useState, type HTMLAttributes } from 'react'
+import { useArrastarCartao } from '../lib/useArrastarCartao'
+import './trabalho.css'
 import { useParams } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAreas } from '../data/consultas'
@@ -19,10 +21,10 @@ import { NovoCasoDialog } from './Cadastro'
 type Pedido = { caso: CasoCard; destino: Etapa }
 const PARADO_DIAS = 15
 
-function Cartao({ c, etapas, aoMover, aoAbrir }: { c: CasoCard; etapas: Etapa[]; aoMover: (c: CasoCard, status: string) => void; aoAbrir: (c: CasoCard) => void }) {
+function Cartao({ c, etapas, aoMover, aoAbrir, arrasto, engolirClique }: { c: CasoCard; etapas: Etapa[]; aoMover: (c: CasoCard, status: string) => void; aoAbrir: (c: CasoCard) => void; arrasto: HTMLAttributes<HTMLLIElement>; engolirClique: () => boolean }) {
   return (
-    <li className="cartao" draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move' }}>
-      <button type="button" className="cartao-nome" onClick={() => aoAbrir(c)}>{nomeLimpo(c.cliente)}</button>
+    <li className="cartao" {...arrasto} title="Segure e arraste para outra etapa, ou use “Mover para”">
+      <button type="button" className="cartao-nome" onClick={() => { if (!engolirClique()) aoAbrir(c) }}>{nomeLimpo(c.cliente)}</button>
       {separarCodigoNome(c.cliente).codigo && <span className="cartao-sub cartao-pasta">Pasta {separarCodigoNome(c.cliente).codigo}</span>}
       {c.produto && <span className="cartao-sub">{c.produto}</span>}
       {!!c.destaques?.length && (
@@ -57,7 +59,6 @@ export function Area() {
   const [visao, setVisao] = useState<'quadro' | 'lista'>('quadro')
   const [pedido, setPedido] = useState<Pedido | null>(null)
   const [motivo, setMotivo] = useState('')
-  const [alvo, setAlvo] = useState<string | null>(null)
   const [aberto, setAberto] = useState<CasoCard | null>(null)
   const [novoCaso, setNovoCaso] = useState(false)
   const [etapaCel, setEtapaCel] = useState<string | null>(null)
@@ -92,12 +93,11 @@ export function Area() {
     else mover.mutate({ id: c.id, status })
   }
 
-  function soltar(e: DragEvent, status: string) {
-    e.preventDefault(); setAlvo(null)
-    const id = e.dataTransfer.getData('text/plain')
+  const arr = useArrastarCartao((id, status) => {
     const c = q.data?.casos.find((x) => x.id === id)
     if (c) pedirMudanca(c, status)
-  }
+  })
+  const alvo = arr.estado.alvo
 
   if (areas.isSuccess && !area) return <div className="pagina"><Panel><Empty title="Esta área não está ativa no seu escritório." /></Panel></div>
   const ex = pedido ? exigenciaDaMudanca(pedido.destino) : null
@@ -111,7 +111,7 @@ export function Area() {
           {q.isSuccess && <p className="muted">{total} {total === 1 ? 'caso' : 'casos'}</p>}
         </div>
         <div className="pagina-acoes">
-          <label className="alternar"><input type="checkbox" checked={finais} onChange={(e) => setFinais(e.target.checked)} /> Mostrar encerrados</label>
+          <label className="alternar hv-check"><input type="checkbox" checked={finais} onChange={(e) => setFinais(e.target.checked)} /> Mostrar encerrados</label>
           <div role="group" aria-label="Visão" className="segmentos">
             <button type="button" aria-pressed={visao === 'quadro'} onClick={() => setVisao('quadro')}>Quadro</button>
             <button type="button" aria-pressed={visao === 'lista'} onClick={() => setVisao('lista')}>Lista</button>
@@ -140,7 +140,7 @@ export function Area() {
         <>
         <div className="etapas-abas" role="tablist" aria-label="Etapas">
           {colunas.map((col) => (
-            <button key={col.etapa.status} type="button" role="tab" className="etapa-aba" aria-selected={ativa === col.etapa.status}
+            <button key={col.etapa.status} type="button" role="tab" className="etapa-aba" aria-selected={ativa === col.etapa.status} data-etapa={col.etapa.status} data-alvo={alvo === col.etapa.status ? 'true' : undefined}
               data-vazia={col.casos.length === 0 ? 'true' : undefined} onClick={() => setEtapaCel(col.etapa.status)}>
               {rotuloEtapa(col.etapa.status)} <span className="etapa-aba-n">{col.casos.length}</span>
             </button>
@@ -150,10 +150,10 @@ export function Area() {
           {colunas.map((col) => (
             <section key={col.etapa.status} className="coluna" data-ativa={ativa === col.etapa.status ? 'true' : undefined} data-alvo={alvo === col.etapa.status ? 'true' : undefined} data-final={col.etapa.final ? 'true' : undefined}
               aria-label={`${rotuloEtapa(col.etapa.status)}: ${col.casos.length}`}
-              onDragOver={(e) => { e.preventDefault(); setAlvo(col.etapa.status) }} onDragLeave={() => setAlvo(null)} onDrop={(e) => soltar(e, col.etapa.status)}>
+              data-etapa={col.etapa.status}>
               <h2 className="coluna-titulo"><span>{rotuloEtapa(col.etapa.status)}</span><span className="coluna-n">{col.casos.length}</span></h2>
               <ul className="coluna-lista">
-                {col.casos.map((c) => <Cartao key={c.id} c={c} etapas={q.data.etapas} aoMover={pedirMudanca} aoAbrir={setAberto} />)}
+                {col.casos.map((c) => <Cartao key={c.id} c={c} etapas={q.data.etapas} aoMover={pedirMudanca} aoAbrir={setAberto} arrasto={arr.props(c.id, c.status) as HTMLAttributes<HTMLLIElement>} engolirClique={arr.engolirClique} />)}
               </ul>
               {col.casos.length === 0 && <p className="coluna-vazia">Nenhum caso nesta etapa.</p>}
             </section>

@@ -23,7 +23,7 @@ test('atendimentos: inclui, mostra contato atrasado, avança e encerra com motiv
   await expect(page.getByRole('link', { name: /WhatsApp de Marcos Antunes/ })).toHaveAttribute('href', 'https://wa.me/5549999220001')
 
   await page.getByRole('button', { name: 'Novo atendimento' }).click()
-  await page.getByLabel('Nome').fill('Rita Souza')
+  await page.getByLabel('Nome', { exact: true }).fill('Rita Souza')
   await page.getByLabel('Telefone ou WhatsApp (opcional)').fill('(49) 9')
   await page.getByRole('button', { name: 'Incluir atendimento' }).click()
   await expect(page.getByRole('alert')).toHaveText('Telefone com DDD (10 ou 11 números).')
@@ -87,6 +87,8 @@ test('cliente: registra horas (manual e com erro claro) e remove', async ({ page
   await expect(painel.getByText('1h30 · Análise do CNIS')).toBeVisible()
   expect(estado.rpcs.find((x) => x.nome === 'hiadv_horas_lancar')?.corpo.p).toMatchObject({ cliente: 'c1', minutos: 90 })
   await painel.getByRole('button', { name: /Remover 1h30/ }).click()
+  // remover agora pede confirmação na própria linha
+  await painel.getByRole('alertdialog', { name: 'Confirmar remoção' }).getByRole('button', { name: 'Remover' }).click()
   await expect(painel.getByText('1h30 · Análise do CNIS')).toBeHidden()
   await painel.getByRole('button', { name: 'Iniciar cronômetro' }).click()
   await expect(painel.getByRole('timer')).toContainText('Contando há 1 min')

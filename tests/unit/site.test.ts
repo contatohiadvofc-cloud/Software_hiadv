@@ -7,12 +7,18 @@ const norm = (s: string) => s.replace(/&nbsp;| /g, ' ')
 
 describe('site de apresentação', () => {
   it('mostra os preços e os limites de cada plano iguais aos do questionário', () => {
-    for (const p of PLANOS) {
+    // só os planos que existem hoje; recursos congelados ou futuros não vão para o site
+    const futuro = /Recrutamento|quando forem lançados|chamadas/
+    for (const p of PLANOS.filter((x) => !x.emBreve)) {
       expect(norm(html)).toContain(norm(preco(p.preco)))
       expect(html).toContain(p.limites)
       if (p.fundador !== p.preco) expect(norm(html)).toContain(`Fundadores: ${norm(preco(p.fundador))}`)
-      for (const d of p.destaques) expect(html).toContain(d)
+      for (const d of p.destaques.filter((x) => !futuro.test(x))) expect(html).toContain(d)
     }
+  })
+  it('não promete recurso futuro nem mostra funções congeladas', () => {
+    for (const r of [/Em breve/i, /Master/, /Sara/, /quando forem lançad/i, /lista de espera/i, /ecrutamento/, /chamadas? de (voz|vídeo)/i, /http:\/\//]) expect(html).not.toMatch(r)
+    expect(html).not.toContain('id="areas"')
   })
   it('tem WhatsApp e e-mail do HiAdv', () => {
     expect(html).toContain('https://wa.me/5549999730572')
@@ -55,7 +61,7 @@ describe('manual', () => {
 
 import { aparelho } from '../../src/site/montar'
 describe('comece agora', () => {
-  it('home enxuta tem testar, instalar e abrir, sem as seções retiradas', () => {
+  it('home enxuta tem testar e abrir no topo e a instalação nas dúvidas, sem as seções retiradas', () => {
     expect(html).toContain('data-instalar-guia'); expect(html).toContain('Testar grátis'); expect(html).toContain('data-abrir')
     for (const id of ['t-dores', 't-recursos', 't-dif', 't-sara', 't-passos', 't-instalar']) expect(html).not.toContain(`aria-labelledby="${id}"`)
   })

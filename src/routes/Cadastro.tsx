@@ -1,24 +1,42 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useAreas } from '../data/consultas'
 import { areasParaLigar, nomeDaArea } from '../data/areas'
 import { useLigarArea } from './AreasDeAtuacao'
-import { PRODUTOS_PREV, areaPrevidenciaria, lerPlanilha, validarCliente, type NovoCliente, type ResultadoImportacao } from '../data/cadastro'
+import { PRODUTOS_PREV, areaPrevidenciaria, cpfValido, lerPlanilha, validarCliente, type NovoCliente, type ResultadoImportacao } from '../data/cadastro'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
-import { nomeLimpo, separarCodigoNome } from '../data/clientes'
+import { erroCampoCliente, mascaraCpf, mascaraTelefone, nomeLimpo, separarCodigoNome, type EdicaoCliente } from '../data/clientes'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
 
-const VAZIO: NovoCliente = { nome: '', cpf: '', telefone: '', email: '' }
+const VAZIO: NovoCliente = { nome: '', codigo: '', cpf: '', telefone: '', email: '' }
+type ErrosCliente = Partial<Record<keyof EdicaoCliente, string>>
+const ORDEM_CAMPOS: (keyof EdicaoCliente)[] = ['nome', 'codigo', 'cpf', 'telefone', 'email']
 
-function CamposCliente({ v, mudar, foco }: { v: NovoCliente; mudar: (v: NovoCliente) => void; foco?: boolean }) {
+/** Erros por campo (para marcar cada um e focar o primeiro). */
+export function errosCliente(v: Partial<EdicaoCliente>): ErrosCliente {
+  const out: ErrosCliente = {}
+  for (const k of ORDEM_CAMPOS) { const e = erroCampoCliente(k, v[k] ?? '', cpfValido); if (e) out[k] = e }
+  return out
+}
+export function focarPrimeiroErro(prefixo: string, erros: ErrosCliente) {
+  const k = ORDEM_CAMPOS.find((c) => erros[c])
+  if (k) document.getElementById(`${prefixo}-${k}`)?.focus()
+}
+
+/** Campos do cliente com máscara (CPF e telefone), código da pasta à parte e erro junto de cada campo. */
+export function CamposCliente({ v, mudar, foco, erros = {}, aoSair, prefixo = 'nc' }: { v: NovoCliente; mudar: (v: NovoCliente) => void; foco?: boolean; erros?: ErrosCliente; aoSair?: (campo: keyof EdicaoCliente) => void; prefixo?: string }) {
   return <>
-    <Field label="Nome completo" value={v.nome} maxLength={160} autoFocus={foco} autoComplete="off" onChange={(e) => mudar({ ...v, nome: e.target.value })} />
-    <Field label="CPF (opcional)" value={v.cpf} inputMode="numeric" maxLength={14} autoComplete="off" onChange={(e) => mudar({ ...v, cpf: e.target.value })} />
-    <Field label="Telefone ou WhatsApp (opcional)" value={v.telefone} inputMode="tel" maxLength={20} autoComplete="off" placeholder="(49) 99999-0000" onChange={(e) => mudar({ ...v, telefone: e.target.value })} />
-    <Field label="E-mail (opcional)" type="email" value={v.email} maxLength={120} autoComplete="off" onChange={(e) => mudar({ ...v, email: e.target.value })} />
+      <Field id={`${prefixo}-nome`} label="Nome completo" value={v.nome} maxLength={160} autoFocus={foco} autoComplete="off" error={erros.nome} onBlur={() => aoSair?.('nome')} onChange={(e) => mudar({ ...v, nome: e.target.value })} />
+    <div className="ficha-campos">
+      <Field id={`${prefixo}-codigo`} label="Código da pasta (opcional)" hint="Número do cliente no escritório. Não vai junto do nome." value={v.codigo ?? ''} maxLength={20} autoComplete="off" placeholder="Ex.: 02739" error={erros.codigo} onBlur={() => aoSair?.('codigo')} onChange={(e) => mudar({ ...v, codigo: e.target.value.replace(/\s/g, '') })} />
+      <Field id={`${prefixo}-cpf`} label="CPF (opcional)" value={v.cpf ?? ''} inputMode="numeric" maxLength={14} autoComplete="off" placeholder="000.000.000-00" error={erros.cpf} onBlur={() => aoSair?.('cpf')} onChange={(e) => mudar({ ...v, cpf: mascaraCpf(e.target.value) })} />
+      <Field id={`${prefixo}-telefone`} label="Telefone ou WhatsApp (opcional)" value={v.telefone ?? ''} inputMode="tel" maxLength={16} autoComplete="off" placeholder="(49) 99999-0000" error={erros.telefone} onBlur={() => aoSair?.('telefone')} onChange={(e) => mudar({ ...v, telefone: mascaraTelefone(e.target.value) })} />
+      <Field id={`${prefixo}-email`} label="E-mail (opcional)" type="email" inputMode="email" value={v.email ?? ''} maxLength={120} autoComplete="off" error={erros.email} onBlur={() => aoSair?.('email')} onChange={(e) => mudar({ ...v, email: e.target.value })} />
+    </div>
   </>
 }
 
@@ -30,7 +48,8 @@ export function NovoClienteDialog({ aberto, aoFechar, aoCriar }: { aberto: boole
   const { perfil } = useSessao()
   const [v, setV] = useState<NovoCliente>(VAZIO)
   const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setV(VAZIO); setErro(null) } }, [aberto])
+  const [erros, setErros] = useState<ErrosCliente>({})
+  useEffect(() => { if (aberto) { setV(VAZIO); setErro(null); setErros({}) } }, [aberto])
   const criar = useMutation({
     mutationFn: () => api.criarCliente(v),
     onSuccess: (r) => {
@@ -42,13 +61,16 @@ export function NovoClienteDialog({ aberto, aoFechar, aoCriar }: { aberto: boole
   })
   function enviar(e: FormEvent) {
     e.preventDefault()
+    const es = errosCliente(v as EdicaoCliente); setErros(es)
+    if (Object.keys(es).length) { setErro(null); focarPrimeiroErro('nc', es); return }
     const x = validarCliente(v); if (x) return setErro(x)
     criar.mutate()
   }
+  const sair = (k: keyof EdicaoCliente) => { const m = erroCampoCliente(k, (v as EdicaoCliente)[k] ?? '', cpfValido); if (k !== 'nome' || erros.nome) setErros((x) => ({ ...x, [k]: m ?? undefined })) }
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title="Novo cliente">
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
-        <CamposCliente v={v} mudar={setV} foco />
+        <CamposCliente v={v} mudar={(n) => { setV(n); setErro(null) }} foco erros={erros} aoSair={sair} />
         {erro && <p className="hv-error" role="alert">{erro}</p>}
         <div className="catalogo-linha">
           <Button type="submit" disabled={criar.isPending}>{criar.isPending ? 'Salvando…' : 'Cadastrar cliente'}</Button>
@@ -148,7 +170,7 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
             )}
             <Button size="sm" variant="ghost" onClick={() => { setModo('novo'); setNovo({ ...VAZIO, nome: busca.trim() }) }}>Cadastrar cliente novo</Button>
           </> : <>
-            <CamposCliente v={novo} mudar={setNovo} foco />
+            <CamposCliente v={novo} mudar={setNovo} foco prefixo="ncaso" />
             <Button size="sm" variant="ghost" onClick={() => setModo('buscar')}>Buscar cliente já cadastrado</Button>
           </>}
         </fieldset>

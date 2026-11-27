@@ -101,7 +101,7 @@ test('colaborador não vê a tela de adesões', async ({ page }) => {
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/adesoes')
-  await expect(page.getByText('Esta tela é da administração do HiAdv.')).toBeVisible()
+  await expect(page.getByText('Sem acesso a esta área. Peça ao administrador do escritório.')).toBeVisible()
 })
 
 test('aderir: implantação assistida de 7 dias só aparece no Master e segue no pedido', async ({ page }) => {

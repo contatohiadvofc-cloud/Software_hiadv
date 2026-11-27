@@ -1190,7 +1190,7 @@ h1, h2, .pagina-titulo { font-family:var(--font); font-weight:800; letter-spacin
 .av-pulso { width:12px; height:12px; border-radius:50%; background:#2fbf71; animation:av-pulsa 1.2s infinite }
 @keyframes av-pulsa { 0% { box-shadow:0 0 0 0 rgb(47 191 113 / .6) } 100% { box-shadow:0 0 0 12px rgb(47 191 113 / 0) } }
 .av-bts { display:flex; gap:8px }
-.av-bts button { border:0; border-radius:999px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer }
+.av-bts button { border:0; border-radius:999px; padding:9px 16px; min-height:44px; min-width:44px; font:inherit; font-weight:700; cursor:pointer }
 .av-recusar { background:#e0303a; color:#fff }
 .av-atender { background:#2fbf71; color:#0b0b0b }
 .cv-lado-cabeca .cv-sino { margin-left:auto }

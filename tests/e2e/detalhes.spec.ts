@@ -57,6 +57,7 @@ test('cliente: o processo mostra o número completo e abre o detalhe com cópia 
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/clientes/c1')
+  await page.getByRole('tab', { name: /Processos/ }).click() // a ficha do cliente agora é dividida em abas
   const botao = page.getByRole('button', { name: new RegExp(CNJ.replace(/[.-]/g, '\\$&')) })
   await expect(botao).toBeVisible()
   await botao.click()

@@ -110,6 +110,28 @@ export function validarAdesao(f: FormAdesao): string | null {
   return null
 }
 
+/** Todos os erros de uma vez, por campo (na ordem do formulário), para mostrar junto de cada campo. */
+export type ErrosAdesao = Partial<Record<'nome' | 'email' | 'whatsapp' | 'uf' | 'consentimento', string>>
+export function errosAdesao(f: FormAdesao): ErrosAdesao {
+  const e: ErrosAdesao = {}
+  if (f.nome.trim().length < 2) e.nome = 'Informe o seu nome.'
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = f.email.trim() ? 'E-mail inválido. Confira se tem @ e o domínio (ex.: nome@escritorio.com.br).' : 'Informe o seu e-mail.'
+  const w = f.whatsapp.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  if (!/^\d{10,11}$/.test(w)) e.whatsapp = 'WhatsApp com DDD e número.'
+  if (f.uf && !/^[A-Za-z]{2}$/.test(f.uf.trim())) e.uf = 'UF com duas letras.'
+  if (!f.consentimento) e.consentimento = 'Marque que concorda com o uso dos dados para o contato.'
+  return e
+}
+
+/** Máscara do WhatsApp enquanto digita: (49) 99999-0000. */
+export function mascaraWhatsapp(v: string): string {
+  const d = v.replace(/\D/g, '').replace(/^55(?=\d{11}$)/, '').slice(0, 11)
+  if (d.length <= 2) return d.length ? `(${d}` : ''
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+}
+
 export function respostasCompletas(r: Respostas): boolean {
   return PERGUNTAS.every((p) => (p.multipla ? (r[p.id] as string[] | undefined)?.length : r[p.id]))
 }

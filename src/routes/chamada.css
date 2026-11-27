@@ -1,0 +1,46 @@
+/* Chamada: correções da auditoria C (390px primeiro). Fica aqui para não mexer no shell.css compartilhado. */
+
+/* C-003: o aviso de espera não divide a largura com os quadros (era isso que deslocava e cortava o quadro sozinho) */
+.ch-grade > .ch-espera {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 14px;
+  background: rgb(0 0 0 / .6); color: rgb(255 255 255 / .9); z-index: 2; pointer-events: none;
+}
+.ch-quadros { max-width: 100%; }
+.ch-quadros > .ch-tile { max-width: 100%; max-height: 100%; }
+
+/* C-004: título numa linha com reticências; contador sempre visível */
+.ch-topo { min-width: 0; }
+.ch-topo > div:first-of-type { min-width: 0; }
+.ch-topo > div:first-of-type b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-topo > div:first-of-type > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* C-008: faixa lateral rolável com aviso visual de que há mais quadros */
+.ch-faixa { overscroll-behavior: contain; }
+.ch-grade[data-modo="palco"][data-lateral] .ch-faixa { mask-image: linear-gradient(180deg, #000 calc(100% - 28px), transparent); padding-bottom: 28px; }
+
+/* Pergunta antes de gravar (C-032): diálogo do próprio app, por cima da chamada */
+.ch-pergunta { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .6); }
+.ch-pergunta > div { width: min(440px, 100%); background: #1b1b1a; color: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 18px 50px rgb(0 0 0 / .5); }
+.ch-pergunta h2 { margin: 0 0 8px; font-size: 18px; }
+.ch-pergunta p { margin: 0; font-size: 14px; line-height: 1.5; color: rgb(255 255 255 / .85); }
+.ch-pergunta-bts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.ch-pergunta-bts button { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .3); background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.ch-pergunta-bts .ch-pergunta-sim { background: #b42318; border-color: #b42318; }
+.ch-pergunta-bts button:focus-visible { outline: 2px solid #c9a872; outline-offset: 2px; }
+
+/* C-005 / C-033: no celular a barra é uma linha só, rolável, com o "Sair" vermelho sempre visível no fim */
+@media (max-width: 700px) {
+  .ch-topo { flex-wrap: wrap; row-gap: 4px; padding-inline: 12px; }
+  .ch-topo > div:first-of-type { flex: 1 1 0; order: 0; }
+  .ch-topo .ch-seguro, .ch-topo .ch-fone, .ch-topo .ch-gravando { order: 2; flex-basis: 100%; width: max-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ch-topo .ch-fone { display: none; }
+  .ch:not([data-mini]) .ch-controles { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; overflow-x: auto; scrollbar-width: none; padding-inline: 12px; }
+  .ch:not([data-mini]) .ch-controles::-webkit-scrollbar { display: none; }
+  .ch:not([data-mini]) .ch-controles button { flex: none; width: 52px; height: 52px; }
+  .ch:not([data-mini]) .ch-controles button small { display: none; }
+  .ch:not([data-mini]) .ch-controles .ch-sair { position: sticky; right: 0; margin-left: auto; box-shadow: -10px 0 12px #0b0b0b; }
+  /* C-031: duas pessoas no celular em pé: uma em cima da outra, ocupando a largura */
+  .ch-grade[data-modo="grade"][data-n="2"] .ch-quadros { flex-direction: column; flex-wrap: nowrap; }
+}
+.ch-redim { width: 44px; height: 44px; }

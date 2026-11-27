@@ -74,6 +74,9 @@ test('IA aprende com o escritório: a equipe avalia e o gestor aprova a orienta�
   await expect(d.getByText('Avaliação enviada.')).toBeVisible()
   expect(estado.rpcs.find((x) => x.nome === 'ia_avaliar')?.corpo).toMatchObject({ p_util: false, p_como: 'Queria no máximo 15 quesitos.' })
   await page.keyboard.press('Escape')
+  // fechar o diálogo faz history.back(); espera terminar para o goto não ser abortado
+  await expect(d).toHaveCount(0)
+  await page.waitForTimeout(200)
   await page.goto('/configuracoes')
   await page.getByRole('button', { name: /IA e conexões/ }).click()
   await expect(page.getByText('Nos últimos 30 dias, 75% dos rascunhos ajudaram (3 de 4).')).toBeVisible()

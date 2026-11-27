@@ -129,3 +129,26 @@ export function prazoInterno(fatal: string, folga: number, hoje: string): string
   const r = d.toISOString().slice(0, 10)
   return r < hoje ? hoje : r
 }
+
+/**
+ * Passagem de bastão: resumo automático do que foi feito e do que falta, para quem recebe o caso na próxima etapa.
+ * Vai no histórico do caso junto com a mudança de etapa.
+ */
+export function resumoPassagem(f: Pick<Ficha, 'status' | 'checklist' | 'relato' | 'produto'>, destino: string, nota: string, rotulo: (s: string) => string): string {
+  const feitos = f.checklist.filter((c) => c.feito)
+  const faltam = f.checklist.filter((c) => !c.feito)
+  const partes = [`Passagem de bastão: ${rotulo(f.status)} → ${rotulo(destino)}.`]
+  if (f.checklist.length) partes.push(`Checklist ${feitos.length}/${f.checklist.length}.`)
+  if (faltam.length) partes.push(`Falta: ${faltam.map((c) => c.rotulo).join(', ')}.`)
+  if (!f.relato?.trim()) partes.push('Sem relato do cliente.')
+  if (nota.trim()) partes.push(`Nota: ${nota.trim()}`)
+  return partes.join(' ').slice(0, 1000)
+}
+
+/** Próxima etapa (pela ordem), sem pular para as de encerramento. */
+export function proximaEtapa(etapas: Pick<Etapa, 'status' | 'ordem' | 'final'>[], atual: string): string | null {
+  const ord = [...etapas].sort((a, b) => a.ordem - b.ordem)
+  const i = ord.findIndex((e) => e.status === atual)
+  const prox = ord.slice(i + 1).find((e) => !e.final)
+  return prox?.status ?? null
+}

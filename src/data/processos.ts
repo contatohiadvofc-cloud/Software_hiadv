@@ -36,3 +36,24 @@ export async function copiarTexto(texto: string): Promise<boolean> {
     return ok
   } catch { return false }
 }
+
+/** Máscara ao digitar: 0000000-00.0000.0.00.0000. */
+export function mascaraCnj(t: string): string {
+  const d = t.replace(/\D/g, '').slice(0, 20)
+  const partes = [[0, 7], [7, 9], [9, 13], [13, 14], [14, 16], [16, 20]] as const
+  const seps = ['', '-', '.', '.', '.', '.']
+  let s = ''
+  partes.forEach(([a, b], i) => { if (d.length > a) s += seps[i] + d.slice(a, b) })
+  return s
+}
+
+/** Confere o dígito verificador do CNJ (Resolução CNJ 65/2008, módulo 97). */
+export function cnjValido(n: string): boolean {
+  const d = n.replace(/\D/g, '')
+  if (d.length !== 20) return false
+  const nnnnnnn = d.slice(0, 7), dv = d.slice(7, 9), resto = d.slice(9)
+  const r1 = BigInt(nnnnnnn) % 97n
+  const r2 = BigInt(`${r1}${resto.slice(0, 7)}`) % 97n
+  const r3 = BigInt(`${r2}${resto.slice(7)}00`) % 97n
+  return 98n - r3 === BigInt(dv)
+}

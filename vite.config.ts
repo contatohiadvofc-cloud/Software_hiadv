@@ -30,8 +30,8 @@ function primeiraPintura(): Plugin {
           const tag = new RegExp(`<link rel="stylesheet"[^>]*href="[^"]*${nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`)
           if (tag.test(fonte)) { fonte = fonte.replace(tag, `<style>${String(item.source)}</style>`) }
         }
-        // o maior texto da primeira tela usa a serifa: baixa junto com a página
-        for (const nome of Object.keys(bundle)) if (/source-serif-4-latin-600-normal-.*\.woff2$/.test(nome)) dicas.push(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${nome}">`)
+        // a serifa só aparece no Meu Processo: pré-carregar nas outras páginas gerava aviso de fonte não usada
+        if (pagina === 'meu-processo.html') for (const nome of Object.keys(bundle)) if (/source-serif-4-latin-600-normal-.*\.woff2$/.test(nome)) dicas.push(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${nome}">`)
         html.source = fonte.replace('</head>', `${dicas.join('')}</head>`)
       }
       // o arquivo .css continua publicado: partes do aplicativo abertas depois ainda podem pedi-lo
@@ -110,6 +110,18 @@ export default defineConfig({
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Instalação rica no Android/Chrome (imagens do escritório fictício usadas no site)
+        screenshots: [
+          { src: '/site/seu-dia.webp', sizes: '1080x1696', type: 'image/webp', form_factor: 'narrow', label: 'Seu dia: prazos, perícias e audiências' },
+          { src: '/site/tela-agenda-p.webp', sizes: '1280x800', type: 'image/webp', form_factor: 'wide', label: 'Agenda do escritório' },
+        ],
+        // Atalhos ao tocar e segurar o ícone
+        shortcuts: [
+          { name: 'Seu dia', url: '/seu-dia?origem=atalho', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'Tarefas', url: '/tarefas?origem=atalho', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'Conversas', url: '/conversas?origem=atalho', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'Agenda', url: '/agenda?origem=atalho', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+        ],
       },
       workbox: {
         navigateFallback: '/app.html',
@@ -119,6 +131,8 @@ export default defineConfig({
         // Dados do escritório nunca ficam no cache do aparelho: só os arquivos do aplicativo.
         runtimeCaching: [],
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
+        // imagens do manual e do site não precisam ficar no aparelho (menos download na instalação)
+        globIgnores: ['manual/**', 'site/**', 'video/**', 'og-hiadv.png'],
       },
     }),
   ],

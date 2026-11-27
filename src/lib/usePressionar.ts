@@ -12,7 +12,8 @@ export function usePressionar(aoSegurar: () => void) {
       onPointerUp: () => p.soltar(),
       onPointerLeave: () => p.soltar(),
       onPointerCancel: () => p.cancelar(),
-      onContextMenu: (e: MouseEvent) => { e.preventDefault(); p.cancelar(); fn.current() },
+      // no Android o menu do sistema chega logo depois do nosso "segurar": só bloqueia, sem repetir a ação
+      onContextMenu: (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); if (p.jaSegurou()) return; p.cancelar(); fn.current() },
     },
     /** Chame no onClick: devolve true se o clique é só o fim do "segurar" e deve ser ignorado. */
     engolirClique: () => p.engolirClique(),
