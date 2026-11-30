@@ -34,6 +34,7 @@ export type Cenario = {
   audienciasLista?: Array<Record<string, unknown>>
   biblioteca?: Array<Record<string, unknown>>
   integracoes?: Array<Record<string, unknown>>
+  conectores?: Array<Record<string, unknown>>
   agentes?: Array<Record<string, unknown>>
   recusarAgente?: string
   atencao?: Array<Record<string, unknown>>
@@ -100,6 +101,11 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       }
       return json(r, { ok: false, motivo: 'indisponivel' })
     }
+    if (p.endsWith('/functions/v1/conectores')) {
+      const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+      estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
+      return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
+    }
     if (p.endsWith('/functions/v1/ia')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'funcao_ia', corpo: b })
@@ -155,6 +161,15 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'biblioteca_salvar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'biblioteca_retirar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'integracoes_listar') return json(r, c.integracoes ?? [])
+      if (nome === 'conectores_listar') return json(r, c.conectores ?? [])
+      if (nome === 'conector_salvar' || nome === 'conector_ativar' || nome === 'conector_remover') {
+        const b = registrar()
+        if (nome === 'conector_salvar') { const atual = (c.conectores ??= []).find((x) => x.conector === b.p_conector); const novo = { conector: b.p_conector, ativo: false, config: b.p_config, tem_segredo: !!b.p_segredo || !!atual?.tem_segredo, final: b.p_segredo ? String(b.p_segredo).slice(-4) : atual?.final ?? null }; if (atual) Object.assign(atual, novo); else c.conectores!.push(novo) }
+        if (nome === 'conector_ativar') { const a = (c.conectores ?? []).find((x) => x.conector === b.p_conector); if (a) a.ativo = b.p_ativo }
+        if (nome === 'conector_remover') c.conectores = (c.conectores ?? []).filter((x) => x.conector !== b.p_conector)
+        return json(r, { ok: true })
+      }
+      if (nome === 'conector_webhook_gerar') { registrar(); return json(r, { ok: true, token: 'f'.repeat(48) }) }
       if (nome === 'integracao_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'integracao_chave_salvar') { const b = registrar(); return json(r, { ok: true, chave_final: String(b.p_chave).slice(-4) }) }
       if (nome === 'integracao_chave_remover') { registrar(); return json(r, { ok: true }) }

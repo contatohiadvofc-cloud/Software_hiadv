@@ -131,3 +131,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Meu Processo: resposta do servidor filtrada campo a campo (nada interno passa), mensagem interna nunca aparece, conversa com "Tentar novamente".
 - [x] Horas do cliente e publicações do processo com carregando/erro/"Tentar novamente".
 - Testes: tests/unit/nucleo-hiadv30.test.ts e tests/e2e/nucleo-prazo.spec.ts. Corrigido e2e de financeiro que dependia do dia do mês.
+
+## Conectores · hiadv31 (30/11/2026)
+
+- [x] Relatório `docs/funcoes-e-integracoes.md`: todas as funções com veredito e recomendação (interno x integrar) + pesquisa com fontes. Verificação ao vivo no TESTE bloqueada pelo proxy da sessão (403): vereditos por código e testes.
+- [x] Camada declarativa de conectores (`src/data/conectores.ts`) e tela Integrações com conectar/testar/ligar/desconectar (só ADM/fundador). Itens "Em breve" removidos (regra 5).
+- [x] Adaptadores (todos **não testados com conta real**): intimações DJEN por OAB, Escavador, JUDIT, e-mail encaminhado, webhook genérico, CSV; IA OpenAI, Anthropic, Gemini e compatível com OpenAI (Groq/OpenRouter), com contexto padrão negar.
+- [~] `docs/sql/hiadv31-conectores.sql` e função `supabase/functions/conectores`: **não aplicados/publicados**. Primeiro no TESTE (`select * from hiadv31_conferir();`).
+- [ ] Ligar Sara/`ia` à IA própria; limite mensal para os novos provedores; caixa de publicações sem processo na tela.
+- Testes: `tests/unit/conectores-nucleo.test.ts`, `tests/unit/conectores.test.ts`, `tests/e2e/configuracoes.spec.ts`.

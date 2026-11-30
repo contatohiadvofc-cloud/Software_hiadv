@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient, type PostgrestError } from '@supabas
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
 import { CredencialInvalida, PrimeiroAcesso, SessaoExpirada } from './api'
 import { mensagemLogin, normSenha } from './senha'
+import { lerEstadoConector } from './conectores'
 import { diaSP, horaSP, type ItemDia } from './seuDia'
 import { lerItemAtencao, lerRodizio, ordenarAtencao, REGRAS_PADRAO, type Falha, type RegrasAtencao } from './atencao'
 import { destaquesDoCartao, type Quadro } from './quadro'
@@ -437,6 +438,30 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async salvarChave(servico, chave) {
       const r = okOuErro(verificar(await sb.rpc('integracao_chave_salvar', { p_servico: servico, p_chave: chave })))
       return String(r.chave_final ?? '')
+    },
+    async conectores() {
+      const r = await sb.rpc('conectores_listar')
+      if (r.error && /conectores_listar|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []
+      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map(lerEstadoConector)
+    },
+    async conectorSalvar(id, config, segredo) { okOuErro(verificar(await sb.rpc('conector_salvar', { p_conector: id, p_config: config, p_segredo: segredo }))) },
+    async conectorAtivar(id, ativo) { okOuErro(verificar(await sb.rpc('conector_ativar', { p_conector: id, p_ativo: ativo }))) },
+    async conectorRemover(id) { okOuErro(verificar(await sb.rpc('conector_remover', { p_conector: id }))) },
+    async conectorEndereco(id) {
+      const r = okOuErro(verificar(await sb.rpc('conector_webhook_gerar', { p_conector: id })))
+      return `${url}/functions/v1/conectores?w=${String(r.token)}`
+    },
+    async conectorAcao(acao, id, extra) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/conectores`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, conector: id, ...extra }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; mensagem?: string; erro?: string; inseridas?: number; sem_processo?: number; duplicadas?: number } | null
+      if (!d) return { ok: false, mensagem: 'O servidor não respondeu.' }
+      const resumo = d.inseridas != null ? `${d.inseridas} nova(s), ${d.sem_processo ?? 0} sem processo, ${d.duplicadas ?? 0} repetida(s).` : ''
+      return { ok: !!d.ok, mensagem: d.mensagem ?? d.erro ?? (resumo || (d.ok ? 'Feito.' : 'Não deu certo.')) }
     },
     async removerChave(servico) { okOuErro(verificar(await sb.rpc('integracao_chave_remover', { p_servico: servico }))) },
     async agentes(): Promise<Agente[]> {

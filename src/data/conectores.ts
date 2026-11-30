@@ -5,17 +5,15 @@ import type { Servico } from './escritorio'
  * O HiAdv organiza e concentra; quem capta intimações, publicações e andamentos é a ferramenta
  * contratada pelo escritório, que responde pela captura. Por isso cada conector diz de onde vem o dado.
  */
-export type Categoria = 'intimacoes' | 'ia' | 'documentos' | 'comunicacao' | 'financeiro' | 'comercial'
+export type Categoria = 'intimacoes' | 'ia' | 'documentos' | 'financeiro'
 export const CATEGORIAS: Array<{ id: Categoria; nome: string }> = [
   { id: 'intimacoes', nome: 'Intimações, prazos e processos' },
   { id: 'ia', nome: 'Inteligência artificial' },
   { id: 'documentos', nome: 'Documentos e assinatura' },
-  { id: 'comunicacao', nome: 'Comunicação com o cliente' },
   { id: 'financeiro', nome: 'Financeiro' },
-  { id: 'comercial', nome: 'Comercial' },
 ]
 
-export type Estado = 'disponivel' | 'em_breve' | 'incluso' | 'sob_contrato'
+export type Estado = 'disponivel' | 'incluso' | 'sob_contrato'
 
 export type Conector = {
   id: string
@@ -34,7 +32,31 @@ export type Conector = {
   /** A chave já pode ser guardada, mas o HiAdv ainda não lê nem envia nada por esta ferramenta. */
   leituraPendente?: boolean
   site?: string
+  /** Camada nova (hiadv31): id em escritorio_conectores, campos pedidos e como testar. */
+  conector?: IdConector
+  campos?: CampoCredencial[]
+  teste?: string
+  /** Honestidade: o que já foi provado com conta real. */
+  implementacao?: Implementacao
 }
+
+export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes'
+export type CampoCredencial = {
+  id: string
+  rotulo: string
+  /** segredo: vai só ao cofre (Vault) e nunca volta para a tela. config: guardado à vista do ADM (OAB, modelo, endereço). */
+  tipo: 'segredo' | 'config'
+  obrigatorio: boolean
+  dica?: string
+  /** Expressão que o valor precisa cumprir (conferida na tela e de novo no servidor). */
+  padrao?: string
+}
+export type Implementacao = 'testado' | 'nao_testado_conta_real' | 'interno'
+export const IMPLEMENTACAO_ROTULO: Record<Implementacao, string> = {
+  testado: 'Testado', nao_testado_conta_real: 'Não testado com conta real', interno: 'Interno',
+}
+
+const OAB: CampoCredencial = { id: 'oab', rotulo: 'OABs acompanhadas', tipo: 'config', obrigatorio: true, dica: 'Uma ou mais, separadas por vírgula. Ex.: 12.345/SC', padrao: '\\d{3}' }
 
 export const CONECTORES: Conector[] = [
   {
@@ -45,27 +67,91 @@ export const CONECTORES: Conector[] = [
     responsavel: 'Fonte pública do CNJ, sem garantia de disponibilidade. Não substitui o painel de intimações do tribunal nem uma ferramenta de captura contratada.',
   },
 
-
-
   {
-    id: 'escavador', nome: 'Escavador', categoria: 'intimacoes', estado: 'disponivel', servico: 'escavador', leituraPendente: true, site: 'https://api.escavador.com',
-    resumo: 'Monitoramento de processos e publicações com a conta do próprio escritório no Escavador.',
-    servicos: ['Andamentos dos processos do escritório', 'Publicações pela OAB e pelo nome', 'Prazo e tarefa em um clique'],
-    comoConectar: ['Crie a conta no Escavador e compre créditos de API.', 'No painel do Escavador, gere o token da API.', 'Cadastre o token aqui e ligue a integração.'],
+    id: 'djen_oab', conector: 'djen_oab', nome: 'DJEN por OAB (captura própria)', categoria: 'intimacoes', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://comunica.pje.jus.br',
+    resumo: 'Consulta própria do escritório na API pública do CNJ, pelas OABs informadas, sem chave.',
+    servicos: ['Publicações dos últimos 7 dias por OAB', 'Ligadas ao processo pelo número CNJ', 'Sem processo cadastrado: ficam na caixa para ligar'],
+    comoConectar: ['Informe as OABs.', 'Toque em Testar e depois em Ligar.'],
+    campos: [OAB], teste: 'Consulta os últimos 7 dias da primeira OAB no DJEN.',
+    responsavel: 'Fonte pública do CNJ, sem garantia de disponibilidade. Não substitui o painel do tribunal.',
+  },
+  {
+    id: 'escavador', conector: 'escavador', nome: 'Escavador', categoria: 'intimacoes', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://api.escavador.com/v2/docs/',
+    resumo: 'Processos e movimentações pela OAB, com a conta e os créditos do próprio escritório.',
+    servicos: ['Movimentações dos processos da OAB', 'Ligadas ao processo pelo número CNJ'],
+    comoConectar: ['Crie a conta no Escavador e compre créditos de API.', 'No painel da API, gere o token.', 'Cole o token e as OABs, teste e ligue.'],
+    campos: [{ id: 'chave', rotulo: 'Token da API (Bearer)', tipo: 'segredo', obrigatorio: true }, OAB], teste: 'Consulta o resumo da OAB (GET /api/v2/advogado/resumo).',
     responsavel: 'A captura é do Escavador, conforme o contrato do escritório com ele.',
   },
   {
-    id: 'judit', nome: 'JUDIT', categoria: 'intimacoes', estado: 'disponivel', servico: 'judit', leituraPendente: true, site: 'https://judit.io',
-    resumo: 'Consulta e monitoramento processual por número, OAB e CPF, com aviso de movimentação.',
-    servicos: ['Andamentos dos processos do escritório', 'Busca de processos novos pela OAB e pelo CPF do cliente', 'Aviso quando o processo se move'],
-    comoConectar: ['Crie a conta na JUDIT e escolha o plano de API.', 'Copie a api-key no painel da JUDIT.', 'Cadastre a chave aqui e ligue a integração.'],
+    id: 'judit', conector: 'judit', nome: 'JUDIT', categoria: 'intimacoes', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://docs.judit.io',
+    resumo: 'Consulta por OAB com as comunicações do DJEN já estruturadas, com a api-key do escritório.',
+    servicos: ['Comunicações por OAB', 'Ligadas ao processo pelo número CNJ'],
+    comoConectar: ['Contrate o plano de API da JUDIT.', 'Copie a api-key no painel.', 'Cole a chave e as OABs, teste e ligue.'],
+    campos: [{ id: 'chave', rotulo: 'api-key', tipo: 'segredo', obrigatorio: true }, OAB], teste: 'Lista pedidos (não consome consulta) para conferir a api-key.',
     responsavel: 'A captura é da JUDIT, conforme o contrato do escritório com ela.',
+  },
+  {
+    id: 'email_intimacoes', conector: 'email_intimacoes', nome: 'E-mail de intimações', categoria: 'intimacoes', estado: 'disponivel', implementacao: 'nao_testado_conta_real',
+    resumo: 'Encaminhe os e-mails de intimação (Legal Mail, push do tribunal, AASP) para um endereço de recebimento.',
+    servicos: ['Cada número CNJ do e-mail vira uma publicação', 'Repetidos são ignorados'],
+    comoConectar: ['Gere o endereço aqui.', 'No seu provedor de e-mail de entrada (ex.: Cloudflare Email Routing, Postmark, Mailgun), mande o e-mail por POST para esse endereço.', 'Crie a regra de encaminhamento na caixa que recebe as intimações.'],
+    teste: 'Envie um e-mail de exemplo e confira em Publicações.',
+    responsavel: 'Quem envia o e-mail responde pela captura. O HiAdv só lê o que chegar.',
+  },
+  {
+    id: 'webhook_intimacoes', conector: 'webhook_intimacoes', nome: 'Webhook (qualquer sistema)', categoria: 'intimacoes', estado: 'disponivel', implementacao: 'nao_testado_conta_real',
+    resumo: 'Qualquer ferramenta que envie JSON (Make, Zapier, n8n, Codilo, Advise) entrega as publicações aqui.',
+    servicos: ['Formato: { itens: [{ id, numero_processo, data, tipo, texto }] }', 'Repetidos são ignorados'],
+    comoConectar: ['Gere o endereço aqui.', 'Configure a ferramenta para fazer POST com JSON nesse endereço.'],
+    teste: 'Envie um item de exemplo e confira em Publicações.',
+    responsavel: 'A ferramenta que envia responde pela captura.',
+  },
+  {
+    id: 'csv_intimacoes', conector: 'csv_intimacoes', nome: 'Importar planilha (CSV)', categoria: 'intimacoes', estado: 'incluso', implementacao: 'interno',
+    resumo: 'Exportação de outro sistema (ADVBOX, Projuris, Astrea) em CSV: colunas numero_processo; data; tipo; texto.',
+    servicos: ['Até 2.000 linhas por vez', 'Repetidos são ignorados'],
+    comoConectar: ['Exporte as publicações do outro sistema em CSV.', 'Cole aqui e importe.'],
+    responsavel: 'Os dados são os do arquivo importado.',
   },
   {
     id: 'claude', nome: 'Claude', categoria: 'ia', estado: 'disponivel', servico: 'claude', site: 'https://console.anthropic.com',
     resumo: 'IA dos agentes, com a chave e o limite de gasto do próprio escritório.',
     servicos: ['Minutas, quesitos e resumo de documentos e intimações', 'Agentes nas etapas dos casos', 'Limite de gasto mensal'],
     comoConectar: ['Crie a conta no console da Anthropic e gere uma chave de API.', 'Cadastre a chave aqui e defina um limite por mês, se quiser.', 'Ligue a integração.'],
+    responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
+  },
+  {
+    id: 'ia_openai', conector: 'ia_openai', nome: 'OpenAI (ChatGPT)', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://platform.openai.com',
+    resumo: 'IA da Sara com a chave e o gasto do próprio escritório.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver', 'Só rascunho: nada é enviado ao cliente'],
+    comoConectar: ['Gere a chave em platform.openai.com.', 'Cole aqui, teste e ligue. Só uma IA própria fica ligada por vez.'],
+    campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: false, dica: 'Vazio = padrão do HiAdv.' }], teste: 'Lista os modelos da conta (não gasta tokens).',
+    responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
+  },
+  {
+    id: 'ia_anthropic', conector: 'ia_anthropic', nome: 'Anthropic (Claude) para a Sara', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://console.anthropic.com',
+    resumo: 'Claude como IA da Sara, com a chave do escritório.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver'],
+    comoConectar: ['Gere a chave no console da Anthropic (começa com sk-ant-).', 'Cole aqui, teste e ligue.'],
+    campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true, padrao: '^sk-ant-' }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: false, dica: 'Vazio = padrão do HiAdv.' }], teste: 'Lista os modelos da conta (não gasta tokens).',
+    responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
+  },
+  {
+    id: 'ia_gemini', conector: 'ia_gemini', nome: 'Google Gemini', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://aistudio.google.com',
+    resumo: 'Gemini como IA da Sara, com a chave do escritório.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver'],
+    comoConectar: ['Gere a chave no Google AI Studio.', 'Cole aqui, teste e ligue.'],
+    campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: false, dica: 'Vazio = padrão do HiAdv.' }], teste: 'Lista os modelos da conta (não gasta tokens).',
+    responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
+  },
+  {
+    id: 'ia_compat', conector: 'ia_compat', nome: 'IA compatível com OpenAI (Groq, OpenRouter e outras)', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real',
+    resumo: 'Qualquer provedor com API no formato da OpenAI, pelo endereço base.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver'],
+    comoConectar: ['Pegue no provedor o endereço base (ex.: https://api.groq.com/openai/v1), a chave e o nome do modelo.', 'Cole aqui, teste e ligue.'],
+    campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true }, { id: 'base_url', rotulo: 'Endereço base', tipo: 'config', obrigatorio: true, dica: 'Começa com https://', padrao: '^https://' }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: true }],
+    teste: 'Lista os modelos (GET /models).',
     responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
   },
   {
@@ -104,36 +190,26 @@ export const CONECTORES: Conector[] = [
     responsavel: 'É uma cópia: a data que vale é a do HiAdv e a do processo.',
   },
   {
-    id: 'whatsapp', nome: 'WhatsApp oficial', categoria: 'comunicacao', estado: 'em_breve', site: 'https://business.whatsapp.com',
-    resumo: 'Mensagens prontas e avisos de fase pelo número oficial do escritório.',
-    servicos: ['Mensagens prontas aos clientes', 'Aviso de mudança de fase e de perícia', 'Envio sempre confirmado pelo advogado'],
-    comoConectar: ['Tenha o número do escritório na API oficial do WhatsApp (Meta).', 'Cole aqui o identificador do número e o token.'],
-    responsavel: 'Nenhuma mensagem sai sem o clique de uma pessoa do escritório.',
-  },
-  {
-    id: 'gmail', nome: 'Gmail', categoria: 'comunicacao', estado: 'em_breve', site: 'https://mail.google.com',
-    resumo: 'E-mails e anexos do cliente levados para a ficha, com aprovação.',
-    servicos: ['Importar e-mail e anexos para a ficha do cliente', 'Responder a partir do HiAdv'],
-    comoConectar: ['Entre com a conta Google do escritório e autorize só a leitura escolhida.'],
-    responsavel: 'Só entra na ficha o que alguém do escritório aprovar.',
-  },
-  {
     id: 'asaas', nome: 'Asaas', categoria: 'financeiro', estado: 'disponivel', servico: 'asaas', leituraPendente: true, site: 'https://www.asaas.com',
     resumo: 'Boleto e Pix das parcelas de honorários, com baixa automática.',
     servicos: ['Cobrança das parcelas por boleto ou Pix', 'Baixa automática no Financeiro', 'Nota fiscal de serviço em nome do cliente'],
     comoConectar: ['Abra a conta no Asaas e gere a chave de API.', 'Cadastre a chave aqui e ligue a integração.'],
     responsavel: 'Os valores circulam na conta do escritório no Asaas.',
   },
-  {
-    id: 'meta_ads', nome: 'Meta Ads', categoria: 'comercial', estado: 'em_breve', site: 'https://business.facebook.com',
-    resumo: 'Contatos das campanhas entrando direto em Atendimentos, com a origem registrada.',
-    servicos: ['Novo contato em Atendimentos a cada formulário', 'Origem da campanha no cadastro', 'Relatório de quantos viraram clientes'],
-    comoConectar: ['Entre com a conta do Gerenciador de Negócios e autorize os formulários.'],
-    responsavel: 'Respeita as regras de publicidade da OAB: o HiAdv só recebe quem procurou o escritório.',
-  },
 ]
 
-export const ESTADO_ROTULO: Record<Estado, string> = { disponivel: 'Disponível', em_breve: 'Em breve', incluso: 'Incluso', sob_contrato: 'Sob contrato' }
+/** Confere os campos antes de enviar (o servidor confere de novo). Devolve o primeiro erro ou null. */
+export function validarCampos(c: Conector, valores: Record<string, string>, temSegredo: boolean): string | null {
+  for (const f of c.campos ?? []) {
+    const v = (valores[f.id] ?? '').trim()
+    if (!v) { if (f.obrigatorio && !(f.tipo === 'segredo' && temSegredo)) return `Preencha: ${f.rotulo}.`; continue }
+    if (f.tipo === 'segredo' && (v.length < 16 || /\s/.test(v))) return `${f.rotulo}: não parece válida.`
+    if (f.padrao && !new RegExp(f.padrao).test(v)) return `${f.rotulo}: formato inválido.`
+  }
+  return null
+}
+
+export const ESTADO_ROTULO: Record<Estado, string> = { disponivel: 'Disponível', incluso: 'Incluso', sob_contrato: 'Sob contrato' }
 
 /** Filtra por texto (nome, resumo e serviços) e categoria. */
 export function filtrarConectores(lista: Conector[], busca: string, categoria: Categoria | 'todas'): Conector[] {
@@ -141,4 +217,38 @@ export function filtrarConectores(lista: Conector[], busca: string, categoria: C
   const q = n(busca.trim())
   return lista.filter((c) => (categoria === 'todas' || c.categoria === categoria)
     && (!q || n([c.nome, c.resumo, ...c.servicos].join(' ')).includes(q)))
+}
+
+/** O que o servidor devolve de cada conector configurado (nunca o segredo). */
+export type EstadoConector = {
+  conector: IdConector
+  ativo: boolean
+  config: Record<string, string>
+  temSegredo: boolean
+  final: string | null
+  temWebhook: boolean
+  ultimoTesteEm: string | null
+  ultimoTesteOk: boolean | null
+  ultimoTesteMsg: string | null
+  ultimaCapturaEm: string | null
+  ultimaCapturaMsg: string | null
+}
+export type AcaoConector = 'testar' | 'capturar' | 'importar_csv'
+
+export function lerEstadoConector(x: Record<string, unknown>): EstadoConector {
+  const s = (v: unknown) => (v == null ? null : String(v))
+  return {
+    conector: x.conector as IdConector, ativo: !!x.ativo, config: (x.config as Record<string, string>) ?? {}, temSegredo: !!x.tem_segredo,
+    final: s(x.final), temWebhook: !!x.tem_webhook, ultimoTesteEm: s(x.ultimo_teste_em),
+    ultimoTesteOk: x.ultimo_teste_ok == null ? null : !!x.ultimo_teste_ok, ultimoTesteMsg: s(x.ultimo_teste_msg),
+    ultimaCapturaEm: s(x.ultima_captura_em), ultimaCapturaMsg: s(x.ultima_captura_msg),
+  }
+}
+
+/** Situação em uma palavra para o cartão. */
+export function situacao(e: EstadoConector | undefined): 'Conectado' | 'Falhou no teste' | 'Configurado' | 'Desligado' | null {
+  if (!e) return null
+  if (e.ultimoTesteOk === false) return 'Falhou no teste'
+  if (e.ativo) return 'Conectado'
+  return e.temSegredo || e.temWebhook || Object.keys(e.config).length ? 'Configurado' : 'Desligado'
 }

@@ -14,6 +14,7 @@ import { papelDemo } from '../lib/verComo'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
 import { oabTela, validarPrazo, type Publicacao } from './publicacoes'
 import { nomeDaArea } from './areas'
+import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
 import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './cadastro'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
@@ -202,6 +203,10 @@ const BIBLIOTECA: ItemBiblioteca[] = [
   { id: 'b4', tipo: 'jurisprudencia', titulo: 'Tema exemplo: redução da capacidade em grau mínimo', area: 'judicial', peca: null, conteudo: 'Ementa fictícia para demonstração do sistema.', link: 'https://exemplo.br/precedente', arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-09T12:00:00Z' },
   { id: 'b5', tipo: 'tese', titulo: 'Sequela que exige maior esforço na mesma função', area: 'judicial', peca: null, conteudo: 'Linha de argumentação fictícia para demonstração.', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-11T12:00:00Z' },
 ]
+const CONECTORES_DEMO: EstadoConector[] = []
+function novoConectorDemo(id: EstadoConector['conector']): EstadoConector {
+  return { conector: id, ativo: false, config: {}, temSegredo: false, final: null, temWebhook: false, ultimoTesteEm: null, ultimoTesteOk: null, ultimoTesteMsg: null, ultimaCapturaEm: null, ultimaCapturaMsg: null }
+}
 const INTEGRACOES: Integracao[] = [
   { servico: 'claude', ativo: false, modo: null, limiteMensal: null, temChave: false, chaveFinal: null, configuradoEm: null, configuradoPor: null },
   { servico: 'zapsign', ativo: false, modo: 'um_clique', limiteMensal: null, temChave: false, chaveFinal: null, configuradoEm: null, configuradoPor: null },
@@ -555,6 +560,36 @@ export function criarApiDemo(): Api {
       const i = INTEGRACOES.find((x) => x.servico === servico)!
       Object.assign(i, { temChave: true, chaveFinal: c.slice(-4), configuradoEm: new Date().toISOString(), configuradoPor: 'ana@silvaprado.exemplo.br' })
       return c.slice(-4)
+    },
+    async conectores() { return CONECTORES_DEMO.map((c) => ({ ...c, config: { ...c.config } })) },
+    async conectorSalvar(id, config, segredo) {
+      const def = CONECTORES.find((c) => c.conector === id)
+      const atual = CONECTORES_DEMO.find((c) => c.conector === id)
+      const erro = def ? validarCampos(def, { ...config, ...(segredo ? { chave: segredo } : {}) }, !!atual?.temSegredo) : 'Conector desconhecido.'
+      if (erro) throw new Error(erro)
+      const e = atual ?? novoConectorDemo(id)
+      if (!atual) CONECTORES_DEMO.push(e)
+      Object.assign(e, { config: { ...config }, ultimoTesteOk: null }, segredo ? { temSegredo: true, final: segredo.trim().slice(-4) } : {})
+    },
+    async conectorAtivar(id, ativo) {
+      const e = CONECTORES_DEMO.find((c) => c.conector === id)
+      if (!e) throw new Error('Configure o conector antes.')
+      const def = CONECTORES.find((c) => c.conector === id)
+      if (ativo && def?.campos?.some((f) => f.tipo === 'segredo') && !e.temSegredo) throw new Error('Salve a chave antes de ligar.')
+      if (ativo && id.startsWith('ia_')) for (const o of CONECTORES_DEMO) if (o.conector.startsWith('ia_')) o.ativo = false
+      e.ativo = ativo
+    },
+    async conectorRemover(id) { const i = CONECTORES_DEMO.findIndex((c) => c.conector === id); if (i >= 0) CONECTORES_DEMO.splice(i, 1) },
+    async conectorEndereco(id) {
+      const e = CONECTORES_DEMO.find((c) => c.conector === id) ?? (CONECTORES_DEMO.push(novoConectorDemo(id)), CONECTORES_DEMO[CONECTORES_DEMO.length - 1])
+      Object.assign(e, { temWebhook: true, ativo: true })
+      return `https://exemplo.supabase.co/functions/v1/conectores?w=${'d'.repeat(48)}`
+    },
+    async conectorAcao(acao, id) {
+      const e = CONECTORES_DEMO.find((c) => c.conector === id)
+      const msg = acao === 'testar' ? 'Na demonstração nada sai do aparelho: o teste real roda no servidor.' : 'Na demonstração nada é importado.'
+      if (e && acao === 'testar') Object.assign(e, { ultimoTesteEm: new Date().toISOString(), ultimoTesteOk: true, ultimoTesteMsg: msg })
+      return { ok: true, mensagem: msg }
     },
     async removerChave(servico) { Object.assign(INTEGRACOES.find((x) => x.servico === servico)!, { temChave: false, chaveFinal: null, ativo: false }) },
     async agentes() {

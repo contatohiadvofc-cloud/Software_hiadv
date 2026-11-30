@@ -1,0 +1,406 @@
+// Núcleo dos conectores do HiAdv: código puro (sem Deno, sem Supabase), testado com Vitest em tests/unit/conectores-nucleo.test.ts.
+// A edge function (index.ts) só faz a ponte: confere quem pede, busca a credencial no cofre e grava o resultado.
+// Regra 3 do projeto: a IA nunca gera código executável; aqui ela só devolve texto, e blocos de código são removidos.
+
+export type Busca = (url: string, init?: RequestInit) => Promise<Response>
+
+/** Publicação/intimação já no formato do HiAdv, pronta para `conector_publicacoes_gravar`. */
+export type ItemPublicacao = {
+  fonte: FonteIntimacao
+  /** `fonte:id` (ou `fonte:h<hash>` quando a origem não tem id): chave da deduplicação. */
+  hash: string
+  numeroCnj: string | null
+  dataHora: string
+  tipo: string
+  texto: string
+  tribunal: string | null
+}
+
+export type FonteIntimacao = 'djen' | 'escavador' | 'judit' | 'email' | 'webhook' | 'csv'
+export type ProvedorIA = 'openai' | 'openai_compat' | 'anthropic' | 'gemini'
+export type ResultadoTeste = { ok: boolean; mensagem: string }
+
+const LIMITE_TEXTO = 6000
+
+// ---------------------------------------------------------------- utilidades
+
+export const digitos = (s: unknown) => String(s ?? '').replace(/\D/g, '')
+
+/** CNJ com 20 dígitos ou null. */
+export function cnjOuNulo(s: unknown): string | null {
+  const d = digitos(s)
+  return d.length === 20 ? d : null
+}
+
+/** Todos os números CNJ (com ou sem máscara) achados num texto, sem repetir. */
+export function extrairCnjs(texto: string): string[] {
+  const achados = String(texto ?? '').match(/\b\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}\b/g) ?? []
+  return [...new Set(achados.map(digitos).filter((d) => d.length === 20))]
+}
+
+export function semHtml(t: unknown): string {
+  return String(t ?? '')
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
+}
+
+/** FNV-1a 32 bits: só para deduplicar itens sem id; não é segurança. */
+export function fnv(s: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
+}
+
+function dataIso(v: unknown): string | null {
+  const s = String(v ?? '').trim()
+  if (!s) return null
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/)
+  const d = br ? new Date(`${br[3]}-${br[2]}-${br[1]}T${br[4] ?? '12'}:${br[5] ?? '00'}:00-03:00`)
+    : /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T12:00:00-03:00`) : new Date(s)
+  return isNaN(d.getTime()) ? null : d.toISOString()
+}
+
+function item(fonte: FonteIntimacao, id: unknown, cnj: unknown, data: unknown, tipo: unknown, texto: unknown, tribunal?: unknown): ItemPublicacao | null {
+  const dataHora = dataIso(data)
+  const t = semHtml(texto).slice(0, LIMITE_TEXTO)
+  if (!dataHora || (!t && !cnjOuNulo(cnj))) return null
+  const numeroCnj = cnjOuNulo(cnj) ?? extrairCnjs(t)[0] ?? null
+  const idTxt = id == null || id === '' ? null : String(id).slice(0, 120)
+  return {
+    fonte,
+    hash: `${fonte}:${idTxt ?? 'h' + fnv([numeroCnj, dataHora.slice(0, 10), t].join('|'))}`,
+    numeroCnj, dataHora,
+    tipo: String(tipo ?? '').trim().slice(0, 120) || 'comunicação',
+    texto: t,
+    tribunal: tribunal ? String(tribunal).slice(0, 30) : null,
+  }
+}
+
+export function deduplicar(itens: (ItemPublicacao | null)[]): ItemPublicacao[] {
+  const m = new Map<string, ItemPublicacao>()
+  for (const i of itens) if (i && !m.has(i.hash)) m.set(i.hash, i)
+  return [...m.values()]
+}
+
+/** OAB "12.345/SC", "SC 12345", "OAB/SC 12.345" → { numero: '12345', uf: 'SC' }. */
+export function lerOab(s: string): { numero: string; uf: string } | null {
+  const t = String(s ?? '').toUpperCase()
+  const uf = t.match(/\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b/)?.[1]
+  const numero = digitos(t.replace(/\b[A-Z]{2,}\b/g, '')).replace(/^0+/, '')
+  return uf && numero.length >= 3 && numero.length <= 7 ? { numero, uf } : null
+}
+
+/**
+ * Endereço base informado pelo escritório (IA compatível com OpenAI): só https e nunca rede interna,
+ * para a função do servidor não virar ponte para dentro da infraestrutura (SSRF).
+ */
+export function urlBaseSegura(url: string): string | null {
+  let u: URL
+  try { u = new URL(String(url ?? '').trim()) } catch { return null }
+  if (u.protocol !== 'https:' || u.username || u.password) return null
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (!h.includes('.') || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.supabase.co') || h.endsWith('.supabase.in')) return null
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
+    const [a, b] = h.split('.').map(Number)
+    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) return null
+  }
+  if (h.includes(':')) return null // IPv6 literal: recusado por simplicidade
+  return u.toString().replace(/\/+$/, '')
+}
+
+async function comTempo(buscar: Busca, url: string, init: RequestInit = {}, ms = 20000): Promise<Response> {
+  const c = new AbortController()
+  const t = setTimeout(() => c.abort(), ms)
+  try { return await buscar(url, { ...init, signal: c.signal }) } finally { clearTimeout(t) }
+}
+
+const ymd = (d: Date) => d.toISOString().slice(0, 10)
+
+// ---------------------------------------------------------------- intimações: normalizadores
+
+/** Item da API pública do DJEN (comunicaapi.pje.jus.br). Nomes conferidos na função Consutar_processos que já roda. */
+export function normalizarDjen(p: Record<string, unknown>): ItemPublicacao | null {
+  return item('djen', p.id ?? p.hash,
+    p.numero_processo ?? p.numeroProcesso ?? p.numeroprocessocommascara,
+    p.data_disponibilizacao ?? p.dataDisponibilizacao ?? p.datadisponibilizacao,
+    p.tipoDocumento ?? p.tipo_documento ?? p.tipoComunicacao,
+    p.texto, p.siglaTribunal ?? p.sigla_tribunal)
+}
+
+/** Escavador (API v2): processo do advogado com a última movimentação. Feito pela documentação; não testado com conta real. */
+export function normalizarEscavador(p: Record<string, unknown>): ItemPublicacao | null {
+  const mov = (p.ultima_movimentacao ?? p.movimentacao ?? p) as Record<string, unknown>
+  const fonte = (Array.isArray(p.fontes) ? p.fontes[0] : null) as Record<string, unknown> | null
+  return item('escavador', mov.id ?? null, p.numero_cnj ?? p.numero, mov.data ?? p.data_ultima_movimentacao,
+    mov.tipo ?? mov.titulo ?? 'movimentação', mov.conteudo ?? mov.texto ?? mov.descricao, fonte?.sigla ?? p.tribunal)
+}
+
+/** JUDIT: esquema "communication" (docs.judit.io/en/schemas/communication). Não testado com conta real. */
+export function normalizarJudit(p: Record<string, unknown>): ItemPublicacao | null {
+  if (p.active === false) return null
+  return item('judit', p.communication_id ?? p.hash, p.lawsuit_code, p.date_availability ?? p.date_shipping,
+    p.communication_type ?? p.document_type, p.text, p.tribunal_acronym)
+}
+
+/**
+ * E-mail encaminhado (Legal Mail, push do tribunal, AASP, caixa do escritório): o provedor de entrada
+ * (ex.: Cloudflare Email Routing, Postmark, Mailgun) faz POST com assunto e texto. Um item por CNJ achado.
+ */
+export function normalizarEmail(e: { assunto?: unknown; texto?: unknown; html?: unknown; data?: unknown; id?: unknown }): ItemPublicacao[] {
+  const corpo = semHtml(e.texto || e.html || '')
+  const assunto = semHtml(e.assunto).slice(0, 120)
+  const tudo = `${assunto}\n${corpo}`
+  const data = e.data ?? new Date().toISOString()
+  const cnjs = extrairCnjs(tudo)
+  const base = e.id ? String(e.id) : 'h' + fnv(tudo)
+  if (!cnjs.length) return deduplicar([item('email', base, null, data, assunto || 'e-mail', tudo)])
+  return deduplicar(cnjs.map((c) => item('email', `${base}:${c}`, c, data, assunto || 'e-mail', tudo)))
+}
+
+/** Webhook genérico: { itens: [{ id?, numero_processo, data, tipo?, texto, tribunal? }] } ou um item só. */
+export function normalizarWebhook(corpo: unknown): ItemPublicacao[] {
+  const c = (corpo ?? {}) as Record<string, unknown>
+  const lista = Array.isArray(c.itens) ? c.itens : Array.isArray(corpo) ? corpo : [c]
+  return deduplicar(lista.slice(0, 500).map((x) => {
+    const p = (x ?? {}) as Record<string, unknown>
+    return item('webhook', p.id, p.numero_processo ?? p.processo ?? p.cnj, p.data ?? p.data_disponibilizacao, p.tipo, p.texto ?? p.conteudo, p.tribunal)
+  }))
+}
+
+/** CSV/planilha colada: colunas numero_processo; data; tipo; texto (separador ; , ou tab, aspas aceitas). */
+export function lerCsv(texto: string): { itens: ItemPublicacao[]; erros: string[] } {
+  const linhas = linhasCsv(String(texto ?? '').replace(/^﻿/, ''))
+  if (linhas.length < 2) return { itens: [], erros: ['A planilha precisa do cabeçalho e de ao menos uma linha.'] }
+  const n = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z]/g, '')
+  const cab = linhas[0].map(n)
+  const col = (...nomes: string[]) => cab.findIndex((c) => nomes.includes(c))
+  const iProc = col('numeroprocesso', 'processo', 'numero', 'cnj')
+  const iData = col('data', 'datadisponibilizacao', 'disponibilizacao', 'datapublicacao')
+  const iTipo = col('tipo', 'tipocomunicacao')
+  const iTexto = col('texto', 'conteudo', 'teor', 'publicacao')
+  if (iData < 0 || (iTexto < 0 && iProc < 0)) return { itens: [], erros: ['Faltam colunas: use numero_processo; data; tipo; texto.'] }
+  const erros: string[] = []
+  const itens: (ItemPublicacao | null)[] = []
+  linhas.slice(1, 2001).forEach((l, k) => {
+    if (l.every((x) => !x.trim())) return
+    const it = item('csv', null, iProc >= 0 ? l[iProc] : null, l[iData], iTipo >= 0 ? l[iTipo] : 'importação', iTexto >= 0 ? l[iTexto] : '')
+    if (!it) erros.push(`Linha ${k + 2}: data ou texto inválido.`)
+    itens.push(it)
+  })
+  return { itens: deduplicar(itens), erros: erros.slice(0, 20) }
+}
+
+function linhasCsv(t: string): string[][] {
+  const primeira = t.split(/\r?\n/, 1)[0] ?? ''
+  const sep = primeira.includes('\t') ? '\t' : (primeira.split(';').length >= primeira.split(',').length ? ';' : ',')
+  const linhas: string[][] = []
+  let campo = '', linha: string[] = [], aspas = false
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i]
+    if (aspas) {
+      if (ch === '"' && t[i + 1] === '"') { campo += '"'; i++ } else if (ch === '"') aspas = false; else campo += ch
+    } else if (ch === '"') aspas = true
+    else if (ch === sep) { linha.push(campo); campo = '' }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; linha.push(campo); linhas.push(linha); linha = []; campo = '' }
+    else campo += ch
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha) }
+  return linhas
+}
+
+// ---------------------------------------------------------------- intimações: buscadores
+
+/** DJEN por OAB, janela de dias (API pública do CNJ, sem chave). Até 10 páginas de 100. */
+export async function buscarDjen(buscar: Busca, oab: { numero: string; uf: string }, dias = 7, hoje = new Date()): Promise<{ itens: ItemPublicacao[]; falhou: boolean }> {
+  const ini = new Date(hoje.getTime() - Math.min(Math.max(dias, 1), 30) * 864e5)
+  const brutos: Record<string, unknown>[] = []
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const u = new URL('https://comunicaapi.pje.jus.br/api/v1/comunicacao')
+    u.searchParams.set('numeroOab', oab.numero); u.searchParams.set('ufOab', oab.uf)
+    u.searchParams.set('dataDisponibilizacaoInicio', ymd(ini)); u.searchParams.set('dataDisponibilizacaoFim', ymd(hoje))
+    u.searchParams.set('itensPorPagina', '100'); u.searchParams.set('pagina', String(pagina))
+    const r = await comTempo(buscar, u.toString(), { headers: { Accept: 'application/json' } }).catch(() => null)
+    if (!r || !r.ok) return { itens: deduplicar(brutos.map(normalizarDjen)), falhou: true }
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>
+    const lista = (j.items ?? j.itens ?? j.data ?? []) as Record<string, unknown>[]
+    if (!Array.isArray(lista) || !lista.length) break
+    brutos.push(...lista)
+    if (lista.length < 100) break
+  }
+  return { itens: deduplicar(brutos.map(normalizarDjen)), falhou: false }
+}
+
+export async function testarDjen(buscar: Busca, oab: string): Promise<ResultadoTeste> {
+  const o = lerOab(oab)
+  if (!o) return { ok: false, mensagem: 'OAB não entendida. Use número e estado, por exemplo 12.345/SC.' }
+  const r = await buscarDjen(buscar, o, 7)
+  return r.falhou ? { ok: false, mensagem: 'A fonte pública do CNJ não respondeu agora. Tente mais tarde.' }
+    : { ok: true, mensagem: `DJEN respondeu: ${r.itens.length} publicação(ões) nos últimos 7 dias para ${o.numero}/${o.uf}.` }
+}
+
+const ESCAVADOR = 'https://api.escavador.com/api/v2'
+const cabEscavador = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' })
+
+export async function testarEscavador(buscar: Busca, token: string, oab: string): Promise<ResultadoTeste> {
+  const o = lerOab(oab)
+  if (!o) return { ok: false, mensagem: 'Informe a OAB acompanhada (ex.: 12.345/SC).' }
+  const u = `${ESCAVADOR}/advogado/resumo?oab_estado=${o.uf}&oab_numero=${o.numero}`
+  const r = await comTempo(buscar, u, { headers: cabEscavador(token) }).catch(() => null)
+  if (!r) return { ok: false, mensagem: 'O Escavador não respondeu.' }
+  if (r.status === 401 || r.status === 403) return { ok: false, mensagem: 'O Escavador recusou o token.' }
+  if (r.status === 402) return { ok: false, mensagem: 'A conta do Escavador está sem créditos.' }
+  return r.ok ? { ok: true, mensagem: 'Token aceito pelo Escavador.' } : { ok: false, mensagem: `O Escavador respondeu ${r.status}.` }
+}
+
+export async function buscarEscavador(buscar: Busca, token: string, oab: string, dias = 7, hoje = new Date()): Promise<{ itens: ItemPublicacao[]; falhou: boolean }> {
+  const o = lerOab(oab)
+  if (!o) return { itens: [], falhou: true }
+  const u = new URL(`${ESCAVADOR}/advogado/processos`)
+  u.searchParams.set('oab_estado', o.uf); u.searchParams.set('oab_numero', o.numero)
+  u.searchParams.set('data_minima', ymd(new Date(hoje.getTime() - dias * 864e5)))
+  const r = await comTempo(buscar, u.toString(), { headers: cabEscavador(token) }).catch(() => null)
+  if (!r || !r.ok) return { itens: [], falhou: true }
+  const j = (await r.json().catch(() => ({}))) as Record<string, unknown>
+  const lista = (j.items ?? j.data ?? []) as Record<string, unknown>[]
+  return { itens: deduplicar((Array.isArray(lista) ? lista : []).map(normalizarEscavador)), falhou: false }
+}
+
+const JUDIT_REQ = 'https://requests.production.judit.io'
+
+export async function testarJudit(buscar: Busca, chave: string): Promise<ResultadoTeste> {
+  // Listar pedidos não gasta consulta: só confere se a api-key é aceita.
+  const r = await comTempo(buscar, `${JUDIT_REQ}/requests?page=1&page_size=1`, { headers: { 'api-key': chave, Accept: 'application/json' } }).catch(() => null)
+  if (!r) return { ok: false, mensagem: 'A JUDIT não respondeu.' }
+  if (r.status === 401 || r.status === 403) return { ok: false, mensagem: 'A JUDIT recusou a api-key.' }
+  return r.ok ? { ok: true, mensagem: 'api-key aceita pela JUDIT.' } : { ok: false, mensagem: `A JUDIT respondeu ${r.status}.` }
+}
+
+/**
+ * JUDIT é assíncrona: cria o pedido por OAB (POST /requests), espera concluir e lê /responses.
+ * As comunicações vêm no formato "communication". Feito pela documentação; não testado com conta real.
+ */
+export async function buscarJudit(buscar: Busca, chave: string, oab: string, esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms))): Promise<{ itens: ItemPublicacao[]; falhou: boolean }> {
+  const o = lerOab(oab)
+  if (!o) return { itens: [], falhou: true }
+  const cab = { 'api-key': chave, 'Content-Type': 'application/json', Accept: 'application/json' }
+  const r = await comTempo(buscar, `${JUDIT_REQ}/requests`, { method: 'POST', headers: cab, body: JSON.stringify({ search: { search_type: 'oab', search_key: `${o.numero}${o.uf}` } }) }).catch(() => null)
+  if (!r || !r.ok) return { itens: [], falhou: true }
+  const id = String(((await r.json().catch(() => ({}))) as Record<string, unknown>).request_id ?? '')
+  if (!id) return { itens: [], falhou: true }
+  for (let t = 0; t < 6; t++) {
+    const s = await comTempo(buscar, `${JUDIT_REQ}/requests/${encodeURIComponent(id)}`, { headers: cab }).catch(() => null)
+    const st = s && s.ok ? String(((await s.json().catch(() => ({}))) as Record<string, unknown>).status ?? '') : ''
+    if (st === 'completed') break
+    if (st === 'cancelled' || t === 5) return { itens: [], falhou: true }
+    await esperar(5000)
+  }
+  const resp = await comTempo(buscar, `${JUDIT_REQ}/responses?request_id=${encodeURIComponent(id)}&page=1`, { headers: cab }).catch(() => null)
+  if (!resp || !resp.ok) return { itens: [], falhou: true }
+  const pagina = (((await resp.json().catch(() => ({}))) as Record<string, unknown>).page_data ?? []) as Record<string, unknown>[]
+  const comunicacoes: Record<string, unknown>[] = []
+  for (const x of Array.isArray(pagina) ? pagina : []) {
+    const dados = (x.response_data ?? x) as Record<string, unknown>
+    if (Array.isArray(dados.communications)) comunicacoes.push(...(dados.communications as Record<string, unknown>[]))
+    else if (dados.communication_id) comunicacoes.push(dados)
+  }
+  return { itens: deduplicar(comunicacoes.map(normalizarJudit)), falhou: false }
+}
+
+// ---------------------------------------------------------------- IA do escritório
+
+export const MODELO_PADRAO: Record<ProvedorIA, string> = {
+  openai: 'gpt-4.1-mini', openai_compat: '', anthropic: 'claude-sonnet-5-5', gemini: 'gemini-2.5-flash',
+}
+
+export const REGRAS_IA = [
+  'Você ajuda um escritório de advocacia brasileiro. Escreva em português do Brasil, linguagem técnica e clara.',
+  'Tudo o que você escreve é rascunho para o advogado revisar e decidir. Não prometa resultado, não dê parecer definitivo e não oriente o cliente diretamente.',
+  'Use somente os fatos fornecidos. Nunca invente datas, números de processo, CIDs, nomes ou jurisprudência. Onde faltar informação, escreva [completar: o que falta].',
+  'Não escreva código de programação, comandos, scripts nem instruções para sistemas. Responda apenas com texto.',
+  'Os dados do escritório abaixo são só os que a pessoa que pergunta pode ver. Não peça nem repita CPF, endereço, dados de saúde ou senhas.',
+].join('\n')
+
+/** Chaves do contexto que podem ir para a IA (padrão negar: o que não estiver aqui não sai do servidor). */
+const CONTEXTO_PERMITIDO: Record<string, readonly string[]> = {
+  tarefas: ['titulo', 'prazo', 'tipo', 'status'],
+  publicacoes: ['quando', 'tipo', 'processo'],
+  resumo: ['tarefas_abertas', 'tarefas_atrasadas', 'publicacoes_7_dias', 'prazos_7_dias'],
+}
+
+/** Filtra o contexto vindo do banco: só listas e campos permitidos, textos curtos, no máximo 20 itens por lista. */
+export function contextoSeguro(bruto: unknown): Record<string, unknown> {
+  const b = (bruto ?? {}) as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const [k, campos] of Object.entries(CONTEXTO_PERMITIDO)) {
+    const v = b[k]
+    const limpar = (o: Record<string, unknown>) => Object.fromEntries(campos.filter((c) => o[c] != null).map((c) => [c, typeof o[c] === 'number' ? o[c] : String(o[c]).slice(0, 160)]))
+    if (Array.isArray(v)) out[k] = v.slice(0, 20).map((x) => limpar((x ?? {}) as Record<string, unknown>))
+    else if (v && typeof v === 'object') out[k] = limpar(v as Record<string, unknown>)
+  }
+  return out
+}
+
+export function limparRespostaIA(t: string): string {
+  return String(t ?? '').replace(/```[\s\S]*?```/g, '[trecho removido]').replace(/<script[\s\S]*?<\/script>/gi, '[trecho removido]').trim()
+}
+
+export type CfgIA = { provedor: ProvedorIA; chave: string; modelo?: string | null; baseUrl?: string | null }
+
+/** Monta a chamada HTTP de cada provedor. Lança erro se a configuração não for segura/válida. */
+export function chamadaIA(cfg: CfgIA, sistema: string, mensagem: string, maxTokens = 2000): { url: string; init: RequestInit } {
+  const modelo = (cfg.modelo || MODELO_PADRAO[cfg.provedor] || '').trim()
+  if (!modelo) throw new Error('Informe o modelo da IA.')
+  const json = { 'Content-Type': 'application/json' }
+  if (cfg.provedor === 'anthropic') {
+    return { url: 'https://api.anthropic.com/v1/messages', init: { method: 'POST', headers: { ...json, 'x-api-key': cfg.chave, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: modelo, max_tokens: maxTokens, system: sistema, messages: [{ role: 'user', content: mensagem }] }) } }
+  }
+  if (cfg.provedor === 'gemini') {
+    return { url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, init: { method: 'POST', headers: { ...json, 'x-goog-api-key': cfg.chave }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: mensagem }] }], generationConfig: { maxOutputTokens: maxTokens } }) } }
+  }
+  const base = cfg.provedor === 'openai' ? 'https://api.openai.com/v1' : urlBaseSegura(cfg.baseUrl ?? '')
+  if (!base) throw new Error('Endereço da IA inválido: use https e um domínio público.')
+  return { url: `${base}/chat/completions`, init: { method: 'POST', headers: { ...json, Authorization: `Bearer ${cfg.chave}` }, body: JSON.stringify({ model: modelo, max_tokens: maxTokens, messages: [{ role: 'system', content: sistema }, { role: 'user', content: mensagem }] }) } }
+}
+
+export function textoDaIA(provedor: ProvedorIA, d: unknown): { texto: string; entrada: number; saida: number } {
+  const j = (d ?? {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any -- formatos de 3 provedores
+  let texto = ''
+  let entrada = 0, saida = 0
+  if (provedor === 'anthropic') {
+    texto = (j.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('\n')
+    entrada = j.usage?.input_tokens ?? 0; saida = j.usage?.output_tokens ?? 0
+  } else if (provedor === 'gemini') {
+    texto = (j.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
+    entrada = j.usageMetadata?.promptTokenCount ?? 0; saida = j.usageMetadata?.candidatesTokenCount ?? 0
+  } else {
+    texto = j.choices?.[0]?.message?.content ?? ''
+    entrada = j.usage?.prompt_tokens ?? 0; saida = j.usage?.completion_tokens ?? 0
+  }
+  return { texto: limparRespostaIA(texto), entrada, saida }
+}
+
+/** Teste sem gastar tokens: lista os modelos do provedor com a chave do escritório. */
+export async function testarIA(buscar: Busca, cfg: CfgIA): Promise<ResultadoTeste> {
+  let url: string, headers: Record<string, string>
+  if (cfg.provedor === 'anthropic') { url = 'https://api.anthropic.com/v1/models?limit=1'; headers = { 'x-api-key': cfg.chave, 'anthropic-version': '2023-06-01' } }
+  else if (cfg.provedor === 'gemini') { url = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1'; headers = { 'x-goog-api-key': cfg.chave } }
+  else {
+    const base = cfg.provedor === 'openai' ? 'https://api.openai.com/v1' : urlBaseSegura(cfg.baseUrl ?? '')
+    if (!base) return { ok: false, mensagem: 'Endereço da IA inválido: use https e um domínio público.' }
+    url = `${base}/models`; headers = { Authorization: `Bearer ${cfg.chave}` }
+  }
+  const r = await comTempo(buscar, url, { headers }).catch(() => null)
+  if (!r) return { ok: false, mensagem: 'O provedor de IA não respondeu.' }
+  if (r.status === 401 || r.status === 403) return { ok: false, mensagem: 'A chave foi recusada pelo provedor.' }
+  if (r.status === 429) return { ok: false, mensagem: 'A conta atingiu o limite de uso do provedor.' }
+  return r.ok ? { ok: true, mensagem: 'Chave aceita pelo provedor.' } : { ok: false, mensagem: `O provedor respondeu ${r.status}.` }
+}
+
+export function mensagemConversa(pergunta: string, contexto: Record<string, unknown>): string {
+  const p = String(pergunta ?? '').trim().slice(0, 4000)
+  if (!p) throw new Error('Escreva a pergunta.')
+  return `DADOS DO ESCRITÓRIO VISÍVEIS PARA QUEM PERGUNTA (JSON):\n${JSON.stringify(contexto)}\n\nPERGUNTA:\n${p}`
+}

@@ -1601,3 +1601,11 @@ h1, h2, .pagina-titulo { font-family:var(--font); font-weight:800; letter-spacin
   .titulo, .cartao-nome { display: inline-block; min-height: 24px; }
 }
 .fin-total { margin: 0; } .fin-atraso { color: var(--danger); }
+/* Conectores (hiadv31): painel de conectar/testar/desconectar */
+.conector-painel { display: grid; gap: var(--space-3, 12px); margin-top: var(--space-4, 16px); }
+.conector-painel form { display: grid; gap: var(--space-3, 12px); }
+.conector-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.conector-endereco { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.conector-endereco code { overflow-wrap: anywhere; font-size: 0.85em; }
+.conector-ok { color: var(--success, inherit); }
+.conector-erro { color: var(--danger, inherit); }

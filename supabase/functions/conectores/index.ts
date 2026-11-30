@@ -1,0 +1,156 @@
+// Função "conectores" do HiAdv: testa, captura e usa as integrações que o PRÓPRIO escritório conectou.
+// Credenciais ficam no Supabase Vault (docs/sql/hiadv31-conectores.sql) e só são lidas aqui, com service_role do ambiente.
+// Ações:
+//   POST {acao:'testar', conector}            ADM/fundador: testa a credencial e registra o resultado
+//   POST {acao:'capturar', conector}          ADM/fundador: busca intimações agora (DJEN, Escavador, JUDIT)
+//   POST {acao:'importar_csv', texto}         quem pode criar em Publicações: importa planilha
+//   POST {acao:'conversar', pergunta}         quem pode usar a IA: pergunta à IA do escritório com contexto restrito
+//   POST {agendado:true} + x-hiadv-agenda     agendador: captura de todos os escritórios com conector ativo
+//   POST ?w=<token> (webhook/e-mail)          sem login: o token identifica o escritório (só o hash fica no banco)
+import { createClient } from 'jsr:@supabase/supabase-js@2'
+import {
+  buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
+  normalizarWebhook, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
+  type ItemPublicacao, type ProvedorIA, type ResultadoTeste,
+} from './nucleo.ts'
+
+const URL_SB = Deno.env.get('SUPABASE_URL')!
+const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
+const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const AGENDA = Deno.env.get('HIADV_AGENDA_SEGREDO') || ''
+
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
+const resp = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } })
+const adm = () => createClient(URL_SB, SERVICE, { auth: { persistSession: false } })
+
+const IA: Record<string, ProvedorIA> = { ia_openai: 'openai', ia_compat: 'openai_compat', ia_anthropic: 'anthropic', ia_gemini: 'gemini' }
+
+type Cred = { segredo: Record<string, string>; config: Record<string, string> }
+async function credencial(sb: ReturnType<typeof adm>, esc: string, conector: string): Promise<Cred | null> {
+  const r = await sb.rpc('conector_credencial_servidor', { p_escritorio: esc, p_conector: conector })
+  if (r.error || !r.data) return null
+  const d = r.data as { segredo?: string; config?: Record<string, string> }
+  let segredo: Record<string, string> = {}
+  try { segredo = d.segredo ? JSON.parse(d.segredo) : {} } catch { segredo = {} }
+  return { segredo, config: d.config ?? {} }
+}
+
+async function sha256(t: string) {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+
+async function gravar(sb: ReturnType<typeof adm>, esc: string, fonte: string, itens: ItemPublicacao[]) {
+  if (!itens.length) return { inseridas: 0, duplicadas: 0, sem_processo: 0 }
+  const r = await sb.rpc('conector_publicacoes_gravar', { p_escritorio: esc, p_fonte: fonte, p_itens: itens })
+  if (r.error) throw new Error('Não foi possível gravar as publicações.')
+  return r.data
+}
+
+async function testar(conector: string, c: Cred): Promise<ResultadoTeste> {
+  if (IA[conector]) return testarIA(fetch, { provedor: IA[conector], chave: c.segredo.chave ?? '', modelo: c.config.modelo, baseUrl: c.config.base_url })
+  if (conector === 'djen_oab') return testarDjen(fetch, c.config.oab ?? '')
+  if (conector === 'escavador') return testarEscavador(fetch, c.segredo.chave ?? '', c.config.oab ?? '')
+  if (conector === 'judit') return testarJudit(fetch, c.segredo.chave ?? '')
+  if (conector === 'webhook_intimacoes' || conector === 'email_intimacoes') return { ok: true, mensagem: 'Endereço gerado. O teste é enviar uma publicação de exemplo para ele.' }
+  return { ok: false, mensagem: 'Este conector não tem teste automático.' }
+}
+
+async function capturar(sb: ReturnType<typeof adm>, esc: string, conector: string) {
+  const c = await credencial(sb, esc, conector)
+  if (!c) return { ok: false, erro: 'Conector não configurado ou desligado.' }
+  const oabs = String(c.config.oab ?? '').split(/[,;\n]/).map((s) => s.trim()).filter((s) => lerOab(s)).slice(0, 10)
+  if (!oabs.length) return { ok: false, erro: 'Informe ao menos uma OAB no conector.' }
+  const itens: ItemPublicacao[] = []
+  let falhas = 0
+  for (const oab of oabs) {
+    const r = conector === 'djen_oab' ? await buscarDjen(fetch, lerOab(oab)!, 7)
+      : conector === 'escavador' ? await buscarEscavador(fetch, c.segredo.chave ?? '', oab)
+      : conector === 'judit' ? await buscarJudit(fetch, c.segredo.chave ?? '', oab)
+      : { itens: [], falhou: true }
+    itens.push(...r.itens); if (r.falhou) falhas++
+  }
+  const fonte = conector === 'djen_oab' ? 'djen' : conector
+  const g = await gravar(sb, esc, fonte, itens)
+  const msg = falhas ? `${falhas} de ${oabs.length} consulta(s) falharam.` : 'ok'
+  await sb.rpc('conector_registrar_captura', { p_escritorio: esc, p_conector: conector, p_ok: falhas === 0, p_msg: msg, p_qtd: itens.length })
+  return { ok: falhas === 0, encontradas: itens.length, ...g, aviso: falhas ? msg : undefined }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method !== 'POST') return resp({ ok: false, erro: 'Método não permitido.' }, 405)
+  const url = new URL(req.url)
+  const sb = adm()
+
+  // 1) Webhook genérico / e-mail encaminhado: sem login, o token define o escritório.
+  const w = url.searchParams.get('w')
+  if (w) {
+    if (!/^[a-f0-9]{48}$/.test(w)) return resp({ ok: false }, 404)
+    const alvo = await sb.rpc('conector_webhook_escritorio', { p_hash: await sha256(w) })
+    const a = alvo.data as { escritorio?: string; conector?: string } | null
+    if (alvo.error || !a?.escritorio) return resp({ ok: false }, 404)
+    const corpo = await req.json().catch(() => null)
+    if (!corpo) return resp({ ok: false, erro: 'JSON inválido.' }, 400)
+    const itens = a.conector === 'email_intimacoes'
+      ? normalizarEmail({ assunto: corpo.assunto ?? corpo.subject, texto: corpo.texto ?? corpo.text ?? corpo['stripped-text'] ?? corpo.TextBody, html: corpo.html ?? corpo.HtmlBody, data: corpo.data ?? corpo.date ?? corpo.Date, id: corpo.id ?? corpo['Message-Id'] ?? corpo.MessageID })
+      : normalizarWebhook(corpo)
+    const g = await gravar(sb, a.escritorio, a.conector === 'email_intimacoes' ? 'email' : 'webhook', itens)
+    await sb.rpc('conector_registrar_captura', { p_escritorio: a.escritorio, p_conector: a.conector, p_ok: true, p_msg: 'recebido', p_qtd: itens.length })
+    return resp({ ok: true, recebidas: itens.length, ...g })
+  }
+
+  const corpo = await req.json().catch(() => ({})) as Record<string, unknown>
+
+  // 2) Agendador (cron do Supabase): segredo próprio, nunca o service_role.
+  if (corpo.agendado) {
+    if (!AGENDA || req.headers.get('x-hiadv-agenda') !== AGENDA) return resp({ ok: false }, 401)
+    const lista = await sb.rpc('conectores_para_capturar')
+    const saida = []
+    for (const x of (lista.data ?? []) as { escritorio: string; conector: string }[]) saida.push({ ...x, r: await capturar(sb, x.escritorio, x.conector).catch(() => ({ ok: false })) })
+    return resp({ ok: true, rodadas: saida.length })
+  }
+
+  // 3) Ações de quem está logado: o banco confere papel e permissão com o login da pessoa.
+  const auth = req.headers.get('Authorization') || ''
+  if (!auth.startsWith('Bearer ')) return resp({ ok: false, erro: 'Entre no HiAdv.' }, 401)
+  const usr = createClient(URL_SB, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
+  const acao = String(corpo.acao ?? '')
+  const conector = String(corpo.conector ?? '')
+  const pode = await usr.rpc('conector_preparar', { p_acao: acao, p_conector: conector || null })
+  const ctx = pode.data as { ok: boolean; erro?: string; escritorio?: string } | null
+  if (pode.error || !ctx?.ok || !ctx.escritorio) return resp({ ok: false, erro: ctx?.erro ?? 'Sem acesso.' }, 403)
+  const esc = ctx.escritorio
+
+  if (acao === 'testar') {
+    const c = await credencial(sb, esc, conector)
+    if (!c) return resp({ ok: false, erro: 'Salve a credencial antes de testar.' })
+    const r = await testar(conector, c).catch(() => ({ ok: false, mensagem: 'Falha inesperada no teste.' }))
+    await sb.rpc('conector_registrar_teste', { p_escritorio: esc, p_conector: conector, p_ok: r.ok, p_msg: r.mensagem })
+    return resp({ ok: r.ok, mensagem: r.mensagem })
+  }
+  if (acao === 'capturar') return resp(await capturar(sb, esc, conector))
+  if (acao === 'importar_csv') {
+    const { itens, erros } = lerCsv(String(corpo.texto ?? '').slice(0, 2_000_000))
+    const g = await gravar(sb, esc, 'csv', itens)
+    return resp({ ok: true, lidas: itens.length, erros, ...g })
+  }
+  if (acao === 'conversar') {
+    const c = await credencial(sb, esc, conector)
+    if (!c || !IA[conector]) return resp({ ok: false, erro: 'O escritório não tem IA própria ligada.' })
+    const bruto = await usr.rpc('conector_ia_contexto') // com o login da pessoa: só o que ela pode ver
+    let mensagem: string
+    try { mensagem = mensagemConversa(String(corpo.pergunta ?? ''), contextoSeguro(bruto.data)) } catch (e) { return resp({ ok: false, erro: (e as Error).message }) }
+    let ch
+    try { ch = chamadaIA({ provedor: IA[conector], chave: c.segredo.chave ?? '', modelo: c.config.modelo, baseUrl: c.config.base_url }, REGRAS_IA, mensagem) } catch (e) { return resp({ ok: false, erro: (e as Error).message }) }
+    const r = await fetch(ch.url, ch.init).catch(() => null)
+    if (!r) return resp({ ok: false, erro: 'A IA não respondeu.' })
+    if (r.status === 401 || r.status === 403) return resp({ ok: false, erro: 'A chave da IA foi recusada.' })
+    if (r.status === 429) return resp({ ok: false, erro: 'A conta da IA atingiu o limite.' })
+    if (!r.ok) return resp({ ok: false, erro: 'A IA não conseguiu responder agora.' })
+    const t = textoDaIA(IA[conector], await r.json())
+    await usr.rpc('hiadv_ia_registrar', { p_acao: 'conversa', p_entrada: t.entrada, p_saida: t.saida }).then(() => null, () => null)
+    return resp({ ok: true, texto: t.texto })
+  }
+  return resp({ ok: false, erro: 'Ação desconhecida.' }, 400)
+})

@@ -1,0 +1,119 @@
+import { describe, expect, test } from 'vitest'
+import {
+  buscarDjen, buscarJudit, chamadaIA, contextoSeguro, deduplicar, extrairCnjs, lerCsv, lerOab, limparRespostaIA, mensagemConversa,
+  normalizarDjen, normalizarEmail, normalizarEscavador, normalizarJudit, normalizarWebhook, testarEscavador, testarIA, testarJudit,
+  textoDaIA, urlBaseSegura, type Busca,
+} from '../../supabase/functions/conectores/nucleo'
+
+// Respostas simuladas (dados fictícios). Nenhum teste aqui chama a internet.
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json' } })
+const CNJ = '50001234520264047203'
+const CNJ_MASC = '5000123-45.2026.4.04.7203'
+
+describe('normalização e deduplicação', () => {
+  test('DJEN: campos reais da API pública viram publicação com hash pela id', () => {
+    const i = normalizarDjen({ id: 99, numero_processo: CNJ_MASC, data_disponibilizacao: '2026-11-25', tipoComunicacao: 'Intimação', texto: '<p>Prazo de 15 dias</p>', siglaTribunal: 'TRF4' })!
+    expect(i).toMatchObject({ fonte: 'djen', hash: 'djen:99', numeroCnj: CNJ, tipo: 'Intimação', texto: 'Prazo de 15 dias', tribunal: 'TRF4' })
+  })
+  test('item sem data é descartado; repetido sai uma vez', () => {
+    expect(normalizarDjen({ id: 1, texto: 'x' })).toBeNull()
+    const a = normalizarDjen({ id: 5, numero_processo: CNJ, data_disponibilizacao: '2026-11-25', texto: 'a' })
+    expect(deduplicar([a, a, null])).toHaveLength(1)
+  })
+  test('JUDIT (schema communication) e Escavador', () => {
+    expect(normalizarJudit({ communication_id: 'c1', lawsuit_code: CNJ, date_availability: '2026-11-20T10:00:00Z', communication_type: 'Intimação', text: 't', tribunal_acronym: 'TJSC', active: true })?.hash).toBe('judit:c1')
+    expect(normalizarJudit({ communication_id: 'c2', active: false, date_availability: '2026-11-20', text: 't' })).toBeNull()
+    expect(normalizarEscavador({ numero_cnj: CNJ_MASC, ultima_movimentacao: { id: 7, data: '2026-11-21', tipo: 'Despacho', conteudo: 'Cite-se' } })).toMatchObject({ hash: 'escavador:7', numeroCnj: CNJ })
+  })
+  test('e-mail encaminhado: um item por CNJ achado no texto', () => {
+    const itens = normalizarEmail({ id: 'm1', assunto: 'Intimação eletrônica', texto: `Processo ${CNJ_MASC} e 0001111-22.2025.8.24.0019`, data: '2026-11-26' })
+    expect(itens.map((i) => i.numeroCnj)).toEqual([CNJ, '00011112220258240019'])
+    expect(normalizarEmail({ texto: 'sem número', data: '2026-11-26' })[0].numeroCnj).toBeNull()
+  })
+  test('webhook genérico aceita lista e limita a 500', () => {
+    const itens = normalizarWebhook({ itens: [{ id: 'a', numero_processo: CNJ, data: '26/11/2026', texto: 'x' }, { id: 'a', numero_processo: CNJ, data: '26/11/2026', texto: 'x' }] })
+    expect(itens).toHaveLength(1)
+    expect(itens[0].dataHora.slice(0, 10)).toBe('2026-11-26')
+  })
+  test('CSV com ; aspas e linha ruim', () => {
+    const r = lerCsv(`numero_processo;data;tipo;texto\n${CNJ_MASC};25/11/2026;Intimação;"texto; com ponto e vírgula"\n;sem data;;\n`)
+    expect(r.itens).toHaveLength(1)
+    expect(r.itens[0].texto).toBe('texto; com ponto e vírgula')
+    expect(r.erros).toEqual(['Linha 3: data ou texto inválido.'])
+    expect(lerCsv('a,b\n1,2').erros[0]).toMatch(/Faltam colunas/)
+  })
+  test('CNJ e OAB', () => {
+    expect(extrairCnjs(`x ${CNJ_MASC} y ${CNJ}`)).toEqual([CNJ])
+    expect(lerOab('12.345/SC')).toEqual({ numero: '12345', uf: 'SC' })
+    expect(lerOab('OAB/SP 560.808')).toEqual({ numero: '560808', uf: 'SP' })
+    expect(lerOab('123')).toBeNull()
+  })
+})
+
+describe('buscadores com respostas simuladas', () => {
+  test('DJEN pagina e manda numeroOab/ufOab/datas', async () => {
+    const urls: string[] = []
+    const buscar: Busca = async (u) => { urls.push(String(u)); return json({ items: [{ id: 1, numero_processo: CNJ, data_disponibilizacao: '2026-11-25', texto: 'a' }] }) }
+    const r = await buscarDjen(buscar, { numero: '12345', uf: 'SC' }, 7, new Date('2026-11-30T12:00:00Z'))
+    expect(r).toMatchObject({ falhou: false })
+    expect(r.itens).toHaveLength(1)
+    expect(urls[0]).toContain('numeroOab=12345'); expect(urls[0]).toContain('ufOab=SC'); expect(urls[0]).toContain('dataDisponibilizacaoInicio=2026-11-23')
+  })
+  test('DJEN fora do ar marca falha', async () => {
+    expect((await buscarDjen(async () => json({}, 503), { numero: '1234', uf: 'SC' })).falhou).toBe(true)
+  })
+  test('Escavador: token recusado e sem créditos', async () => {
+    expect((await testarEscavador(async () => json({}, 401), 't'.repeat(20), '12.345/SC')).mensagem).toMatch(/recusou/)
+    expect((await testarEscavador(async () => json({}, 402), 't'.repeat(20), '12.345/SC')).mensagem).toMatch(/créditos/)
+    let cab: HeadersInit | undefined
+    await testarEscavador(async (_u, i) => { cab = i?.headers; return json({}) }, 'tok-ficticio-123456', '12.345/SC')
+    expect(cab).toMatchObject({ Authorization: 'Bearer tok-ficticio-123456' })
+  })
+  test('JUDIT: fluxo assíncrono pedido → status → respostas', async () => {
+    const buscar: Busca = async (u, i) => {
+      const s = String(u)
+      if (i?.method === 'POST') return json({ request_id: 'r1' })
+      if (s.includes('/requests/r1')) return json({ status: 'completed' })
+      if (s.includes('/responses')) return json({ page_data: [{ response_data: { communications: [{ communication_id: 'x', lawsuit_code: CNJ, date_availability: '2026-11-20', text: 'oi' }] } }] })
+      return json({}, 404)
+    }
+    const r = await buscarJudit(buscar, 'k'.repeat(20), '12.345/SC', async () => {})
+    expect(r.itens.map((x) => x.hash)).toEqual(['judit:x'])
+    expect((await testarJudit(async () => json({}, 403), 'k')).ok).toBe(false)
+  })
+})
+
+describe('IA do escritório', () => {
+  test('monta chamada de cada provedor sem expor a chave na URL', () => {
+    const a = chamadaIA({ provedor: 'anthropic', chave: 'sk-ant-x' }, 'S', 'M')
+    expect(a.url).toBe('https://api.anthropic.com/v1/messages')
+    expect(a.init.headers).toMatchObject({ 'x-api-key': 'sk-ant-x' })
+    const g = chamadaIA({ provedor: 'gemini', chave: 'g' }, 'S', 'M')
+    expect(g.url).not.toContain('key=')
+    expect(chamadaIA({ provedor: 'openai', chave: 'o' }, 'S', 'M').url).toBe('https://api.openai.com/v1/chat/completions')
+    expect(chamadaIA({ provedor: 'openai_compat', chave: 'o', baseUrl: 'https://api.groq.com/openai/v1/', modelo: 'llama' }, 'S', 'M').url).toBe('https://api.groq.com/openai/v1/chat/completions')
+  })
+  test('endereço compatível: só https público (sem SSRF)', () => {
+    for (const ruim of ['http://api.x.com', 'https://localhost/v1', 'https://127.0.0.1/v1', 'https://10.0.0.5', 'https://192.168.0.1', 'https://169.254.169.254', 'https://abc.supabase.co', 'https://user:pw@api.x.com', 'https://[::1]/'])
+      expect(urlBaseSegura(ruim), ruim).toBeNull()
+    expect(urlBaseSegura('https://openrouter.ai/api/v1')).toBe('https://openrouter.ai/api/v1')
+    expect(() => chamadaIA({ provedor: 'openai_compat', chave: 'o', baseUrl: 'http://x', modelo: 'm' }, 'S', 'M')).toThrow(/https/)
+  })
+  test('lê a resposta de cada formato e remove código', () => {
+    expect(textoDaIA('openai', { choices: [{ message: { content: 'Oi ```js\nrm()\n```' } }], usage: { prompt_tokens: 3, completion_tokens: 4 } })).toEqual({ texto: 'Oi [trecho removido]', entrada: 3, saida: 4 })
+    expect(textoDaIA('anthropic', { content: [{ type: 'text', text: 'A' }] }).texto).toBe('A')
+    expect(textoDaIA('gemini', { candidates: [{ content: { parts: [{ text: 'G' }] } }] }).texto).toBe('G')
+    expect(limparRespostaIA('<script>x</script>ok')).toBe('[trecho removido]ok')
+  })
+  test('teste da chave usa a lista de modelos e trata recusa', async () => {
+    const urls: string[] = []
+    expect((await testarIA(async (u) => { urls.push(String(u)); return json({}) }, { provedor: 'gemini', chave: 'g' })).ok).toBe(true)
+    expect(urls[0]).toContain('/v1beta/models')
+    expect((await testarIA(async () => json({}, 401), { provedor: 'openai', chave: 'o' })).mensagem).toMatch(/recusada/)
+  })
+  test('contexto: padrão negar (CPF, saúde e chaves desconhecidas não saem)', () => {
+    const c = contextoSeguro({ tarefas: [{ titulo: 'Prazo réplica', prazo: '2026-12-01', cpf: '000', cid: 'M54' }], clientes: [{ nome: 'X' }], resumo: { publicacoes_7_dias: 3, segredo: 'x' } })
+    expect(c).toEqual({ tarefas: [{ titulo: 'Prazo réplica', prazo: '2026-12-01' }], resumo: { publicacoes_7_dias: 3 } })
+    expect(() => mensagemConversa('  ', {})).toThrow()
+  })
+})

@@ -23,6 +23,7 @@ import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
+import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
 export type Papel = 'code' | 'master' | 'colaborador' | 'parceiro'
@@ -136,6 +137,14 @@ export interface Api {
   /** A chave vai direto ao cofre do servidor; nunca volta para a tela. */
   salvarChave(servico: Servico, chave: string): Promise<string>
   removerChave(servico: Servico): Promise<void>
+  /** Conectores (hiadv31): só ADM/fundador. Segredo vai direto ao cofre e nunca volta. */
+  conectores(): Promise<EstadoConector[]>
+  conectorSalvar(id: IdConector, config: Record<string, string>, segredo: string | null): Promise<void>
+  conectorAtivar(id: IdConector, ativo: boolean): Promise<void>
+  conectorRemover(id: IdConector): Promise<void>
+  /** Gera o endereço de recebimento (webhook/e-mail). Aparece uma vez só. */
+  conectorEndereco(id: IdConector): Promise<string>
+  conectorAcao(acao: AcaoConector, id: IdConector, extra?: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }>
   agentes(): Promise<Agente[]>
   configurarAgente(agente: string, ativo: boolean, etapas: string[], modeloId: string | null, parametros?: Record<string, unknown>): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
