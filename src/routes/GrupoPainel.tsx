@@ -8,6 +8,7 @@ import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { Carregando } from '../design/components/Carregando'
 import { useToast } from '../design/components/Toast'
+import { focarAoMontar } from '../lib/foco'
 
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 
@@ -49,7 +50,7 @@ export function GrupoPainel({ conversa, resumo, eu, nomes, pessoas, aberto, aoFe
                   setEditando(null)
                 })
               }}>
-                <label className="adm-campo"><span>Nome do grupo</span><input className="hv-input" maxLength={LIMITE_NOME_GRUPO} value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} aria-invalid={!!erroForm || undefined} autoFocus /></label>
+                <label className="adm-campo"><span>Nome do grupo</span><input className="hv-input" maxLength={LIMITE_NOME_GRUPO} value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} aria-invalid={!!erroForm || undefined} ref={focarAoMontar} /></label>
                 <label className="adm-campo"><span>Descrição</span><textarea className="hv-input" rows={3} maxLength={LIMITE_DESC_GRUPO} value={editando.descricao} onChange={(e) => setEditando({ ...editando, descricao: e.target.value })} placeholder="Do que trata o grupo" />
                   <span className="gp-contador" aria-live="polite">{editando.descricao.length}/{LIMITE_DESC_GRUPO}</span></label>
                 <div role="group" aria-label="Ícone do grupo" className="adm-campo"><span>Ícone</span>

@@ -69,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [])
+  }, [nav])
 
   if (sessao.estado !== 'dentro') return <div className="carregando" role="status">Carregando o HiAdv…</div>
   if (!livre && precisaDesbloquear(sessao.perfil?.email)) return <Travado aoLiberar={() => setLivre(true)} />

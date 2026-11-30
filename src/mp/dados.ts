@@ -63,6 +63,35 @@ export function linkWhats(numero: string | null, texto: string): string | null {
   return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`
 }
 
+const txt = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v))
+const txtOuNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null)
+const lista = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]).filter((x) => x && typeof x === 'object') : [])
+
+/**
+ * Só o que o cliente pode ver: cada campo é copiado pelo nome. Qualquer coisa a mais que o servidor mande
+ * (responsável, anotação interna, e-mail da equipe, valores) fica de fora, mesmo que um SQL futuro devolva.
+ */
+export function limparInicio(r: Record<string, unknown>): MpInicio {
+  const e = (r.escritorio ?? {}) as Record<string, unknown>
+  const pend = (s: unknown): MpPendencia['status'] => (s === 'reenviar' || s === 'enviada' ? s : 'aberta')
+  return {
+    escritorio: { nome: txt(e.nome) || 'Seu escritório', whatsapp: txtOuNull(e.whatsapp), cidade: txtOuNull(e.cidade) },
+    cliente: txt(r.cliente),
+    casos: lista(r.casos).map((c) => ({ area: txt(c.area), fase: txt(c.fase), etapa: typeof c.etapa === 'number' ? c.etapa : null, etapas: typeof c.etapas === 'number' ? c.etapas : null, desde: txtOuNull(c.desde), concluido: c.concluido === true })),
+    compromissos: lista(r.compromissos).filter((c) => txt(c.quando)).map((c) => ({ tipo: txt(c.tipo), quando: txt(c.quando), local: txtOuNull(c.local) })),
+    atualizacoes: lista(r.atualizacoes).map((a) => ({ id: txt(a.id), titulo: txt(a.titulo), texto: txt(a.texto), em: txt(a.em), lida: a.lida === true })),
+    pendencias: lista(r.pendencias).map((p) => ({ id: txt(p.id), titulo: txt(p.titulo), detalhe: txtOuNull(p.detalhe), status: pend(p.status), motivo: txtOuNull(p.motivo) })),
+    naoLidas: Number.isFinite(Number(r.naoLidas ?? r.nao_lidas)) ? Number(r.naoLidas ?? r.nao_lidas ?? 0) : 0,
+    expiraEm: txt(r.expiraEm ?? r.expira_em),
+  }
+}
+
+/** Mensagens que o cliente vê: só as dele, da equipe e da assistente. Nota interna nunca aparece. */
+export function limparMensagens(ms: unknown): MpMensagem[] {
+  return lista(ms).filter((m) => m.autor === 'cliente' || m.autor === 'equipe' || m.autor === 'sara')
+    .map((m) => ({ id: txt(m.id), autor: m.autor as MpMensagem['autor'], texto: txt(m.texto), em: txt(m.em) }))
+}
+
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>
 
 export type MpApi = {
@@ -91,18 +120,15 @@ export function criarMpApi(rpc: Rpc, token: string): MpApi {
         // banco ainda sem o Meu Processo completo: mostra o acompanhamento básico (fase e compromissos)
         const b = (await rpc('hiadv_portal', { p_token: token }).catch(() => { throw e })) as Record<string, unknown> & { ok?: boolean }
         if (!b?.ok) return null
-        return { escritorio: { cidade: null, ...(b.escritorio as object) } as MpInicio['escritorio'], cliente: String(b.cliente ?? ''),
-          casos: ((b.casos as MpCaso[]) ?? []).map((c) => ({ ...c, etapa: null, etapas: null })), compromissos: (b.compromissos as MpCompromisso[]) ?? [],
-          atualizacoes: [], pendencias: [], naoLidas: 0, expiraEm: String(b.expira_em ?? '') }
+        return limparInicio({ escritorio: b.escritorio, cliente: b.cliente, casos: b.casos, compromissos: b.compromissos, expira_em: b.expira_em })
       }
       if (!r?.ok) return null
-      const { ok: _ok, ...resto } = r
-      return resto as unknown as MpInicio
+      return limparInicio(r)
     },
     async lidas(ids) { if (ids.length) await rpc('mp_lida', { p_token: token, p_ids: ids }) },
     async mensagens() {
       const r = (await rpc('mp_mensagens_ler', { p_token: token })) as { ok?: boolean; mensagens?: MpMensagem[] }
-      return r?.ok ? r.mensagens ?? [] : []
+      return r?.ok ? limparMensagens(r.mensagens) : []
     },
     async enviar(texto) {
       const r = (await rpc('mp_enviar', { p_token: token, p_texto: texto })) as { ok?: boolean; erro?: string }

@@ -135,7 +135,7 @@ export function Conversas() {
           <button type="button" role="tab" aria-selected={aba === 'contatos'} onClick={() => { setAba('contatos'); setSel(null) }}>Contatos</button>
         </div>
         <label className="cv-busca"><Ic d={I.busca} t={17} /><input placeholder={aba === 'equipe' ? 'Buscar conversa ou o que foi dito' : aba === 'contatos' ? 'Buscar nome ou número' : 'Buscar comunidade'} aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-        <ul className="cv-lista" role="list">
+        <ul className="cv-lista">
           {aba === 'equipe' && convs.isLoading && <li><Carregando avatar linhas={4} /></li>}
           {aba === 'equipe' && convs.isError && <li className="cv-vazio">Não deu para carregar as conversas. <button type="button" className="cv-link" onClick={() => convs.refetch()}>Tentar novamente</button></li>}
           {aba === 'equipe' && convs.isSuccess && (
@@ -338,7 +338,7 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
   const atendida = useRef(false)
   useEffect(() => {
     if (atender && !atendida.current && ativa.data?.id === atender) { atendida.current = true; setChamada({ id: ativa.data.id, video: ativa.data.video }) }
-  }, [atender, ativa.data])
+  }, [atender, ativa.data]) // eslint-disable-line react-hooks/exhaustive-deps -- só reage ao "Atender" e à chamada ativa; setChamada é recriada a cada render
   useEffect(() => { marcarAberta(c.id); return () => marcarAberta(null) }, [c.id])
   const passadas = useQuery({ queryKey: ['reunioes', c.id], queryFn: () => api.reuniaoHistorico(c.id), refetchInterval: 15000, enabled: RECURSO_CHAMADAS })
   const eventos = useMemo(() => (passadas.data ?? []).map((r) => eventoChamada(r, eu)), [passadas.data, eu])
@@ -475,7 +475,7 @@ function Fio(p: FioProps) {
     if (perto || pendentes.length) { fim.current?.scrollIntoView({ block: 'end' }); setNovas(0) }
     else if (ultimoTotal.current && msgs.length > ultimoTotal.current) setNovas((n) => n + msgs.length - ultimoTotal.current)
     ultimoTotal.current = msgs.length
-  }, [msgs.length, pendentes.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [msgs.length, pendentes.length])
   const aoRolar = () => { const el = lista.current; if (!el) return; const l = el.scrollHeight - el.scrollTop - el.clientHeight > 400; setLonge(l); if (!l) setNovas(0) }
   const descer = () => { fim.current?.scrollIntoView({ block: 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); setNovas(0) }
   // abre já na última mensagem, sem animação (C-001); fotos que terminam de carregar não tiram do fim
@@ -491,7 +491,10 @@ function Fio(p: FioProps) {
   useEffect(() => {
     if (!menu) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(null) } }
-    addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
+    // clique fora do menu (e fora dos botões que o abrem) fecha
+    const fora = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.('.cv-menu, .cv-acoes-msg')) setMenu(null) }
+    addEventListener('keydown', esc); document.addEventListener('click', fora)
+    return () => { removeEventListener('keydown', esc); document.removeEventListener('click', fora) }
   }, [menu])
   // apagar: confirma, mostra "Mensagem apagada" na hora e só apaga de verdade depois do "Desfazer" (C-012)
   const [confirmarApagar, setConfirmarApagar] = useState<Mensagem | null>(null)
@@ -538,7 +541,7 @@ function Fio(p: FioProps) {
   }
 
   return (
-    <div className="cv-fio" onClick={() => setMenu(null)}>
+    <div className="cv-fio">
       <header className="cv-fio-cabeca">
         <button type="button" className="cv-icone-bt cv-so-cel" aria-label="Voltar para a lista" onClick={p.voltar}><Ic d={I.voltar} /></button>
         {p.avatar}
@@ -606,6 +609,7 @@ function Balao(p: {
       {!p.meu && p.nome && <span className="cv-linha-av">{p.ultima ? <Avatar nome={p.nome} tam={30} /> : null}</span>}
       <div className="cv-balao-caixa">
         {!p.meu && p.nome && !p.agrupada && <span className="cv-autor">{p.nome}{p.escritorio && <small> · {p.escritorio}</small>}</span>}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- gestos de toque/duplo clique; pelo teclado as mesmas ações estão nos botões "Reagir" e "Responder" ao lado */}
         <div className="cv-balao" data-so-midia={(!m.texto && m.anexo && tipoAnexo(m.anexo.tipo) === 'imagem') || undefined}
           {...segurar}
           onClick={(e) => { if (engolirClique()) e.stopPropagation() }}
@@ -621,13 +625,13 @@ function Balao(p: {
         )}
       </div>
       {!m.enviando && (
-        <div className="cv-acoes-msg" onClick={(e) => e.stopPropagation()}>
+        <div className="cv-acoes-msg">
           <button type="button" aria-label="Reagir" title="Reagir" onClick={() => p.abrirMenu(!p.menuAberto)}>☺</button>
           <button type="button" aria-label="Responder" title="Responder" onClick={p.responder}><Ic d={I.responder} t={16} /></button>
         </div>
       )}
       {p.menuAberto && (
-        <div className="cv-menu" role="menu" data-baixo={baixo || undefined} onClick={(e) => e.stopPropagation()}>
+        <div className="cv-menu" role="menu" tabIndex={-1} data-baixo={baixo || undefined}>
           <div className="cv-menu-emojis">{REACOES.map((e) => <button key={e} type="button" role="menuitem" aria-label={`Reagir com ${e}`} onClick={() => p.reagir(e)}>{e}</button>)}</div>
           <button type="button" role="menuitem" onClick={() => { p.responder(); p.abrirMenu(false) }}><Ic d={I.responder} t={16} />Responder</button>
           {m.texto && <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(m.texto!); p.abrirMenu(false) }}><Ic d={I.arquivo} t={16} />Copiar texto</button>}
@@ -716,6 +720,7 @@ function AnexoView({ a, onde, meu }: { a: Anexo; onde: 'chat' | 'comunidade'; me
     </a>
   )
   if (t === 'audio') return <Audio url={url} duracao={a.duracao} meu={meu} />
+  // eslint-disable-next-line jsx-a11y/media-has-caption -- vídeo enviado pela própria equipe no chat; não existe legenda para anexar
   if (t === 'video') return url ? <video className="cv-video" src={url} controls playsInline preload="metadata" /> : <span className="cv-img-carregando" />
   return (
     <a className="cv-arquivo" href={url ?? undefined} target="_blank" rel="noopener noreferrer" download={a.nome}>
@@ -756,6 +761,7 @@ function Audio({ url, duracao, meu }: { url: string | null; duracao?: number; me
       </div>
       <span className="cv-audio-t">{duracaoTela(tocando || pos ? pos : dur)}</span>
       <button type="button" className="cv-vel" aria-label={`Velocidade ${String(vel).replace('.', ',')} vezes. Tocar para mudar`} onClick={() => { const v = proximaVelocidade(vel); setVel(v); salvarVelocidade(v); if (el.current) el.current.playbackRate = v }}>{String(vel).replace('.', ',')}×</button>
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- áudio gravado no chat; a transcrição aparece logo abaixo (Transcricao) */}
       {url && <audio ref={el} src={url} preload="metadata" onPlay={(e) => { assumir(e.currentTarget); e.currentTarget.playbackRate = velocidadeSalva(); setVel(velocidadeSalva()); setTocando(true); setOuvido(true) }}
         onPause={(e) => { soltar(e.currentTarget); setTocando(false) }}
         onEnded={(e) => { setTocando(false); setPos(0); const a = e.currentTarget; soltar(a); tocarProximo(a) }}
@@ -810,7 +816,7 @@ function Compositor(p: {
       if (revisaoRef.current) URL.revokeObjectURL(revisaoRef.current.url)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!gravando) return; const t = setInterval(() => { setAgora(Date.now()); setNivel(rec.current?.mic.nivel() ?? 0); if (Date.now() - gravando.inicio > LIMITE_AUDIO_SEG * 1000) pararGravacao(true) }, 120); return () => clearInterval(t) }, [gravando]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!gravando) return; const t = setInterval(() => { setAgora(Date.now()); setNivel(rec.current?.mic.nivel() ?? 0); if (Date.now() - gravando.inicio > LIMITE_AUDIO_SEG * 1000) pararGravacao(true) }, 120); return () => clearInterval(t) }, [gravando])
   useEffect(() => { const el = area.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 140)}px` }, [texto])
 
   async function enviarTexto(e?: FormEvent) {
@@ -965,7 +971,7 @@ function NovaConversa({ eu, aoAbrir, aoFechar }: { eu: string; aoAbrir: (id: str
         </div>
         {modo === 'grupo' && <label className="hv-field"><span>Nome do grupo</span><input className="hv-input" maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Metas de novembro" /></label>}
         <label className="cv-busca"><Ic d={I.busca} t={17} /><input placeholder="Buscar pessoa da equipe" aria-label="Buscar pessoa" value={filtro} onChange={(e) => setFiltro(e.target.value)} /></label>
-        <ul className="cv-pessoas" role="list">
+        <ul className="cv-pessoas">
           {pessoas.isLoading && <li><Carregando avatar linhas={4} /></li>}
           {outros.map((x) => (
             <li key={x.email}>
@@ -1002,7 +1008,7 @@ function HistoricoChamadas({ conversa, nomes, eu, aoFechar }: { conversa: string
           <>
             {lista.isLoading && <Carregando avatar />}
             {lista.isSuccess && !lista.data.length && <p className="cv-vazio">Nenhuma chamada nesta conversa ainda. O que for dito nas próximas chamadas vira texto e aparece aqui.</p>}
-            <ul className="cv-hist-lista" role="list">
+            <ul className="cv-hist-lista">
               {lista.data?.map((r) => (
                 <li key={r.id}>
                   <button type="button" className="cv-item" onClick={() => setAberta(r)}>
@@ -1206,6 +1212,7 @@ function PainelContato({ sel, eu, pessoas, contatos, nomes, voltar, abrirConvers
         {bloqueado && <p className="cv-contato-aviso" role="status">Contato bloqueado. Ligar e WhatsApp ficam escondidos até desbloquear.</p>}
         {contato?.arquivadoEm && <p className="cv-contato-aviso">Arquivado em {new Date(contato.arquivadoEm).toLocaleDateString('pt-BR')}.</p>}
         {editando ? (
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Esc dentro do formulário só cancela a edição; não torna o form interativo
           <form ref={formRef} className="cv-contato-form" noValidate onSubmit={enviar} onKeyDown={(e) => { if (e.key === 'Escape' && !novo) { e.stopPropagation(); setEditando(null); setErro(null) } }}>
             <label className="hv-field"><span>{pessoa ? 'Nome que a equipe vê' : 'Nome'}</span><input className="hv-input" data-campo="nome" maxLength={LIMITE_APELIDO} value={nome} onChange={(e) => setNome(e.target.value)} placeholder={pessoa ? pessoa.nome : 'Ex.: Perito Dr. Fulano'} {...invalido('nome')} />{erroDe('nome')}</label>
             <label className="hv-field"><span>{pessoa ? 'Telefone (opcional)' : 'Número'}</span><input className="hv-input" data-campo="tel" inputMode="tel" autoComplete="off" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(49) 99999-0000" {...invalido('tel')} />{erroDe('tel')}</label>
@@ -1416,7 +1423,7 @@ function Moderacao({ c, aoFechar }: { c: Comunidade | null; aoFechar: () => void
         {c && f.aprovacao && !!pedidos.data?.length && (
           <fieldset className="cv-mod-grupo">
             <legend>Pedidos de entrada</legend>
-            <ul className="cv-mod-pessoas" role="list">
+            <ul className="cv-mod-pessoas">
               {pedidos.data.map((x) => (
                 <li key={x.escritorioId}>
                   <Avatar nome={x.escritorio} tam={32} />
@@ -1434,7 +1441,7 @@ function Moderacao({ c, aoFechar }: { c: Comunidade | null; aoFechar: () => void
         {c && (
           <fieldset className="cv-mod-grupo">
             <legend>Participantes ({pessoas.data?.length ?? '…'})</legend>
-            <ul className="cv-mod-pessoas" role="list">
+            <ul className="cv-mod-pessoas">
               {pessoas.data?.map((x) => (
                 <li key={x.email}>
                   <Avatar nome={x.nome} tam={32} />

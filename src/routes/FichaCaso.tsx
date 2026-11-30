@@ -18,6 +18,7 @@ import { rotuloEtapa } from '../data/quadro'
 import { separarCodigoNome } from '../data/clientes'
 import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
+import { focarAoMontar } from '../lib/foco'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -178,7 +179,7 @@ function Relato({ f, aoSalvo }: { f: Ficha; aoSalvo: () => void }) {
         <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); salvar.mutate(texto) }}>
           <div className="hv-field">
             <label htmlFor="relato-texto" className="sr-only">Relato do cliente</label>
-            <textarea id="relato-texto" className="hv-input textarea" rows={8} maxLength={20000} value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus />
+            <textarea id="relato-texto" className="hv-input textarea" rows={8} maxLength={20000} value={texto} onChange={(e) => setTexto(e.target.value)} ref={focarAoMontar} />
             <span className="hv-hint">{texto.length.toLocaleString('pt-BR')} de 20.000 caracteres</span>
           </div>
           <div className="catalogo-linha">
@@ -269,7 +270,7 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
           {acao === 'protocolo' && <>
             <div className="hv-field">
               <label htmlFor="prot-num">{f.area === 'judicial' ? 'Número do processo (CNJ)' : 'Número do protocolo'}</label>
-              <input id="prot-num" className="hv-input" value={numero} maxLength={40} autoFocus inputMode={f.area === 'judicial' ? 'numeric' : undefined}
+              <input id="prot-num" className="hv-input" value={numero} maxLength={40} ref={focarAoMontar} inputMode={f.area === 'judicial' ? 'numeric' : undefined}
                 aria-invalid={f.area === 'judicial' && numero.replace(/\D/g, '').length === 20 && !cnjValido(numero) ? 'true' : undefined}
                 onChange={(e) => setNumero(f.area === 'judicial' ? mascaraCnj(e.target.value) : e.target.value)}
                 placeholder={f.area === 'judicial' ? '0000000-00.0000.0.00.0000' : ''} />
@@ -284,7 +285,7 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
           {acao === 'exigencia' && <>
             <div className="hv-field">
               <label htmlFor="exig-desc">O que foi exigido</label>
-              <textarea id="exig-desc" className="hv-input textarea" rows={3} maxLength={1500} value={descricao} autoFocus onChange={(e) => setDescricao(e.target.value)} />
+              <textarea id="exig-desc" className="hv-input textarea" rows={3} maxLength={1500} value={descricao} ref={focarAoMontar} onChange={(e) => setDescricao(e.target.value)} />
             </div>
             <div className="hv-field">
               <label htmlFor="exig-fatal">Prazo fatal</label>

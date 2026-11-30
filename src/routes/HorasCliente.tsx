@@ -1,3 +1,5 @@
+import { ErrorState } from '../design/components/ErrorState'
+import { Carregando } from '../design/components/Carregando'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -95,13 +97,16 @@ export function HorasCliente({ clienteId }: { clienteId: string }) {
           <div><Button type="submit" size="sm" loading={lancar.isPending}>{editando ? 'Salvar alterações' : 'Registrar horas'}</Button>{editando && <Button type="button" size="sm" variant="ghost" onClick={cancelarEdicao}>Cancelar edição</Button>}</div>
         </form>
       </div>
+      {q.isLoading && <Carregando painel texto="Carregando…" />}
+      {q.isError && <ErrorState onRetry={() => q.refetch()} />}
+      {q.isSuccess && lista.length === 0 && <p className="hv-panel-body muted">Nenhuma hora registrada para este cliente.</p>}
       {lista.length > 0 && (
         <ul className="fin-lista">
           {lista.map((h) => (
             <li key={h.id} className="fin-linha">
               <div className="fin-texto">
                 <span className="fin-titulo">{duracaoTela(h.minutos)}{h.descricao ? ` · ${h.descricao}` : ''}</span>
-                <span className="fin-sub">{dataTela(h.dia)}{h.nome ? ` · ${h.nome}` : ''}</span>
+                <span className="fin-sub num">{dataTela(h.dia)}{h.nome ? ` · ${h.nome}` : ''}</span>
               </div>
               {h.minha && (removendo === h.id
                 ? <div className="fin-acoes" role="alertdialog" aria-label="Confirmar remoção"><span className="muted">Remover?</span><Button size="sm" variant="ghost" onClick={() => setRemovendo(null)}>Não</Button><Button size="sm" variant="danger" loading={remover.isPending && remover.variables?.id === h.id} onClick={() => remover.mutate(h)}>Remover</Button></div>

@@ -10,6 +10,8 @@ import { nomeDe } from '../data/tarefas'
 import { nomeLimpo } from '../data/clientes'
 import { dataBR, type AlvoDia } from '../data/seuDia'
 import { FichaCaso } from './FichaCaso'
+import { focarAoMontar } from '../lib/foco'
+import { ConferenciaPrazo } from './ConferenciaPrazo'
 
 /**
  * Detalhe de um item do "Seu dia" ou do "Precisa de atenção".
@@ -35,10 +37,11 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
   const cliente = useQuery({ queryKey: ['cliente', eid, clienteId], queryFn: () => api.cliente(clienteId!), enabled: !!perfil && !!clienteId })
 
   const concluir = useMutation({
-    mutationFn: (id: string) => api.mudarTarefa(id, 'feita'),
-    onSuccess: () => {
-      toast('Tarefa concluída.')
-      for (const k of ['tarefas', 'seu-dia', 'atencao']) qc.invalidateQueries({ queryKey: [k] })
+    mutationFn: (v: { id: string; feita: boolean }) => api.mudarTarefa(v.id, v.feita ? 'feita' : 'aberta'),
+    onSettled: () => { for (const k of ['tarefas', 'seu-dia', 'atencao', 'publicacoes']) qc.invalidateQueries({ queryKey: [k] }) },
+    onSuccess: (_x, v) => {
+      if (!v.feita) return
+      toast('Tarefa concluída.', 'neutral', { rotulo: 'Desfazer', fazer: () => concluir.mutate({ id: v.id, feita: false }) })
       aoFechar()
     },
     onError: (e) => toast(`Não foi possível concluir: ${(e as Error).message}`, 'danger'),
@@ -85,7 +88,7 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
           <div className="hv-dialog-body ficha detalhe-dia">
             {editando && tarefa ? (
               <form className="ficha-form" onSubmit={salvarEdicao} noValidate>
-                <div className="hv-field"><label htmlFor="td-titulo">Título</label><input id="td-titulo" className="hv-input" value={rasc.titulo} maxLength={200} autoFocus onChange={(e) => setRasc({ ...rasc, titulo: e.target.value })} /></div>
+                <div className="hv-field"><label htmlFor="td-titulo">Título</label><input id="td-titulo" className="hv-input" value={rasc.titulo} maxLength={200} ref={focarAoMontar} onChange={(e) => setRasc({ ...rasc, titulo: e.target.value })} /></div>
                 <div className="hv-field"><label htmlFor="td-detalhe">Detalhe</label><textarea id="td-detalhe" className="hv-input textarea" rows={4} maxLength={2000} value={rasc.detalhe} onChange={(e) => setRasc({ ...rasc, detalhe: e.target.value })} /></div>
                 <div className="hv-field"><label htmlFor="td-prazo">Prazo</label><input id="td-prazo" type="date" className="hv-input" value={rasc.prazo} onChange={(e) => setRasc({ ...rasc, prazo: e.target.value })} /></div>
                 <div className="hv-field"><label htmlFor="td-resp">Responsável</label>
@@ -106,6 +109,7 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
               {detalhe && <div data-largo="true"><dt>{alvo.origem === 'tarefa' ? 'Detalhe' : 'Informações'}</dt><dd className="detalhe-dia-texto">{detalhe}</dd></div>}
             </dl>
 
+            {tarefa?.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe.data ?? []} />}
             {alvo.origem === 'tarefa' && alvo.refId && tarefas.isLoading && <p className="muted" role="status">Carregando a tarefa…</p>}
 
             {(casoDoAlvo || casos.length > 0) && (
@@ -126,7 +130,7 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
 
             <div className="catalogo-linha">
               {alvo.origem === 'tarefa' && tarefa && <Button variant="secondary" onClick={abrirEdicao}>Editar tarefa</Button>}
-              {alvo.origem === 'tarefa' && tarefa && <Button disabled={concluir.isPending} onClick={() => concluir.mutate(tarefa.id)}>{concluir.isPending ? 'Concluindo…' : 'Concluir tarefa'}</Button>}
+              {alvo.origem === 'tarefa' && tarefa && <Button disabled={concluir.isPending} onClick={() => concluir.mutate({ id: tarefa.id, feita: true })}>{concluir.isPending ? 'Concluindo…' : 'Concluir tarefa'}</Button>}
               {alvo.origem === 'tarefa' && <Link to="/tarefas" className="hv-link" onClick={aoFechar}>Ver em Tarefas</Link>}
               {clienteId && <Link to="/clientes/$id" params={{ id: clienteId }} className="hv-link" onClick={aoFechar}>Abrir cliente</Link>}
             </div>

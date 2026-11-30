@@ -1,14 +1,15 @@
 import { useId, useState, type InputHTMLAttributes } from 'react'
+import { focarAoMontar } from '../../lib/foco'
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }
+type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string; /** foca o campo ao aparecer (só em diálogos/edição aberta pela pessoa) */ focar?: boolean }
 
-export function Field({ label, hint, error, id, type, ...rest }: Props) {
+export function Field({ label, hint, error, id, type, focar, ...rest }: Props) {
   const auto = useId()
   const campo = id ?? `f${auto}`
   const ids = [hint && `${campo}-dica`, error && `${campo}-erro`].filter(Boolean).join(' ') || undefined
   const senha = type === 'password'
   const [ver, setVer] = useState(false)
-  const input = <input {...rest} type={senha && ver ? 'text' : type} id={campo} className="hv-input" aria-describedby={ids} aria-invalid={error ? 'true' : undefined}
+  const input = <input {...rest} ref={focar ? focarAoMontar : undefined} type={senha && ver ? 'text' : type} id={campo} className="hv-input" aria-describedby={ids} aria-invalid={error ? 'true' : undefined}
     {...(senha && ver ? { autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } : {})} />
   return (
     <div className="hv-field">

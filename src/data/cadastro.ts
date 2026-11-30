@@ -54,7 +54,7 @@ const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLower
 
 /** Separa uma planilha colada (Excel/Sheets copiam com tabulação) ou um CSV (; ou ,), respeitando aspas. */
 export function separarLinhas(texto: string): string[][] {
-  const t = texto.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
+  const t = texto.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   const primeira = t.split('\n').find((l) => l.trim()) ?? ''
   const sep = primeira.includes('\t') ? '\t' : (primeira.split(';').length >= primeira.split(',').length ? ';' : ',')
   const linhas: string[][] = []

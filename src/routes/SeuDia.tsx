@@ -159,7 +159,7 @@ function ModoFoco({ itens, agora, sair, aoAbrir }: { itens: ItemDia[]; agora: Da
 export function SeuDia() {
   const { perfil } = useSessao()
   const q = useItensDoDia()
-  const agora = useMemo(() => new Date(), [q.dataUpdatedAt])
+  const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const g = useMemo(() => agruparSeuDia(q.data ?? [], agora), [q.data, agora])
   const primeiroNome = (perfil?.nome ?? '').split(' ')[0]
   const data = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }).format(agora)

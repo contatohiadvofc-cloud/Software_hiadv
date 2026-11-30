@@ -11,6 +11,7 @@ import { Button } from '../design/components/Button'
 import { erroCampoCliente, mascaraCpf, mascaraTelefone, nomeLimpo, separarCodigoNome, type EdicaoCliente } from '../data/clientes'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
+import { focarAoMontar } from '../lib/foco'
 
 const VAZIO: NovoCliente = { nome: '', codigo: '', cpf: '', telefone: '', email: '' }
 type ErrosCliente = Partial<Record<keyof EdicaoCliente, string>>
@@ -30,7 +31,7 @@ export function focarPrimeiroErro(prefixo: string, erros: ErrosCliente) {
 /** Campos do cliente com máscara (CPF e telefone), código da pasta à parte e erro junto de cada campo. */
 export function CamposCliente({ v, mudar, foco, erros = {}, aoSair, prefixo = 'nc' }: { v: NovoCliente; mudar: (v: NovoCliente) => void; foco?: boolean; erros?: ErrosCliente; aoSair?: (campo: keyof EdicaoCliente) => void; prefixo?: string }) {
   return <>
-      <Field id={`${prefixo}-nome`} label="Nome completo" value={v.nome} maxLength={160} autoFocus={foco} autoComplete="off" error={erros.nome} onBlur={() => aoSair?.('nome')} onChange={(e) => mudar({ ...v, nome: e.target.value })} />
+      <Field id={`${prefixo}-nome`} label="Nome completo" value={v.nome} maxLength={160} focar={foco} autoComplete="off" error={erros.nome} onBlur={() => aoSair?.('nome')} onChange={(e) => mudar({ ...v, nome: e.target.value })} />
     <div className="ficha-campos">
       <Field id={`${prefixo}-codigo`} label="Código da pasta (opcional)" hint="Número do cliente no escritório. Não vai junto do nome." value={v.codigo ?? ''} maxLength={20} autoComplete="off" placeholder="Ex.: 02739" error={erros.codigo} onBlur={() => aoSair?.('codigo')} onChange={(e) => mudar({ ...v, codigo: e.target.value.replace(/\s/g, '') })} />
       <Field id={`${prefixo}-cpf`} label="CPF (opcional)" value={v.cpf ?? ''} inputMode="numeric" maxLength={14} autoComplete="off" placeholder="000.000.000-00" error={erros.cpf} onBlur={() => aoSair?.('cpf')} onChange={(e) => mudar({ ...v, cpf: mascaraCpf(e.target.value) })} />
@@ -157,7 +158,7 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
           ) : modo === 'buscar' ? <>
             <div className="hv-field">
               <label htmlFor="cad-busca">Buscar pelo nome</label>
-              <input id="cad-busca" className="hv-input" type="search" autoFocus autoComplete="off" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <input id="cad-busca" className="hv-input" type="search" ref={focarAoMontar} autoComplete="off" value={busca} onChange={(e) => setBusca(e.target.value)} />
             </div>
             {termo.length >= 2 && achados.isSuccess && (
               achados.data.length === 0 ? <p className="hv-hint">Nenhum cliente com esse nome.</p> : (

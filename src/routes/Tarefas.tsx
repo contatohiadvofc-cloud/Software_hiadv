@@ -1,5 +1,5 @@
 import { Carregando } from '../design/components/Carregando'
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -18,6 +18,7 @@ import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
 import { PrazoDialog } from './Prazo'
 import { Filtros, Indicadores } from '../design/components/Padrao'
+import { focarAoMontar } from '../lib/foco'
 
 const VAZIA: NovaTarefa = { titulo: '', responsavel: '', prazo: '', detalhe: '' }
 
@@ -30,7 +31,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
         </button>
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
       <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
-        <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}</span>
+        <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
       </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>
@@ -102,7 +103,8 @@ export function Tarefas() {
   const [busca, setBusca] = useState('')
   const [visao, setVisao] = useState<VisaoTarefas>('lista')
   const [aberta, setAberta] = useState<Tarefa | null>(null)
-  const refTitulo = useRef<HTMLInputElement>(null)
+  const refTitulo = useRef<HTMLInputElement | null>(null)
+  const refTituloFoco = useCallback((el: HTMLInputElement | null) => { refTitulo.current = el; focarAoMontar(el) }, [])
   const refPrazo = useRef<HTMLInputElement>(null)
   const pode = usePodeTela()
   const podeCriar = pode('tarefas', 'criar')
@@ -112,7 +114,7 @@ export function Tarefas() {
   const chave = ['tarefas', perfil?.escritorioId, pessoa]
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const q = useQuery({ queryKey: chave, queryFn: () => api.tarefas(pessoa), enabled: !!perfil })
-  const agora = useMemo(() => new Date(), [q.dataUpdatedAt])
+  const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca), [q.data, busca])
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
   const total = q.data?.length ?? 0
@@ -236,7 +238,7 @@ export function Tarefas() {
         <form className="hv-dialog-body catalogo-pilha" onSubmit={enviar} noValidate>
           <div className="hv-field">
             <label htmlFor="nt-titulo">O que precisa ser feito</label>
-            <input ref={refTitulo} id="nt-titulo" className="hv-input" value={nova.titulo} maxLength={200} autoFocus
+            <input ref={refTituloFoco} id="nt-titulo" className="hv-input" value={nova.titulo} maxLength={200}
               aria-invalid={erro?.campo === 'titulo' || undefined} aria-describedby={erro?.campo === 'titulo' ? 'nt-erro-t' : undefined}
               onChange={(e) => { setNova({ ...nova, titulo: e.target.value }); if (erro?.campo === 'titulo') setErro(null) }} />
             {erro?.campo === 'titulo' && <p id="nt-erro-t" className="hv-error" role="alert">{erro.mensagem}</p>}

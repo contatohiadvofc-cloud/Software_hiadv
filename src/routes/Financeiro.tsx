@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { lerValor, limitesDoMes, mensagemCobranca, mesVizinho, moeda, nomeDoMes, previaParcelas, resumoDoMes, validarHonorario, validarLancamento,
+import { lerValor, limitesDoMes, mensagemCobranca, mesVizinho, moeda, nomeDoMes, previaParcelas, resumoDoMes, totaisPorCliente, validarHonorario, validarLancamento,
   type Lancamento, type NovoHonorario, type NovoLancamento, type TipoHonorario } from '../data/financeiro'
 import { dataTela } from '../data/publicacoes'
 import { linkWhatsapp } from '../data/clientes'
@@ -82,7 +82,7 @@ function NovoLancamentoDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar:
   const [l, setL] = useState<NovoLancamento>(vazio)
   const [cli, setCli] = useState<{ id: string; nome: string } | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setL(vazio()); setCli(null); setErro(null) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aberto) { setL(vazio()); setCli(null); setErro(null) } }, [aberto])
   const salvar = useMutation({
     mutationFn: () => api.finLancar({ ...l, cliente: cli?.id ?? null }),
     onSuccess: () => { toast(l.sentido === 'entrada' ? 'Entrada lançada.' : 'Saída lançada.'); invalidar(); aoFechar() },
@@ -121,7 +121,7 @@ function Linha({ l, hoje, escritorio, aoBaixar }: { l: Lancamento; hoje: string;
     <li className="fin-linha" data-sentido={l.sentido} data-atrasado={atrasado ? 'true' : undefined}>
       <div className="fin-texto">
         <span className="fin-titulo">{l.clienteId ? <Link to="/clientes/$id" params={{ id: l.clienteId }}>{l.titulo}</Link> : l.titulo}</span>
-        <span className="fin-sub">{l.etiqueta} · {l.pagoEm ? `${l.sentido === 'entrada' ? 'recebido' : 'pago'} em ${dataTela(l.pagoEm)}` : `${atrasado ? 'venceu' : 'vence'} em ${dataTela(l.vencimento)}`}</span>
+        <span className="fin-sub num">{l.etiqueta} · {l.pagoEm ? `${l.sentido === 'entrada' ? 'recebido' : 'pago'} em ${dataTela(l.pagoEm)}` : `${atrasado ? 'venceu' : 'vence'} em ${dataTela(l.vencimento)}`}</span>
       </div>
       <span className="fin-valor">{l.sentido === 'saida' ? '− ' : ''}{moeda(l.valor)}</span>
       <div className="fin-acoes">
@@ -150,6 +150,7 @@ export function Financeiro() {
   const q = useQuery({ queryKey: ['financeiro', perfil?.escritorioId, mes], queryFn: () => api.finLista(de, ate), enabled: !!perfil && gestor })
   const r = useMemo(() => resumoDoMes(q.data ?? [], mes, hoje), [q.data, mes, hoje])
   const doMes = (q.data ?? []).filter((l) => l.vencimento >= de && l.vencimento <= ate)
+  const porCliente = useMemo(() => totaisPorCliente(q.data ?? [], hoje), [q.data, hoje])
   const baixar = useMutation({
     mutationFn: (v: { l: Lancamento; pago: boolean }) => api.finBaixar(v.l.id, v.pago ? hoje : null),
     onSuccess: (_d, v) => {
@@ -189,6 +190,19 @@ export function Financeiro() {
             <Panel title={`Em atraso (${r.atrasados.length})`} labelId="fin-atraso">
               <ul className="fin-lista">{r.atrasados.map((l) => <Linha key={l.id} l={l} hoje={hoje} escritorio={escritorio} aoBaixar={aoBaixar} />)}</ul>
               <p className="hv-hint hv-panel-body">O lembrete abre o WhatsApp com uma mensagem cordial pronta. Você revisa e envia.</p>
+            </Panel>
+          )}
+          {porCliente.length > 0 && (
+            <Panel title="Por cliente" labelId="fin-por-cliente">
+              <ul className="fin-lista">{porCliente.map((t) => (
+                <li key={t.clienteId} className="fin-linha">
+                  <div className="fin-texto">
+                    <span className="fin-titulo"><Link to="/clientes/$id" params={{ id: t.clienteId }}>{t.cliente}</Link></span>
+                    <span className="fin-sub num">Recebido {moeda(t.recebido)} · a receber {moeda(t.aReceber)}{t.atrasado > 0 && <> · <span className="fin-atraso">em atraso {moeda(t.atrasado)}</span></>}</span>
+                  </div>
+                  <span className="fin-valor">{moeda(t.recebido + t.aReceber + t.atrasado)}</span>
+                </li>
+              ))}</ul>
             </Panel>
           )}
           <Panel title="Lançamentos do mês" labelId="fin-mes-lista">

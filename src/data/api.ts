@@ -107,6 +107,8 @@ export interface Api {
   criarTarefa(n: NovaTarefa): Promise<void>
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
+  /** Marca o prazo fatal como conferido por quem está logado (ou desfaz). */
+  conferirPrazo(id: string, desfazer?: boolean): Promise<void>
   editarTarefa(id: string, d: EdicaoTarefa): Promise<void>
   /** Tira a tarefa das listas (guarda com arquivado_em; nada é apagado). desfazer = true traz de volta. */
   excluirTarefa(id: string, desfazer?: boolean): Promise<void>

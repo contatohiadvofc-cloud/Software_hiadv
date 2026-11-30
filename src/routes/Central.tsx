@@ -13,6 +13,7 @@ import { Badge } from '../design/components/Badge'
 import { Button } from '../design/components/Button'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
+import { focarAoMontar } from '../lib/foco'
 
 const nomePlano = (id: PlanoId | null) => (id ? PLANOS.find((p) => p.id === id)?.nome ?? id : 'Sem plano (tudo aberto)')
 const tom = (s: Situacao | null) => (s === 'ativo' ? 'success' : s === 'teste' ? 'info' : s === 'atraso' ? 'warning' : 'neutral') as 'success' | 'info' | 'warning' | 'neutral'
@@ -177,7 +178,7 @@ function AbaControle({ e }: { e: EscritorioCentral }) {
               </span>
               {pedido?.r === r.recurso && (
                 <form className="ct-form ct-motivo" onSubmit={(ev) => { ev.preventDefault(); aplicar.mutate() }}>
-                  <label className="adm-campo ct-obs"><span>Motivo para "{ROT_ESTADO[pedido.valor]}"</span><input className="hv-input" autoFocus maxLength={300} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} /></label>
+                  <label className="adm-campo ct-obs"><span>Motivo para "{ROT_ESTADO[pedido.valor]}"</span><input className="hv-input" ref={focarAoMontar} maxLength={300} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} /></label>
                   {pedido.valor !== 'plano' && <CampoData rotulo="Vale até (opcional)" valor={validade} aoMudar={setValidade} />}
                   <Button type="submit" loading={aplicar.isPending}>Aplicar</Button>
                   <Button type="button" variant="ghost" onClick={() => setPedido(null)}>Cancelar</Button>
@@ -346,11 +347,11 @@ function NovoEscritorioForm({ aoCriar }: { aoCriar: (id: string) => void }) {
       <ol className="ct-passos">{PASSOS.map((p, i) => <li key={p} aria-current={i === passo ? 'step' : undefined} data-feito={i < passo || undefined}>{p}</li>)}</ol>
       <div className="ct-form">
         {passo === 0 && <>
-          <label className="adm-campo"><span>Nome do escritório</span><input className="hv-input" autoFocus maxLength={160} value={n.nome} onChange={campo('nome')} /></label>
+          <label className="adm-campo"><span>Nome do escritório</span><input className="hv-input" ref={focarAoMontar} maxLength={160} value={n.nome} onChange={campo('nome')} /></label>
           <label className="adm-campo"><span>Cidade/UF</span><input className="hv-input" maxLength={80} value={n.cidade} onChange={campo('cidade')} /></label>
         </>}
         {passo === 1 && <>
-          <label className="adm-campo"><span>Nome do Gestor</span><input className="hv-input" autoFocus maxLength={120} value={n.masterNome} onChange={campo('masterNome')} /></label>
+          <label className="adm-campo"><span>Nome do Gestor</span><input className="hv-input" ref={focarAoMontar} maxLength={120} value={n.masterNome} onChange={campo('masterNome')} /></label>
           <label className="adm-campo"><span>E-mail do Gestor</span><input className="hv-input" type="email" maxLength={160} value={n.masterEmail} onChange={campo('masterEmail')} /></label>
           <label className="adm-campo"><span>OAB do Gestor</span><input className="hv-input" maxLength={20} placeholder="OAB/SC 00.000" value={n.oab} onChange={campo('oab')} /></label>
         </>}

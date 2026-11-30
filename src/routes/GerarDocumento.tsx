@@ -82,7 +82,7 @@ export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, 
             {previa.faltando.length > 0 && (
               <p className="hv-hint">Faltam: {previa.faltando.join(', ')}. Ficam marcados como [PREENCHER] no documento. Complete na página do cliente, em “Dados para documentos”.</p>
             )}
-            <div className="gd-previa" tabIndex={0} aria-label="Prévia do documento">{previa.texto}</div>
+            <div className="gd-previa" role="region" tabIndex={0} aria-label="Prévia do documento">{previa.texto}</div>
           </>
         )}
         {modelo && ehDocx(modelo) && cli && <p className="hv-hint">O modelo em Word é preenchido mantendo a formatação. Use as variáveis entre chaves duplas no arquivo, por exemplo {'{{cliente.nome}}'}.</p>}

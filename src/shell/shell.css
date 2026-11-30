@@ -1600,3 +1600,4 @@ h1, h2, .pagina-titulo { font-family:var(--font); font-weight:800; letter-spacin
   .cv-busca input, .hv-input, select.hv-input { min-height: 44px; }
   .titulo, .cartao-nome { display: inline-block; min-height: 24px; }
 }
+.fin-total { margin: 0; } .fin-atraso { color: var(--danger); }

@@ -6,7 +6,7 @@ const mes = hoje.slice(0, 7)
 const passado = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10)
 const lancamentos = [
   { id: 'a', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 1/3 · Bruno Teixeira', descricao: null, valor: 800, vencimento: passado, pago_em: null, cliente_id: 'c1', cliente: 'Bruno Teixeira', telefone: '49999110002', honorario_id: 'h' },
-  { id: 'b', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 2/3 · Bruno Teixeira', descricao: null, valor: 800, vencimento: `${mes}-28`, pago_em: null, cliente_id: 'c1', cliente: 'Bruno Teixeira', telefone: '49999110002', honorario_id: 'h' },
+  { id: 'b', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 2/3 · Bruno Teixeira', descricao: null, valor: 800, vencimento: hoje, pago_em: null, cliente_id: 'c1', cliente: 'Bruno Teixeira', telefone: '49999110002', honorario_id: 'h' },
   { id: 'c', sentido: 'saida', etiqueta: 'Despesas', titulo: 'Internet', descricao: null, valor: 120, vencimento: `${mes}-01`, pago_em: `${mes}-01`, cliente_id: null, cliente: null, telefone: null, honorario_id: null },
 ]
 const clientes = [{ id: 'c1', nome: 'Bruno Teixeira', telefone: '49999110002', origem: 'whatsapp', criado_em: '2026-09-10T12:00:00Z' }]

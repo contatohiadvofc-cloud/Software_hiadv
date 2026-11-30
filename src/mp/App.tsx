@@ -142,7 +142,8 @@ function Conversa({ api, escritorio, aoLer }: { api: MpApi; escritorio: string; 
   return (
     <section className="mp-conversa" aria-label={`Conversa com ${escritorio}`}>
       <div className="mp-msgs" aria-live="polite">
-        {msgs === null && <p className="mp-vazio">Carregando a conversa…</p>}
+        {msgs === null && !erro && <p className="mp-vazio">Carregando a conversa…</p>}
+        {msgs === null && erro && <p className="mp-vazio">Não deu para abrir a conversa. <button type="button" className="mp-link" onClick={() => { setErro(null); void carregar() }}>Tentar novamente</button></p>}
         {msgs?.length === 0 && <p className="mp-vazio">Escreva sua dúvida. A equipe do escritório responde por aqui, em horário comercial.</p>}
         {msgs?.map((m) => (
           <div key={m.id} className="mp-msg" data-autor={m.autor === 'cliente' ? 'eu' : 'escritorio'}>

@@ -58,9 +58,9 @@ export function OfficeSwitcher() {
         <svg className="esc-seta" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {aberto && (
-        <div className="esc-pop" onKeyDown={mover}>
-          {lista.data.length > 5 && <input className="hv-input esc-busca" placeholder="Buscar escritório" aria-label="Buscar escritório" value={busca} onChange={(e) => setBusca(e.target.value)} />}
-          <ul role="listbox" aria-label="Escritórios">
+        <div className="esc-pop">
+          {lista.data.length > 5 && <input className="hv-input esc-busca" placeholder="Buscar escritório" aria-label="Buscar escritório" onKeyDown={mover} value={busca} onChange={(e) => setBusca(e.target.value)} />}
+          <ul role="listbox" aria-label="Escritórios" tabIndex={-1} onKeyDown={mover}>
             {itens.map((o) => (
               <li key={o.id} role="option" tabIndex={-1} aria-selected={o.id === atual} className="esc-opcao"
                 onClick={() => trocar(o.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trocar(o.id) } }}>

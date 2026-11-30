@@ -37,6 +37,7 @@ export function validarHonorario(h: NovoHonorario): string | null {
   if (!h.cliente) return 'Escolha o cliente.'
   if (h.tipo !== 'exito') {
     if (!lerValor(h.valorFixo)) return 'Informe o valor fixo.'
+    if (lerValor(h.valorFixo)! > VALOR_MAXIMO) return 'Valor alto demais. Confira os dígitos.'
     const n = Number(h.parcelas)
     if (!Number.isInteger(n) || n < 1 || n > 60) return 'De 1 a 60 parcelas.'
     if (!/^\d{4}-\d{2}-\d{2}$/.test(h.primeiroVencimento)) return 'Informe o primeiro vencimento.'
@@ -52,6 +53,7 @@ export function validarLancamento(l: NovoLancamento): string | null {
   if (l.titulo.trim().length < 2) return 'Descreva o lançamento.'
   if (l.titulo.trim().length > 120) return 'Descrição com até 120 letras.'
   if (!lerValor(l.valor)) return 'Informe o valor.'
+  if (lerValor(l.valor)! > VALOR_MAXIMO) return 'Valor alto demais. Confira os dígitos.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(l.vencimento)) return 'Informe a data.'
   if (l.etiqueta.trim().length > 40) return 'Etiqueta com até 40 letras.'
   return null
@@ -87,6 +89,33 @@ export function resumoDoMes(l: Lancamento[], mes: string, hoje: string): Resumo 
     resultado: Math.round((recebido - despesasPagas) * 100) / 100, atrasados, proximos,
   }
 }
+
+export type TotalCliente = { clienteId: string; cliente: string; recebido: number; aReceber: number; atrasado: number }
+
+/** Entradas somadas por cliente (o que já entrou, o que falta e o que está em atraso), maior atraso primeiro. */
+export function totaisPorCliente(l: Lancamento[], hoje: string): TotalCliente[] {
+  const m = new Map<string, TotalCliente>()
+  for (const x of l) {
+    if (x.sentido !== 'entrada' || !x.clienteId) continue
+    const t = m.get(x.clienteId) ?? { clienteId: x.clienteId, cliente: x.cliente ?? 'Cliente', recebido: 0, aReceber: 0, atrasado: 0 }
+    if (x.pagoEm) t.recebido += x.valor
+    else if (x.vencimento < hoje) t.atrasado += x.valor
+    else t.aReceber += x.valor
+    m.set(x.clienteId, t)
+  }
+  const r = (v: number) => Math.round(v * 100) / 100
+  return [...m.values()].map((t) => ({ ...t, recebido: r(t.recebido), aReceber: r(t.aReceber), atrasado: r(t.atrasado) }))
+    .sort((a, b) => b.atrasado - a.atrasado || b.aReceber - a.aReceber || a.cliente.localeCompare(b.cliente))
+}
+
+/** Soma dos contratos de um cliente (para o total na página do cliente). */
+export function totalHonorarios(hs: Honorario[]): { recebido: number; aReceber: number; atrasado: number } {
+  const r = (v: number) => Math.round(v * 100) / 100
+  return hs.reduce((s, h) => ({ recebido: r(s.recebido + h.recebido), aReceber: r(s.aReceber + h.aReceber), atrasado: r(s.atrasado + h.atrasado) }), { recebido: 0, aReceber: 0, atrasado: 0 })
+}
+
+/** Teto do banco: numeric(12,2). */
+export const VALOR_MAXIMO = 9_999_999_999.99
 
 export function limitesDoMes(mes: string): { de: string; ate: string } {
   const [a, m] = mes.split('-').map(Number)

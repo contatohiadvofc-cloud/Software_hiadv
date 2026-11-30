@@ -13,6 +13,7 @@ import { Button } from '../design/components/Button'
 import { Dialog } from '../design/components/Dialog'
 import { Carregando } from '../design/components/Carregando'
 import { useToast } from '../design/components/Toast'
+import { focarAoMontar } from '../lib/foco'
 
 type Aba = 'revisar' | 'publicadas' | 'conversas'
 
@@ -47,7 +48,7 @@ function ItemRascunho({ a, marcado, aoMarcar }: { a: Atualizacao; marcado: boole
         {editando ? (
           <form className="sp-editar" onSubmit={enviar} noValidate>
             <label className="adm-campo"><span>Título que o cliente vê</span>
-              <input className="hv-input" value={titulo} maxLength={LIMITE_TITULO} onChange={(e) => setTitulo(e.target.value)} autoFocus />
+              <input className="hv-input" value={titulo} maxLength={LIMITE_TITULO} onChange={(e) => setTitulo(e.target.value)} ref={focarAoMontar} />
             </label>
             <label className="adm-campo"><span>Texto <small className="muted">· {texto.trim().length}/{LIMITE_TEXTO}</small></span>
               <textarea className="hv-input" rows={4} value={texto} maxLength={LIMITE_TEXTO} onChange={(e) => setTexto(e.target.value)} />
@@ -103,7 +104,7 @@ function Revisar() {
   const api = useApi(); const qc = useQueryClient(); const toast = useToast()
   const gerar = useQuery({ queryKey: ['suporte', 'gerar'], queryFn: () => api.suporteGerar(), staleTime: 60_000 })
   const q = useQuery({ queryKey: ['suporte', 'fila', 'rascunho', gerar.dataUpdatedAt], queryFn: () => api.suporteFila('rascunho'), enabled: !gerar.isLoading })
-  const grupos = q.data ?? []
+  const grupos = useMemo(() => q.data ?? [], [q.data])
   const [desmarcados, setDesmarcados] = useState<Set<string>>(new Set())
   const marcados = useMemo(() => new Set(idsDosGrupos(grupos).filter((id) => !desmarcados.has(id))), [grupos, desmarcados])
   const [confirmar, setConfirmar] = useState(false)
@@ -258,7 +259,7 @@ function NovaAtualizacao({ aoFechar }: { aoFechar: () => void }) {
         <p className="sp-escolhido">Para <strong>{nomeLimpo(cliente.nome)}</strong> <Button variant="ghost" size="sm" onClick={() => setCliente(null)}>Trocar</Button></p>
       ) : (
         <label className="adm-campo"><span>Cliente</span>
-          <input className="hv-input" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite o nome ou CPF" autoFocus />
+          <input className="hv-input" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite o nome ou CPF" ref={focarAoMontar} />
           {(achados.data ?? []).length > 0 && (
             <ul className="sp-achados">{(achados.data ?? []).slice(0, 6).map((c) => (
               <li key={c.id}><button type="button" onClick={() => setCliente({ id: c.id, nome: c.nome })}>{nomeLimpo(c.nome)}</button></li>

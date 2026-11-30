@@ -7,7 +7,7 @@ const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 export function valorParaTela(def: CampoDef, v: unknown): string {
   if (v === null || v === undefined || v === '') return '–'
   switch (def.tipo) {
-    case 'moeda': return moeda.format(Number(v)).replace(/ /g, ' ')
+    case 'moeda': return moeda.format(Number(v)).replace(/\u00A0/g, ' ')
     case 'numero': return new Intl.NumberFormat('pt-BR').format(Number(v))
     case 'data': { const [a, m, d] = String(v).split('-'); return a && m && d ? `${d}/${m}/${a}` : String(v) }
     case 'sim_nao': return v === true || v === 'true' ? 'Sim' : 'Não'

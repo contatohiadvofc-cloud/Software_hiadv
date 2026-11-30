@@ -8,6 +8,7 @@ import { ouvir, vozDisponivel } from '../lib/voz'
 import { nomeLimpo, rotuloPasta } from '../data/clientes'
 import { guardarRecentes, juntarRecente, lerRecentes } from '../lib/buscasRecentes'
 import { usePermissoes } from '../lib/acessos'
+import { focarAoMontar } from '../lib/foco'
 
 export const ESPERA_MS = 250
 export const MIN_LETRAS = 2
@@ -69,8 +70,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
       <div className="busca">
         <label className="sr-only" htmlFor="busca-campo">Buscar</label>
         <div className="busca-linha">
-        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- a busca abre para digitar: o foco no campo é o esperado */}
-        <input id="busca-campo" className="busca-campo" autoFocus placeholder="Buscar cliente, caso, processo ou CPF"
+        <input id="busca-campo" className="busca-campo" ref={focarAoMontar} placeholder="Buscar cliente, caso, processo ou CPF"
           value={q} onChange={(e) => setQ(e.target.value)} role="combobox" aria-expanded={itens.length > 0}
           aria-controls={listaId} aria-activedescendant={itens.length ? `${listaId}-${sel}` : undefined}
           onKeyDown={(e) => {

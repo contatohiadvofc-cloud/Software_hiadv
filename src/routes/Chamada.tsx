@@ -79,6 +79,7 @@ function Voz({ chave, stream, ligado, tocar, mudoSaida, tentativa, aoFalar, aoBl
     document.addEventListener('visibilitychange', tentar)
     return () => { el.removeEventListener('pause', voltou); stream.removeEventListener('addtrack', tentar); document.removeEventListener('visibilitychange', tentar); aoBloqueio(chave, false) }
   }, [stream, tocar, mudoSaida, tentativa]) // eslint-disable-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line jsx-a11y/media-has-caption -- voz ao vivo da chamada (recurso congelado), sem faixa de legenda possível
   return tocar ? <audio ref={a} autoPlay className="ch-voz" aria-hidden="true" /> : null
 }
 

@@ -51,7 +51,7 @@ function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boo
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title={lead ? 'Editar atendimento' : 'Novo atendimento'}>
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
-        <Field label="Nome" autoFocus maxLength={160} autoComplete="off" value={l.nome} onChange={(e) => setL({ ...l, nome: e.target.value })} />
+        <Field label="Nome" focar maxLength={160} autoComplete="off" value={l.nome} onChange={(e) => setL({ ...l, nome: e.target.value })} />
         <Field label="Telefone ou WhatsApp (opcional)" inputMode="tel" maxLength={20} autoComplete="off" placeholder="(49) 99999-0000" value={l.telefone} onChange={(e) => setL({ ...l, telefone: e.target.value })} />
         <div className="ficha-campos">
           <div className="hv-field">
@@ -164,7 +164,7 @@ function PerdidoDialog({ lead, aoFechar }: { lead: Lead | null; aoFechar: () => 
             {MOTIVOS_PERDA.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </div>
-        {motivo === 'Outro' && <Field label="Qual?" maxLength={200} autoFocus value={outro} onChange={(e) => setOutro(e.target.value)} />}
+        {motivo === 'Outro' && <Field label="Qual?" maxLength={200} focar value={outro} onChange={(e) => setOutro(e.target.value)} />}
         <p className="hv-hint">O motivo aparece nos Relatórios, para entender onde os atendimentos se perdem.</p>
         {erro && <p className="hv-error" role="alert">{erro}</p>}
         <div className="catalogo-linha">

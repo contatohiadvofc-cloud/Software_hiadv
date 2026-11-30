@@ -235,13 +235,18 @@ function tarefasDemo() {
   TAREFAS ??= [
     { id: 't1', titulo: 'Pedir CTPS ao cliente', detalhe: 'Carla Mendes · trabalhista', prazo: dia(-2), fatal: false, responsavel: EQUIPE[2].email, status: 'aberta' },
     { id: 't2', titulo: 'Contestação', detalhe: 'Bruno Teixeira x Metalúrgica Alfa', prazo: dia(-1), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
-    { id: 't3', titulo: 'Manifestação sobre o laudo', detalhe: 'José Lima · previdenciário', prazo: dia(0), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta' },
+    { id: 't3', titulo: 'Manifestação sobre o laudo', detalhe: 'José Lima · previdenciário', prazo: dia(0), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta', conferidoPor: EQUIPE[1].email, conferidoEm: new Date(Date.now() - 86400000).toISOString() },
     { id: 't4', titulo: 'Conferir documentos recebidos', detalhe: 'Paula Nunes', prazo: dia(0), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
     { id: 't5', titulo: 'Recurso ordinário', detalhe: 'Diego Alves x Comércio Beta', prazo: dia(4), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
     { id: 't6', titulo: 'Calcular verbas rescisórias', detalhe: 'Lúcia Farias', prazo: dia(12), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
     { id: 't7', titulo: 'Organizar pasta do cliente', detalhe: 'Marcos Dias', prazo: null, fatal: false, responsavel: null, status: 'aberta' },
   ]
   return TAREFAS
+}
+
+const SUB_DEMO: Record<string, string> = {
+  t1: 'Trabalhista · Carla Mendes', t2: 'Trabalhista · Bruno Teixeira x Metalúrgica Alfa', t3: 'Previdenciário · José Lima', t4: 'Previdenciário · Paula Nunes',
+  t5: 'Trabalhista · Diego Alves x Comércio Beta', t6: 'Trabalhista · Lúcia Farias', t7: 'Previdenciário · Marcos Dias',
 }
 
 function dia(n: number): string {
@@ -318,15 +323,14 @@ export function criarApiDemo(): Api {
         ]
       }
       return [
-        { id: 'd1', tipo: 'prazo', titulo: 'Contestação', sub: 'Trabalhista · Bruno Teixeira x Metalúrgica Alfa', dia: dia(-1), hora: null, quem: 'Rafael' },
-        { id: 'd2', tipo: 'tarefa', titulo: 'Pedir CTPS ao cliente', sub: 'Trabalhista · Carla Mendes', dia: dia(-2), hora: null, quem: 'Marcos' },
+        // tarefas e prazos vêm da lista viva: criar, concluir e desfazer aparecem aqui na hora
+        ...tarefasDemo().filter((t) => t.status === 'aberta').map((t): ItemDia => ({
+          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: SUB_DEMO[t.id] ?? t.detalhe ?? '', dia: t.prazo, hora: null,
+          quem: t.responsavel ? (EQUIPE.find((p) => p.email === t.responsavel)?.nome.split(' ')[0] ?? '') : 'Equipe',
+        })),
         { id: 'd3', tipo: 'pericia', titulo: 'Perícia médica', sub: 'Previdenciário · Rita Moura · auxílio-acidente', dia: dia(0), hora: '09:30', quem: 'Ana' },
         { id: 'd4', tipo: 'audiencia', titulo: 'Audiência inicial', sub: 'Trabalhista · Ana Ribeiro x Transportes Sul', dia: dia(0), hora: '14:00', quem: 'Rafael' },
-        { id: 'd5', tipo: 'prazo', titulo: 'Manifestação sobre o laudo', sub: 'Previdenciário · José Lima', dia: dia(0), hora: null, quem: 'Ana' },
-        { id: 'd6', tipo: 'tarefa', titulo: 'Conferir documentos recebidos', sub: 'Previdenciário · Paula Nunes', dia: dia(0), hora: null, quem: 'Júlia' },
-        { id: 'd7', tipo: 'prazo', titulo: 'Recurso ordinário', sub: 'Trabalhista · Diego Alves x Comércio Beta', dia: dia(4), hora: null, quem: 'Rafael' },
         { id: 'd8', tipo: 'audiencia', titulo: 'Audiência de instrução', sub: 'Trabalhista · Lúcia Farias x Hospital Gama', dia: dia(6), hora: '10:00', quem: 'Ana' },
-        { id: 'd9', tipo: 'tarefa', titulo: 'Organizar pasta do cliente', sub: 'Previdenciário · Marcos Dias', dia: null, hora: null, quem: 'Júlia' },
       ]
     },
     async quadro(area) {
@@ -453,12 +457,20 @@ export function criarApiDemo(): Api {
       if (n.titulo.trim().length < 2) throw new Error('Escreva o que precisa ser feito.')
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      tarefasDemo().push({ id: `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: false, responsavel: n.responsavel || null, status: 'aberta' })
+      tarefasDemo().push({ id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta' })
+    },
+    async conferirPrazo(id, desfazer = false) {
+      const t = tarefasDemo().find((x) => x.id === id)
+      if (!t || t.status !== 'aberta') throw new Error('Tarefa não encontrada.')
+      if (!t.fatal) throw new Error('Só prazo fatal é conferido.')
+      t.conferidoPor = desfazer ? null : EQUIPE[0].email; t.conferidoEm = desfazer ? null : new Date().toISOString()
     },
     async mudarTarefa(id, status) {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
       t.status = status
+      // a publicação acompanha a tarefa que nasceu dela
+      for (const p of PUBLICACOES) if (p.tarefa?.id === id) p.tarefa = { ...p.tarefa, feita: status === 'feita' }
     },
     async excluirTarefa(id, desfazer = false) {
       const t = tarefasDemo().find((x) => x.id === id)

@@ -100,3 +100,8 @@ span.tarefa-check-44 { width: 44px; }
   .pagina-larga .hv-kpis > * { flex: 0 0 auto; min-width: 140px; }
   .lead-acoes .cartao-mover select { min-height: 44px; }
 }
+
+/* conferência do prazo fatal */
+.prazo-conferencia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); color: var(--warning, var(--text)); }
+.prazo-conferencia[data-conferido] { color: var(--text-muted, inherit); }
+.tarefa-conferido { font-size: var(--fs-xs, 0.75rem); color: var(--text-muted, inherit); }

@@ -70,7 +70,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
   return (
     <>
       {selecao && (
-        <li className="cv-sel-barra" role="toolbar" aria-label="Ações para as comunidades selecionadas">
+        <li className="cv-sel-barra"><div role="toolbar" aria-label="Ações para as comunidades selecionadas" className="cv-sel-barra-acoes">
           <button type="button" className="cv-icone-bt" aria-label="Cancelar seleção" onClick={() => setSelecao(null)}>×</button>
           <b aria-live="polite">{escolhidas.length} {escolhidas.length === 1 ? 'selecionada' : 'selecionadas'}</b>
           <span className="cv-sel-acoes">
@@ -79,7 +79,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
             <button type="button" disabled={!pode.sair} onClick={() => setConfirmar('sair')}>Sair da comunidade</button>
             {pode.remover && <button type="button" data-perigo onClick={() => setConfirmar('arquivar')}>Arquivar</button>}
           </span>
-        </li>
+        </div></li>
       )}
       {carregando && <li className="cv-vazio">Carregando…</li>}
       {visiveis.map((c) => (
@@ -89,7 +89,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
       {!selecao && ocultas.length > 0 && !termo && (
         <li className="cv-extra">
           <button type="button" className="gp-linha" aria-expanded={verOcultas} onClick={() => setVerOcultas((v) => !v)}>Comunidades que saí ({ocultas.length})</button>
-          {verOcultas && <ul role="list" className="cv-extra-lista">{ocultas.map((c) => (
+          {verOcultas && <ul className="cv-extra-lista">{ocultas.map((c) => (
             <li key={c.id}><AvatarComunidade c={c} tam={32} /><span className="cv-extra-nome">{c.nome}</span><button type="button" onClick={() => void acoes.preferir([c.id], { ocultar: false })}>Entrar de novo</button></li>
           ))}</ul>}
         </li>
@@ -97,7 +97,7 @@ export function ListaComunidades({ todas, termo, abertaId, abrir, carregando, ao
       {!selecao && arquivadas.length > 0 && !termo && (
         <li className="cv-extra">
           <button type="button" className="gp-linha" aria-expanded={verArquivadas} onClick={() => setVerArquivadas((v) => !v)}>Arquivadas ({arquivadas.length})</button>
-          {verArquivadas && <ul role="list" className="cv-extra-lista">{arquivadas.map((c) => (
+          {verArquivadas && <ul className="cv-extra-lista">{arquivadas.map((c) => (
             <li key={c.id}><AvatarComunidade c={c} tam={32} /><span className="cv-extra-nome">{c.nome}</span><button type="button" onClick={() => void acoes.restaurar([c.id])}>Restaurar</button></li>
           ))}</ul>}
         </li>

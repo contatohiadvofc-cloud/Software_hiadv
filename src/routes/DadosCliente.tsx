@@ -8,6 +8,7 @@ import { Dialog } from '../design/components/Dialog'
 import { ErrorState } from '../design/components/ErrorState'
 import { Carregando } from '../design/components/Carregando'
 import { useToast } from '../design/components/Toast'
+import { focarAoMontar } from '../lib/foco'
 
 const ESTADOS_CIVIS = ['Casado(a)', 'Solteiro(a)', 'Viúvo(a)', 'Convivente', 'Separado(a)', 'Divorciado(a)']
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
@@ -72,18 +73,18 @@ export function DadosCliente({ clienteId }: { clienteId: string }) {
             <div className="hv-field">
               <label htmlFor={id}>{campo.rotulo}</label>
               {campo.chave === 'estado_civil' ? (
-                <select id={id} className="hv-input" autoFocus value={valor} onChange={(e) => setValor(e.target.value)}>
+                <select id={id} className="hv-input" ref={focarAoMontar} value={valor} onChange={(e) => setValor(e.target.value)}>
                   <option value="">Não informado</option>
                   {valor && !ESTADOS_CIVIS.includes(valor) && <option value={valor}>{valor}</option>}
                   {ESTADOS_CIVIS.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               ) : campo.chave === 'uf' ? (
-                <select id={id} className="hv-input" autoFocus value={valor} onChange={(e) => setValor(e.target.value)}>
+                <select id={id} className="hv-input" ref={focarAoMontar} value={valor} onChange={(e) => setValor(e.target.value)}>
                   <option value="">Não informado</option>
                   {UFS.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               ) : (
-                <input id={id} className="hv-input" autoFocus type={campo.chave === 'nascimento' ? 'date' : 'text'} maxLength={campo.chave === 'cep' ? 9 : 160}
+                <input id={id} className="hv-input" ref={focarAoMontar} type={campo.chave === 'nascimento' ? 'date' : 'text'} maxLength={campo.chave === 'cep' ? 9 : 160}
                   inputMode={campo.chave === 'cep' ? 'numeric' : undefined} placeholder={campo.dica} value={valor} onChange={(e) => setValor(e.target.value)} />
               )}
             </div>

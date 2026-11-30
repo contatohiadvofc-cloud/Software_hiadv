@@ -121,3 +121,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Limpeza visual: sombra única leve (`--shadow-pop`), sem gradientes no app, números tabulares (`.num` e seletores de datas/prazos/valores), mais respiro em painéis, listas e barras, duplicados sem cartão dentro de cartão, estados vazios curtos.
 - [x] `CLAUDE.md` na raiz com posicionamento, papéis, regras de engenharia e design.
 - [ ] Lint: 53 erros antigos de acessibilidade (jsx-a11y) continuam; nenhum novo.
+
+## Núcleo · hiadv30 (30/11/2026)
+
+- [x] Lint zerado (53 erros → 0, 14 avisos → 0): foco inicial por `focarAoMontar` (src/lib/foco.ts) em vez de `autoFocus`; regiões roláveis com `role="region"`; `role="list"` redundante removido; menu da conversa fecha por clique fora no documento; desativações pontuais só com justificativa (áudio/vídeo do chat sem legenda possível, gesto de toque com equivalente por botões, Esc no formulário).
+- [~] `docs/sql/hiadv30-escopo-permissoes.sql` (**aplicação pendente**, primeiro no TESTE): escopo "só os meus" no servidor, Financeiro/Relatórios/Horas/Exportar por `hiadv_pode(modulo, acao)`, desativado bloqueado em toda requisição (pgrst.db_pre_request), prazo fatal e conferência do prazo. Conferir com `select * from hiadv30_conferir();`.
+- [x] Prazo: tarefa criada da intimação nasce como prazo fatal (opção marcada), conferência "quem conferiu e quando" com desfazer, concluir com desfazer também no Seu dia; no demo o Seu dia reflete as tarefas na hora.
+- [x] Financeiro: total por cliente (tela Financeiro e página do cliente), teto de valor, botões conforme permissão, carregando/erro nos honorários.
+- [x] Meu Processo: resposta do servidor filtrada campo a campo (nada interno passa), mensagem interna nunca aparece, conversa com "Tentar novamente".
+- [x] Horas do cliente e publicações do processo com carregando/erro/"Tentar novamente".
+- Testes: tests/unit/nucleo-hiadv30.test.ts e tests/e2e/nucleo-prazo.spec.ts. Corrigido e2e de financeiro que dependia do dia do mês.

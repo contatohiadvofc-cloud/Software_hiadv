@@ -37,7 +37,7 @@ export function Agenda() {
   const [tipo, setTipo] = useState<'todos' | Compromisso['tipo']>('todos')
   const [aberto, setAberto] = useState<AlvoDia | null>(null)
   const q = useQuery({ queryKey: ['agenda', perfil?.escritorioId], queryFn: () => api.agenda(), enabled: !!perfil, refetchInterval: 5 * 60_000 })
-  const agora = useMemo(() => new Date(), [q.dataUpdatedAt])
+  const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const dias = useMemo(() => agruparAgenda((q.data ?? []).filter((c) => tipo === 'todos' || c.tipo === tipo), agora), [q.data, tipo, agora])
   const total = dias.reduce((n, d) => n + d.itens.length, 0)
 

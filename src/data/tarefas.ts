@@ -10,9 +10,12 @@ export type Tarefa = {
   fatal: boolean
   responsavel: string | null
   clienteId?: string | null
+  /** Conferência do prazo fatal: quem conferiu (e-mail) e quando (ISO). */
+  conferidoPor?: string | null
+  conferidoEm?: string | null
 }
 export type EdicaoTarefa = { titulo: string; detalhe: string; prazo: string; responsavel: string }
-export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null }
+export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean }
 export type GruposTarefas = { atrasadas: Tarefa[]; hoje: Tarefa[]; semana: Tarefa[]; depois: Tarefa[]; semData: Tarefa[] }
 
 function somaDias(dia: string, n: number): string {

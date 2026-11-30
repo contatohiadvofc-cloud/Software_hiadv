@@ -307,15 +307,26 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return (verificar(await sb.from('equipe').select('email, nome').order('nome')) ?? []).map((p) => ({ email: String(p.email), nome: String(p.nome || p.email) }))
     },
     async tarefas(pessoa): Promise<Tarefa[]> {
-      let q = sb.from('tarefas').select('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id').eq('status', 'aberta').limit(500)
-      if (pessoa) q = q.eq('responsavel', pessoa)
-      return (verificar(await q) ?? []).map((t) => ({
+      const ler = (cols: string) => { let q = sb.from('tarefas').select(cols).eq('status', 'aberta').limit(500); if (pessoa) q = q.eq('responsavel', pessoa); return q }
+      // hiadv30: conferência do prazo; sem a coluna no banco, cai no caminho antigo.
+      let r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em')
+      if (faltaNoBanco(r.error)) r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id')
+      return ((verificar(r) ?? []) as unknown as Record<string, unknown>[]).map((t) => ({
         id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null,
         prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, responsavel: (t.responsavel as string) ?? null, clienteId: (t.cliente_id as string) ?? null,
+        conferidoPor: (t.conferido_por as string) ?? null, conferidoEm: (t.conferido_em as string) ?? null,
       }))
     },
     async criarTarefa(n) {
-      verificar(await sb.rpc('tarefa_criar', { p_titulo: n.titulo.trim(), p_responsavel: n.responsavel || null, p_prazo: n.prazo || null, p_detalhe: n.detalhe.trim() || null, p_processo: n.processoId ?? null }))
+      const t = verificar(await sb.rpc('tarefa_criar', { p_titulo: n.titulo.trim(), p_responsavel: n.responsavel || null, p_prazo: n.prazo || null, p_detalhe: n.detalhe.trim() || null, p_processo: n.processoId ?? null })) as { id?: string } | null
+      // prazo de intimação vira prazo fatal (hiadv30). Sem a função no banco, fica como prazo comum.
+      if (n.fatal && n.prazo && t?.id) {
+        const f = await sb.rpc('hiadv_tarefa_prazo_fatal', { p_id: t.id, p_fatal: n.prazo })
+        if (!faltaNoBanco(f.error)) okOuErro(verificar(f))
+      }
+    },
+    async conferirPrazo(id, desfazer = false) {
+      okOuErro(verificar(await sb.rpc('hiadv_prazo_conferir', { p_id: id, p_desfazer: desfazer })))
     },
     async mudarTarefa(id, status) {
       verificar(await sb.rpc('tarefa_atualizar', { p_id: id, p_status: status }))

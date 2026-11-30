@@ -19,7 +19,7 @@ function MensagemPronta({ texto, whatsapp }: { texto: string; whatsapp: string }
   return (
     <div className="rh-msg">
       <p className="muted sm">Mensagem pronta para o candidato. Revise e envie você mesmo:</p>
-      <pre className="rh-msg-texto" tabIndex={0}>{texto}</pre>
+      <pre className="rh-msg-texto" role="region" aria-label="Mensagem do convite" tabIndex={0}>{texto}</pre>
       <div className="rh-acoes rh-acoes-esq">
         <Button variant="secondary" size="sm" onClick={copiar}>Copiar mensagem</Button>
         {wa && <a className="hv-btn" data-variant="secondary" data-size="sm" href={`${wa}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">Abrir no WhatsApp</a>}

@@ -10,6 +10,7 @@ import { Button } from '../design/components/Button'
 import { Carregando } from '../design/components/Carregando'
 import { useToast } from '../design/components/Toast'
 import './conversas.css'
+import { focarAoMontar } from '../lib/foco'
 
 const iniciaisCom = (n: string) => n.replace(/HiAdv|Mestres|Gestores/g, '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || n.slice(0, 2).toUpperCase()
 
@@ -95,7 +96,7 @@ export function ComunidadePainel({ c, aberto, aoFechar, aoSair, moderar }: { c: 
             <span className="gp-avatar" data-custom={(edit ? edit.icone : c.icone) || undefined} style={corValida(edit ? edit.cor : c.cor) ? { background: edit ? edit.cor : c.cor! } : undefined} aria-hidden="true">{(edit ? edit.icone : c.icone) || iniciaisCom(edit ? edit.nome || c.nome : c.nome)}</span>
             {edit ? (
               <form className="cd-form" onSubmit={(e) => { e.preventDefault(); const v = validarDadosComunidade(edit.nome, edit.descricao); if (v) return setErro(v); setErro(null); salvar.mutate() }}>
-                <label className="adm-campo"><span>Nome da comunidade</span><input className="hv-input" maxLength={LIMITE_NOME_COMUNIDADE} value={edit.nome} onChange={(e) => setEdit({ ...edit, nome: e.target.value })} aria-invalid={!!erro || undefined} autoFocus /></label>
+                <label className="adm-campo"><span>Nome da comunidade</span><input className="hv-input" maxLength={LIMITE_NOME_COMUNIDADE} value={edit.nome} onChange={(e) => setEdit({ ...edit, nome: e.target.value })} aria-invalid={!!erro || undefined} ref={focarAoMontar} /></label>
                 <label className="adm-campo"><span>Descrição</span><textarea className="hv-input" rows={3} maxLength={LIMITE_DESC_COMUNIDADE} value={edit.descricao} onChange={(e) => setEdit({ ...edit, descricao: e.target.value })} /></label>
                 <small className="gp-contador">{edit.descricao.length}/{LIMITE_DESC_COMUNIDADE}</small>
                 <div className="adm-campo"><span>Ícone</span>
@@ -147,7 +148,7 @@ export function ComunidadePainel({ c, aberto, aoFechar, aoSair, moderar }: { c: 
             {membros.isError && <div className="hv-error" role="alert"><p>Não deu para ver os participantes.</p><Button variant="secondary" size="sm" onClick={() => membros.refetch()}>Tentar novamente</Button></div>}
             {(membros.data?.length ?? 0) > 8 && <input className="hv-input" type="search" placeholder="Buscar participante" aria-label="Buscar participante" value={filtro} onChange={(e) => setFiltro(e.target.value)} />}
             {membros.isSuccess && lista.length === 0 && <p className="muted">{f ? 'Ninguém com esse nome.' : 'Nenhum participante para mostrar.'}</p>}
-            <ul className="cv-mod-pessoas" role="list">
+            <ul className="cv-mod-pessoas">
               {lista.map((m, i) => (
                 <li key={`${m.email ?? m.nome}-${i}`}>
                   <span className="cv-av" style={{ width: 32, height: 32, fontSize: 12 }} aria-hidden="true">{iniciaisCom(m.nome)}</span>

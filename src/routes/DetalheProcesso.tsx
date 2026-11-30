@@ -1,3 +1,4 @@
+import { ErrorState } from '../design/components/ErrorState'
 import { Link } from '@tanstack/react-router'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -72,7 +73,7 @@ export function DetalheProcesso({ processo, cliente, casos, aoFechar, aoAbrirCas
           <section aria-labelledby="proc-pubs">
             <h3 id="proc-pubs">Publicações e andamentos</h3>
             {pubs.isLoading && <p className="muted" role="status">Carregando…</p>}
-            {pubs.isError && <p className="hv-error" role="alert">Não foi possível carregar as publicações.</p>}
+            {pubs.isError && <ErrorState message="Não foi possível carregar as publicações." onRetry={() => pubs.refetch()} />}
             {pubs.isSuccess && lista.length === 0 && <p className="muted">Nenhuma publicação ou andamento recebido neste processo nos últimos 12 meses.</p>}
             {lista.length > 0 && (
               <ol className="ficha-hist">

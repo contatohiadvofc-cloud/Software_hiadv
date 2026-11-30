@@ -8,6 +8,7 @@ import { CampoData } from '../design/components/CampoData'
 import { useToast } from '../design/components/Toast'
 import { prazoAdiado, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
 import { dataBR } from '../data/datas'
+import { ConferenciaPrazo } from './ConferenciaPrazo'
 
 const CHAVES = ['tarefas', 'seu-dia', 'atencao', 'cliente']
 
@@ -75,7 +76,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar }: { tarefa: Tarefa | n
     <Dialog open={!!tarefa} onOpenChange={(v) => !v && aoFechar()} title={podeEditar ? 'Tarefa' : tarefa?.titulo ?? 'Tarefa'}>
       {tarefa && (
         <form className="hv-dialog-body catalogo-pilha" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); enviar() }}>
-          {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: {dataBR(tarefa.prazo)}. O prazo fatal não muda por aqui.</p>}
+          {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: <span className="num">{dataBR(tarefa.prazo)}</span>. O prazo fatal não muda por aqui.</p>}
+          {tarefa.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe} />}
           <div className="hv-field">
             <label htmlFor="dt-titulo">O que precisa ser feito</label>
             <input ref={titulo} id="dt-titulo" className="hv-input" value={r.titulo} maxLength={200} disabled={!podeEditar}

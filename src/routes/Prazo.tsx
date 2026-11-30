@@ -21,6 +21,7 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
   const [res, setRes] = useState<ResultadoPrazo | null>(null)
   const [titulo, setTitulo] = useState('')
   const [resp, setResp] = useState('')
+  const [fatal, setFatal] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
     const dias = inicial?.dias ?? 15
     setP({ inicio: inicial?.inicio ?? diaSP(new Date()), dias, contagem: 'uteis', justica: 'federal', disponibilizacao: inicial?.disponibilizacao ?? true })
     setDiasTexto(String(dias)); setRes(null); setErro(null)
-    setTitulo(inicial?.titulo ?? ''); setResp(perfil?.email ?? '')
+    setTitulo(inicial?.titulo ?? ''); setResp(perfil?.email ?? ''); setFatal(true)
   }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const calcular = useMutation({
@@ -36,9 +37,9 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
     onSuccess: setRes, onError: (e) => setErro((e as Error).message),
   })
   const criar = useMutation({
-    mutationFn: () => api.criarTarefa({ titulo: titulo.trim(), responsavel: resp, prazo: res!.fim, detalhe: inicial?.detalhe ?? '', processoId: inicial?.processoId ?? null }),
+    mutationFn: () => api.criarTarefa({ titulo: titulo.trim(), responsavel: resp, prazo: res!.fim, fatal, detalhe: inicial?.detalhe ?? '', processoId: inicial?.processoId ?? null }),
     onSuccess: () => {
-      toast(`Tarefa criada com prazo em ${dataTela(res!.fim)}.`)
+      toast(`Tarefa criada com prazo${fatal ? ' fatal' : ''} em ${dataTela(res!.fim)}.`)
       qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }); qc.invalidateQueries({ queryKey: ['publicacoes'] })
       aoFechar()
     },
@@ -90,7 +91,7 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
 
         {res && (
           <div className="prazo-resultado" role="status">
-            <p className="prazo-fim">Último dia: <strong>{dataTela(res.fim)}</strong></p>
+            <p className="prazo-fim">Último dia: <strong className="num">{dataTela(res.fim)}</strong></p>
             <p className="muted">Publicação considerada em {dataTela(res.publicacao)}; a contagem começa no dia útil seguinte.</p>
             {res.pulados.length > 0 && (
               <details><summary>Dias que não contaram ({resumirPulados(res.pulados).length})</summary>
@@ -115,6 +116,10 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
                 {(equipe.data ?? []).map((x) => <option key={x.email} value={x.email}>{x.nome}</option>)}
               </select>
             </div>
+            <label className="hv-check">
+              <input type="checkbox" checked={fatal} onChange={(e) => setFatal(e.target.checked)} />
+              <span>Prazo fatal (destacado em Tarefas e no Seu dia)</span>
+            </label>
             <Button disabled={titulo.trim().length < 2} loading={criar.isPending} onClick={() => criar.mutate()}>Criar tarefa com prazo em {dataTela(res.fim)}</Button>
           </fieldset>
         )}
