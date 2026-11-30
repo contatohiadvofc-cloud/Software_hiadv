@@ -19,7 +19,7 @@ test('aderir: 5 perguntas, plano recomendado, pedido com indicação e sem login
   await page.getByRole('button', { name: 'Começar' }).click()
   await responder(page, [['Sozinho(a)'], ['Até 100'], ['Uma'], ['Previdenciário'], ['Não perder prazos e intimações']])
   await expect(page.getByRole('heading', { name: 'Júnior', exact: true })).toBeVisible()
-  await expect(page.getByRole('radio', { name: /Pleno/ })).toContainText('R$ 197,90')
+  await expect(page.getByRole('radio', { name: /Pleno/ })).toContainText('R$ 184,50')
   await page.getByRole('radio', { name: /Pleno/ }).click()
   await expect(page.getByText('O que o Pleno inclui')).toBeVisible()
   await page.getByLabel('Nome completo').fill('Carla Souza')
@@ -38,14 +38,15 @@ test('aderir: 5 perguntas, plano recomendado, pedido com indicação e sem login
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
 
-test('aderir: quem quer IA recebe o Sênior (liberado); o Master, ainda não lançado, não aparece', async ({ page }) => {
+test('aderir: quem quer IA recebe o Pleno, sem promessa; Sênior e Master fechados não aparecem', async ({ page }) => {
   await simularSupabase(page, { vagas: 0 })
   await page.goto('/aderir')
   await expect(page.getByText('vagas de fundador')).toHaveCount(0)
   await page.getByRole('button', { name: 'Começar' }).click()
   await responder(page, [['Com equipe de 3 a 10 pessoas'], ['De 100 a 500'], ['Duas ou três'], ['Cível', 'Família'], ['Usar IA para peças e documentos']])
-  await expect(page.getByRole('heading', { name: 'Sênior', exact: true })).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^Sênior/ })).toContainText('R$ 397,50')
+  await expect(page.getByRole('heading', { name: 'Pleno', exact: true })).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^Pleno/ })).toContainText('R$ 184,50')
+  await expect(page.getByRole('radio', { name: /^Sênior/ })).toHaveCount(0)
   await expect(page.getByRole('radio', { name: /^Master/ })).toHaveCount(0)
   await expect(page.getByText(/Em breve|quando forem lançados/)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Pedir adesão' })).toBeVisible()

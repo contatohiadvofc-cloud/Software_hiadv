@@ -40,7 +40,7 @@ export function Acompanhar() {
           </header>
 
           <Panel title={p.casos.length === 1 ? 'Seu caso' : 'Seus casos'} labelId="acomp-casos">
-            {p.casos.length === 0 && <p className="hv-panel-body muted">O seu caso está sendo cadastrado. Em breve aparece aqui.</p>}
+            {p.casos.length === 0 && <p className="hv-panel-body muted">O seu caso está sendo cadastrado pela equipe. Assim que terminar, ele aparece aqui.</p>}
             <ul className="acomp-lista">
               {p.casos.map((c, i) => (
                 <li key={i} className="acomp-caso" data-concluido={c.concluido ? 'true' : undefined}>

@@ -44,13 +44,13 @@ export type Plano = { id: PlanoId; nome: string; preco: number; fundador: number
 }
 
 export const PLANOS: Plano[] = [
-  { id: 'pro', nome: 'Júnior', preco: 119.9, fundador: 119.9, resumo: 'Para o advogado autônomo, com ou sem um assistente.', limites: '2 acessos (2 gestores, ou 1 gestor e 1 colaborador) e 1 OAB acompanhada',
+  { id: 'pro', nome: 'Júnior', preco: 139, fundador: 139, resumo: 'Para o advogado autônomo, com ou sem um assistente.', limites: '2 acessos (2 gestores, ou 1 gestor e 1 colaborador) e 1 OAB acompanhada',
     acessos: { gestores: 2, colaboradores: 1, total: 2 },
-    destaques: ['Casos por área, em etapas, com o que falta para avançar', 'Prazos com feriados dos tribunais', 'Publicações pela OAB e Escavador ou JUDIT conectados', 'Atendimentos, do contato até virar cliente', 'App Meu Processo para o cliente acompanhar o caso', 'Conversas da equipe: chat, áudio e grupos'] },
-  { id: 'premium', nome: 'Pleno', preco: 197.9, fundador: 197.9, resumo: 'Para o escritório com equipe e financeiro.', limites: '3 gestores, 6 colaboradores e 3 OABs',
+    destaques: ['Casos por área, em etapas, com o que falta para avançar', 'Prazos com feriados nacionais e recesso forense', 'Publicações do diário oficial pela OAB', 'Atendimentos, do contato até virar cliente', 'App Meu Processo para o cliente acompanhar o caso', 'Conversas da equipe: chat, áudio e grupos'] },
+  { id: 'premium', nome: 'Pleno', preco: 184.5, fundador: 184.5, resumo: 'Para o escritório com equipe e financeiro.', limites: '3 gestores, 6 colaboradores e 3 OABs',
     acessos: { gestores: 3, colaboradores: 6, total: 9 },
-    destaques: ['Tudo do Júnior', 'Financeiro, honorários e cobrança pelo Asaas', 'Calculadoras de cada área, inclusive Bancário', 'Assinatura digital (ZapSign, Clicksign ou D4Sign)', 'Relatórios, horas e rodízio da equipe'] },
-  { id: 'senior', nome: 'Sênior', preco: 397.5, fundador: 397.5, resumo: 'Para escritórios maiores, com a IA que o próprio escritório já usa conectada ao HiAdv.', limites: '5 gestores, 8 colaboradores e 10 OABs',
+    destaques: ['Tudo do Júnior', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe'] },
+  { id: 'senior', nome: 'Sênior', preco: 438.9, fundador: 438.9, resumo: 'Para escritórios maiores, com a IA que o próprio escritório já usa conectada ao HiAdv.', limites: '5 gestores, 8 colaboradores e 10 OABs', emBreve: true,
     acessos: { gestores: 5, colaboradores: 8, total: 13 },
     destaques: ['Tudo do Pleno', 'IA própria: o escritório conecta a chave da IA que já usa e trabalha com os agentes dentro do HiAdv', 'Minutas e resumos para revisão do advogado, a partir dos dados do caso', 'Google Drive do escritório com identificador e leitor de documentos'] },
   { id: 'supremo', nome: 'Master', preco: 524.5, fundador: 524.5, aPartirDe: true, resumo: 'O plano completo: a Sara Integrada, a IA do HiAdv, já ligada, e acessos sob medida para a equipe.', limites: 'A partir de 5 gestores e 8 colaboradores, com acessos extras sob medida; 300 usos de IA por mês incluídos', emBreve: true,
@@ -65,7 +65,7 @@ export function limiteChamada(plano: PlanoId | null | undefined, contratado?: nu
   return PLANOS.find((p) => p.id === plano)!.acessos.total
 }
 
-/** Planos exibidos no /aderir e no site: os marcados emBreve (Master) ficam só nos dados. */
+/** Planos exibidos no /aderir e no site: os fechados para novas adesões (Sênior e Master) ficam só nos dados. */
 export const PLANOS_VISIVEIS: Plano[] = PLANOS.filter((p) => !p.emBreve)
 
 /** Preço como aparece no site: "a partir de" no Master. */
@@ -81,9 +81,9 @@ export function recomendar(r: Respostas): { plano: PlanoId; motivos: string[]; c
   const motivos: string[] = []
   const temEquipe = r.atuacao === 'equipe' || r.atuacao === 'grande'
   if (pr.includes('ia')) {
-    motivos.push('Você quer usar IA nas peças e documentos: no Sênior, o escritório conecta a IA que já usa e trabalha com os agentes dentro do HiAdv.')
+    motivos.push('A IA conectada à chave do escritório fica no plano Sênior, hoje fechado para novas adesões. O Pleno já organiza prazos, casos e financeiro.')
     if (temEquipe) motivos.push('Com equipe, o financeiro e os relatórios já vêm junto.')
-    return { plano: 'senior', motivos, comecarCom: null }
+    return { plano: 'premium', motivos, comecarCom: null }
   }
   if (temEquipe) motivos.push('Com equipe, você acompanha quem faz o quê e a carga de cada pessoa.')
   if (r.oabs && r.oabs !== '1') motivos.push('O Pleno acompanha até 3 OABs nas publicações.')

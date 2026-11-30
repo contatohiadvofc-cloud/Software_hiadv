@@ -423,7 +423,7 @@ export function Configuracoes() {
     {ag.isLoading && <Carregando painel texto="Carregando…" />}
     {ag.isError && <ErrorState onRetry={() => ag.refetch()} />}
     {ag.isSuccess && ag.data.length === 0 && <Empty title="Os agentes ainda não foram ativados no servidor." />}
-    {ag.isSuccess && ag.data.length > 0 && <ul className="agentes">{ag.data.map((a) => <LinhaAgente key={a.agente} a={a} integracoes={integ.data ?? []} aoMudar={atualizar} />)}</ul>}
+    {ag.isSuccess && ag.data.length > 0 && <ul className="agentes">{ag.data.filter((a) => !AGENTES_EM_BREVE.includes(a.agente)).map((a) => <LinhaAgente key={a.agente} a={a} integracoes={integ.data ?? []} aoMudar={atualizar} />)}</ul>}
   </>
   const claude = integ.data?.find((i) => i.servico === 'claude')
   const grupos: Grupo[] = [

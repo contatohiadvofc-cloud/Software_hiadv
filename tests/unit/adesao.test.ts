@@ -12,12 +12,13 @@ describe('adesão', () => {
     expect(recomendar({ atuacao: 'sozinho', prioridades: ['financeiro'] }).plano).toBe('premium')
     expect(recomendar({ atuacao: 'grande', oabs: '4mais' }).motivos.join(' ')).toContain('adicional')
   })
-  it('IA leva ao Sênior, já liberado, com a IA própria do escritório', () => {
-    expect(recomendar({ atuacao: 'sozinho', prioridades: ['ia'] })).toMatchObject({ plano: 'senior', comecarCom: null })
+  it('IA leva ao Pleno enquanto o Sênior está fechado, e diz isso sem prometer data', () => {
+    expect(recomendar({ atuacao: 'sozinho', prioridades: ['ia'] })).toMatchObject({ plano: 'premium', comecarCom: null })
+    expect(recomendar({ atuacao: 'sozinho', prioridades: ['ia'] }).motivos.join(' ')).not.toMatch(/em breve|quando|logo/i)
     expect(recomendar({ atuacao: 'grande', prioridades: ['ia'] }).motivos.join(' ')).not.toMatch(/Master/)
   })
   it('preços e fundador conferem com o documento de planos', () => {
-    expect(PLANOS.map((p) => [p.id, p.preco, p.fundador])).toEqual([['pro', 119.9, 119.9], ['premium', 197.9, 197.9], ['senior', 397.5, 397.5], ['supremo', 524.5, 524.5]])
+    expect(PLANOS.map((p) => [p.id, p.preco, p.fundador])).toEqual([['pro', 139, 139], ['premium', 184.5, 184.5], ['senior', 438.9, 438.9], ['supremo', 524.5, 524.5]])
     expect(PLANOS.find((p) => p.id === 'supremo')?.emBreve).toBe(true)
   })
   it('valida o formulário', () => {

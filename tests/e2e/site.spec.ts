@@ -46,7 +46,7 @@ test('o que faz: três blocos diretos, sem promessa de recurso futuro', async ({
   await expect(page.getByRole('heading', { name: 'Para todas as áreas da advocacia' })).toHaveCount(0)
   const texto = await page.locator('body').innerText()
   for (const proibido of [/em breve/i, /Master/, /Sara/, /quando forem lançad/i, /recrutamento/i, /chamadas? de (voz|vídeo)/i, /lista de espera/i]) expect(texto).not.toMatch(proibido)
-  await expect(page.locator('#planos .sv-plano h3')).toHaveText(['Júnior', 'Pleno', 'Sênior'])
+  await expect(page.locator('#planos .sv-plano h3')).toHaveText(['Júnior', 'Pleno'])
 })
 
 test('links e imagens do site são válidos', async ({ page, request }) => {

@@ -18,10 +18,10 @@ import { PLANOS, limiteChamada, recomendar } from '../../src/data/adesao'
 import { qualidadeVideo } from '../../src/data/chamada'
 
 describe('nova grade de planos (26/11/2026)', () => {
-  it('acessos de cada plano e o Master como único "em breve"', () => {
+  it('acessos de cada plano; Sênior e Master fechados para novas adesões', () => {
     expect(PLANOS.map((p) => [p.nome, p.acessos.gestores, p.acessos.colaboradores, p.acessos.total])).toEqual([
       ['Júnior', 2, 1, 2], ['Pleno', 3, 6, 9], ['Sênior', 5, 8, 13], ['Master', 5, 8, 13]])
-    expect(PLANOS.filter((p) => p.emBreve).map((p) => p.nome)).toEqual(['Master'])
+    expect(PLANOS.filter((p) => p.emBreve).map((p) => p.nome)).toEqual(['Sênior', 'Master'])
     expect(PLANOS.find((p) => p.nome === 'Master')?.aPartirDe).toBe(true)
   })
   it('chamada comporta o total de acessos do plano; no Master, o contratado', () => {
@@ -31,7 +31,7 @@ describe('nova grade de planos (26/11/2026)', () => {
   it('chamadas grandes ficam com vídeo leve', () => {
     expect(qualidadeVideo(12).maxBitrate).toBeLessThan(qualidadeVideo(4).maxBitrate)
   })
-  it('quem quer IA recebe o Sênior, já liberado', () => {
-    expect(recomendar({ atuacao: 'equipe', prioridades: ['ia'] }).plano).toBe('senior')
+  it('quem quer IA recebe o Pleno enquanto o Sênior está fechado', () => {
+    expect(recomendar({ atuacao: 'equipe', prioridades: ['ia'] }).plano).toBe('premium')
   })
 })
