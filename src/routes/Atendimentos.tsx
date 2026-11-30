@@ -1,3 +1,4 @@
+import { MenuMover } from '../design/components/MenuMover'
 import { Carregando } from '../design/components/Carregando'
 import { useEffect, useMemo, useState, type FormEvent, type HTMLAttributes } from 'react'
 import { useArrastarCartao } from '../lib/useArrastarCartao'
@@ -190,15 +191,8 @@ function CartaoLead({ l, hoje, equipe, aoEditar, aoMover, arrasto, engolirClique
       </span>
       <div className="lead-acoes">
         {wa && <a className="hv-btn" data-variant="secondary" data-size="sm" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.nome}, ${telefoneTela(l.telefone)}`}>WhatsApp</a>}
-        <label className="cartao-mover">
-          <span className="sr-only">Mover {l.nome} para</span>
-          <select value="" onChange={(e) => e.target.value && aoMover(l, e.target.value as EtapaLead)}>
-            <option value="">Mover para…</option>
-            {ETAPAS_ABERTAS.filter((e) => e !== l.etapa).map((e) => <option key={e} value={e}>{nomeEtapaLead(e)}</option>)}
-            <option value="contratou">Virou cliente</option>
-            <option value="perdido">Não fechou</option>
-          </select>
-        </label>
+        <div className="cartao-mover"><MenuMover rotulo={`Mover ${l.nome} para`} aoEscolher={(e) => aoMover(l, e as EtapaLead)}
+          opcoes={[...ETAPAS_ABERTAS.filter((e) => e !== l.etapa).map((e) => ({ id: e, rotulo: nomeEtapaLead(e) })), { id: 'contratou', rotulo: 'Virou cliente', tom: 'final' as const }, { id: 'perdido', rotulo: 'Não fechou' }]} /></div>
       </div>
     </li>
   )

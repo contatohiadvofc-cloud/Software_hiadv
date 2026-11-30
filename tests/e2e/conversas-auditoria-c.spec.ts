@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
-import { RECURSO_CHAMADAS } from '../../src/lib/recursos'
+import { RECURSO_CHAMADAS, RECURSO_VIDEO } from '../../src/lib/recursos'
 
 // Auditoria C (conversas, contatos, chamadas). Tudo na prévia, com dados fictícios.
 // a chamada (C-003/C-009) precisa de câmera e microfone falsos: sem eles o getUserMedia falha e o app sai da chamada com aviso
@@ -130,7 +130,7 @@ test('C-003/C-009: sozinho na chamada o quadro fica inteiro; sair libera câmera
   await page.setViewportSize({ width: 390, height: 844 })
   await abrirConversas(page)
   await page.getByText(/Equipe Silva/).first().click()
-  await page.getByRole('button', { name: 'Chamada de vídeo' }).click()
+  await page.getByRole('button', { name: RECURSO_VIDEO ? 'Chamada de vídeo' : 'Chamada de voz' }).click()
   await expect(page.getByText(/Chamando…/)).toBeVisible({ timeout: 10_000 })
   const r = (await page.locator('.ch-tile').first().boundingBox())!
   expect(r.x).toBeGreaterThanOrEqual(0)

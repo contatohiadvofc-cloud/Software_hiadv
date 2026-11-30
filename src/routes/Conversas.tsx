@@ -1,4 +1,4 @@
-import { RECURSO_CHAMADAS } from '../lib/recursos'
+import { RECURSO_CHAMADAS, RECURSO_VIDEO } from '../lib/recursos'
 import { Carregando } from '../design/components/Carregando'
 import { assumir, picos, proximaVelocidade, salvarVelocidade, soltar, tocarProximo, velocidadeSalva } from '../lib/audioPlayer'
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -337,7 +337,7 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
   // veio do aviso "Atender": entra direto na chamada
   const atendida = useRef(false)
   useEffect(() => {
-    if (atender && !atendida.current && ativa.data?.id === atender) { atendida.current = true; setChamada({ id: ativa.data.id, video: ativa.data.video }) }
+    if (atender && !atendida.current && ativa.data?.id === atender) { atendida.current = true; setChamada({ id: ativa.data.id, video: RECURSO_VIDEO && ativa.data.video }) }
   }, [atender, ativa.data]) // eslint-disable-line react-hooks/exhaustive-deps -- só reage ao "Atender" e à chamada ativa; setChamada é recriada a cada render
   useEffect(() => { marcarAberta(c.id); return () => marcarAberta(null) }, [c.id])
   const passadas = useQuery({ queryKey: ['reunioes', c.id], queryFn: () => api.reuniaoHistorico(c.id), refetchInterval: 15000, enabled: RECURSO_CHAMADAS })
@@ -348,6 +348,7 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
     : c.tipo === 'grupo' ? c.membros.map((m) => primeiroNome(nomes.get(m) ?? m)).join(', ')
     : vistoTela(outro?.vistoEm)
   async function ligar(video: boolean) {
+    video = RECURSO_VIDEO && video
     try { const id = await api.reuniaoIniciar(c.id, video); setChamada({ id, video }); qc.invalidateQueries({ queryKey: ['reuniao', c.id] }) }
     catch (e) { toast((e as Error).message, 'danger') }
   }
@@ -361,21 +362,21 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
         lido={() => api.chatLido(c.id).then(() => qc.invalidateQueries({ queryKey: ['chat-lista'] }))}
         assinar={(fn) => api.chatAssinar(c.id, fn)} onde="chat" pasta={c.id} permite={{ anexos: true, audios: true, postar: true }}
         chamadas={eventos} nomePessoa={(e) => nomes.get(e) ?? e}
-        aoEntrarChamada={ativa.data ? () => setChamada({ id: ativa.data!.id, video: ativa.data!.video }) : undefined}
+        aoEntrarChamada={ativa.data ? () => setChamada({ id: ativa.data!.id, video: RECURSO_VIDEO && ativa.data!.video }) : undefined}
         bloqueio={!podeEscrever ? 'Seu acesso a Conversas é só para leitura. Peça ao gestor do escritório para liberar o envio.' : podeGrupo && !podeGrupo.enviar ? 'Só administradores podem enviar mensagens neste grupo.' : undefined}
         aoTocarTitulo={c.tipo !== 'equipe' ? () => setDadosGrupo(true) : undefined}
         acoes={<>
           {c.tipo !== 'equipe' && <button type="button" className="cv-icone-bt cv-so-pc" aria-label={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} title={c.tipo === 'grupo' ? 'Dados do grupo' : 'Dados do contato'} onClick={() => setDadosGrupo(true)}><Ic d="M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></button>}
           {RECURSO_CHAMADAS && <button type="button" className="cv-icone-bt" aria-label="Chamadas anteriores e transcrições" title="Chamadas anteriores" onClick={() => setHistorico(true)}><Ic d={I.relogio} /></button>}
           {podeLigar && <button type="button" className="cv-icone-bt" aria-label="Chamada de voz" title="Chamada de voz" onClick={() => ligar(false)}><Ic d={I.fone} /></button>}
-          {podeLigar && <button type="button" className="cv-icone-bt" aria-label="Chamada de vídeo" title="Chamada de vídeo" onClick={() => ligar(true)}><Ic d={I.video} /></button>}
+          {podeLigar && RECURSO_VIDEO && <button type="button" className="cv-icone-bt" aria-label="Chamada de vídeo" title="Chamada de vídeo" onClick={() => ligar(true)}><Ic d={I.video} /></button>}
         </>}
         faixa={RECURSO_CHAMADAS && ativa.data && !chamada ? (
           <div className="cv-faixa-chamada">
             <span><i className="cv-pulso" aria-hidden="true" />{ativa.data.video ? 'Chamada de vídeo' : 'Chamada de voz'} em andamento · {ativa.data.participantes.map((p) => primeiroNome(nomes.get(p) ?? p)).join(', ')}</span>
             {ativa.data.participantes.length >= LIMITE_CHAMADA && !ativa.data.participantes.includes(eu)
               ? <button type="button" disabled title={`A chamada comporta até ${LIMITE_CHAMADA} pessoas por vez`}>Cheia ({LIMITE_CHAMADA}/{LIMITE_CHAMADA})</button>
-              : podeLigar && <button type="button" onClick={() => setChamada({ id: ativa.data!.id, video: ativa.data!.video })}>Entrar</button>}
+              : podeLigar && <button type="button" onClick={() => setChamada({ id: ativa.data!.id, video: RECURSO_VIDEO && ativa.data!.video })}>Entrar</button>}
           </div>
         ) : null}
       />

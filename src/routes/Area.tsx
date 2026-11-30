@@ -1,3 +1,4 @@
+import { MenuMover } from '../design/components/MenuMover'
 import { Carregando } from '../design/components/Carregando'
 import { useMemo, useState, type HTMLAttributes } from 'react'
 import { useArrastarCartao } from '../lib/useArrastarCartao'
@@ -36,13 +37,7 @@ function Cartao({ c, etapas, aoMover, aoAbrir, arrasto, engolirClique }: { c: Ca
         <span data-parado={c.dias >= PARADO_DIAS ? 'true' : undefined}>{c.dias === 0 ? 'Entrou hoje' : `${c.dias} ${c.dias === 1 ? 'dia' : 'dias'} na etapa`}</span>
         {c.gateTotal > 0 && <span>Checklist {c.gateOk}/{c.gateTotal}</span>}
       </span>
-      <label className="cartao-mover">
-        <span className="sr-only">Mover {nomeLimpo(c.cliente)} para</span>
-        <select value="" onChange={(e) => e.target.value && aoMover(c, e.target.value)}>
-          <option value="">Mover para…</option>
-          {etapas.filter((e) => e.status !== c.status).map((e) => <option key={e.status} value={e.status}>{rotuloEtapa(e.status)}</option>)}
-        </select>
-      </label>
+      <MenuMover rotulo={`Mover ${nomeLimpo(c.cliente)} para`} opcoes={etapas.filter((e) => e.status !== c.status).map((e) => ({ id: e.status, rotulo: rotuloEtapa(e.status) }))} aoEscolher={(s) => aoMover(c, s)} />
     </li>
   )
 }

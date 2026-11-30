@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { RECURSO_CHAMADAS } from '../../src/lib/recursos'
+import { RECURSO_CHAMADAS, RECURSO_VIDEO } from '../../src/lib/recursos'
 
 test.skip(!RECURSO_CHAMADAS, 'congelado: chamadas de voz/vídeo fora do app (src/lib/recursos.ts)')
 
@@ -12,11 +12,12 @@ async function abrirChamada(page: Page, nome?: string) {
   await page.goto('/experimentar')
   await page.getByRole('link', { name: /^Conversas/ }).first().click()
   await page.getByText(/Equipe Silva/).first().click()
-  await page.getByRole('button', { name: 'Chamada de vídeo' }).click()
+  await page.getByRole('button', { name: RECURSO_VIDEO ? 'Chamada de vídeo' : 'Chamada de voz' }).click()
   await expect(page.locator('.ch-tile[data-eu]')).toBeVisible()
 }
 
 test('chamada de vídeo entre duas pessoas: conecta, mostra vídeo, mudo e alto-falante', async ({ context }, info) => {
+  test.skip(!RECURSO_VIDEO, 'vídeo desligado (src/lib/recursos.ts): coberto pelo teste de voz')
   test.skip(info.project.name !== 'computador', 'um projeto basta: as duas abas dividem o mesmo navegador')
   test.setTimeout(90_000)
   const ana = await context.newPage()
@@ -87,7 +88,38 @@ test('chamada de vídeo entre duas pessoas: conecta, mostra vídeo, mudo e alto-
   await expect(julia.locator('.ch-tile:not([data-eu])')).toHaveCount(0, { timeout: 15_000 })
 })
 
+test('chamada de voz entre duas pessoas: conecta, ouve, mudo, alto-falante, reduz, religa o microfone e sai; sem botões de vídeo', async ({ context }, info) => {
+  test.skip(RECURSO_VIDEO || info.project.name !== 'computador', 'um projeto basta: as duas abas dividem o mesmo navegador')
+  test.setTimeout(90_000)
+  const ana = await context.newPage()
+  const julia = await context.newPage()
+  await abrirChamada(ana)
+  await expect(ana.getByRole('button', { name: 'Chamada de vídeo' })).toHaveCount(0)
+  await abrirChamada(julia, 'Júlia Ramos')
+  await expect(ana.locator('.ch-tile:not([data-eu])')).toHaveCount(1, { timeout: 20_000 })
+  await expect(julia.locator('.ch-tile:not([data-eu])')).toHaveCount(1, { timeout: 20_000 })
+  await expect.poll(() => julia.locator('.ch-tile:not([data-eu]) video').evaluate((v: HTMLVideoElement) => ((v.srcObject as MediaStream | null)?.getAudioTracks() ?? []).filter((t) => t.readyState === 'live').length), { timeout: 20_000 }).toBe(1)
+  expect(await julia.locator('.ch-tile:not([data-eu]) video').evaluate((v: HTMLVideoElement) => (v.srcObject as MediaStream).getVideoTracks().length)).toBe(0)
+  await expect(julia.locator('.ch-tile:not([data-eu]) .ch-nome')).toContainText('Ana')
+  for (const n of ['Desligar câmera', 'Compartilhar tela', 'Gravar a chamada', 'Virar câmera', 'Janela flutuante do navegador']) await expect(ana.getByRole('button', { name: n })).toHaveCount(0)
+  await ana.getByRole('button', { name: 'Silenciar microfone' }).click()
+  await expect(julia.locator('.ch-tile:not([data-eu]) .ch-nome svg[aria-label="microfone desligado"]')).toBeVisible({ timeout: 10_000 })
+  await ana.getByRole('button', { name: 'Silenciar microfone' }).click()
+  await julia.getByRole('button', { name: 'Alto-falante: som mais alto' }).click()
+  await expect(julia.getByRole('button', { name: 'Voltar ao som normal' })).toHaveAttribute('aria-pressed', 'true')
+  await julia.getByRole('button', { name: 'Reduzir a chamada' }).click()
+  await julia.getByRole('link', { name: /^Tarefas/ }).first().click()
+  await expect(julia.locator('.ch[data-mini]')).toBeVisible()
+  await julia.getByRole('button', { name: 'Ampliar a chamada' }).click()
+  await ana.locator('.ch-tile[data-eu] video').evaluate((v: HTMLVideoElement) => (v.srcObject as MediaStream).getAudioTracks()[0]!.stop())
+  await ana.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(ana.getByText('Microfone religado. A chamada continua.')).toBeVisible({ timeout: 10_000 })
+  await ana.getByRole('button', { name: 'Sair da chamada' }).click()
+  await expect(julia.locator('.ch-tile:not([data-eu])')).toHaveCount(0, { timeout: 15_000 })
+})
+
 test('tela compartilhada: o microfone e o som seguem funcionando, palco sem cortes e janela reduzida arrastável', async ({ context }, info) => {
+  test.skip(!RECURSO_VIDEO, 'vídeo desligado: compartilhar tela fica fora')
   test.skip(info.project.name !== 'computador', 'um projeto basta: as duas abas dividem o mesmo navegador')
   test.setTimeout(120_000)
   const ana = await context.newPage()

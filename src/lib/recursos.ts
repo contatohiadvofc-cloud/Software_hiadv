@@ -9,8 +9,11 @@
 /** Recrutamento/RH: telas Recrutamento, Convites, Vaga pública, Resposta do candidato e manuais ligados. Reativar: mudar para true. */
 export const RECURSO_RECRUTAMENTO = false
 
-/** Chamadas de voz/vídeo nas Conversas (iniciar, gravar, compartilhar tela, aviso de chamada recebida). Reativar: mudar para true. */
-export const RECURSO_CHAMADAS = false
+/** Chamadas de voz internas nas Conversas (só para quem tem acesso ao HiAdv), com aviso de chamada recebida. Ligadas em 30/11/2026. */
+export const RECURSO_CHAMADAS = true
+
+/** Vídeo nas chamadas (câmera, compartilhar tela, gravar, janela flutuante). Desligado por decisão de 30/11/2026: só voz. */
+export const RECURSO_VIDEO = false
 
 /** Rotas que somem quando o recurso está congelado. */
 export function rotaCongelada(caminho: string): boolean {

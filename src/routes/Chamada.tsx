@@ -1,3 +1,4 @@
+import { RECURSO_VIDEO } from '../lib/recursos'
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent as PEvt, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
@@ -152,7 +153,7 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
     let trava: { release: () => Promise<void> } | null = null
     let pararTranscricao: (() => void) | null = null
     let voltar: (() => Promise<void>) | null = null
-    api.reuniaoIce().then((ice) => { if (ice.length) m.iceServers = ice }).catch(() => {}).then(() => m.iniciar(video)).then(async () => {
+    api.reuniaoIce().then((ice) => { if (ice.length) m.iceServers = ice }).catch(() => {}).then(() => m.iniciar(RECURSO_VIDEO && video)).then(async () => {
       if (m.saiu) return
       setPronta(true)
       const transcrever = () => {
@@ -440,12 +441,12 @@ export function Chamada({ id, video, titulo, eu, aoSair }: { id: string; video: 
       )}
       <footer className="ch-controles">
         <button type="button" className="ch-ctl-essencial" aria-pressed={!m?.micLigado()} aria-keyshortcuts="M" aria-label="Silenciar microfone" title={`${m?.micLigado() ? 'Microfone ligado: toque para silenciar' : 'Você está no mudo: toque para falar'} (M)`} onClick={() => m?.alternarMic()}><Ic d={m?.micLigado() ? D.mic : D.micOff} /><small>{m?.micLigado() ? 'Microfone' : 'No mudo'}</small></button>
-        {m?.temCamera() && <button type="button" className="ch-ctl-extra" aria-pressed={!m.camLigada()} aria-keyshortcuts="V" aria-label="Desligar câmera" title={`${m.camLigada() ? 'Desligar' : 'Ligar'} a câmera (V)`} onClick={() => m.alternarCam()}><Ic d={m.camLigada() ? D.cam : D.camOff} /><small>{m.camLigada() ? 'Câmera' : 'Sem câmera'}</small></button>}
-        {m?.temCamera() && celular && <button type="button" className="ch-ctl-extra" aria-label="Virar câmera" onClick={() => void m.virarCamera()}><Ic d={D.virar} /><small>Virar</small></button>}
-        {'getDisplayMedia' in (navigator.mediaDevices ?? {}) && !celular && <button type="button" className="ch-ctl-extra" aria-pressed={!!m?.tela} aria-label="Compartilhar tela" onClick={() => void alternarTela()}><Ic d={D.tela} /><small>{m?.tela ? 'Parar tela' : 'Tela'}</small></button>}
-        {'getDisplayMedia' in (navigator.mediaDevices ?? {}) && typeof MediaRecorder !== 'undefined' && !celular && <button type="button" className={`ch-ctl-extra${gravando ? ' ch-rec' : ''}`} aria-pressed={gravando} aria-label={gravando ? 'Parar a gravação e salvar' : 'Gravar a chamada'} onClick={() => void alternarGravacao()}><Ic d={D.gravar} /><small>{gravando ? 'Parar' : 'Gravar'}</small></button>}
+        {RECURSO_VIDEO && m?.temCamera() && <button type="button" className="ch-ctl-extra" aria-pressed={!m.camLigada()} aria-keyshortcuts="V" aria-label="Desligar câmera" title={`${m.camLigada() ? 'Desligar' : 'Ligar'} a câmera (V)`} onClick={() => m.alternarCam()}><Ic d={m.camLigada() ? D.cam : D.camOff} /><small>{m.camLigada() ? 'Câmera' : 'Sem câmera'}</small></button>}
+        {RECURSO_VIDEO && m?.temCamera() && celular && <button type="button" className="ch-ctl-extra" aria-label="Virar câmera" onClick={() => void m.virarCamera()}><Ic d={D.virar} /><small>Virar</small></button>}
+        {RECURSO_VIDEO && 'getDisplayMedia' in (navigator.mediaDevices ?? {}) && !celular && <button type="button" className="ch-ctl-extra" aria-pressed={!!m?.tela} aria-label="Compartilhar tela" onClick={() => void alternarTela()}><Ic d={D.tela} /><small>{m?.tela ? 'Parar tela' : 'Tela'}</small></button>}
+        {RECURSO_VIDEO && 'getDisplayMedia' in (navigator.mediaDevices ?? {}) && typeof MediaRecorder !== 'undefined' && !celular && <button type="button" className={`ch-ctl-extra${gravando ? ' ch-rec' : ''}`} aria-pressed={gravando} aria-label={gravando ? 'Parar a gravação e salvar' : 'Gravar a chamada'} onClick={() => void alternarGravacao()}><Ic d={D.gravar} /><small>{gravando ? 'Parar' : 'Gravar'}</small></button>}
         <button type="button" className="ch-ctl-extra" aria-pressed={alto} aria-label={alto ? 'Voltar ao som normal' : 'Alto-falante: som mais alto'} onClick={() => setAlto(!alto)}><Ic d={D.alto} /><small>{alto ? 'Alto ✓' : 'Alto-falante'}</small></button>
-        {pipOk && <button type="button" className="ch-ctl-extra" aria-label="Janela flutuante do navegador" title="Abrir o vídeo numa janela flutuante, fora do HiAdv" onClick={() => void janelaFlutuante()}><Ic d={D.pip} /><small>Flutuar</small></button>}
+        {RECURSO_VIDEO && pipOk && <button type="button" className="ch-ctl-extra" aria-label="Janela flutuante do navegador" title="Abrir o vídeo numa janela flutuante, fora do HiAdv" onClick={() => void janelaFlutuante()}><Ic d={D.pip} /><small>Flutuar</small></button>}
         {mini && <button type="button" className="ch-ctl-mini" aria-label="Voltar para a chamada em tela cheia" onClick={() => setMini(false)}><Ic d={D.ampliar} /><small>Voltar</small></button>}
         <button type="button" className="ch-sair ch-ctl-essencial" aria-label="Sair da chamada" onClick={() => void sair()}><Ic d={D.sair} /><small>Sair</small></button>
       </footer>
