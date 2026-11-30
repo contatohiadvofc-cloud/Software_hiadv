@@ -33,14 +33,14 @@
   --brand-deep: #7a1f33;   /* toques: faixa do topo, item ativo */
 
   /* estados: alerta em vermelho-alaranjado e aviso em âmbar, longe do vinho */
-  --info: #1f5fbf;    --info-soft: #e8f0fc;
+  --info: #6b5424;    --info-soft: #f4ecdc;
   --success: #1f7a4d; --success-soft: #e5f4ec;
   --warning: #8a6100; --warning-soft: #fbf2d9;
   --danger: #b43a0a;  --danger-soft: #fdede3; --danger-solid: #b43a0a;
 
   /* tipos de item */
   --t-prazo: #946000;
-  --t-audiencia: #2f6fd6;
+  --t-audiencia: #2f7a6a;
   --t-pericia: #6a4cc9;
   --t-tarefa: #8c8084;
 
@@ -88,12 +88,12 @@
   --brand-mark-ink: #ffffff;
   
   --brand-deep: #9e2b48;
-  --info: #9cc3e4;    --info-soft: #1f2a33;
+  --info: #d9c08e;    --info-soft: #2e281d;
   --success: #a9d19f; --success-soft: #22301f;
   --warning: #e8c38a; --warning-soft: #332a1a;
   --danger: #ff8a50;  --danger-soft: #3a1c10; --danger-solid: #c2410c;
   --t-prazo: #e0a33c;
-  --t-audiencia: #7aa8f5;
+  --t-audiencia: #7cc4b2;
   --t-pericia: #ad8df0;
   --t-tarefa: #a8989b;
   --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.45);

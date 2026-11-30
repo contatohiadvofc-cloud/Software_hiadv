@@ -265,7 +265,7 @@ function AbaResumo({ e }: { e: EscritorioCentral }) {
   )
 }
 
-const ABAS = ['Resumo', 'Pessoas', 'Acessos', 'Assinatura', 'Controle', 'Automações', 'Histórico'] as const
+const ABAS = ['Resumo', 'Pessoas', 'Acessos', 'Assinatura', 'Controle', 'Histórico'] as const
 type Aba = (typeof ABAS)[number]
 
 function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) {
@@ -294,7 +294,6 @@ function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) 
           {aba === 'Acessos' && <div className="ct-aba"><p className="muted">Como fundador, você ajusta papéis e permissões deste escritório como se fosse o ADM dele. Tudo fica na auditoria.</p><EquipeAcessos escritorioId={e.id} /></div>}
           {aba === 'Assinatura' && <AbaAssinatura e={e} />}
           {aba === 'Controle' && <AbaControle e={e} />}
-          {aba === 'Automações' && <p className="muted ct-aba">As automações deste escritório aparecem aqui quando o motor de automações for ligado (editor em frase e em fluxo). Você poderá ver, pausar e corrigir cada regra.</p>}
           {aba === 'Histórico' && <AbaHistorico e={e} />}
         </div>
       </div>

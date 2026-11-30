@@ -149,3 +149,12 @@ button { font: inherit; }
 .mp-pag-alerta { position: absolute; left: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--erro, #b3261e); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: .8rem; }
 .mp-aviso-foto { padding: .6rem .8rem; border-radius: 8px; border: 1px solid var(--erro, #b3261e); display: grid; gap: .3rem; }
 .mp-aviso-foto p { margin: 0; }
+
+/* Computador: duas colunas, sem desperdiçar a largura da tela */
+.mp-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (min-width: 1024px) {
+  .mp-inicio { max-width: 1180px; padding: 32px 40px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .mp-col-lado { position: sticky; top: 88px; }
+  .mp-tela-conversa { max-width: 860px; padding: 32px 40px; }
+  .mp-ola { font-size: 34px; }
+}

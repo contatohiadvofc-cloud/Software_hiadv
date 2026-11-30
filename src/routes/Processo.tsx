@@ -103,7 +103,7 @@ export function Processo() {
       </div>
 
       <Panel title="Capa" labelId="proc-capa">
-        <dl className="ficha-campos">
+        <dl className="ficha-campos hv-panel-body">
           <div><dt>Classe</dt><dd>{p.classe ?? 'Não informada'}</dd></div>
           <div><dt>Órgão ou vara</dt><dd>{p.orgao ?? 'Não informado'}</dd></div>
           {p.tribunal && <div><dt>Tribunal</dt><dd>{p.tribunal}</dd></div>}
@@ -112,7 +112,7 @@ export function Processo() {
           {p.ultimaNovidade && <div><dt>Última novidade</dt><dd className="num">{quando.format(new Date(p.ultimaNovidade))}</dd></div>}
           {p.resultado && <div><dt>Resultado</dt><dd>{p.resultado}</dd></div>}
         </dl>
-        {cap.falhou ? <div className="hv-error" role="alert"><p>{cap.texto}</p></div> : <p className="hv-hint">{cap.texto}</p>}
+        {cap.falhou ? <div className="hv-error hv-panel-body" role="alert"><p>{cap.texto}</p></div> : <p className="hv-hint hv-panel-body">{cap.texto}</p>}
       </Panel>
 
       <Abas idBase="proc" rotulo="Partes do processo" valor={aba} aoMudar={setAba} abas={[

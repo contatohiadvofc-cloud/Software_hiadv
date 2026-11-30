@@ -321,6 +321,7 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
       </header>
       {tela === 'inicio' ? (
         <main className="mp-inicio" id="conteudo">
+          <div className="mp-col">
           <h1 className="mp-ola">Olá, {dados.cliente}</h1>
           {erro && <p className="mp-erro" role="alert">{erro}</p>}
           {dados.casos.length ? dados.casos.map((c) => <Caminho key={c.area + c.fase} caso={c} />) : (
@@ -328,6 +329,8 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
           )}
           <Compromissos d={dados} />
           <Pendencias d={dados} api={api} aoConversar={() => setTela('conversa')} aoEnviar={() => void carregar()} />
+          </div>
+          <div className="mp-col mp-col-lado">
           <Novidades d={dados} novas={novas} />
           <Instalar />
           <footer className="mp-rodape">
@@ -335,6 +338,7 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
             {whats && <a className="mp-link" href={whats} target="_blank" rel="noopener noreferrer">Falar no WhatsApp do escritório</a>}
             <p className="mp-hiadv">Meu Processo · HiAdv</p>
           </footer>
+          </div>
         </main>
       ) : (
         <main className="mp-tela-conversa" id="conteudo">
