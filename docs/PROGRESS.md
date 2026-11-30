@@ -156,3 +156,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] SQL `docs/sql/hiadv33-documentos-cliente.sql` aplicado no TESTE. Produção: pendente de autorização.
 - [x] Aviso de foto escura, clara demais ou tremida (no próprio celular) e entrega num PDF único "aaaa_mm_dd - Nome do documento.pdf".
 - [ ] Cópia automática para a pasta do cliente no Google Drive: depende do projeto Google Cloud dos gestores.
+
+## 30/11/2026: lançamento oficial
+- [x] Produção: hiadv30 (permissões por pessoa), hiadv31 (conectores), hiadv32 (processo completo), hiadv33 (documentos pedidos) e função mp-documento aplicados e conferidos.
+- [x] Site oficial com o visual aprovado (abertura animada, telas reais, calculadora de prazo, mesa arrastável, dois celulares, tema claro/escuro). Só Júnior e Pleno; anual fica fora até a decisão do desconto e da regra de cancelamento.
+- [ ] Função `conectores` ainda não publicada em produção (tela Integrações: testar e capturar).
+- [ ] Teste instável conhecido: login-equipe "primeiro acesso" falha ~1 em 50 no perfil celular (não relacionado ao site).

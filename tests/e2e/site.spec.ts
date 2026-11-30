@@ -2,18 +2,28 @@ import { test, expect } from '@playwright/test'
 
 test('o site de apresentação abre em hiadv.com.br e leva ao questionário e ao acesso', async ({ page }) => {
   await page.goto('/?ref=ABC2345')
-  await expect(page.getByRole('heading', { level: 1, name: 'Seu escritório no controle, direto do celular.' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Aderir ao HiAdv' }).first()).toHaveAttribute('href', '/aderir?ref=ABC2345')
-  await expect(page.getByRole('link', { name: 'Ver o sistema por dentro' })).toHaveAttribute('href', '#experimentar')
+  await expect(page.getByRole('heading', { level: 1, name: 'Intimação vira prazo. Prazo vira tarefa.' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Testar grátis por 14 dias' })).toHaveAttribute('href', '/aderir?ref=ABC2345')
+  await expect(page.getByRole('link', { name: 'Calcular um prazo agora' })).toHaveAttribute('href', '#prazo')
   await expect(page.getByRole('link', { name: 'Falar com o HiAdv no WhatsApp' })).toHaveAttribute('href', /wa\.me\/5549999730572/)
-  await page.getByRole('button', { name: /Assistir à apresentação/ }).click()
-  await expect(page.locator('#video-apresentacao')).toHaveAttribute('src', /\/video\/hiadv-apresentacao/)
-  await page.getByRole('button', { name: 'Fechar' }).click()
-  // botão de instalar só aparece quando o navegador oferece
-  for (const b of await page.locator('[data-instalar]').all()) await expect(b).toBeHidden()
   await page.getByRole('link', { name: 'Entrar', exact: true }).first().click()
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('heading', { name: 'Entrar no HiAdv' })).toBeVisible()
+})
+
+test('calculadora de prazo, mesa arrastável, avisos do Meu Processo e tema', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#dDisp').fill('2026-03-02')
+  await page.getByRole('button', { name: 'Contar o prazo' }).click()
+  await expect(page.locator('#resPrazo')).toContainText('Vence em', { timeout: 5000 })
+  await page.getByRole('button', { name: 'Avançar etapa' }).click()
+  await page.getByRole('button', { name: 'Avançar etapa' }).click()
+  await expect(page.locator('#estado')).toContainText('virou tarefa')
+  await page.getByRole('button', { name: 'Avisar perícia' }).click()
+  await expect(page.locator('#notif')).toContainText('Perícia marcada')
+  const antes = await page.evaluate(() => document.documentElement.dataset.tema)
+  await page.locator('#tema').click()
+  expect(await page.evaluate(() => document.documentElement.dataset.tema)).not.toBe(antes)
 })
 
 test('quem já entrou vê "Abrir o HiAdv"', async ({ page }) => {
@@ -35,18 +45,16 @@ test('login e questionário têm caminho de volta ao site', async ({ page }) => 
   await page.goto('/login')
   await page.locator('[data-estatico]').waitFor({ state: 'detached' })
   await page.getByRole('link', { name: 'Voltar ao site' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Seu escritório no controle, direto do celular.' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Intimação vira prazo. Prazo vira tarefa.' })).toBeVisible()
 })
 
-test('o que faz: três blocos diretos, sem promessa de recurso futuro', async ({ page }) => {
+test('núcleo honesto: só Júnior e Pleno, sem promessa de recurso futuro', async ({ page }) => {
   await page.goto('/')
-  const secao = page.locator('#o-que-faz')
-  await expect(secao.getByRole('heading', { level: 2 })).toBeVisible()
-  for (const t of ['Captura automática de intimações', 'Controladoria sem perder prazos', 'Cliente informado sem precisar chamar no WhatsApp']) await expect(secao.getByRole('heading', { level: 3, name: t })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Para todas as áreas da advocacia' })).toHaveCount(0)
+  for (const t of ['Intimações e prazos', 'Clientes e casos', 'Tarefas e agenda', 'Financeiro']) await expect(page.getByRole('heading', { level: 3, name: t })).toBeVisible()
   const texto = await page.locator('body').innerText()
-  for (const proibido of [/em breve/i, /Master/, /Sara/, /quando forem lançad/i, /recrutamento/i, /chamadas? de (voz|vídeo)/i, /lista de espera/i]) expect(texto).not.toMatch(proibido)
-  await expect(page.locator('#planos .sv-plano h3')).toHaveText(['Júnior', 'Pleno'])
+  for (const proibido of [/em breve/i, /Master/, /Sara/, /quando forem lançad/i, /recrutamento/i, /chamadas? de (voz|vídeo)/i, /lista de espera/i, /Sênior/, /preço de 10/]) expect(texto).not.toMatch(proibido)
+  await expect(page.locator('#planos .face.frente h3')).toHaveText(['Júnior', 'Pleno'])
+  await expect(page.locator('#planos .face.frente a').first()).toHaveAttribute('href', '/aderir')
 })
 
 test('links e imagens do site são válidos', async ({ page, request }) => {
@@ -63,24 +71,10 @@ test('links e imagens do site são válidos', async ({ page, request }) => {
   }
 })
 
-test('por dentro do HiAdv: cada tela tem título e abre em tamanho grande', async ({ page }) => {
+test('por dentro do HiAdv: faixa de telas reais com legenda', async ({ page }) => {
   await page.goto('/')
-  const secao = page.locator('#por-dentro')
-  await expect(secao.getByRole('heading', { level: 2, name: 'Por dentro do HiAdv' })).toBeVisible()
-  const itens = secao.locator('.sv-gal > li')
-  expect(await itens.count()).toBeGreaterThanOrEqual(15)
-  for (const li of await itens.all()) {
-    await expect(li.locator('h4')).not.toBeEmpty()
-    await expect(li.locator('p')).not.toBeEmpty()
-  }
-  await secao.getByRole('button', { name: 'Ampliar a tela Financeiro' }).click()
-  const dlg = page.getByRole('dialog', { name: 'Financeiro' })
-  await expect(dlg).toBeVisible()
-  await expect(dlg.locator('img')).toHaveAttribute('src', '/site/tela-financeiro.webp')
-  await expect.poll(() => dlg.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(2560)
-  await dlg.getByRole('button', { name: 'Fechar' }).click()
-  await expect(dlg).toBeHidden()
-  await expect(secao.getByRole('button', { name: 'Ampliar a tela Financeiro' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 2, name: 'Por dentro do HiAdv' })).toBeAttached()
+  expect(await page.locator('.faixa figure.quadro figcaption').count()).toBeGreaterThanOrEqual(8)
 })
 
 test('experimente: cada parada do roteiro troca a tela e abre a mesma tela na prévia', async ({ page }) => {
@@ -111,11 +105,9 @@ test('aviso de cookies aparece uma vez, leva à política e some ao confirmar', 
 
 test('site enxuto: testar e abrir no topo, instalar nas dúvidas à mão em qualquer aparelho', async ({ page }, info) => {
   await page.goto('/')
-  const testar = page.getByRole('link', { name: /Testar grátis/ })
-  await expect(testar).toHaveAttribute('href', /\/aderir/)
-  await expect(page.getByRole('link', { name: /Abrir o HiAdv/ })).toHaveAttribute('href', /\/login|\/seu-dia/)
+  await expect(page.getByRole('link', { name: 'Testar grátis', exact: true }).first()).toHaveAttribute('href', /\/aderir/)
+  await expect(page.getByRole('link', { name: 'Entrar', exact: true }).first()).toHaveAttribute('href', '/login')
   // a instalação fica nas Dúvidas, não no primeiro bloco
-  await expect(page.locator('.sv-comecar [data-instalar-guia]')).toHaveCount(0)
   await page.locator('#duvidas summary', { hasText: 'Como instalo o app' }).click()
   await page.locator('#duvidas [data-instalar-guia]').click()
   const d = page.getByRole('dialog', { name: 'Instalar o HiAdv' })
