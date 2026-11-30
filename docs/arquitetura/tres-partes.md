@@ -46,14 +46,16 @@ Situações possíveis: **Real** (lê e grava no banco), **Parcial** (lê, mas f
 | Ficha do caso | Real | Ligar com o processo completo |
 | Financeiro, Relatórios, Horas | Real | Boleto/Pix (Asaas) e assinatura só guardam a chave |
 | Integrações | Parcial | Escavador/JUDIT, IA e Drive sem teste ao vivo |
-| Caixa "Para o cliente" | Não existe | Ver §4 |
+| Caixa "Para o cliente" = **Suporte ao cliente** (`/suporte`) | Real: rascunhos automáticos, editar, descartar, publicar em lote, publicadas, conversas, nova atualização | Faltam regras do ADM (publicar rotina sem revisão), resumo quinzenal e push |
 | Pedidos de documento ao cliente | Não existe | Ver §5 |
 
 ### Meu Processo
 | Área | Situação | Falta |
 |---|---|---|
 | Fase do caso e compromissos | Real, mas mínima (`portal.ts`: área, fase, desde, compromissos) | Régua de etapas, explicação, próximo passo |
-| Linha do tempo, documentos, envio, conversa, avisos, alarmes | Não existem | Ver §4 a §6 |
+| Novidades publicadas e conversa | Real (`src/mp`) | — |
+| Agenda com 2 alarmes (.ics) e Como chegar | Real (30/11) | Mapa embutido com Street View depende da chave Google |
+| Envio de documentos, push | Não existem | Ver §5 e §6 |
 
 ## 3. Processo na íntegra no HiAdv (rota própria `/processos/$id`)
 A janela atual dá lugar a uma página inteira, com abas:
