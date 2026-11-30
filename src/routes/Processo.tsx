@@ -1,3 +1,5 @@
+import { AutosProcesso } from './AutosProcesso'
+import { FichaCaso } from './FichaCaso'
 import { useMemo, useState } from 'react'
 import './trabalho.css'
 import { Link, useParams } from '@tanstack/react-router'
@@ -22,7 +24,7 @@ import { Dialog } from '../design/components/Dialog'
 import { DetalheTarefa } from './DetalheTarefa'
 import type { Tarefa } from '../data/tarefas'
 
-type Aba = 'andamentos' | 'tarefas' | 'casos'
+type Aba = 'andamentos' | 'autos' | 'tarefas' | 'casos'
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 const FILTROS: { id: FiltroAndamento; rotulo: string }[] = [
   { id: 'tudo', rotulo: 'Tudo' }, { id: 'publicacoes', rotulo: 'Publicações' }, { id: 'tribunal', rotulo: 'Andamentos do tribunal' }, { id: 'semTarefa', rotulo: 'Sem tarefa' },
@@ -66,6 +68,7 @@ export function Processo() {
   const [prazo, setPrazo] = useState<PrazoInicial | null>(null)
   const [tarefa, setTarefa] = useState<string | null>(null)
   const [explicar, setExplicar] = useState<InicialAtualizacao | null>(null)
+  const [casoAberto, setCasoAberto] = useState<string | null>(null)
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const clienteId = q.data?.cliente?.id ?? null
   const ficha = useQuery({ queryKey: ['cliente', perfil?.escritorioId, clienteId], queryFn: () => api.cliente(clienteId!), enabled: !!perfil && !!clienteId && !!tarefa })
@@ -117,6 +120,7 @@ export function Processo() {
 
       <Abas idBase="proc" rotulo="Partes do processo" valor={aba} aoMudar={setAba} abas={[
         { id: 'andamentos', rotulo: `Andamentos (${andamentos.length})` },
+        { id: 'autos', rotulo: 'Autos (PDF)' },
         { id: 'tarefas', rotulo: `Prazos e tarefas (${abertas.length})` },
         { id: 'casos', rotulo: `Casos (${casos.length})` },
       ]} />
@@ -152,14 +156,17 @@ export function Processo() {
             )}
           </Panel>
         )}
+        {aba === 'autos' && <AutosProcesso processo={{ id: p.id, numeroCnj: p.numeroCnj }} ultimoAndamento={andamentos[0]?.quando ?? null} />}
         {aba === 'casos' && (
           <Panel>
             {casos.length === 0 ? <Empty title="Nenhum caso ligado a este processo.">Ligue pelo caso, na ficha do cliente.</Empty> : (
               <ul className="seu-dia-lista">
                 {casos.map((k) => (
-                  <li key={k.id} className="hv-row cliente-caso">
-                    <span className="texto"><span className="titulo">{k.produto ?? 'Caso'}</span></span>
-                    <Badge tone="info">{rotuloEtapa(k.status)}</Badge>
+                  <li key={k.id}>
+                    <button type="button" className="hv-row cliente-caso" onClick={() => setCasoAberto(k.id)}>
+                      <span className="texto"><span className="titulo">{k.produto ?? 'Caso'}</span><span className="sub">Abrir a ficha do caso</span></span>
+                      <Badge tone="info">{rotuloEtapa(k.status)}</Badge>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -172,6 +179,7 @@ export function Processo() {
       <Dialog open={!!explicar} onOpenChange={(v) => { if (!v) setExplicar(null) }} title="Explicar ao cliente" variant="painel">
         {explicar && <NovaAtualizacao inicial={explicar} aoFechar={() => setExplicar(null)} />}
       </Dialog>
+      <FichaCaso casoId={casoAberto} nome={cliente ? nomeLimpo(cliente.nome) : ''} aoFechar={() => { setCasoAberto(null); void q.refetch() }} />
       <PrazoDialog aberto={!!prazo} aoFechar={() => { setPrazo(null); q.refetch() }} inicial={prazo ?? undefined} />
       <DetalheTarefa tarefa={tarefaAberta} equipe={equipe.data ?? []} aoFechar={() => { setTarefa(null); q.refetch() }} />
     </div>

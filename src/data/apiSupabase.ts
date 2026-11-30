@@ -1,5 +1,6 @@
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
+import { contarPaginas, conferirAutos, lerAutos } from './autos'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
 import { CredencialInvalida, PrimeiroAcesso, SessaoExpirada } from './api'
@@ -437,6 +438,23 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async linkArquivo(caminho) {
       const r = await sb.storage.from('biblioteca').createSignedUrl(caminho, 300)
       if (r.error || !r.data) throw new Error('Não foi possível abrir o arquivo.')
+      return r.data.signedUrl
+    },
+    async autos(processoId) { return lerAutos(verificar(await sb.rpc('hiadv_autos', { p_processo: processoId }))) },
+    async autosEnviar(processoId, arquivo) {
+      const erro = conferirAutos(arquivo); if (erro) throw new Error(erro)
+      const esc = (await this.perfil()).escritorioId
+      if (!esc) throw new Error('Escritório não definido.')
+      const bytes = new Uint8Array(await arquivo.arrayBuffer())
+      const caminho = `${esc}/${processoId}/${crypto.randomUUID()}.pdf`
+      const up = await sb.storage.from('autos').upload(caminho, bytes, { contentType: 'application/pdf', upsert: false })
+      if (up.error) throw new Error('Não foi possível guardar o PDF. Tente de novo.')
+      verificar(await sb.rpc('hiadv_autos_registrar', { p_processo: processoId, p_caminho: caminho, p_nome: arquivo.name, p_tamanho: arquivo.size, p_paginas: await contarPaginas(bytes) }))
+    },
+    async autosRemover(id) { verificar(await sb.rpc('hiadv_autos_remover', { p_id: id })) },
+    async autosLink(caminho) {
+      const r = await sb.storage.from('autos').createSignedUrl(caminho, 600)
+      if (r.error || !r.data) throw new Error('Não foi possível abrir o PDF.')
       return r.data.signedUrl
     },
     async integracoes(): Promise<Integracao[]> {

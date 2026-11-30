@@ -106,3 +106,13 @@ span.tarefa-check-44 { width: 44px; }
 .prazo-conferencia[data-conferido] { color: var(--text-muted, inherit); }
 .tarefa-conferido { font-size: var(--fs-xs, 0.75rem); color: var(--text-muted, inherit); }
 .pedido-arquivos { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .2rem; }
+
+/* Autos (PDF) do processo */
+.autos-passos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-4); }
+.autos-passo { display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; }
+.autos-passo p { margin: 0; }
+.autos-soltar { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-4); border: 2px dashed var(--line); border-radius: var(--r-md, 12px); transition: border-color .2s, background .2s; }
+.autos-soltar[data-sobre] { border-color: var(--accent); background: var(--accent-soft); }
+.autos-aviso { color: var(--warning); }
+.autos-leitor { display: flex; flex-direction: column; gap: var(--s-2); }
+.autos-leitor iframe { width: 100%; height: min(78vh, 900px); border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; }

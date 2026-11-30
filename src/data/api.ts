@@ -19,6 +19,7 @@ import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
+import type { VersaoAutos } from './autos'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
@@ -368,4 +369,10 @@ export interface Api {
   pedidoCancelar(id: string): Promise<void>
   /** Link temporário (5 min) para abrir o arquivo; null na prévia. */
   pedidoArquivoLink(caminho: string): Promise<string | null>
+  /** Autos completos (PDF) anexados pelo advogado, da versão mais nova para a mais antiga. */
+  autos(processoId: string): Promise<VersaoAutos[]>
+  autosEnviar(processoId: string, arquivo: File): Promise<void>
+  autosRemover(id: string): Promise<void>
+  /** Link temporário (10 min) para abrir o PDF; null quando não há arquivo. */
+  autosLink(caminho: string): Promise<string | null>
 }

@@ -8,6 +8,7 @@ const demoIA: AprendizadoIA & { seq: number } = {
 import { conversasDemo } from './conversasDemo'
 import { suporteDemo } from './suporteDemo'
 import { pedidosDemo } from './pedidos'
+import { autosDemo } from './autos'
 import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
@@ -290,6 +291,7 @@ export function criarApiDemo(): Api {
   return {
     ...conversasDemo(),
     ...pedidosDemo(),
+    ...autosDemo(),
     ...suporteDemo((id) => CLIENTES.find((c) => c.id === id)?.nome ?? null, (id) => [...PORTAIS.values()].some((p) => p.cliente === id) || id === 'c1'),
     async temSessao() { return logado },
     async entrar(_email, senha) {
