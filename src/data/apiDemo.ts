@@ -13,6 +13,7 @@ import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
 import { oabTela, validarPrazo, type Publicacao } from './publicacoes'
+import { digitosCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
 import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './cadastro'
@@ -182,6 +183,12 @@ const PUBLICACOES: Publicacao[] = [
   { id: 3, quando: haDias(2, 15), publicacao: true, titulo: 'Despacho', texto: 'Designo audiência de conciliação para 10/12, às 14h, por videoconferência. Intimem-se.', processoId: 'p2', numeroCnj: '00004567820265120001', clienteId: 'c2', cliente: 'Bruno Teixeira', tarefa: null },
   { id: 4, quando: haDias(6), publicacao: true, titulo: 'Sentença', texto: 'Julgo procedente o pedido para condenar o INSS a conceder o auxílio-acidente desde a cessação do auxílio-doença.', processoId: 'p3', numeroCnj: '50098765420254047212', clienteId: 'c3', cliente: 'José Lima', tarefa: { id: 'tp2', prazo: null, feita: true } },
 ]
+
+const PROCESSOS_DEMO = [
+  { id: 'p1', clienteId: 'c1', numeroCnj: '50012345620264047212', classe: 'Procedimento do Juizado Especial Cível', orgao: '1ª Vara Federal de Joaçaba', ativo: true },
+  { id: 'p2', clienteId: 'c2', numeroCnj: '00004567820265120001', classe: 'Ação trabalhista', orgao: '2ª Vara do Trabalho de Exemplo', ativo: true },
+  { id: 'p3', clienteId: 'c3', numeroCnj: '50098765420254047212', classe: 'Procedimento do Juizado Especial Cível', orgao: '1ª Vara Federal de Joaçaba', ativo: true },
+]
 const CLIENTES: ClienteResumo[] = [
   { id: 'c1', nome: 'Rita Moura', telefone: '49999110001', origem: 'site', desde: '2026-08-02T12:00:00Z' },
   { id: 'c2', nome: 'Bruno Teixeira', telefone: '49999110002', origem: 'whatsapp', desde: '2026-09-10T12:00:00Z' },
@@ -344,6 +351,19 @@ export function criarApiDemo(): Api {
     async moverCaso(id, status) {
       const c = CASOS.find((x) => x.id === id)
       if (c) { c.status = status; c.dias = 0 }
+    },
+    async processo(id): Promise<ProcessoCompleto> {
+      const p = PROCESSOS_DEMO.find((x) => x.id === id)
+      if (!p) throw new Error('Processo não encontrado.')
+      const cli = CLIENTES.find((c) => c.id === p.clienteId)
+      const andamentos = PUBLICACOES.filter((x) => x.processoId === id).sort((a, b) => b.quando.localeCompare(a.quando))
+        .map((x) => ({ id: x.id, quando: x.quando, publicacao: x.publicacao, titulo: x.titulo, texto: x.texto, grau: 'G1', fonte: (x.publicacao ? 'DJEN' : 'Tribunal') as 'DJEN' | 'Tribunal', tarefa: x.tarefa ? { id: x.tarefa.id, prazo: x.tarefa.prazo, status: x.tarefa.feita ? 'feita' : 'aberta' } : null }))
+      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
+      const casos = CASOS.filter((k) => k.numeroCnj && digitosCnj(k.numeroCnj) === p.numeroCnj).map((k) => ({ id: k.id, produto: k.produto ?? null, status: k.status }))
+      return {
+        processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
+        cliente: cli ? { id: cli.id, nome: cli.nome } : null, andamentos, tarefas, casos,
+      }
     },
     async ficha(id): Promise<Ficha> {
       const c = CASOS.find((x) => x.id === id)
@@ -517,7 +537,7 @@ export function criarApiDemo(): Api {
       const c = CLIENTES.find((x) => x.id === id)
       if (!c) throw new Error('Cliente não encontrado.')
       const casos = CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === id && !CASOS_ARQUIVADOS.has(k.id)).map((k) => ({ id: k.id, area: AREA_DO_CASO[k.id], status: k.status, produto: k.produto }))
-      const processos = id === 'c2' ? [{ id: 'p2', numeroCnj: '0000123-45.2026.5.12.0001', classe: 'Ação trabalhista', orgao: '2ª Vara do Trabalho de Exemplo', ativo: true }] : []
+      const processos = PROCESSOS_DEMO.filter((p) => p.clienteId === id).map(({ clienteId: _c, ...p }) => p)
       const tarefas = tarefasDemo().filter((t) => t.status === 'aberta' && t.detalhe?.includes(c.nome)).map(({ status: _s, ...t }) => ({ ...t }))
       return { cliente: comExtras(c), casos, processos, tarefas }
     },

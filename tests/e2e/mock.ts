@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test'
 
 /** Supabase simulado para os testes de tela: só dados fictícios. */
 export type Cenario = {
+  processo?: Record<string, unknown>
   senha?: string
   papel?: string
   areas?: Array<{ area: string; nome: string; ordem: number }> | 'sem-funcao'
@@ -195,6 +196,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_fin_baixar' || nome === 'hiadv_fin_lancar' || nome === 'hiadv_honorario_criar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'hiadv_honorario_exito') { const b = registrar() as { p_valor_recebido: number }; return json(r, { ok: true, valor: Math.round(b.p_valor_recebido * 30) / 100 }) }
       if (nome === 'hiadv_honorarios_cliente') { registrar(); return json(r, c.honorarios ?? []) }
+      if (nome === 'hiadv_processo') { registrar(); return c.processo ? json(r, c.processo) : r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Processo não encontrado.' }) }) }
       if (nome === 'hiadv_publicacoes') { const b = registrar() as { p_so_publicacoes: boolean }; return json(r, (c.publicacoes ?? []).filter((x) => !b.p_so_publicacoes || x.publicacao)) }
       if (nome === 'hiadv_oabs') return json(r, { oabs: c.oabs ?? [], da_equipe: [] })
       if (nome === 'hiadv_oabs_salvar') { const b = registrar() as { p_oabs: string[] }; c.oabs = b.p_oabs; return json(r, { ok: true, oabs: b.p_oabs }) }

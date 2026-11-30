@@ -10,6 +10,7 @@ import { destaquesDoCartao, type Quadro } from './quadro'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, type Ficha } from './ficha'
 import type { CampoDef, TipoCampo } from './campos'
 import type { Pessoa, Tarefa } from './tarefas'
+import type { ProcessoCompleto } from './processos'
 import type { Situacao } from './central'
 import type { Matriz, PresetId } from './permissoes'
 import { configCompleta } from '../lib/drive'
@@ -258,6 +259,19 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async moverCaso(id, status, motivo) {
       verificar(await sb.rpc('caso_status', { p_caso: id, p_status: status, p_motivo: motivo ?? null }))
+    },
+    async processo(id): Promise<ProcessoCompleto> {
+      const r = verificar(await sb.rpc('hiadv_processo', { p_id: id })) as Record<string, any> | null
+      if (!r) throw new Error('Processo não encontrado.')
+      const p = r.processo ?? {}
+      const f = (p.fontes ?? {}) as { djen?: number | string; em?: string }
+      return {
+        processo: { id: String(p.id), numeroCnj: p.numero_cnj ?? null, apelido: p.apelido ?? null, ativo: p.ativo !== false, classe: p.classe ?? null, orgao: p.orgao ?? null, tribunal: p.tribunal ?? null, vinculo: p.vinculo ?? null, concluido: p.concluido === true, periciaEm: p.pericia_em ?? null, oabs: (p.oabs ?? []).map(String), ultimaSincronizacao: p.ultima_sincronizacao ?? null, ultimaNovidade: p.ultima_novidade ?? null, ultimoErro: p.ultimo_erro ?? null, resultado: p.resultado ?? null, captura: { djen: f.djen === 'falhou' ? 'falhou' : typeof f.djen === 'number' ? f.djen : null, em: f.em ?? null } },
+        cliente: r.cliente ? { id: String(r.cliente.id), nome: String(r.cliente.nome ?? '') } : null,
+        andamentos: ((r.andamentos ?? []) as Record<string, any>[]).map((a) => ({ id: Number(a.id), quando: String(a.quando), publicacao: a.publicacao === true, titulo: String(a.titulo ?? ''), texto: a.texto ?? null, grau: a.grau ?? null, fonte: a.fonte === 'DJEN' || a.fonte === 'Manual' ? a.fonte : 'Tribunal', tarefa: a.tarefa ? { id: String(a.tarefa.id), prazo: a.tarefa.prazo ?? null, status: String(a.tarefa.status ?? '') } : null })),
+        tarefas: ((r.tarefas ?? []) as Record<string, any>[]).map((t) => ({ id: String(t.id), titulo: String(t.titulo ?? ''), tipo: t.tipo ?? null, prazo: t.prazo ?? null, prazoFatal: t.prazo_fatal ?? null, status: String(t.status ?? ''), responsavel: t.responsavel ?? null, conferido: t.conferido === true })),
+        casos: ((r.casos ?? []) as Record<string, any>[]).map((k) => ({ id: String(k.id), produto: k.produto ?? null, status: String(k.status ?? '') })),
+      }
     },
     async ficha(id): Promise<Ficha> {
       const d = verificar(await sb.rpc('caso_detalhe', { p_caso: id })) as Record<string, any> | null

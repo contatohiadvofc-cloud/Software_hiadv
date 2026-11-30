@@ -37,7 +37,7 @@ function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicaca
       </div>
       <p className="pub-meta">
         {p.clienteId ? <Link to="/clientes/$id" params={{ id: p.clienteId }}>{nomeLimpo(p.cliente)}</Link> : <span>Processo sem cliente vinculado</span>}
-        {p.numeroCnj && <span className="pub-cnj">{cnjTela(p.numeroCnj)}<Copiar texto={cnjTela(p.numeroCnj)} rotulo="número do processo" /></span>}
+        {p.numeroCnj && <span className="pub-cnj"><Link to="/processos/$id" params={{ id: p.processoId }} aria-label={`Abrir o processo ${cnjTela(p.numeroCnj)}`}>{cnjTela(p.numeroCnj)}</Link><Copiar texto={cnjTela(p.numeroCnj)} rotulo="número do processo" /></span>}
       </p>
       {p.texto && (
         <p className="pub-texto">{longo && !aberto ? `${p.texto.slice(0, 220).trimEnd()}…` : p.texto}

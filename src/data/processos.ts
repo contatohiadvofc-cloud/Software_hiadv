@@ -57,3 +57,32 @@ export function cnjValido(n: string): boolean {
   const r3 = BigInt(`${r2}${resto.slice(7)}00`) % 97n
   return 98n - r3 === BigInt(dv)
 }
+
+export type AndamentoProcesso = { id: number; quando: string; publicacao: boolean; titulo: string; texto: string | null; grau: string | null; fonte: 'DJEN' | 'Tribunal' | 'Manual'; tarefa: { id: string; prazo: string | null; status: string } | null }
+export type TarefaProcesso = { id: string; titulo: string; tipo: string | null; prazo: string | null; prazoFatal: string | null; status: string; responsavel: string | null; conferido: boolean }
+export type ProcessoCompleto = {
+  processo: { id: string; numeroCnj: string | null; apelido: string | null; ativo: boolean; classe: string | null; orgao: string | null; tribunal: string | null; vinculo: string | null; concluido: boolean; periciaEm: string | null; oabs: string[]; ultimaSincronizacao: string | null; ultimaNovidade: string | null; ultimoErro: string | null; resultado: string | null; captura: { djen: number | 'falhou' | null; em: string | null } }
+  cliente: { id: string; nome: string } | null
+  andamentos: AndamentoProcesso[]
+  tarefas: TarefaProcesso[]
+  casos: { id: string; produto: string | null; status: string }[]
+}
+export type FiltroAndamento = 'tudo' | 'publicacoes' | 'tribunal' | 'semTarefa'
+
+/** Filtra e busca nos andamentos (título e texto, sem acento e sem diferenciar maiúsculas). */
+export function filtrarAndamentos(lista: AndamentoProcesso[], filtro: FiltroAndamento, termo: string): AndamentoProcesso[] {
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const q = norm(termo.trim())
+  return lista.filter((a) =>
+    (filtro === 'tudo' || (filtro === 'publicacoes' && a.publicacao) || (filtro === 'tribunal' && !a.publicacao) || (filtro === 'semTarefa' && a.publicacao && !a.tarefa))
+    && (!q || norm(`${a.titulo} ${a.texto ?? ''}`).includes(q)))
+}
+
+/** Frase curta da última captura: "DJEN conferido em 30/11 às 14:07" ou o aviso de falha. */
+export function situacaoCaptura(c: ProcessoCompleto['processo']['captura']): { texto: string; falhou: boolean } {
+  if (c.djen === 'falhou') return { texto: 'Não conseguimos consultar o diário oficial (DJEN) na última tentativa. Confira por outra fonte.', falhou: true }
+  if (!c.em) return { texto: 'Ainda sem consulta automática ao diário oficial.', falhou: false }
+  const d = new Date(c.em)
+  const quando = d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', ' às')
+  return { texto: `Diário oficial consultado em ${quando}.`, falhou: false }
+}

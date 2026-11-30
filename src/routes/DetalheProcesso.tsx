@@ -87,7 +87,7 @@ export function DetalheProcesso({ processo, cliente, casos, aoFechar, aoAbrirCas
               </ol>
             )}
           </section>
-          <div className="catalogo-linha"><Button variant="ghost" onClick={aoFechar}>Fechar</Button></div>
+          <div className="catalogo-linha"><Link to="/processos/$id" params={{ id: processo.id }} className="hv-btn" data-variant="primary" onClick={aoFechar}>Abrir o processo completo</Link><Button variant="ghost" onClick={aoFechar}>Fechar</Button></div>
         </div>
       )}
     </Dialog>

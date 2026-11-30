@@ -29,3 +29,27 @@ describe('processos', () => {
     expect(copiado).toBe('123')
   })
 })
+
+import { filtrarAndamentos, situacaoCaptura, type AndamentoProcesso } from '../../src/data/processos'
+
+describe('processo na íntegra', () => {
+  const and = (id: number, publicacao: boolean, titulo: string, texto: string | null, tarefa = false): AndamentoProcesso =>
+    ({ id, quando: '2026-11-30T12:00:00Z', publicacao, titulo, texto, grau: 'G1', fonte: publicacao ? 'DJEN' : 'Tribunal', tarefa: tarefa ? { id: 't', prazo: null, status: 'aberta' } : null })
+  const lista = [and(1, true, 'Intimação', 'Manifestar-se sobre o LAUDO pericial'), and(2, false, 'Juntada de perícia', null), and(3, true, 'Sentença', 'Julgo procedente', true)]
+
+  it('filtra por tipo e por tarefa pendente', () => {
+    expect(filtrarAndamentos(lista, 'publicacoes', '').map((a) => a.id)).toEqual([1, 3])
+    expect(filtrarAndamentos(lista, 'tribunal', '').map((a) => a.id)).toEqual([2])
+    expect(filtrarAndamentos(lista, 'semTarefa', '').map((a) => a.id)).toEqual([1])
+  })
+  it('busca sem acento e sem diferenciar maiúsculas, no título e no texto', () => {
+    expect(filtrarAndamentos(lista, 'tudo', 'laudo').map((a) => a.id)).toEqual([1])
+    expect(filtrarAndamentos(lista, 'tudo', 'PERÍCIA').map((a) => a.id)).toEqual([1, 2])
+    expect(filtrarAndamentos(lista, 'tudo', 'nada disso')).toEqual([])
+  })
+  it('diz quando a captura falhou, em vez de mostrar zero', () => {
+    expect(situacaoCaptura({ djen: 'falhou', em: '2026-11-30T14:07:00Z' }).falhou).toBe(true)
+    expect(situacaoCaptura({ djen: 3, em: '2026-11-30T14:07:00Z' }).texto).toMatch(/30\/11 às 11:07/)
+    expect(situacaoCaptura({ djen: null, em: null }).falhou).toBe(false)
+  })
+})
