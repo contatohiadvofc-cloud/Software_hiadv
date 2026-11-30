@@ -235,12 +235,14 @@ function Conversas() {
   )
 }
 
-function NovaAtualizacao({ aoFechar }: { aoFechar: () => void }) {
+export type InicialAtualizacao = { cliente: { id: string; nome: string }; titulo: string; texto: string }
+
+export function NovaAtualizacao({ aoFechar, inicial }: { aoFechar: () => void; inicial?: InicialAtualizacao }) {
   const api = useApi(); const qc = useQueryClient(); const toast = useToast()
   const [busca, setBusca] = useState('')
-  const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(null)
-  const [titulo, setTitulo] = useState('')
-  const [texto, setTexto] = useState('')
+  const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(inicial?.cliente ?? null)
+  const [titulo, setTitulo] = useState(inicial?.titulo ?? '')
+  const [texto, setTexto] = useState(inicial?.texto ?? '')
   const [erro, setErro] = useState<string | null>(null)
   const achados = useQuery({ queryKey: ['clientes', busca], queryFn: () => api.clientes(busca), enabled: busca.trim().length >= 2 && !cliente })
   const criar = useMutation({

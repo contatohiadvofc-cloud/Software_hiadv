@@ -17,6 +17,8 @@ import { dataTela, prazoNoTexto } from '../data/publicacoes'
 import { diaSP } from '../data/seuDia'
 import { filtrarAndamentos, numeroProcessoTela, situacaoCaptura, situacaoProcesso, type AndamentoProcesso, type FiltroAndamento } from '../data/processos'
 import { PrazoDialog, type PrazoInicial } from './Prazo'
+import { NovaAtualizacao, type InicialAtualizacao } from './Suporte'
+import { Dialog } from '../design/components/Dialog'
 import { DetalheTarefa } from './DetalheTarefa'
 import type { Tarefa } from '../data/tarefas'
 
@@ -26,7 +28,7 @@ const FILTROS: { id: FiltroAndamento; rotulo: string }[] = [
   { id: 'tudo', rotulo: 'Tudo' }, { id: 'publicacoes', rotulo: 'Publicações' }, { id: 'tribunal', rotulo: 'Andamentos do tribunal' }, { id: 'semTarefa', rotulo: 'Sem tarefa' },
 ]
 
-function Andamento({ a, aoPrazo, aoTarefa }: { a: AndamentoProcesso; aoPrazo: (a: AndamentoProcesso) => void; aoTarefa: (id: string) => void }) {
+function Andamento({ a, aoPrazo, aoTarefa, aoExplicar }: { a: AndamentoProcesso; aoPrazo: (a: AndamentoProcesso) => void; aoTarefa: (id: string) => void; aoExplicar?: (a: AndamentoProcesso) => void }) {
   const [aberto, setAberto] = useState(false)
   const longo = (a.texto?.length ?? 0) > 280
   return (
@@ -45,6 +47,7 @@ function Andamento({ a, aoPrazo, aoTarefa }: { a: AndamentoProcesso; aoPrazo: (a
         {a.tarefa
           ? <Button size="sm" variant="ghost" onClick={() => aoTarefa(a.tarefa!.id)}>{a.tarefa.status === 'aberta' ? (a.tarefa.prazo ? `Tarefa aberta · prazo ${dataTela(a.tarefa.prazo)}` : 'Tarefa aberta') : 'Tarefa concluída'}</Button>
           : a.publicacao && <Button size="sm" variant="secondary" onClick={() => aoPrazo(a)}>Calcular prazo e criar tarefa</Button>}
+        {aoExplicar && <Button size="sm" variant="ghost" onClick={() => aoExplicar(a)}>Explicar ao cliente</Button>}
         {a.texto && <Copiar texto={a.texto} rotulo="texto da publicação" />}
       </div>
     </li>
@@ -62,6 +65,7 @@ export function Processo() {
   const [termo, setTermo] = useState('')
   const [prazo, setPrazo] = useState<PrazoInicial | null>(null)
   const [tarefa, setTarefa] = useState<string | null>(null)
+  const [explicar, setExplicar] = useState<InicialAtualizacao | null>(null)
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const clienteId = q.data?.cliente?.id ?? null
   const ficha = useQuery({ queryKey: ['cliente', perfil?.escritorioId, clienteId], queryFn: () => api.cliente(clienteId!), enabled: !!perfil && !!clienteId && !!tarefa })
@@ -128,7 +132,7 @@ export function Processo() {
               ? <Empty title="Nenhum andamento capturado ainda.">Assim que o diário oficial ou uma integração trouxer novidades, elas aparecem aqui.</Empty>
               : lista.length === 0
                 ? <Empty title="Nada com esse filtro.">{termo ? `Nenhum andamento com “${termo}”.` : 'Troque o filtro para ver os demais.'}</Empty>
-                : <ul className="pub-lista">{lista.map((a) => <Andamento key={a.id} a={a} aoPrazo={abrirPrazo} aoTarefa={setTarefa} />)}</ul>}
+                : <ul className="pub-lista">{lista.map((a) => <Andamento key={a.id} a={a} aoPrazo={abrirPrazo} aoTarefa={setTarefa} aoExplicar={cliente ? (x) => setExplicar({ cliente, titulo: 'Novidade no seu processo', texto: `Houve um andamento no seu processo em ${dataTela(diaSP(new Date(x.quando)))}: ${x.titulo}. ` }) : undefined} />)}</ul>}
           </Panel>
         )}
         {aba === 'tarefas' && (
@@ -165,6 +169,9 @@ export function Processo() {
         )}
       </div>
 
+      <Dialog open={!!explicar} onOpenChange={(v) => { if (!v) setExplicar(null) }} title="Explicar ao cliente" variant="painel">
+        {explicar && <NovaAtualizacao inicial={explicar} aoFechar={() => setExplicar(null)} />}
+      </Dialog>
       <PrazoDialog aberto={!!prazo} aoFechar={() => { setPrazo(null); q.refetch() }} inicial={prazo ?? undefined} />
       <DetalheTarefa tarefa={tarefaAberta} equipe={equipe.data ?? []} aoFechar={() => { setTarefa(null); q.refetch() }} />
     </div>

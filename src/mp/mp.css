@@ -133,3 +133,6 @@ button { font: inherit; }
 .mp-tema .sol { display: none; }
 :root[data-tema=escuro] .mp-tema .sol { display: block; }
 :root[data-tema=escuro] .mp-tema .lua { display: none; }
+.mp-comp-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mp-comp-acoes .mp-btn { min-height: 44px; padding: 0 14px; font-size: 15px; text-decoration: none; }
+.mp-comp-dica { margin: 6px 0 0; font-size: 13px; color: var(--ink-3); }

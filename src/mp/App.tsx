@@ -1,3 +1,4 @@
+import { baixarAgenda, icsCompromisso, linkComoChegar, nomeArquivoAgenda } from './agenda'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoltarFecha } from '../lib/historicoDialogo'
 import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpMensagem } from './dados'
@@ -89,6 +90,13 @@ function Compromissos({ d }: { d: MpInicio }) {
               <p className="mp-comp-tipo">{c.tipo} {n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n > 1 ? `em ${n} dias` : ''}</p>
               <p className="mp-comp-quando">{dataLonga(c.quando)}, às {horaCurta(c.quando)}</p>
               {c.local && <p className="mp-comp-local">{c.local}</p>}
+              {n >= 0 && (
+                <div className="mp-comp-acoes">
+                  <button type="button" className="mp-btn mp-btn-contorno" onClick={() => baixarAgenda(icsCompromisso(c, d.escritorio.nome), nomeArquivoAgenda(c.tipo, c.quando))}>Pôr na agenda com 2 alarmes</button>
+                  {c.local && <a className="mp-btn mp-btn-contorno" href={linkComoChegar(c.local)} target="_blank" rel="noopener noreferrer">Como chegar</a>}
+                </div>
+              )}
+              {n >= 0 && <p className="mp-comp-dica">A agenda avisa na véspera e 3 horas antes.</p>}
             </div>
           </article>
         )

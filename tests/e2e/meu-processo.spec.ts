@@ -78,3 +78,15 @@ test('Mesa do Suporte: nova atualização escrita pela equipe vira rascunho', as
   await page.getByRole('button', { name: 'Criar rascunho' }).click()
   await expect(page.locator('.sp-grupo', { hasText: 'José Lima' })).toContainText('Recebemos os seus documentos')
 })
+
+test('perícia: agenda com dois alarmes e rota no Google Maps', async ({ page }) => {
+  await page.goto('/mp/demo')
+  const comp = page.locator('.mp-compromisso').first()
+  await expect(comp.getByText('A agenda avisa na véspera e 3 horas antes.')).toBeVisible()
+  await expect(comp.getByRole('link', { name: 'Como chegar' })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/)
+  const [arq] = await Promise.all([page.waitForEvent('download'), comp.getByRole('button', { name: 'Pôr na agenda com 2 alarmes' }).click()])
+  expect(arq.suggestedFilename()).toMatch(/\.ics$/)
+  const texto = await (await import('node:fs/promises')).readFile(await arq.path(), 'utf8')
+  expect(texto.match(/BEGIN:VALARM/g)).toHaveLength(2)
+  expect(texto).toContain('TRIGGER:-PT3H')
+})

@@ -35,6 +35,13 @@ test('processo na íntegra: capa, aviso de falha da captura, filtros, busca e a�
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
 
+  await page.getByRole('button', { name: 'Explicar ao cliente' }).first().click()
+  const dlg = page.getByRole('dialog', { name: 'Explicar ao cliente' })
+  await expect(dlg.getByText('Rita Moura')).toBeVisible()
+  await expect(dlg.getByLabel('Título que o cliente vê')).toHaveValue('Novidade no seu processo')
+  await dlg.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dlg).toHaveCount(0)
+
   await page.getByRole('tab', { name: 'Prazos e tarefas (1)' }).click()
   await expect(page.getByRole('button', { name: /Preparar quesitos/ })).toBeVisible()
   await page.getByRole('tab', { name: 'Casos (1)' }).click()
