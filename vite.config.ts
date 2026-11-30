@@ -132,7 +132,9 @@ export default defineConfig({
         runtimeCaching: [],
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
         // imagens do manual e do site não precisam ficar no aparelho (menos download na instalação)
-        globIgnores: ['manual/**', 'site/**', 'video/**', 'og-hiadv.png'],
+        // o site (index.html) sempre vem da rede: atualização aparece na hora, sem cache antigo
+        globIgnores: ['index.html', 'manual/**', 'site/**', 'video/**', 'og-hiadv.png'],
+        cleanupOutdatedCaches: true,
       },
     }),
   ],
