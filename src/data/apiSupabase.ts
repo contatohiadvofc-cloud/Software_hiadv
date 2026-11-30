@@ -1,4 +1,5 @@
 import type { AprendizadoIA } from './iaAprendizado'
+import { lerPedidos } from './pedidos'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
 import { CredencialInvalida, PrimeiroAcesso, SessaoExpirada } from './api'
@@ -969,6 +970,15 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async suporteMensagens(clienteId) { return (verificar(await sb.rpc('suporte_mensagens', { p_cliente: clienteId })) ?? []) as MensagemCliente[] },
     async suporteResponder(clienteId, texto) { okOuErro(verificar(await sb.rpc('suporte_responder', { p_cliente: clienteId, p_texto: texto }))) },
+    async pedidos(clienteId) { return lerPedidos(verificar(await sb.rpc('hiadv_pendencias', { p_cliente: clienteId }))) },
+    async pedidoCriar(clienteId, titulo, detalhe, prazo) { return String(verificar(await sb.rpc('hiadv_pendencia_criar', { p_cliente: clienteId, p_titulo: titulo.trim(), p_detalhe: detalhe?.trim() || null, p_prazo: prazo || null }))) },
+    async pedidoConferir(id, ok, motivo) { verificar(await sb.rpc('hiadv_pendencia_conferir', { p_id: id, p_ok: ok, p_motivo: motivo })) },
+    async pedidoCancelar(id) { verificar(await sb.rpc('hiadv_pendencia_cancelar', { p_id: id })) },
+    async pedidoArquivoLink(caminho) {
+      const r = await sb.storage.from('documentos-clientes').createSignedUrl(caminho, 300)
+      if (r.error || !r.data) throw new Error('Não foi possível abrir o arquivo.')
+      return r.data.signedUrl
+    },
     async chatLido(conversa) { verificar(await sb.rpc('chat_lido', { p_conversa: conversa })) },
     async chatReagir(msg, emoji) { verificar(await sb.rpc('chat_reagir', { p_id: msg, p_emoji: emoji })) },
     async chatApagar(msg) { verificar(await sb.rpc('chat_cancelar_envio', { p_id: msg })) },

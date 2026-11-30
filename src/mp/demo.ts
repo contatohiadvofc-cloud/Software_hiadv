@@ -14,7 +14,7 @@ export function criarMpDemo(): MpApi {
       { id: 'u2', titulo: 'O INSS foi chamado a responder', texto: 'O processo foi enviado ao INSS para ele se manifestar. É uma etapa normal e não depende de nada da sua parte agora.', em: dias(-6, 16, 2), lida: true },
       { id: 'u3', titulo: 'Seu processo foi aberto na Justiça', texto: 'O seu pedido foi registrado na Justiça e já tem número de processo. A partir de agora, as novidades aparecem aqui.', em: dias(-12, 11, 40), lida: true },
     ],
-    pendencias: [{ id: 'p1', titulo: 'Exame de raio-X do joelho', detalhe: 'Pode ser foto legível do laudo, frente e verso.', status: 'aberta', motivo: null }],
+    pendencias: [{ id: 'p1', titulo: 'Exame de raio-X do joelho', detalhe: 'Pode ser foto legível do laudo, frente e verso.', status: 'aberta', motivo: null, prazo: dias(5).slice(0, 10), arquivos: 0 }],
     naoLidas: 1,
     expiraEm: dias(80),
   }
@@ -29,6 +29,10 @@ export function criarMpDemo(): MpApi {
     async enviar(texto) {
       const t = texto.trim(); if (!t) return; if (t.length > 2000) throw new Error('A mensagem precisa ter até 2.000 caracteres.')
       msgs.push({ id: `m${Date.now()}`, autor: 'cliente', texto: t, em: new Date().toISOString() })
+    },
+    async enviarDocumento(id, arquivos) {
+      const p = inicio.pendencias.find((x) => x.id === id); if (!p || !arquivos.length) throw new Error('Escolha ao menos uma foto ou arquivo.')
+      p.status = 'enviada'; p.motivo = null; p.arquivos += arquivos.length
     },
   }
 }

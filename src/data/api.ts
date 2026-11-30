@@ -18,6 +18,7 @@ import type { EtapaLead, Lead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
+import type { PedidoDocumento } from './pedidos'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
@@ -359,4 +360,12 @@ export interface Api {
   suporteConversas(): Promise<ConversaCliente[]>
   suporteMensagens(clienteId: string): Promise<MensagemCliente[]>
   suporteResponder(clienteId: string, texto: string): Promise<void>
+  /** Documentos pedidos ao cliente (ele envia pelo Meu Processo). */
+  pedidos(clienteId: string): Promise<PedidoDocumento[]>
+  pedidoCriar(clienteId: string, titulo: string, detalhe: string | null, prazo: string | null): Promise<string>
+  /** ok = aceito; senão pede de novo com o motivo (o cliente vê o motivo). */
+  pedidoConferir(id: string, ok: boolean, motivo: string | null): Promise<void>
+  pedidoCancelar(id: string): Promise<void>
+  /** Link temporário (5 min) para abrir o arquivo; null na prévia. */
+  pedidoArquivoLink(caminho: string): Promise<string | null>
 }

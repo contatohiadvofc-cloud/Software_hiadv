@@ -30,6 +30,7 @@ import { HorasCliente } from './HorasCliente'
 import { GerarDocumentoDialog } from './GerarDocumento'
 import { AssistenteIA } from './AssistenteIA'
 import { DetalheTarefa } from './DetalheTarefa'
+import { DocumentosPedidos } from './DocumentosPedidos'
 import { Button } from '../design/components/Button'
 import { usePodeTela } from '../lib/podeTela'
 
@@ -199,6 +200,7 @@ export function Cliente() {
           </Panel>
         )}
 
+        {aba === 'documentos' && <DocumentosPedidos cliente={{ id: c.id, nome: nomeC }} />}
         {aba === 'documentos' && (
           <Panel title="Documentos" labelId="cli-docs" action={<Button size="sm" onClick={() => setGerarDoc(true)}>Gerar documento</Button>}>
             <p className="hv-panel-body muted">Procuração, contrato e declarações saem dos modelos do escritório com os dados da aba Dados. Os documentos médicos e o CNIS de cada caso ficam no checklist da ficha do caso.</p>

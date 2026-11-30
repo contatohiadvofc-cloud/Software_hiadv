@@ -105,3 +105,4 @@ span.tarefa-check-44 { width: 44px; }
 .prazo-conferencia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); color: var(--warning, var(--text)); }
 .prazo-conferencia[data-conferido] { color: var(--text-muted, inherit); }
 .tarefa-conferido { font-size: var(--fs-xs, 0.75rem); color: var(--text-muted, inherit); }
+.pedido-arquivos { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .2rem; }

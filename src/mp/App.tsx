@@ -1,4 +1,5 @@
 import { baixarAgenda, icsCompromisso, linkComoChegar, nomeArquivoAgenda } from './agenda'
+import { conferirLista, prepararFoto } from './fotos'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoltarFecha } from '../lib/historicoDialogo'
 import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpMensagem } from './dados'
@@ -132,18 +133,69 @@ function Novidades({ d, novas }: { d: MpInicio; novas: Set<string> }) {
   )
 }
 
-function Pendencias({ d, aoConversar }: { d: MpInicio; aoConversar: () => void }) {
+function dataCurta(iso: string) { const [a, m, d] = iso.slice(0, 10).split('-'); return d && m ? `${d}/${m}${a !== String(new Date().getFullYear()) ? '/' + a : ''}` : iso }
+
+function EnviarDocumento({ api, id, aoEnviar }: { api: MpApi; id: string; aoEnviar: () => void }) {
+  const [paginas, setPaginas] = useState<{ f: File; url: string | null }[]>([])
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const camera = useRef<HTMLInputElement>(null); const galeria = useRef<HTMLInputElement>(null)
+  useEffect(() => () => { paginas.forEach((p) => p.url && URL.revokeObjectURL(p.url)) }, [paginas])
+  function juntar(lista: FileList | null) {
+    if (!lista?.length) return
+    const novas = Array.from(lista).map((f) => ({ f, url: f.type.startsWith('image/') && !/hei[cf]/.test(f.type) ? URL.createObjectURL(f) : null }))
+    const todas = [...paginas, ...novas]; setErro(conferirLista(todas.map((p) => p.f))); setPaginas(todas)
+  }
+  function tirar(i: number) { setPaginas((ps) => { const p = ps[i]; if (p?.url) URL.revokeObjectURL(p.url); const n = ps.filter((_, j) => j !== i); setErro(n.length ? conferirLista(n.map((x) => x.f)) : null); return n }) }
+  async function enviar() {
+    const msg = conferirLista(paginas.map((p) => p.f)); if (msg) { setErro(msg); return }
+    setEnviando(true); setErro(null)
+    try { const prontas = await Promise.all(paginas.map((p) => prepararFoto(p.f))); await api.enviarDocumento(id, prontas); setPaginas([]); aoEnviar() }
+    catch (e) { setErro((e as Error).message) } finally { setEnviando(false) }
+  }
+  return (
+    <div className="mp-envio">
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { juntar(e.target.files); e.target.value = '' }} aria-label="Tirar foto" />
+      <input ref={galeria} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { juntar(e.target.files); e.target.value = '' }} aria-label="Escolher arquivo" />
+      {paginas.length > 0 && (
+        <ul className="mp-paginas" aria-label="Páginas escolhidas">
+          {paginas.map((p, i) => (
+            <li key={i}>
+              {p.url ? <img src={p.url} alt={`Página ${i + 1}`} /> : <span className="mp-pag-doc">{/pdf/.test(p.f.type) ? 'PDF' : 'Foto'}</span>}
+              <button type="button" className="mp-pag-tirar" aria-label={`Tirar a página ${i + 1}`} onClick={() => tirar(i)}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mp-envio-botoes">
+        <button type="button" className="mp-btn mp-btn-contorno" disabled={enviando} onClick={() => camera.current?.click()}>{paginas.length ? 'Fotografar outra página' : 'Tirar foto'}</button>
+        <button type="button" className="mp-btn mp-btn-contorno" disabled={enviando} onClick={() => galeria.current?.click()}>Escolher arquivo</button>
+      </div>
+      {paginas.length > 0 && <button type="button" className="mp-btn" disabled={enviando || !!erro} onClick={() => void enviar()}>{enviando ? 'Enviando…' : `Enviar ${paginas.length} ${paginas.length === 1 ? 'página' : 'páginas'}`}</button>}
+      {erro && <p className="mp-erro" role="alert">{erro}</p>}
+    </div>
+  )
+}
+
+function Pendencias({ d, api, aoConversar, aoEnviar }: { d: MpInicio; api: MpApi; aoConversar: () => void; aoEnviar: () => void }) {
+  const [aberto, setAberto] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
   if (!d.pendencias.length) return null
   return (
     <section className="mp-bloco" aria-labelledby="t-pen">
       <h2 className="mp-titulo" id="t-pen">Documentos que faltam</h2>
+      {aviso && <p className="mp-ok" role="status">{aviso}</p>}
       <ul className="mp-pendencias">
         {d.pendencias.map((p) => (
           <li key={p.id} data-status={p.status}>
             <p className="mp-pen-nome">{p.titulo}</p>
             {p.detalhe && <p className="mp-pen-det">{p.detalhe}</p>}
+            {p.prazo && p.status !== 'enviada' && <p className="mp-pen-det">Se puder, envie até {dataCurta(p.prazo)}.</p>}
             {p.status === 'reenviar' && p.motivo && <p className="mp-pen-motivo">Precisa enviar de novo: {p.motivo}</p>}
-            <p className="mp-pen-sit">{p.status === 'enviada' ? 'Recebido. A equipe está conferindo.' : 'Ainda não recebemos.'}</p>
+            <p className="mp-pen-sit">{p.status === 'enviada' ? `Recebido${p.arquivos ? ` (${p.arquivos} ${p.arquivos === 1 ? 'página' : 'páginas'})` : ''}. A equipe está conferindo.` : 'Ainda não recebemos.'}</p>
+            {p.status !== 'enviada' && (aberto === p.id
+              ? <EnviarDocumento api={api} id={p.id} aoEnviar={() => { setAberto(null); setAviso('Recebemos o seu documento. A equipe vai conferir e avisar por aqui.'); aoEnviar() }} />
+              : <button type="button" className="mp-btn" onClick={() => { setAviso(null); setAberto(p.id) }}>Enviar este documento</button>)}
           </li>
         ))}
       </ul>
@@ -259,7 +311,7 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
             <section className="mp-caso"><h2 className="mp-fase">Seu caso está sendo preparado</h2><p className="mp-vazio">Assim que ele for registrado, você acompanha cada etapa por aqui.</p></section>
           )}
           <Compromissos d={dados} />
-          <Pendencias d={dados} aoConversar={() => setTela('conversa')} />
+          <Pendencias d={dados} api={api} aoConversar={() => setTela('conversa')} aoEnviar={() => void carregar()} />
           <Novidades d={dados} novas={novas} />
           <Instalar />
           <footer className="mp-rodape">

@@ -148,3 +148,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Meu Processo com ícone próprio (não confunde com o HiAdv na tela inicial) e botão de tema claro/escuro; HiAdv com botão de tema de um toque no topo.
 - [x] Ponte DJEN (Oracle) e função v14 com aviso de falha: código pronto, aguardando conta Oracle.
 - [ ] Pendente: hiadv32 em produção (autorização), v14 publicada, caixa "Para o cliente", avisos push e agenda com dois alarmes, Google Maps nos locais de perícia, envio de documentos com Drive, Meu Processo personalizado por escritório (nome e ícone do escritório na instalação).
+
+## 30/11/2026: documentos pedidos ao cliente
+- [x] Equipe pede documento na aba Documentos do cliente (título, explicação, prazo), aceita, pede de novo com motivo ou cancela; abre os arquivos por link temporário de 5 min.
+- [x] Meu Processo: "Enviar este documento" com Tirar foto / Escolher arquivo, várias páginas com miniaturas, foto reduzida e sem dados escondidos (EXIF) antes de sair do celular.
+- [x] Função `mp-documento` (TESTE): confere o link no banco, checa o conteúdo real do arquivo, guarda em `documentos-clientes/{cliente}/pendencias/{pedido}/` e cria a tarefa "conferir".
+- [x] SQL `docs/sql/hiadv33-documentos-cliente.sql` aplicado no TESTE. Produção: pendente de autorização.
+- [ ] Cópia automática para a pasta do cliente no Google Drive: depende do projeto Google Cloud dos gestores.

@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import './mp.css'
 import { MeuProcesso, SemLink } from './App'
-import { criarMpApi, criarRpc, tokenDoEndereco } from './dados'
+import { criarEnvio, criarMpApi, criarRpc, tokenDoEndereco } from './dados'
 import { lerEnv } from '../env'
 
 const CHAVE = 'mp-token'
@@ -26,7 +26,7 @@ async function iniciar() {
     return
   }
   const env = lerEnv(import.meta.env)
-  raiz.render(<MeuProcesso api={criarMpApi(criarRpc(env.supabaseUrl, env.supabaseKey), token)} demo={false} />)
+  raiz.render(<MeuProcesso api={criarMpApi(criarRpc(env.supabaseUrl, env.supabaseKey), token, criarEnvio(env.supabaseUrl, env.supabaseKey))} demo={false} />)
 }
 void iniciar()
 
