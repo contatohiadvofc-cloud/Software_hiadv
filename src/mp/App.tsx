@@ -34,6 +34,25 @@ export function SemLink({ titulo = 'Meu Processo', texto = 'Para entrar, abra o 
   )
 }
 
+
+/** Troca entre claro e escuro com um toque; a escolha fica neste aparelho. */
+function BotaoTema() {
+  const [escuro, setEscuro] = useState(() => document.documentElement.dataset.tema === 'escuro')
+  function trocar() {
+    const novo = escuro ? 'claro' : 'escuro'
+    document.documentElement.dataset.tema = novo
+    try { localStorage.setItem('mpTema', novo) } catch { /* sem armazenamento: vale só nesta visita */ }
+    document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', novo === 'escuro' ? '#121214' : '#f2f3f5')
+    setEscuro(!escuro)
+  }
+  return (
+    <button type="button" className="mp-tema" onClick={trocar} aria-label={escuro ? 'Usar tema claro' : 'Usar tema escuro'} title={escuro ? 'Usar tema claro' : 'Usar tema escuro'}>
+      <svg className="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+      <svg className="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+    </button>
+  )
+}
+
 function Caminho({ caso }: { caso: MpCaso }) {
   const { indice, precisaDeVoce } = pontoNoCaminho(caso.fase, caso.concluido)
   return (
@@ -222,6 +241,7 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
       <header className="mp-topo">
         <p className="mp-escritorio">{dados.escritorio.nome}</p>
         {demo && <span className="mp-demo">Demonstração</span>}
+        <BotaoTema />
       </header>
       {tela === 'inicio' ? (
         <main className="mp-inicio" id="conteudo">

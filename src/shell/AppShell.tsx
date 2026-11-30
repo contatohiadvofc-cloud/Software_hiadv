@@ -13,6 +13,7 @@ import { AvisosConversas } from './AvisosConversas'
 import { BottomBar } from './BottomBar'
 import { CommandSearch } from './CommandSearch'
 import { MenuConta } from './MenuConta'
+import { BotaoTema } from './BotaoTema'
 import { Kbd } from '../design/components/Kbd'
 import { useRecursos } from '../data/consultas'
 import { avisoAssinatura, recursoDaRota } from '../data/central'
@@ -102,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="topo-busca-curta" aria-hidden="true">Buscar</span>
             <span aria-hidden="true"><Kbd>Ctrl K</Kbd></span>
           </button>
+          <BotaoTema />
           <MenuConta />
         </header>
         </div>

@@ -12,12 +12,10 @@
   --barra: 64px; --foco: 0 0 0 3px rgb(143 111 51 / 0.5);
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-tema=escuro] {
     --bg: #121214; --card: #1d1d20; --ink: #f1f1ef; --ink-2: #c9c9c5; --ink-3: #a3a39e; --line: #313136;
     --acc: #a02c49; --acc-soft: #2c161c; --ouro: #c9a872; --ouro-soft: #2c261b; --ok: #5cc28f; --alerta: #e7bb5c; --alerta-soft: #2d2615; --erro: #ff8a5c;
     color-scheme: dark;
-  }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -37,7 +35,7 @@ button { font: inherit; }
 .mp-caso { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; }
 .mp-rotulo { margin: 0; color: var(--ink-3); font-size: 14px; font-weight: 600; }
 .mp-fase { margin: 4px 0 0; font: 600 24px/1.25 var(--serif); color: var(--acc); }
-@media (prefers-color-scheme: dark) { .mp-fase { color: #eaa0b1; } }
+:root[data-tema=escuro] .mp-fase { color: #eaa0b1; }
 .mp-precisa { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--alerta-soft); color: var(--alerta); font-weight: 600; font-size: 15px; }
 .mp-caminho { list-style: none; margin: 18px 0 0; padding: 0; }
 .mp-caminho li { position: relative; display: flex; gap: 14px; align-items: flex-start; padding: 0 0 14px; }
@@ -61,7 +59,7 @@ button { font: inherit; }
 .mp-compromisso[data-perto] { border-color: var(--ouro); box-shadow: inset 4px 0 0 var(--ouro); }
 .mp-dia { flex: none; width: 58px; text-align: center; border-radius: 12px; background: var(--acc-soft); padding: 6px 0; }
 .mp-dia b { display: block; font: 600 26px/1.1 var(--serif); color: var(--acc); }
-@media (prefers-color-scheme: dark) { .mp-dia b { color: #eaa0b1; } }
+:root[data-tema=escuro] .mp-dia b { color: #eaa0b1; }
 .mp-dia span { font-size: 13px; text-transform: uppercase; font-weight: 700; color: var(--ink-2); }
 .mp-comp-tipo { margin: 0; font-weight: 700; }
 .mp-comp-quando { margin: 0; color: var(--ink-2); }
@@ -83,7 +81,7 @@ button { font: inherit; }
 .mp-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 12px; border: 0; background: var(--acc); color: var(--acc-ink); font-weight: 700; cursor: pointer; }
 .mp-btn-contorno { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .mp-link { background: none; border: 0; padding: 8px 0; color: var(--acc); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
-@media (prefers-color-scheme: dark) { .mp-link { color: #eaa0b1; } }
+:root[data-tema=escuro] .mp-link { color: #eaa0b1; }
 .mp-erro { margin: 0; color: var(--erro); font-weight: 600; }
 .mp-instalar { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--r); background: var(--ouro-soft); }
 .mp-instalar p { margin: 0; }
@@ -97,7 +95,7 @@ button { font: inherit; }
 .mp-barra button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: none; color: var(--ink-3); font-size: 13px; font-weight: 600; cursor: pointer; }
 .mp-barra svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .mp-barra button[aria-current] { color: var(--acc); }
-@media (prefers-color-scheme: dark) { .mp-barra button[aria-current] { color: #eaa0b1; } }
+:root[data-tema=escuro] .mp-barra button[aria-current] { color: #eaa0b1; }
 .mp-badge { position: absolute; top: 8px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ok); color: #fff; font-size: 12px; line-height: 20px; }
 
 .mp-titulo-tela { margin: 0; font: 600 24px/1.2 var(--serif); }
@@ -129,3 +127,9 @@ button { font: inherit; }
 
 /* números alinhados: datas, prazos e contadores */
 .mp-dia, .mp-comp-quando, .mp-nov-quando, time, .num { font-variant-numeric: tabular-nums; }
+
+.mp-tema { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; }
+.mp-tema svg { width: 20px; height: 20px; }
+.mp-tema .sol { display: none; }
+:root[data-tema=escuro] .mp-tema .sol { display: block; }
+:root[data-tema=escuro] .mp-tema .lua { display: none; }

@@ -1609,3 +1609,4 @@ h1, h2, .pagina-titulo { font-family:var(--font); font-weight:800; letter-spacin
 .conector-endereco code { overflow-wrap: anywhere; font-size: 0.85em; }
 .conector-ok { color: var(--success, inherit); }
 .conector-erro { color: var(--danger, inherit); }
+.topo-tema { padding: 0; width: 42px; justify-content: center; }

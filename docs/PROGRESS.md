@@ -140,3 +140,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [~] `docs/sql/hiadv31-conectores.sql` e função `supabase/functions/conectores`: **não aplicados/publicados**. Primeiro no TESTE (`select * from hiadv31_conferir();`).
 - [ ] Ligar Sara/`ia` à IA própria; limite mensal para os novos provedores; caixa de publicações sem processo na tela.
 - Testes: `tests/unit/conectores-nucleo.test.ts`, `tests/unit/conectores.test.ts`, `tests/e2e/configuracoes.spec.ts`.
+
+## 30/11/2026 (tarde)
+- [x] Processo na íntegra: rota `/processos/$id` (capa, andamentos com filtro e busca, "Calcular prazo e criar tarefa", prazos e tarefas, casos), `hiadv32` aplicada no TESTE; número do processo clicável em Publicações e no detalhe do cliente.
+- [x] Planos: Júnior R$ 139,00, Pleno R$ 184,50, Sênior R$ 438,90 (fechado para novas adesões até IA e Drive passarem em teste real). Removidos do site e do /aderir: Asaas, assinatura digital, calculadoras, Escavador/JUDIT e "feriados dos tribunais".
+- [x] Agentes ainda indisponíveis saem da tela (sem "Em breve").
+- [x] Meu Processo com ícone próprio (não confunde com o HiAdv na tela inicial) e botão de tema claro/escuro; HiAdv com botão de tema de um toque no topo.
+- [x] Ponte DJEN (Oracle) e função v14 com aviso de falha: código pronto, aguardando conta Oracle.
+- [ ] Pendente: hiadv32 em produção (autorização), v14 publicada, caixa "Para o cliente", avisos push e agenda com dois alarmes, Google Maps nos locais de perícia, envio de documentos com Drive, Meu Processo personalizado por escritório (nome e ícone do escritório na instalação).
