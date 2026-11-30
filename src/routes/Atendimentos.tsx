@@ -191,7 +191,7 @@ function CartaoLead({ l, hoje, equipe, aoEditar, aoMover, arrasto, engolirClique
       </span>
       <div className="lead-acoes">
         {wa && <a className="hv-btn" data-variant="secondary" data-size="sm" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.nome}, ${telefoneTela(l.telefone)}`}>WhatsApp</a>}
-        <div className="cartao-mover"><MenuMover rotulo={`Mover ${l.nome} para`} aoEscolher={(e) => aoMover(l, e as EtapaLead)}
+        <div className="cartao-mover"><MenuMover rotulo={`Mover para: ${l.nome}`} aoEscolher={(e) => aoMover(l, e as EtapaLead)}
           opcoes={[...ETAPAS_ABERTAS.filter((e) => e !== l.etapa).map((e) => ({ id: e, rotulo: nomeEtapaLead(e) })), { id: 'contratou', rotulo: 'Virou cliente', tom: 'final' as const }, { id: 'perdido', rotulo: 'Não fechou' }]} /></div>
       </div>
     </li>

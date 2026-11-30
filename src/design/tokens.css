@@ -3,27 +3,27 @@
 :root,
 [data-theme='light'] {
   --font: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-marca: 'Public Sans', system-ui, sans-serif; /* só no nome HiAdv e nos títulos de página */
+  --font-marca: 'Fraunces', Georgia, serif; /* títulos de página e de painel, como no site */
 
   /* superfícies: papel */
-  --bg: #ffffff;
+  --bg: #f5f2ed;
   --surface: #ffffff;
-  --surface-2: #f1f0ec;
-  --line: #e4e2dc;
-  --line-strong: #cfccc4;
+  --surface-2: #ebe6df;
+  --line: #e2ddd5;
+  --line-strong: #cbc4ba;
 
   /* texto: grafite */
-  --ink: #161616;
-  --ink-2: #4a4a47;
-  --ink-3: #5f5f5a;
+  --ink: #1c1c1e;
+  --ink-2: #4f4a45;
+  --ink-3: #5e5953;
 
   /* marca e ação: vinho. Vinho é só marca, botão e item escolhido; nunca alerta. */
-  --accent: #7a1f33;
-  --accent-hover: #631828;
+  --accent: #7a1f2b;
+  --accent-hover: #8e2635;
   --accent-ink: #ffffff;
-  --accent-soft: #f5e6e9;
+  --accent-soft: #f3e3e6;
   --accent-soft-ink: #6b1a2c;
-  --accent-text: #7a1f33;  /* bordô para texto e links */
+  --accent-text: #a3334a;  /* bordô para texto e links */
   --gold: #8f6f33;         /* secundária: aba aberta, selos, detalhes */
   --gold-soft: #f4ecdc;
   --brand-tab: #b8955a;
@@ -51,7 +51,7 @@
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   /* sombra leve, só para o que flutua (menus, diálogos, avisos) */
   --shadow-pop: 0 6px 18px -10px rgb(34 27 30 / 0.18);
-  --focus: 0 0 0 3px rgb(143 111 51 / 0.45);
+  --focus: 0 0 0 3px rgb(163 51 74 / 0.4);
   --sidebar-w: 248px;
   --touch: 44px;
 
@@ -67,27 +67,27 @@
 }
 
 [data-theme='dark'] {
-  --bg: #0e0e0e;
-  --surface: #232322;
-  --surface-2: #1b1b1a;
-  --line: #333331;
-  --line-strong: #4a4a47;
-  --ink: #f2f2f0;
-  --ink-2: #cfcfca;
-  --ink-3: #a9a9a4;
-  --accent: #9e2b48;
-  --accent-hover: #b3354f;
+  --bg: #1c1c1e;
+  --surface: #26262a;
+  --surface-2: #212124;
+  --line: #3a3a3f;
+  --line-strong: #4d4c51;
+  --ink: #f2eee9;
+  --ink-2: #c9c4bd;
+  --ink-3: #b9b4ad;
+  --accent: #7a1f2b;
+  --accent-hover: #8e2635;
   --accent-ink: #ffffff;
   --accent-soft: #2b1419;
   --accent-soft-ink: #f2b8c5;
-  --accent-text: #e48ca0;
+  --accent-text: #d97a8c;
   --gold: #c9a872;
   --gold-soft: #2e281d;
   --brand-tab: #c9a872;
-  --brand-mark: #9e2b48;
+  --brand-mark: #7a1f2b;
   --brand-mark-ink: #ffffff;
   
-  --brand-deep: #9e2b48;
+  --brand-deep: #c4566a;
   --info: #d9c08e;    --info-soft: #2e281d;
   --success: #a9d19f; --success-soft: #22301f;
   --warning: #e8c38a; --warning-soft: #332a1a;
@@ -97,7 +97,7 @@
   --t-pericia: #ad8df0;
   --t-tarefa: #a8989b;
   --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.45);
-  --focus: 0 0 0 3px rgb(201 168 114 / 0.5);
+  --focus: 0 0 0 3px rgb(196 86 106 / 0.5);
   color-scheme: dark;
 }
 

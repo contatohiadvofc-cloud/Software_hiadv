@@ -70,7 +70,7 @@ test('Mesa do Suporte: nova atualização escrita pela equipe vira rascunho', as
   await ir(page, '/suporte')
   await page.getByRole('button', { name: 'Nova atualização' }).click()
   await page.getByLabel('Cliente', { exact: true }).fill('Jos')
-  await page.getByRole('button', { name: 'José Lima' }).click()
+  await page.getByRole('button', { name: 'José Lima', exact: true }).click()
   await page.getByLabel('Título que o cliente vê').fill('Recebemos os seus documentos')
   await page.getByLabel(/^Texto/).fill('Vamos garantir que você ganhe')
   await expect(page.getByText(/Evite promessa de resultado/)).toBeVisible()

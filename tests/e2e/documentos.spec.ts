@@ -36,7 +36,7 @@ test('modelo usado pela Biblioteca e variáveis à vista no cadastro do modelo',
   await page.getByRole('button', { name: 'Usar o modelo Procuração com um cliente' }).click()
   const d = page.getByRole('dialog', { name: 'Gerar documento' })
   await d.getByLabel('Cliente', { exact: true }).fill('Bru')
-  await d.getByRole('button', { name: 'Bruno Teixeira' }).click()
+  await d.getByRole('button', { name: 'Bruno Teixeira', exact: true }).click()
   await expect(d.getByText('Faltam: OAB do advogado(a).', { exact: false })).toBeVisible()
   await expect(d.getByLabel('Prévia do documento')).toContainText('[PREENCHER: OAB do advogado(a)]')
   await page.keyboard.press('Escape')

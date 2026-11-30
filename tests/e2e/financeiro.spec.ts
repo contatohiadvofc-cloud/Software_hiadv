@@ -37,7 +37,7 @@ test('novo contrato fixo + êxito mostra a prévia das parcelas e envia os valor
   await page.getByRole('button', { name: 'Novo contrato' }).click()
   const d = page.getByRole('dialog', { name: 'Novo contrato de honorários' })
   await d.getByLabel('Cliente', { exact: true }).fill('Bru')
-  await d.getByRole('button', { name: 'Bruno Teixeira' }).click()
+  await d.getByRole('button', { name: 'Bruno Teixeira', exact: true }).click()
   await d.getByLabel('Valor fixo (R$)').fill('3.000,00')
   await d.getByLabel('Parcelas').fill('6')
   await d.getByLabel('Primeiro vencimento').fill('2026-12-10')

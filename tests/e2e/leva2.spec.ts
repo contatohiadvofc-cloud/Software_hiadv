@@ -18,7 +18,7 @@ test('atendimentos: inclui, mostra contato atrasado, avança e encerra com motiv
   const estado = await simularSupabase(page, { leads: structuredClone(leads) })
   await ir(page, '/atendimentos')
   await expect(page.getByRole('heading', { level: 1, name: 'Atendimentos' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Marcos Antunes' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Marcos Antunes', exact: true })).toBeVisible()
   await expect(page.getByText('Contato atrasado')).toBeVisible()
   await expect(page.getByRole('link', { name: /WhatsApp de Marcos Antunes/ })).toHaveAttribute('href', 'https://wa.me/5549999220001')
 
@@ -33,11 +33,11 @@ test('atendimentos: inclui, mostra contato atrasado, avança e encerra com motiv
   await expect(page.getByText('Atendimento incluído.')).toBeVisible()
   await expect.poll(() => estado.rpcs.find((x) => x.nome === 'hiadv_lead_salvar')?.corpo.p).toMatchObject({ nome: 'Rita Souza', origem: 'Instagram' })
 
-  await page.getByLabel('Mover Marcos Antunes para').selectOption('conversa')
+  await page.getByRole('button', { name: 'Mover para: Marcos Antunes' }).click(); await page.getByRole('menuitem', { name: /Em conversa|Conversa/i }).click()
   await expect.poll(() => estado.rpcs.filter((x) => x.nome === 'hiadv_lead_etapa').map((x) => x.corpo.p_etapa)).toContain('conversa')
 
   if (celular(page)) await page.getByRole('tab', { name: /Proposta enviada/ }).click()
-  await page.getByLabel('Mover Paula Rech para').selectOption('perdido')
+  await page.getByRole('button', { name: 'Mover para: Paula Rech' }).click(); await page.getByRole('menuitem', { name: /Não fechou/i }).click()
   await expect(page.getByRole('dialog', { name: 'Não fechou' })).toBeVisible()
   await page.getByLabel('Motivo').selectOption('Achou caro')
   await page.getByRole('button', { name: 'Encerrar atendimento' }).click()
@@ -51,7 +51,7 @@ test('atendimentos: inclui, mostra contato atrasado, avança e encerra com motiv
 test('atendimentos: virou cliente abre o caso e leva para a página do cliente', async ({ page }) => {
   const estado = await simularSupabase(page, { leads: structuredClone(leads), clientes })
   await ir(page, '/atendimentos')
-  await page.getByLabel('Mover Marcos Antunes para').selectOption('contratou')
+  await page.getByRole('button', { name: 'Mover para: Marcos Antunes' }).click(); await page.getByRole('menuitem', { name: /Virou cliente/i }).click()
   const d = page.getByRole('dialog', { name: 'Virou cliente' })
   await expect(d.getByLabel('Área do caso')).toHaveValue('trabalhista')
   await d.getByRole('button', { name: 'Cadastrar cliente e abrir caso' }).click()

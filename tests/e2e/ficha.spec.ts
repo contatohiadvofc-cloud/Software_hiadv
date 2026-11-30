@@ -19,7 +19,7 @@ async function abrirFicha(page: import('@playwright/test').Page) {
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/area/trabalhista')
-  await page.getByRole('button', { name: 'Bruno Teixeira' }).click()
+  await page.getByRole('button', { name: 'Bruno Teixeira', exact: true }).click()
   return page.getByRole('dialog', { name: 'Bruno Teixeira' })
 }
 
@@ -80,7 +80,7 @@ test('previdenciário: dados do benefício editáveis e checklist com data do do
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/area/judicial')
-  await page.getByRole('button', { name: 'Rita Moura' }).click()
+  await page.getByRole('button', { name: 'Rita Moura', exact: true }).click()
   const f = page.getByRole('dialog', { name: 'Rita Moura' })
   await expect(f.getByText('712.345.678-9')).toBeVisible()
   await expect(f.getByText('Limitação do punho')).toBeVisible()
