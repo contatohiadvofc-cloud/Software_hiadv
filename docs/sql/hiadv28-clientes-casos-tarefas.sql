@@ -118,7 +118,7 @@ declare esc uuid := public.meu_escritorio(); eu text := lower(auth.jwt() ->> 'em
 begin
   if esc is null or not public.is_equipe() then raise exception 'Sem acesso.'; end if;
   -- Quem pode arquivar: gestor sempre; equipe conforme a matriz de acessos (hiadv26), se existir.
-  if not public.hiadv_sou_gestor() and to_regproc('public.hiadv_pode') is not null then
+  if not public.hiadv_sou_gestor() and to_regprocedure('public.hiadv_pode(text,text)') is not null then
     if not public.hiadv_pode('clientes', 'excluir') then return json_build_object('ok', false, 'erro', 'Sem permissão para arquivar clientes.'); end if;
   end if;
   update public.clientes set arquivado_em = case when p_desfazer then null else now() end, arquivado_por = case when p_desfazer then null else eu end
@@ -134,7 +134,7 @@ returns json language plpgsql security definer set search_path = public as $$
 declare esc uuid := public.meu_escritorio(); eu text := lower(auth.jwt() ->> 'email');
 begin
   if esc is null or not public.is_equipe() then raise exception 'Sem acesso.'; end if;
-  if not public.hiadv_sou_gestor() and to_regproc('public.hiadv_pode') is not null then
+  if not public.hiadv_sou_gestor() and to_regprocedure('public.hiadv_pode(text,text)') is not null then
     if not public.hiadv_pode('casos', 'excluir') then return json_build_object('ok', false, 'erro', 'Sem permissão para arquivar casos.'); end if;
   end if;
   update public.casos set arquivado_em = case when p_desfazer then null else now() end, arquivado_por = case when p_desfazer then null else eu end
@@ -154,7 +154,7 @@ declare t public.tarefas; esc uuid := public.meu_escritorio(); eu text := lower(
 begin
   select * into t from public.tarefas where id = p_id and escritorio_id = esc;
   if t.id is null or not public.posso_ver_tarefa(t.responsavel, t.tipo) then return json_build_object('ok', false, 'erro', 'Tarefa não encontrada.'); end if;
-  if not public.hiadv_sou_gestor() and to_regproc('public.hiadv_pode') is not null then
+  if not public.hiadv_sou_gestor() and to_regprocedure('public.hiadv_pode(text,text)') is not null then
     if not public.hiadv_pode('tarefas', 'excluir') then return json_build_object('ok', false, 'erro', 'Sem permissão para excluir tarefas.'); end if;
   end if;
   if p_desfazer then
