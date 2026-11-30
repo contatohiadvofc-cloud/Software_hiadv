@@ -254,6 +254,14 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .sv-whats{position:fixed;right:16px;bottom:16px;z-index:30;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-radius:999px;background:#14603b;color:#fff;text-decoration:none;font-weight:600;box-shadow:0 6px 16px rgb(0 0 0/.3)}
 @media(max-width:820px){.exp{grid-template-columns:minmax(0,1fr)}.exp-tela{order:-1}}
 .rodape .sv-whats{color:#fff}
+.quadro{transition:transform .35s var(--mola)}
+#partes .seta{position:relative}
+#partes .seta::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:linear-gradient(90deg,transparent,var(--bordo2),transparent);transform:scaleX(0);transition:transform 1.2s var(--mola)}
+#partes.ligado .seta::before{transform:scaleX(1)}
+#partes .parte{transition:transform .5s var(--mola),border-color .5s}
+#partes.ligado .parte:nth-child(2){border-color:var(--bordo2)}
+.ficha .preco .num{display:inline-block;min-width:4.6ch}
+
 @media(max-width:600px){.sv-whats span{display:none}.sv-whats{padding:0 12px}}
 </style>
     <script>try{const t=localStorage.getItem('hiadvTema');document.documentElement.dataset.tema=t||(matchMedia('(prefers-color-scheme: light)').matches?'claro':'escuro')}catch(e){document.documentElement.dataset.tema='escuro'}</script>
@@ -707,6 +715,21 @@ g.innerHTML = planos.map((x, k) => `<div class="ficha${x.dest ? ' destaque' : ''
 function faces(f) { const v = f.classList.contains('virada'); f.querySelector('.verso').inert = !v; f.querySelector('.frente').inert = v; f.querySelectorAll('.virar').forEach(b => b.setAttribute('aria-expanded', String(v))); }
 $$('.ficha', g).forEach(faces);
 g.addEventListener('click', e => { const b = e.target.closest('.virar'); if (!b) return; const f = b.closest('.ficha'); f.classList.toggle('virada'); faces(f); f.querySelector(f.classList.contains('virada') ? '.verso .virar' : '.frente .virar').focus({ preventScroll: true }); });
+
+// Efeitos ao rolar: cada demonstração acontece sozinha uma vez quando aparece na tela (e continua respondendo ao toque)
+const umaVez = (el, fn, lim = .45) => { if (!el || reduz || navigator.webdriver) return; const o = new IntersectionObserver(es => { if (es[0].isIntersecting) { o.disconnect(); fn(); } }, { threshold: lim }); o.observe(el); };
+// preços contam até o valor
+umaVez($('#planos'), () => $$('#planos [data-k]').forEach(el => { const ate = planos[+el.dataset.k].m, t0 = performance.now(); const f = t => { const p = Math.min(1, (t - t0) / 900), q = 1 - (1 - p) ** 3; el.textContent = brl(ate * q); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }), .3);
+// a intimação anda sozinha até virar tarefa
+umaVez($('#mesa'), () => { if (etapa !== 0) return; setTimeout(() => vai(1), 700); setTimeout(() => vai(2), 1700); });
+// o aviso da audiência sai do escritório e chega no celular do cliente
+umaVez($('#meu-processo'), () => setTimeout(() => { const b = $('#avisar'); if (!b.disabled) b.click(); }, 900));
+// a calculadora conta um prazo de exemplo ao aparecer
+umaVez($('#prazo'), () => $('#formPrazo').requestSubmit(), .4);
+// faixa de telas: o cartão sob o dedo/mouse ganha profundidade
+if (fino) $$('.quadro').forEach(q => { q.addEventListener('pointermove', e => { const r = q.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; q.style.transform = `perspective(700px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg)`; }); q.addEventListener('pointerleave', () => q.style.transform = ''); });
+// as três partes se ligam por uma linha que se desenha
+umaVez($('#partes'), () => $('#partes').classList.add('ligado'), .35);
 const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[A-Z2-9]{7}$/i.test(ref)) $$('[data-aderir]').forEach(x => { x.href = '/aderir?ref=' + ref.toUpperCase(); });
 }
 </script>
