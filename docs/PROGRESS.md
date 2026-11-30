@@ -154,4 +154,5 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Meu Processo: "Enviar este documento" com Tirar foto / Escolher arquivo, várias páginas com miniaturas, foto reduzida e sem dados escondidos (EXIF) antes de sair do celular.
 - [x] Função `mp-documento` (TESTE): confere o link no banco, checa o conteúdo real do arquivo, guarda em `documentos-clientes/{cliente}/pendencias/{pedido}/` e cria a tarefa "conferir".
 - [x] SQL `docs/sql/hiadv33-documentos-cliente.sql` aplicado no TESTE. Produção: pendente de autorização.
+- [x] Aviso de foto escura, clara demais ou tremida (no próprio celular) e entrega num PDF único "aaaa_mm_dd - Nome do documento.pdf".
 - [ ] Cópia automática para a pasta do cliente no Google Drive: depende do projeto Google Cloud dos gestores.

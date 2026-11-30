@@ -12,6 +12,12 @@ const resp = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: 
 export const TIPOS: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heic', 'application/pdf': 'pdf' }
 export const MAX_BYTES = 15 * 1024 * 1024
 export const MAX_ARQUIVOS = 10
+/** Nome que o app monta ("aaaa_mm_dd - Nome do documento.pdf"); qualquer outro vira "Página N". */
+export function nomeSeguro(nome: string, tipo: string, i: number): string {
+  const limpo = nome.normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim()
+  if (tipo === 'application/pdf' && /^\d{4}_\d{2}_\d{2} - .{1,80}\.pdf$/.test(limpo)) return limpo
+  return `Página ${i + 1}.${TIPOS[tipo]}`
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Confere o conteúdo pelos primeiros bytes, não só pelo tipo declarado (evita arquivo disfarçado). */
@@ -54,7 +60,7 @@ Deno.serve(async (req) => {
       if (gravados.length) await sb.storage.from('documentos-clientes').remove(gravados.map((g) => g.caminho))
       return resp({ ok: false, erro: 'Não conseguimos guardar o arquivo. Tente de novo em instantes.' }, 500)
     }
-    gravados.push({ caminho, nome: `Página ${i + 1}.${TIPOS[tipo]}`, tipo, tamanho: f.size })
+    gravados.push({ caminho, nome: nomeSeguro(f.name, tipo, i), tipo, tamanho: f.size })
   }
   const r = await sb.rpc('mp_pendencia_receber', { p_token: token, p_pendencia: pendencia, p_arquivos: gravados })
   const res = r.data as { ok?: boolean; erro?: string; arquivos?: number } | null

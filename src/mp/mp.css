@@ -146,3 +146,6 @@ button { font: inherit; }
 .mp-pag-doc { display: grid; place-items: center; height: 100%; font-weight: 600; font-size: .85rem; }
 .mp-pag-tirar { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .mp-ok { margin: 0 0 .6rem; padding: .6rem .8rem; border-radius: 8px; background: color-mix(in srgb, #2e7d32 14%, transparent); }
+.mp-pag-alerta { position: absolute; left: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--erro, #b3261e); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: .8rem; }
+.mp-aviso-foto { padding: .6rem .8rem; border-radius: 8px; border: 1px solid var(--erro, #b3261e); display: grid; gap: .3rem; }
+.mp-aviso-foto p { margin: 0; }

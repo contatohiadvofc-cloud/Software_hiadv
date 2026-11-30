@@ -1,5 +1,5 @@
 import { baixarAgenda, icsCompromisso, linkComoChegar, nomeArquivoAgenda } from './agenda'
-import { conferirLista, prepararFoto } from './fotos'
+import { AVISOS_FOTO, conferirFoto, conferirLista, montarPdf, nomeArquivoPdf, prepararFoto, type ProblemaFoto } from './fotos'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoltarFecha } from '../lib/historicoDialogo'
 import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpMensagem } from './dados'
@@ -135,8 +135,8 @@ function Novidades({ d, novas }: { d: MpInicio; novas: Set<string> }) {
 
 function dataCurta(iso: string) { const [a, m, d] = iso.slice(0, 10).split('-'); return d && m ? `${d}/${m}${a !== String(new Date().getFullYear()) ? '/' + a : ''}` : iso }
 
-function EnviarDocumento({ api, id, aoEnviar }: { api: MpApi; id: string; aoEnviar: () => void }) {
-  const [paginas, setPaginas] = useState<{ f: File; url: string | null }[]>([])
+function EnviarDocumento({ api, id, titulo, aoEnviar }: { api: MpApi; id: string; titulo: string; aoEnviar: () => void }) {
+  const [paginas, setPaginas] = useState<{ f: File; url: string | null; problema?: ProblemaFoto | null }[]>([])
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const camera = useRef<HTMLInputElement>(null); const galeria = useRef<HTMLInputElement>(null)
@@ -145,12 +145,21 @@ function EnviarDocumento({ api, id, aoEnviar }: { api: MpApi; id: string; aoEnvi
     if (!lista?.length) return
     const novas = Array.from(lista).map((f) => ({ f, url: f.type.startsWith('image/') && !/hei[cf]/.test(f.type) ? URL.createObjectURL(f) : null }))
     const todas = [...paginas, ...novas]; setErro(conferirLista(todas.map((p) => p.f))); setPaginas(todas)
+    novas.forEach((n) => { void conferirFoto(n.f).then((problema) => setPaginas((ps) => ps.map((p) => (p.f === n.f ? { ...p, problema } : p)))) })
   }
   function tirar(i: number) { setPaginas((ps) => { const p = ps[i]; if (p?.url) URL.revokeObjectURL(p.url); const n = ps.filter((_, j) => j !== i); setErro(n.length ? conferirLista(n.map((x) => x.f)) : null); return n }) }
   async function enviar() {
     const msg = conferirLista(paginas.map((p) => p.f)); if (msg) { setErro(msg); return }
     setEnviando(true); setErro(null)
-    try { const prontas = await Promise.all(paginas.map((p) => prepararFoto(p.f))); await api.enviarDocumento(id, prontas); setPaginas([]); aoEnviar() }
+    try {
+      const prontas = await Promise.all(paginas.map((p) => prepararFoto(p.f)))
+      // tudo vira um PDF só, com a data e o nome do documento; se o aparelho não conseguir, envia as páginas soltas
+      let envio: Blob[] = prontas
+      if (prontas.every((b) => /^(image\/(jpeg|png)|application\/pdf)$/.test(b.type))) {
+        try { envio = [new File([await montarPdf(prontas)], nomeArquivoPdf(titulo), { type: 'application/pdf' })] } catch { envio = prontas }
+      }
+      await api.enviarDocumento(id, envio); setPaginas([]); aoEnviar()
+    }
     catch (e) { setErro((e as Error).message) } finally { setEnviando(false) }
   }
   return (
@@ -163,9 +172,16 @@ function EnviarDocumento({ api, id, aoEnviar }: { api: MpApi; id: string; aoEnvi
             <li key={i}>
               {p.url ? <img src={p.url} alt={`Página ${i + 1}`} /> : <span className="mp-pag-doc">{/pdf/.test(p.f.type) ? 'PDF' : 'Foto'}</span>}
               <button type="button" className="mp-pag-tirar" aria-label={`Tirar a página ${i + 1}`} onClick={() => tirar(i)}>×</button>
+              {p.problema && <span className="mp-pag-alerta" aria-hidden="true">!</span>}
             </li>
           ))}
         </ul>
+      )}
+      {paginas.some((p) => p.problema) && (
+        <div className="mp-aviso-foto" role="alert">
+          {paginas.map((p, i) => p.problema && <p key={i}>Página {i + 1}: {AVISOS_FOTO[p.problema]}</p>)}
+          <p className="mp-pen-det">Toque no × para tirar a página e fotografe de novo. Se estiver legível, pode enviar assim mesmo.</p>
+        </div>
       )}
       <div className="mp-envio-botoes">
         <button type="button" className="mp-btn mp-btn-contorno" disabled={enviando} onClick={() => camera.current?.click()}>{paginas.length ? 'Fotografar outra página' : 'Tirar foto'}</button>
@@ -192,9 +208,9 @@ function Pendencias({ d, api, aoConversar, aoEnviar }: { d: MpInicio; api: MpApi
             {p.detalhe && <p className="mp-pen-det">{p.detalhe}</p>}
             {p.prazo && p.status !== 'enviada' && <p className="mp-pen-det">Se puder, envie até {dataCurta(p.prazo)}.</p>}
             {p.status === 'reenviar' && p.motivo && <p className="mp-pen-motivo">Precisa enviar de novo: {p.motivo}</p>}
-            <p className="mp-pen-sit">{p.status === 'enviada' ? `Recebido${p.arquivos ? ` (${p.arquivos} ${p.arquivos === 1 ? 'página' : 'páginas'})` : ''}. A equipe está conferindo.` : 'Ainda não recebemos.'}</p>
+            <p className="mp-pen-sit">{p.status === 'enviada' ? `Recebido${p.arquivos ? ` (${p.arquivos} ${p.arquivos === 1 ? 'arquivo' : 'arquivos'})` : ''}. A equipe está conferindo.` : 'Ainda não recebemos.'}</p>
             {p.status !== 'enviada' && (aberto === p.id
-              ? <EnviarDocumento api={api} id={p.id} aoEnviar={() => { setAberto(null); setAviso('Recebemos o seu documento. A equipe vai conferir e avisar por aqui.'); aoEnviar() }} />
+              ? <EnviarDocumento api={api} id={p.id} titulo={p.titulo} aoEnviar={() => { setAberto(null); setAviso('Recebemos o seu documento. A equipe vai conferir e avisar por aqui.'); aoEnviar() }} />
               : <button type="button" className="mp-btn" onClick={() => { setAviso(null); setAberto(p.id) }}>Enviar este documento</button>)}
           </li>
         ))}

@@ -102,7 +102,7 @@ test('Meu Processo (demonstração): cliente envia o documento pedido por foto',
   await bloco.getByRole('button', { name: 'Tirar a página 2' }).click()
   await bloco.getByRole('button', { name: 'Enviar 1 página' }).click()
   await expect(bloco.getByRole('status')).toContainText('Recebemos o seu documento')
-  await expect(bloco.getByText(/Recebido \(1 página\)/)).toBeVisible()
+  await expect(bloco.getByText(/Recebido \(1 arquivo\)/)).toBeVisible()
 })
 
 test('Documentos pedidos (prévia): equipe pede, confere e pede de novo com motivo', async ({ page }) => {
