@@ -254,6 +254,33 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .sv-whats{position:fixed;right:16px;bottom:16px;z-index:30;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-radius:999px;background:#14603b;color:#fff;text-decoration:none;font-weight:600;box-shadow:0 6px 16px rgb(0 0 0/.3)}
 @media(max-width:820px){.exp{grid-template-columns:minmax(0,1fr)}.exp-tela{order:-1}}
 .rodape .sv-whats{color:#fff}
+/* A grande cena: rolar conta a história de uma intimação */
+.historia{height:420vh;position:relative;background:#121214;color:#f2eee9}
+:root[data-tema=claro] .historia{background:#1c1c1e}
+.hist-palco{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,64px);align-items:center;padding:0 max(5vw,16px) 0 max(8vw,48px);overflow:hidden}
+.hist-passo{font-size:14px;color:#c4566a;font-weight:600;margin:0 0 10px}
+.historia h2{color:#f2eee9}
+.hist-legenda{font-size:clamp(18px,2vw,22px);color:#b9b4ad;min-height:3.2em;transition:opacity .3s}
+.hist-cena{position:relative;height:min(70vh,560px)}
+.hist-papel{position:absolute;inset:4% 8% auto 4%;background:#f7f3ec;color:#1c1c1e;border-radius:6px;padding:26px 28px;box-shadow:0 30px 60px rgb(0 0 0/.5);transform-origin:50% 40%;font-size:15px;line-height:1.55;will-change:transform,opacity}
+.hist-cab{display:block;font:600 13px var(--sans);letter-spacing:.02em;color:#7a1f2b;border-bottom:1px solid #d9d2c6;padding-bottom:8px;margin-bottom:12px}
+.hist-l{display:block;height:8px;border-radius:4px;background:#e2dbcf;margin:9px 0}.l1{width:92%}.l2{width:70%}.l3{width:96%}.l4{width:84%}.l5{width:60%}
+.hist-papel mark{background:linear-gradient(#f3c9d1,#f3c9d1) 0 100%/var(--marca,0%) 100% no-repeat;color:inherit;padding:0 2px;border-radius:3px}
+.hist-cal{position:absolute;left:8%;top:16%;width:min(380px,80%);display:grid;grid-template-columns:repeat(7,1fr);gap:6px;opacity:0;will-change:transform,opacity}
+.hist-cal i{aspect-ratio:1;border-radius:7px;background:#2a2a2f;display:grid;place-items:center;font:500 13px var(--sans);font-style:normal;color:#77726c;transition:background .25s,color .25s,transform .3s var(--mola)}
+.hist-cal i.u{color:#f2eee9}.hist-cal i.on{background:#3a3036}.hist-cal i.fim{background:#7a1f2b;color:#fff;transform:scale(1.15)}
+.hist-tarefa{position:absolute;left:12%;top:30%;width:min(320px,76%);background:#f2eee9;color:#1c1c1e;border-radius:14px;padding:16px 18px;box-shadow:0 20px 40px rgb(0 0 0/.45);opacity:0;will-change:transform,opacity}
+.hist-tarefa small{display:block;color:#7a1f2b;font-weight:600}.hist-tarefa b{display:block;font:600 20px var(--serif)}.hist-tarefa span{font-size:14px;color:#5e5953}
+.hist-fone{position:absolute;right:4%;top:6%;width:min(230px,42%);aspect-ratio:9/18.5;border-radius:34px;border:9px solid #0a0a0b;background:#1c1c1e;box-shadow:0 30px 60px rgb(0 0 0/.55);opacity:0;will-change:transform,opacity}
+.hist-fone-tela{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:linear-gradient(#26262a,#1c1c1e);padding:14px 10px}
+.hist-fone-hora{display:block;text-align:center;font:600 30px var(--serif);color:#f2eee9;margin:18px 0}
+.hist-not{background:#f2eee9;color:#1c1c1e;border-radius:14px;padding:10px 12px;font-size:12px;line-height:1.35;transform:translateY(-140%);opacity:0;transition:transform .6s var(--mola),opacity .4s}
+.hist-not b{display:block;color:#7a1f2b;font-size:12px}
+.hist-not.on{transform:none;opacity:1}
+.hist-fone-lista{margin-top:14px;display:grid;gap:8px}.hist-fone-lista i{display:block;height:34px;border-radius:10px;background:#2a2a2f}
+@media(max-width:820px){.historia{height:380vh}.hist-palco{grid-template-columns:minmax(0,1fr);align-content:center;gap:12px;padding:72px 16px 16px 40px}.hist-cena{height:52vh}.hist-papel{inset:0 0 auto 0;padding:18px;font-size:14px}.hist-fone{width:46%;right:0}}
+@media(prefers-reduced-motion:reduce){.historia{height:auto}.hist-palco{position:static;height:auto;padding-block:64px}.hist-cena{height:auto;display:grid;gap:16px}.hist-papel,.hist-cal,.hist-tarefa,.hist-fone{position:static;opacity:1!important;transform:none!important;width:auto}.hist-not{transform:none;opacity:1}}
+
 .quadro{transition:transform .35s var(--mola)}
 #partes .seta{position:relative}
 #partes .seta::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:linear-gradient(90deg,transparent,var(--bordo2),transparent);transform:scaleX(0);transition:transform 1.2s var(--mola)}
@@ -311,6 +338,28 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
       <li class="surge"><b>Instala pelo navegador</b>Android, iPhone e computador, como um aplicativo comum.</li>
       <li class="surge"><b>Decisão do advogado</b>Nada vai ao cliente sem alguém da equipe conferir.</li>
     </ul></div>
+  </section>
+
+
+  <section class="historia" id="historia" aria-labelledby="t-historia">
+    <div class="hist-palco">
+      <div class="hist-texto">
+        <p class="hist-passo" id="histPasso">1 de 4</p>
+        <h2 id="t-historia">Uma intimação, do diário até o seu dia</h2>
+        <p class="hist-legenda" id="histLegenda" aria-live="polite">Saiu no diário oficial. O HiAdv lê pela OAB do escritório.</p>
+      </div>
+      <div class="hist-cena" aria-hidden="true">
+        <div class="hist-papel" id="histPapel">
+          <span class="hist-cab">Diário de Justiça Eletrônico Nacional</span>
+          <span class="hist-l l1"></span><span class="hist-l l2"></span>
+          <p>Proc. 0301234-56.2026 · Vara Cível. Fica a parte autora intimada para, no prazo de <mark id="histMarca">15 (quinze) dias</mark>, apresentar réplica à contestação.</p>
+          <span class="hist-l l3"></span><span class="hist-l l4"></span><span class="hist-l l5"></span>
+        </div>
+        <div class="hist-cal" id="histCal"></div>
+        <div class="hist-tarefa" id="histTarefa"><small>Tarefa criada</small><b>Réplica à contestação</b><span>Vence 10/02 · Dra. Ana · conferido</span></div>
+        <div class="hist-fone" id="histFone"><div class="hist-fone-tela"><span class="hist-fone-hora">09:00</span><div class="hist-not" id="histNot"><b>HiAdv · Seu dia</b>Réplica à contestação vence em 15 dias úteis.</div><div class="hist-fone-lista"><i></i><i></i><i></i></div></div></div>
+      </div>
+    </div>
   </section>
 
   <section class="faixa" aria-label="Telas do HiAdv">
@@ -730,6 +779,38 @@ umaVez($('#prazo'), () => $('#formPrazo').requestSubmit(), .4);
 if (fino) $$('.quadro').forEach(q => { q.addEventListener('pointermove', e => { const r = q.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; q.style.transform = `perspective(700px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg)`; }); q.addEventListener('pointerleave', () => q.style.transform = ''); });
 // as três partes se ligam por uma linha que se desenha
 umaVez($('#partes'), () => $('#partes').classList.add('ligado'), .35);
+
+// A grande cena: a rolagem conduz a intimação do diário até o celular
+{
+  const sec = $('#historia'), papel = $('#histPapel'), cal = $('#histCal'), tarefa = $('#histTarefa'), fone = $('#histFone'), not = $('#histNot'), marca = $('#histMarca');
+  const legendas = ['Saiu no diário oficial. O HiAdv lê pela OAB do escritório.', 'O prazo é contado em dias úteis, sem fins de semana, feriados nem recesso.', 'Alguém da equipe confere, e o prazo vira tarefa com responsável.', 'No dia certo, a tarefa aparece no Seu dia de quem vai fazer.'];
+  const dias = []; let c = 0; const d0 = new Date(2026, 0, 21);
+  for (let x = new Date(d0); dias.length < 28; x.setDate(x.getDate() + 1)) { const u = x.getDay() !== 0 && x.getDay() !== 6; dias.push({ n: x.getDate(), u, k: u ? ++c : 0 }); }
+  cal.innerHTML = '<i></i>'.repeat(d0.getDay()) + dias.map(d => `<i class="${d.u ? 'u' : ''}">${d.n}</i>`).join('');
+  const celulas = $$('i', cal).slice(d0.getDay());
+  const lim = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
+  let passo = -1;
+  function quadroHist() {
+    const r = sec.getBoundingClientRect(), total = r.height - innerHeight, p = Math.min(1, Math.max(0, -r.top / Math.max(1, total)));
+    const a = lim(p, 0, .18), b = lim(p, .2, .45), cc = lim(p, .47, .68), d = lim(p, .7, .9);
+    papel.style.opacity = String(1 - b * 1.2);
+    papel.style.transform = `perspective(900px) rotateX(${(1 - a) * 28}deg) translateY(${(1 - a) * 60 - b * 120}px) scale(${.85 + a * .15 - b * .25})`;
+    marca.style.setProperty('--marca', `${a * 100}%`);
+    cal.style.opacity = String(Math.min(1, b * 2) * (1 - cc));
+    cal.style.transform = `translateY(${(1 - b) * 40}px) scale(${1 - cc * .4}) rotate(${cc * -8}deg)`;
+    const ate = Math.round(b * 15);
+    celulas.forEach(el => { const k = dias[celulas.indexOf(el)].k; el.classList.toggle('on', k > 0 && k <= ate); el.classList.toggle('fim', k === 15 && ate >= 15); });
+    tarefa.style.opacity = String(Math.min(1, cc * 2) * (1 - d));
+    tarefa.style.transform = `translate(${d * 120}px, ${(1 - cc) * 40 - d * 40}px) scale(${.9 + cc * .1 - d * .5})`;
+    fone.style.opacity = String(Math.min(1, lim(p, .62, .75) * 1.2));
+    fone.style.transform = `translateY(${(1 - lim(p, .62, .8)) * 80}px) rotate(${(1 - lim(p, .62, .8)) * 6}deg)`;
+    not.classList.toggle('on', d > .7);
+    const n = p < .2 ? 0 : p < .47 ? 1 : p < .7 ? 2 : 3;
+    if (n !== passo) { passo = n; $('#histPasso').textContent = `${n + 1} de 4`; $('#histLegenda').textContent = legendas[n]; }
+  }
+  if (!reduz) { addEventListener('scroll', () => requestAnimationFrame(quadroHist), { passive: true }); addEventListener('resize', quadroHist); quadroHist(); }
+  else { celulas.forEach((el, i) => { const k = dias[i].k; el.classList.toggle('on', k > 0 && k <= 15); el.classList.toggle('fim', k === 15); }); not.classList.add('on'); marca.style.setProperty('--marca', '100%'); }
+}
 const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[A-Z2-9]{7}$/i.test(ref)) $$('[data-aderir]').forEach(x => { x.href = '/aderir?ref=' + ref.toUpperCase(); });
 }
 </script>
