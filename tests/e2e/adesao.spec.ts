@@ -38,7 +38,7 @@ test('aderir: 5 perguntas, plano recomendado, pedido com indicação e sem login
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
 
-test('aderir: quem quer IA recebe o Pleno, sem promessa; Sênior e Master fechados não aparecem', async ({ page }) => {
+test('aderir: quem quer IA própria recebe o Pleno, sem promessa; Sênior à venda e Master fechado', async ({ page }) => {
   await simularSupabase(page, { vagas: 0 })
   await page.goto('/aderir')
   await expect(page.getByText('vagas de fundador')).toHaveCount(0)
@@ -46,7 +46,7 @@ test('aderir: quem quer IA recebe o Pleno, sem promessa; Sênior e Master fechad
   await responder(page, [['Com equipe de 3 a 10 pessoas'], ['De 100 a 500'], ['Duas ou três'], ['Cível', 'Família'], ['Usar IA para peças e documentos']])
   await expect(page.getByRole('heading', { name: 'Pleno', exact: true })).toBeVisible()
   await expect(page.getByRole('radio', { name: /^Pleno/ })).toContainText('R$ 184,50')
-  await expect(page.getByRole('radio', { name: /^Sênior/ })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: /^Sênior/ })).toContainText('R$ 328,79')
   await expect(page.getByRole('radio', { name: /^Master/ })).toHaveCount(0)
   await expect(page.getByText(/Em breve|quando forem lançados/)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Pedir adesão' })).toBeVisible()

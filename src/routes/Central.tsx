@@ -87,7 +87,9 @@ function formDe(e: EscritorioCentral): AssinaturaForm {
 function AbaAssinatura({ e }: { e: EscritorioCentral }) {
   const api = useApi(); const qc = useQueryClient(); const toast = useToast()
   const [f, setF] = useState<AssinaturaForm>(() => formDe(e))
-  useEffect(() => setF(formDe(e)), [e])
+  // Reinicia só quando os dados da assinatura mudam (a lista recria o objeto a cada atualização).
+  const chaveForm = JSON.stringify(formDe(e))
+  useEffect(() => setF(JSON.parse(chaveForm) as AssinaturaForm), [chaveForm])
   const [pg, setPg] = useState({ valor: e.preco ? String(e.preco).replace('.', ',') : '', pagoEm: hojeIso(), forma: 'pix' })
   const pagamentos = useQuery({ queryKey: ['central', e.id, 'pagamentos'], queryFn: () => api.centralPagamentos(e.id) })
   const ok = (m: string) => { toast(m); qc.invalidateQueries({ queryKey: ['central'] }) }

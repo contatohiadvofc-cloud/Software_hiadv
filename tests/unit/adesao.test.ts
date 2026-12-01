@@ -13,8 +13,8 @@ describe('adesão', () => {
     expect(recomendar({ atuacao: 'sozinho', prioridades: ['contatos'] }).plano).toBe('premium')
     expect(recomendar({ atuacao: 'grande', oabs: '4mais' }).plano).toBe('senior')
   })
-  it('IA leva ao Sênior, sem prometer data', () => {
-    expect(recomendar({ atuacao: 'sozinho', prioridades: ['ia'] })).toMatchObject({ plano: 'senior', comecarCom: null })
+  it('IA própria leva ao Pleno, sem prometer data', () => {
+    expect(recomendar({ atuacao: 'sozinho', prioridades: ['ia'] })).toMatchObject({ plano: 'premium', comecarCom: null })
     expect(recomendar({ atuacao: 'sozinho', prioridades: ['ia'] }).motivos.join(' ')).not.toMatch(/em breve|quando|logo/i)
     expect(recomendar({ atuacao: 'grande', prioridades: ['ia'] }).motivos.join(' ')).not.toMatch(/Master/)
   })

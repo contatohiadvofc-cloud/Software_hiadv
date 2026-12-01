@@ -83,12 +83,13 @@ export function recomendar(r: Respostas): { plano: PlanoId; motivos: string[]; c
   const pr = r.prioridades ?? []
   const motivos: string[] = []
   const temEquipe = r.atuacao === 'equipe' || r.atuacao === 'grande'
-  if (pr.includes('ia') || r.atuacao === 'grande' || r.oabs === '4mais') {
-    if (pr.includes('ia')) motivos.push('A Sara, que executa as ações pedidas pela equipe, é o Pacote Sara, contratado à parte no Sênior. A IA própria já vem a partir do Pleno.')
+  if (r.atuacao === 'grande' || r.oabs === '4mais') {
+    if (pr.includes('ia')) motivos.push('A IA própria já vem a partir do Pleno. A Sara, que executa as ações pedidas pela equipe, é o Pacote Sara, contratado à parte no Sênior.')
     if (r.atuacao === 'grande') motivos.push('O Sênior tem até 20 acessos, com as permissões que você escolher.')
     if (r.oabs === '4mais') motivos.push('O Sênior acompanha até 10 OABs nas publicações.')
     return { plano: 'senior', motivos, comecarCom: null }
   }
+  if (pr.includes('ia')) motivos.push('No Pleno, o escritório conecta a IA que já usa e os agentes trabalham com ela.')
   if (temEquipe) motivos.push('Com equipe, você acompanha quem faz o quê e a carga de cada pessoa.')
   if (r.oabs && r.oabs !== '1') motivos.push('O Pleno acompanha até 3 OABs nas publicações.')
   if (pr.includes('financeiro')) motivos.push('Financeiro e honorários estão no Pleno.')
