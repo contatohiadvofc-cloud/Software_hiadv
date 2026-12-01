@@ -31,7 +31,8 @@ describe('nova grade de planos (26/11/2026)', () => {
   it('chamadas grandes ficam com vídeo leve', () => {
     expect(qualidadeVideo(12).maxBitrate).toBeLessThan(qualidadeVideo(4).maxBitrate)
   })
-  it('quem quer IA recebe o Sênior', () => {
-    expect(recomendar({ atuacao: 'equipe', prioridades: ['ia'] }).plano).toBe('senior')
+  it('quem quer IA própria recebe o Pleno; escritório grande, o Sênior', () => {
+    expect(recomendar({ atuacao: 'equipe', prioridades: ['ia'] }).plano).toBe('premium')
+    expect(recomendar({ atuacao: 'grande', prioridades: ['ia'] }).plano).toBe('senior')
   })
 })
