@@ -64,6 +64,7 @@ export function avisoAssinatura(meus: MeusRecursos | null | undefined, hoje = ne
     const dias = Math.round((new Date(meus.testeAte + 'T00:00:00').getTime() - dia0.getTime()) / 86_400_000)
     if (dias < 0) return 'O período de teste terminou. Fale com o HiAdv para escolher o plano.'
     if (dias <= 5) return `O teste termina em ${dias === 0 ? 'hoje' : dias === 1 ? '1 dia' : `${dias} dias`}.`
+    return `Teste grátis: faltam ${dias} dias (até ${new Date(meus.testeAte + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}), com até 60 processos.`
   }
   return null
 }

@@ -21,6 +21,7 @@ describe('Central HiAdv', () => {
     const hoje = new Date('2026-11-21T12:00:00')
     expect(avisoAssinatura({ plano: 'pro', situacao: 'teste', testeAte: '2026-11-23', recursos: [] }, hoje)).toBe('O teste termina em 2 dias.')
     expect(avisoAssinatura({ plano: 'pro', situacao: 'teste', testeAte: '2026-11-01', recursos: [] }, hoje)).toMatch(/terminou/)
+    expect(avisoAssinatura({ plano: 'pro', situacao: 'teste', testeAte: '2027-02-19', recursos: [] }, hoje)).toBe('Teste grátis: faltam 90 dias (até 19/02), com até 60 processos.')
     expect(avisoAssinatura({ plano: 'pro', situacao: 'ativo', testeAte: null, recursos: [] }, hoje)).toBeNull()
     expect(avisoAssinatura({ plano: 'pro', situacao: 'suspenso', testeAte: null, recursos: [] }, hoje)).toMatch(/suspenso/)
   })

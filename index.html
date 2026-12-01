@@ -188,6 +188,12 @@ p{max-width:66ch}
 .chave .pilula{position:absolute;top:4px;bottom:4px;left:4px;border-radius:9px;background:var(--bordo);transition:transform .4s var(--mola),width .4s var(--mola)}
 .selo{font-size:14px;color:var(--bordo2);opacity:0;transform:translateX(-6px);transition:opacity .3s,transform .3s}
 .selo.on{opacity:1;transform:none}
+.teste-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:20px;padding:16px 20px;border:1px solid var(--linha,rgba(127,127,127,.25));border-radius:14px;max-width:1120px}
+.teste-faixa .tf-titulo{font-weight:700;font-size:18px;margin:0}
+.teste-faixa dl{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;flex:1 1 320px}
+.teste-faixa dl div{display:flex;flex-direction:column}
+.teste-faixa dt{font-size:12px;color:var(--suave)}
+.teste-faixa dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .planos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px;max-width:1120px}
 @media(max-width:1060px) and (min-width:821px){.planos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ficha{perspective:1200px;min-height:430px}
@@ -600,7 +606,18 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
   <section class="band" id="planos" style="background:var(--bg2)">
     <div class="wrap">
       <h2 class="revela">Planos</h2>
-      <p class="nota">Toque em “Ver o que inclui” para virar a ficha. O teste grátis dura 90 dias, com tudo do Sênior liberado (menos o Pacote Sara), até 60 processos, 1 gestor e 2 pessoas da equipe. A IA própria do escritório pode ser conectada a partir do Pleno. O Pacote Sara, a assistente que executa as ações pedidas pela equipe, é contratado à parte no Sênior, por R$ 139,99 a mais por mês, com implantação. A migração da sua planilha de clientes é gratuita. Não sabe qual escolher? <a href="/aderir" data-aderir>Responda o questionário de 1 minuto</a>.</p>
+      <div class="teste-faixa surge" id="teste-gratis" aria-labelledby="tf-titulo">
+        <p class="tf-titulo" id="tf-titulo">Teste grátis por 90 dias</p>
+        <dl>
+          <div><dt>Duração</dt><dd>90 dias</dd></div>
+          <div><dt>Processos</dt><dd>até 60</dd></div>
+          <div><dt>Acessos</dt><dd>1 gestor e 2 da equipe</dd></div>
+          <div><dt>Recursos</dt><dd>tudo do Sênior, menos o Pacote Sara</dd></div>
+          <div><dt>Cartão</dt><dd>não precisa</dd></div>
+        </dl>
+        <a class="btn btn-acao" href="/aderir" data-aderir>Começar o teste</a>
+      </div>
+      <p class="nota">Toque em “Ver o que inclui” para virar a ficha. A IA própria do escritório pode ser conectada a partir do Pleno. O Pacote Sara, a assistente que executa as ações pedidas pela equipe, é contratado à parte no Sênior, por R$ 139,99 a mais por mês, com implantação. A migração da sua planilha de clientes é gratuita. Não sabe qual escolher? <a href="/aderir" data-aderir>Responda o questionário de 1 minuto</a>.</p>
       <div class="planos planos-3" id="planosGrade"><noscript><p>Júnior: R$ 99,90 por mês. Pleno: R$ 184,50 por mês. Sênior: R$ 328,79 por mês.</p></noscript></div>
     </div>
   </section>
