@@ -87,9 +87,6 @@ function formDe(e: EscritorioCentral): AssinaturaForm {
 function AbaAssinatura({ e }: { e: EscritorioCentral }) {
   const api = useApi(); const qc = useQueryClient(); const toast = useToast()
   const [f, setF] = useState<AssinaturaForm>(() => formDe(e))
-  // Reinicia só quando os dados da assinatura mudam (a lista recria o objeto a cada atualização).
-  const chaveForm = JSON.stringify(formDe(e))
-  useEffect(() => setF(JSON.parse(chaveForm) as AssinaturaForm), [chaveForm])
   const [pg, setPg] = useState({ valor: e.preco ? String(e.preco).replace('.', ',') : '', pagoEm: hojeIso(), forma: 'pix' })
   const pagamentos = useQuery({ queryKey: ['central', e.id, 'pagamentos'], queryFn: () => api.centralPagamentos(e.id) })
   const ok = (m: string) => { toast(m); qc.invalidateQueries({ queryKey: ['central'] }) }
@@ -294,7 +291,7 @@ function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) 
           {aba === 'Resumo' && <AbaResumo e={e} />}
           {aba === 'Pessoas' && <AbaPessoas e={e} />}
           {aba === 'Acessos' && <div className="ct-aba"><p className="muted">Como fundador, você ajusta papéis e permissões deste escritório como se fosse o ADM dele. Tudo fica na auditoria.</p><EquipeAcessos escritorioId={e.id} /></div>}
-          {aba === 'Assinatura' && <AbaAssinatura e={e} />}
+          {aba === 'Assinatura' && <AbaAssinatura key={e.id} e={e} />}
           {aba === 'Controle' && <AbaControle e={e} />}
           {aba === 'Histórico' && <AbaHistorico e={e} />}
         </div>

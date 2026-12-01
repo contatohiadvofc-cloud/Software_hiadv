@@ -168,7 +168,7 @@ test('Meu Processo: Voltar na conversa volta ao caso, sem fechar o app', async (
 
 test('Meu Processo sem link: colar o link recebido abre o processo', async ({ page }) => {
   await page.goto('/mp')
-  await expect(page.getByRole('heading', { name: 'Meu Processo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Seu processo, sem precisar perguntar' })).toBeVisible()
   await page.getByLabel('Já tem o link? Cole aqui').fill('isto não é link')
   await page.getByRole('button', { name: 'Abrir meu processo' }).click()
   await expect(page.getByRole('alert')).toContainText('não parece o link')

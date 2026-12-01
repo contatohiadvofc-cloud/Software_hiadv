@@ -34,6 +34,7 @@ const LManual = lazyRouteComponent(() => import('./routes/Manual'), 'Manual')
 const LAcompanhar = lazyRouteComponent(() => import('./routes/Acompanhar'), 'Acompanhar')
 const LIntegracoes = lazyRouteComponent(() => import('./routes/Integracoes'), 'Integracoes')
 const LPainelInss = lazyRouteComponent(() => import('./routes/PainelInss'), 'PainelInss')
+const LCaixa = lazyRouteComponent(() => import('./routes/Caixa'), 'Caixa')
 const LConfiguracoes = lazyRouteComponent(() => import('./routes/Configuracoes'), 'Configuracoes')
 const LRecrutamento = lazyRouteComponent(() => import('./routes/Recrutamento'), 'Recrutamento')
 const LSuporte = lazyRouteComponent(() => import('./routes/Suporte'), 'Suporte')
@@ -86,6 +87,7 @@ const publicacoes = createRoute({ getParentRoute: () => dentro, path: '/publicac
 const financeiro = createRoute({ getParentRoute: () => dentro, path: '/financeiro', component: LFinanceiro, head: () => ({ meta: [{ title: 'Financeiro · HiAdv' }] }) })
 const relatorios = createRoute({ getParentRoute: () => dentro, path: '/relatorios', component: LRelatorios, head: () => ({ meta: [{ title: 'Relatórios · HiAdv' }] }) })
 const configuracoes = createRoute({ getParentRoute: () => dentro, path: '/configuracoes', component: LConfiguracoes, head: () => ({ meta: [{ title: 'Configurações · HiAdv' }] }) })
+const caixa = createRoute({ getParentRoute: () => dentro, path: '/caixa', component: LCaixa, head: () => ({ meta: [{ title: 'Caixa de entrada · HiAdv' }] }) })
 const painelInss = createRoute({ getParentRoute: () => dentro, path: '/inss', component: LPainelInss, head: () => ({ meta: [{ title: 'Painel do INSS · HiAdv' }] }) })
 const integracoes = createRoute({ getParentRoute: () => dentro, path: '/integracoes', component: LIntegracoes, head: () => ({ meta: [{ title: 'Integrações · HiAdv' }] }) })
 const atendimentos = createRoute({ getParentRoute: () => dentro, path: '/atendimentos', component: LAtendimentos, head: () => ({ meta: [{ title: 'Atendimentos · HiAdv' }] }) })
@@ -108,7 +110,7 @@ const naoEncontrada = createRoute({ getParentRoute: () => raiz, path: '$', compo
 
 // Recursos congelados (src/lib/recursos.ts): fora da árvore, o endereço cai na página 404.
 const rotasRecrutamento = RECURSO_RECRUTAMENTO ? { publicas: [vagaPublica, resposta], internas: [recrutamento] } : { publicas: [], internas: [] }
-const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, processo, biblioteca, publicacoes, financeiro, relatorios, integracoes, painelInss, configuracoes, manual, area, listaAreas]), naoEncontrada])
+const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, processo, biblioteca, publicacoes, financeiro, relatorios, integracoes, painelInss, caixa, configuracoes, manual, area, listaAreas]), naoEncontrada])
 
 export function criarRouter() {
   // A prévia de demonstração roda dentro de uma página hospedada: usa endereços com # para não depender do servidor.

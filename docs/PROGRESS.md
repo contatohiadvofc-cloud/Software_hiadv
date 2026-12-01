@@ -191,3 +191,6 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Imagens vivas: capa do Meu Processo (caminho do processo com marcador e aviso de novidade) e cartões "Baixe os apps" (toque no ícone, app abre em miniatura, alternando). Movimento reduzido deixa tudo parado.
 - [x] Leitor do INSS, etapa 2 (SQL `hiadv40-inss-etapas.sql`, aguardando "aplica"): exigência vira tarefa com prazo do texto (padrão 30 dias, próximo dia útil, interno 5 dias antes), indeferimento vira "Avaliar recurso ao CRPS" (30 dias), agendamento futuro vira "Preparar o cliente" 2 dias antes. Prazo fatal fica para conferir.
 - [x] Leitor do INSS, etapa 3: Painel do INSS (/inss, aberto pelo cartão em Integrações) com filtros Em exigência, Parados há 45+ dias e Sem caso, e "Ligar ao caso".
+- [x] Caixa de entrada única (/caixa, no menu): publicações sem tarefa, contatos novos, mensagens de clientes não lidas, conversas da equipe e INSS em exigência, parado ou sem caso; urgentes primeiro, filtro por tipo, cada item leva à tela certa. Respeita plano e permissões; fonte que falhar fica de fora com aviso.
+- [x] Painel do INSS no menu (plano Pleno em diante).
+- [x] Central: o formulário do plano começa uma vez por escritório (antes a escolha se perdia quando a ficha terminava de carregar).
