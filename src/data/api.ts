@@ -14,7 +14,7 @@ import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './fin
 import type { ProcessoCompleto } from './processos'
 import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
-import type { EtapaLead, Lead, NovoLead } from './atendimentos'
+import type { EtapaLead, Lead, LinhaPlanilha, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -153,6 +153,12 @@ export interface Api {
   conectorAcao(acao: AcaoConector, id: IdConector, extra?: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }>
   agentes(): Promise<Agente[]>
   configurarAgente(agente: string, ativo: boolean, etapas: string[], modeloId: string | null, parametros?: Record<string, unknown>): Promise<void>
+  /** Quantos agentes podem rodar na mesma etapa no plano atual (null = sem limite). */
+  agentesPorEtapa(): Promise<number | null>
+  /** Mensagens-padrão da Mensageira por etapa (só as que o escritório personalizou). */
+  mensagensEtapa(): Promise<{ etapa: string; texto: string }[]>
+  /** Só o gestor. Texto vazio volta ao padrão. */
+  salvarMensagemEtapa(etapa: string, texto: string): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
   etapasDoEscritorio(): Promise<EtapaEscritorio[]>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */
@@ -184,6 +190,8 @@ export interface Api {
   leads(): Promise<Lead[]>
   /** Inclui (id null) ou edita. Devolve o id. */
   salvarLead(id: string | null, l: NovoLead): Promise<string>
+  /** Importa atendimentos de planilha (até 500). Telefone já em atendimento aberto é pulado. */
+  importarLeads(linhas: LinhaPlanilha[]): Promise<{ importados: number; duplicados: number; erros: { linha: number; erro: string }[] }>
   /** Muda a etapa; "perdido" pede o motivo. Para "contratou", use converterLead. */
   etapaLead(id: string, etapa: Exclude<EtapaLead, 'contratou'>, motivo?: string): Promise<void>
   /** Virou cliente: cria (ou reaproveita) o cliente e abre o caso na área. */

@@ -48,6 +48,20 @@ test('atendimentos: inclui, mostra contato atrasado, avança e encerra com motiv
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
 
+test('atendimentos: importa planilha com prévia e erros por linha', async ({ page }) => {
+  const estado = await simularSupabase(page, { leads: structuredClone(leads) })
+  await ir(page, '/atendimentos')
+  await page.getByRole('button', { name: 'Importar planilha' }).click()
+  const d = page.getByRole('dialog', { name: 'Importar planilha' })
+  await expect(d.getByRole('button', { name: /Incluir 0 atendimentos/ })).toBeDisabled()
+  await d.getByLabel('Arquivo CSV').setInputFiles({ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from('nome;telefone;origem\nJoana Lima;(49) 98877-6655;Facebook\nX;;\n') })
+  await expect(d.getByText(/linha pronta para entrar/)).toBeVisible()
+  await expect(d.getByText('Linha 3: Informe o nome.')).toBeVisible()
+  await d.getByRole('button', { name: 'Incluir 1 atendimento' }).click()
+  await expect(page.getByText('1 atendimento incluído.')).toBeVisible()
+  await expect.poll(() => estado.rpcs.find((x) => x.nome === 'hiadv_leads_importar')?.corpo.p_linhas).toEqual([{ nome: 'Joana Lima', telefone: '(49) 98877-6655', origem: 'Facebook', assunto: '' }])
+})
+
 test('atendimentos: virou cliente abre o caso e leva para a página do cliente', async ({ page }) => {
   const estado = await simularSupabase(page, { leads: structuredClone(leads), clientes })
   await ir(page, '/atendimentos')

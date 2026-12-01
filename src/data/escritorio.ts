@@ -43,6 +43,12 @@ export type Agente = {
   agente: string; nome: string; descricao: string; areas: string[] | null; precisa: string[]; usaModelo: boolean
   /** Funciona por regras, sem IA e sem custo: liga sem chave. */
   semCusto: boolean
+  /** Tem modo básico: funciona por regras, sem IA, quando o caso entra na etapa. */
+  modoBasico: boolean
+  /** Por que o plano não libera cada modo (null = liberado). */
+  bloqueioBasico: string | null; bloqueioCompleto: string | null
+  /** Ordem no fluxo da etapa (menor roda antes). */
+  ordem: number
   ativo: boolean; etapas: string[]; modeloId: string | null; modeloTitulo: string | null
   parametros: Record<string, unknown>
 }
@@ -52,13 +58,33 @@ export const AGENTES_EM_BREVE = ['organizadora', 'verbas']
 export type EtapaEscritorio = { area: string; areaNome: string; status: string }
 
 /** O que falta para o agente poder ser ligado (mostrado como aviso, o servidor confere de novo). */
-export function faltasDoAgente(a: Agente, integracoes: Integracao[], modeloEscolhido: string | null): string[] {
+export type ModoAgente = 'basico' | 'completo'
+/** Modo salvo do agente; sem nada salvo, o básico quando existe. */
+export function modoDoAgente(a: Pick<Agente, 'parametros' | 'modoBasico' | 'semCusto'>): ModoAgente {
+  if (a.semCusto) return 'basico'
+  const m = a.parametros?.modo
+  if (m === 'basico' || m === 'completo') return m
+  return a.modoBasico ? 'basico' : 'completo'
+}
+const SERVICOS_IA = ['claude', 'ia_openai', 'ia_gemini', 'ia_compat']
+export function faltasDoAgente(a: Agente, integracoes: Integracao[], modeloEscolhido: string | null, modo: ModoAgente = modoDoAgente(a)): string[] {
   const f: string[] = []
-  const claude = integracoes.find((i) => i.servico === 'claude')
-  if (a.precisa.includes('claude') && !(claude?.ativo && claude.temChave)) f.push('Ativar a Claude em Integrações')
-  if (a.usaModelo && !modeloEscolhido) f.push('Escolher o modelo da Biblioteca')
-  if (a.semCusto && !AGENTES_EM_BREVE.includes(a.agente) && a.etapas.length === 0) f.push('Escolher em quais etapas entra')
+  const bloqueio = modo === 'basico' ? a.bloqueioBasico : a.bloqueioCompleto
+  if (bloqueio) return [bloqueio]
+  if (modo === 'completo') {
+    const ia = integracoes.some((i) => SERVICOS_IA.includes(i.servico) && i.ativo && i.temChave)
+    if (a.precisa.includes('claude') && !ia) f.push('Conectar a IA própria em Integrações')
+    if (a.usaModelo && !modeloEscolhido) f.push('Escolher o modelo da Biblioteca')
+  }
+  if (modo === 'basico' && !AGENTES_EM_BREVE.includes(a.agente) && a.etapas.length === 0) f.push('Escolher em quais etapas entra')
   return f
+}
+/** Etapas que já estão no limite do plano (contando os outros agentes ligados). */
+export function etapasCheias(agentes: Agente[], agente: string, limite: number | null): string[] {
+  if (limite == null) return []
+  const conta = new Map<string, number>()
+  for (const a of agentes) if (a.ativo && a.agente !== agente) for (const e of a.etapas) conta.set(e, (conta.get(e) ?? 0) + 1)
+  return [...conta].filter(([, n]) => n >= limite).map(([e]) => e)
 }
 
 export function tamanhoTela(b: number | null): string {

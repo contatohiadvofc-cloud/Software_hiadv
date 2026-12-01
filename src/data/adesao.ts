@@ -46,13 +46,13 @@ export type Plano = { id: PlanoId; nome: string; preco: number; fundador: number
 export const PLANOS: Plano[] = [
   { id: 'pro', nome: 'Júnior', preco: 99.9, fundador: 99.9, resumo: 'O básico para o advogado autônomo não perder prazo e manter o cliente informado.', limites: '2 acessos (2 gestores, ou 1 gestor e 1 colaborador) e 1 OAB acompanhada',
     acessos: { gestores: 2, colaboradores: 1, total: 2 },
-    destaques: ['Casos por área, em etapas, com o que falta para avançar', 'Prazos com feriados nacionais e recesso forense', 'Publicações do diário oficial pela OAB', 'App Meu Processo para o cliente acompanhar o caso', 'Conversas da equipe: chat, áudio e grupos', 'Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda'] },
+    destaques: ['Casos por área, em etapas, com o que falta para avançar', 'Prazos com feriados nacionais e recesso forense', 'Publicações do diário oficial pela OAB', 'App Meu Processo para o cliente acompanhar o caso', 'Atendimentos com cadastro manual ou por planilha', 'Agentes sem IA: um por etapa confere os dados, pede documentos, deixa o aviso ao cliente pronto e agenda o retorno', 'Conversas da equipe: chat, áudio e grupos', 'Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda'] },
   { id: 'premium', nome: 'Pleno', preco: 184.5, fundador: 184.5, resumo: 'Para o escritório com equipe, atendimento e financeiro.', limites: '3 gestores, 6 colaboradores e 3 OABs',
     acessos: { gestores: 3, colaboradores: 6, total: 9 },
-    destaques: ['Tudo do Júnior', 'Atendimentos, do contato até virar cliente', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe', 'Leitor do INSS: requerimentos e comentários na linha do tempo do caso', 'IA própria: o escritório conecta a chave da IA que já usa (Claude, OpenAI ou Gemini) e os agentes trabalham dentro do que o plano libera', 'Mais integrações: Escavador, JUDIT, webhook, ZapSign e Asaas'] },
+    destaques: ['Tudo do Júnior', 'WhatsApp vinculado: quem chama no número do escritório vira um card de atendimento, com a Triagem logo em seguida', 'Agentes sem IA em todos os modos básicos, até 3 por etapa', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe', 'Leitor do INSS: requerimentos e comentários na linha do tempo do caso', 'IA própria: o escritório conecta a chave da IA que já usa (Claude, OpenAI ou Gemini) e os agentes trabalham dentro do que o plano libera', 'Mais integrações: Escavador, JUDIT, webhook, ZapSign e Asaas'] },
   { id: 'senior', nome: 'Sênior', preco: 328.79, fundador: 328.79, resumo: 'Tudo o que o HiAdv faz, com todas as integrações e as automações do escritório.', limites: 'Até 4 gestores e 20 acessos no total, com as permissões que o gestor escolher, e 10 OABs',
     acessos: { gestores: 4, colaboradores: 16, total: 20 },
-    destaques: ['Tudo do Pleno', 'Todas as integrações, incluindo Clicksign, D4Sign e Google Drive', 'Automações sem IA: quando o caso muda de etapa, o HiAdv confere os dados, pede os documentos que faltam e agenda o retorno', 'WhatsApp oficial e API', 'Pode contratar o Pacote Sara: a assistente que executa as ações pedidas pela equipe, por R$ 139,99 a mais por mês'] },
+    destaques: ['Tudo do Pleno', 'Todas as integrações, incluindo Clicksign, D4Sign e Google Drive', 'Captação unificada: site, formulário do anúncio e WhatsApp no mesmo funil, com a origem de cada contato', 'Chatbot de primeiro atendimento, com roteiro montado junto com o escritório, que passa o caso ao responsável com o resumo', 'Fluxos de agentes sem limite por etapa', 'API', 'Pode contratar o Pacote Sara: a assistente que executa as ações pedidas pela equipe, por R$ 139,99 a mais por mês'] },
   { id: 'supremo', nome: 'Master', preco: 524.5, fundador: 524.5, aPartirDe: true, resumo: 'Plano antigo, mantido só para quem já é cliente.', limites: 'Os mesmos acessos do contrato', emBreve: true,
     acessos: { gestores: 5, colaboradores: 8, total: 13 },
     destaques: ['O mesmo que o Sênior'] },
@@ -93,7 +93,7 @@ export function recomendar(r: Respostas): { plano: PlanoId; motivos: string[]; c
   if (r.oabs && r.oabs !== '1') motivos.push('O Pleno acompanha até 3 OABs nas publicações.')
   if (pr.includes('financeiro')) motivos.push('Financeiro e honorários estão no Pleno.')
   if (pr.includes('equipe')) motivos.push('Produtividade da equipe está no Pleno.')
-  if (pr.includes('contatos')) motivos.push('Os atendimentos, do contato até virar cliente, estão no Pleno.')
+  if (pr.includes('contatos')) motivos.push('No Pleno, quem chama no WhatsApp do escritório vira atendimento sozinho.')
   if (motivos.length) {
     return { plano: 'premium', motivos, comecarCom: null }
   }

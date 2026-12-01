@@ -34,7 +34,7 @@ test('agentes: recusa do servidor aparece; quem não é gestor não entra', asyn
   await simularSupabase(page, { integracoes, agentes, etapas: [{ status: 'fazendo inicial', ordem: 3, final: false, pede_motivo: false }], recusarAgente: 'Ative a Claude em Integrações antes de ligar este agente.' })
   await abrir(page)
   const r = page.locator('.agente', { hasText: 'Redatora' })
-  await expect(r.getByText(/Para ligar: Ativar a Claude em Integrações · Escolher o modelo da Biblioteca/)).toBeVisible()
+  await expect(r.getByText(/Para ligar: Conectar a IA própria em Integrações · Escolher o modelo da Biblioteca/)).toBeVisible()
   await r.getByRole('button', { name: 'Configurar Redatora', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Configurar: Redatora' })
   await d.getByLabel('Fazendo inicial').check()
@@ -49,7 +49,7 @@ test('colaborador vê só o próprio aparelho, não as configurações do escrit
   await expect(page.getByRole('heading', { name: 'Integrações' })).toHaveCount(0)
 })
 
-test('agente sem custo: liga só com a etapa e manda os dias do acompanhamento', async ({ page }) => {
+test('agente sem IA: liga só com a etapa e manda a ordem e os dias do acompanhamento', async ({ page }) => {
   const est = await simularSupabase(page, {
     integracoes,
     agentes: [{ agente: 'acompanhamento', nome: 'Acompanhamento', descricao: 'Agenda retorno.', areas: null, precisa: [], usa_modelo: false, sem_custo: true, ativo: false, etapas: [], modelo_id: null, modelo_titulo: null, parametros: {} }],
@@ -57,15 +57,47 @@ test('agente sem custo: liga só com a etapa e manda os dias do acompanhamento',
   })
   await abrir(page)
   const r = page.locator('.agente', { hasText: 'Acompanhamento' })
-  await expect(r.getByText('Sem custo · funciona sem chave')).toBeVisible()
+  await expect(r.getByText('Sem IA', { exact: true })).toBeVisible()
   await expect(r.getByText('Para ligar: Escolher em quais etapas entra')).toBeVisible()
   await r.getByRole('button', { name: 'Configurar Acompanhamento', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Configurar: Acompanhamento' })
   await d.getByLabel('Protocolado').check()
+  await d.getByLabel('Ordem na etapa').fill('2')
   await d.getByLabel('Retorno em quantos dias úteis').fill('7')
   await d.getByRole('button', { name: 'Salvar e ligar' }).click()
   await expect(page.getByText('Acompanhamento: ligado.')).toBeVisible()
-  expect(est.rpcs.find((x) => x.nome === 'agente_configurar')!.corpo).toEqual({ p_agente: 'acompanhamento', p_ativo: true, p_etapas: ['protocolado'], p_modelo: null, p_parametros: { dias: 7 } })
+  expect(est.rpcs.find((x) => x.nome === 'agente_configurar')!.corpo).toEqual({ p_agente: 'acompanhamento', p_ativo: true, p_etapas: ['protocolado'], p_modelo: null, p_parametros: { modo: 'basico', ordem: 2, dias: 7 } })
+})
+
+test('Júnior: Triagem em modo básico, etapa cheia pelo limite e mensagem da etapa', async ({ page }) => {
+  const base = { areas: null, usa_modelo: false, modelo_id: null, modelo_titulo: null, ordem: 0 }
+  const est = await simularSupabase(page, {
+    integracoes, limiteAgentes: 1,
+    agentes: [
+      { ...base, agente: 'acompanhamento', nome: 'Acompanhamento', descricao: 'Agenda retorno.', precisa: [], sem_custo: true, modo_basico: true, ativo: true, etapas: ['protocolado'], parametros: { modo: 'basico', dias: 5 }, ordem: 1 },
+      { ...base, agente: 'triagem', nome: 'Triagem', descricao: 'Quadro tem/falta.', precisa: ['claude'], sem_custo: false, modo_basico: true, ativo: false, etapas: [], parametros: {},
+        bloqueio_basico: null, bloqueio_completo: 'O modo completo usa a IA própria do escritório, disponível a partir do plano Pleno.' },
+    ],
+    etapas: [{ status: 'protocolado', ordem: 5, final: false, pede_motivo: false }, { status: 'documentacao', ordem: 2, final: false, pede_motivo: false }],
+  })
+  await abrir(page)
+  const r = page.locator('.agente', { hasText: 'Quadro tem/falta.' })
+  await r.getByRole('button', { name: 'Configurar Triagem', exact: true }).click()
+  const d = page.getByRole('dialog', { name: 'Configurar: Triagem' })
+  await expect(d.getByLabel('Modo completo, com a IA própria')).toBeDisabled()
+  await expect(d.getByText(/disponível a partir do plano Pleno/)).toBeVisible()
+  await expect(d.getByText('Seu plano permite 1 agente por etapa.')).toBeVisible()
+  await expect(d.getByRole('checkbox', { name: /Protocolado/ })).toBeDisabled()
+  await d.getByRole('checkbox', { name: /Documenta/ }).check()
+  await d.getByRole('button', { name: 'Salvar e ligar' }).click()
+  await expect(page.getByText('Triagem: ligado.')).toBeVisible()
+  expect(est.rpcs.find((x) => x.nome === 'agente_configurar')!.corpo).toMatchObject({ p_agente: 'triagem', p_etapas: ['documentacao'], p_parametros: { modo: 'basico', ordem: 1 } })
+
+  await page.getByRole('heading', { name: 'Mensagens por etapa' }).scrollIntoViewIfNeeded()
+  await page.getByLabel('Etapa', { exact: true }).selectOption('documentacao')
+  await page.getByLabel('Mensagem', { exact: true }).fill('Olá, {{cliente}}! Recebemos seus documentos.')
+  await page.getByRole('button', { name: 'Salvar mensagem' }).click()
+  await expect.poll(() => est.rpcs.find((x) => x.nome === 'hiadv_mensagem_etapa_salvar')?.corpo).toEqual({ p_etapa: 'documentacao', p_texto: 'Olá, {{cliente}}! Recebemos seus documentos.' })
 })
 
 test('integrações: catálogo filtra e mostra quem responde pela captura', async ({ page }) => {

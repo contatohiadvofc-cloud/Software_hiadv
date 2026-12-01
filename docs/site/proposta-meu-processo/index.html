@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu Processo – proposta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('mpTema');document.documentElement.dataset.tema=t||(matchMedia('(prefers-color-scheme: light)').matches?'claro':'escuro')}catch(e){document.documentElement.dataset.tema='claro'}</script>
+<style>
+/* VOICE: calmo e claro, para um cliente leigo e às vezes ansioso; frases curtas.
+   IDEA: um caderno do processo no bolso do cliente: onde estou, o que faço agora, o que vem depois.
+   PICTURE: régua de etapas grande no topo, com o passo atual pulsando; abaixo, cartões do que fazer.
+   COLOUR and TYPE: cor do escritório (bordô de exemplo) como única ação; Fraunces nos títulos, Public Sans no texto, números tabulares.
+   LAYOUT: app de celular de verdade (até 480px), abas embaixo; no computador, o app ao centro e a visão do escritório ao lado. */
+:root{--cor:#7a1f2b;--cor2:#c4566a;--bg:#f6f3ee;--card:#ffffff;--tinta:#1c1c1e;--suave:#5e5953;--linha:rgb(28 28 30/.12);--ok:#2f6b47;--mola:cubic-bezier(.2,.9,.2,1);color-scheme:light}
+:root[data-tema=escuro]{--bg:#161618;--card:#222226;--tinta:#f2eee9;--suave:#b0aaa3;--linha:rgb(242 238 233/.13);--cor2:#d46a7d;--ok:#7cc79a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--tinta);font:16px/1.5 'Public Sans',system-ui,sans-serif;overflow-x:clip;transition:background .4s,color .4s}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--cor2);outline-offset:2px;border-radius:6px}
+.topo-prop{background:var(--cor);color:#fff;font-size:14px;padding:8px 16px;text-align:center}
+.modos{display:flex;justify-content:center;gap:8px;padding:12px 16px;flex-wrap:wrap}
+.modos button,.tema{min-height:44px;border-radius:10px;border:1px solid var(--linha);background:var(--card);color:var(--tinta);font:600 15px 'Public Sans',sans-serif;padding:0 16px;cursor:pointer}
+.modos button[aria-pressed=true]{background:var(--cor);color:#fff;border-color:var(--cor)}
+.palco{display:grid;grid-template-columns:minmax(0,480px) minmax(0,560px);gap:32px;justify-content:center;padding:8px 16px 40px}
+.app{background:var(--bg);border:1px solid var(--linha);border-radius:28px;overflow:hidden;position:relative;min-height:760px;display:flex;flex-direction:column}
+.cab{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--linha);background:var(--card)}
+.selo{width:38px;height:38px;border-radius:10px;background:var(--cor);color:#fff;display:grid;place-items:center;font:600 15px 'Fraunces',serif;flex:none}
+.cab b{display:block;font-size:15px}.cab small{color:var(--suave);font-size:13px}
+.tema{margin-inline-start:auto;width:44px;padding:0;display:grid;place-items:center}
+.tela{flex:1;overflow:auto;padding:16px;display:none;gap:14px;align-content:start;animation:entra .35s var(--mola)}
+.tela.on{display:grid}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:18px;padding:16px}
+.card h2{font-size:20px;margin-bottom:6px}
+.card h3{font-size:16px;font-family:'Public Sans',sans-serif;margin-bottom:4px}
+.muted{color:var(--suave);font-size:14px}
+.regua{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:14px 0 8px}
+.regua i{height:8px;border-radius:99px;background:var(--linha);position:relative;overflow:hidden}
+.regua i.feito{background:var(--cor)}
+.regua i.agora{background:var(--cor2);animation:pulsa 1.6s ease-in-out infinite}
+@keyframes pulsa{50%{opacity:.45}}
+.etapa{display:flex;justify-content:space-between;font-size:13px;color:var(--suave)}
+.destaque{background:var(--cor);color:#fff;border:0}
+.destaque .muted{color:#f1dadd}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;border:0;padding:0 16px;font:600 15px 'Public Sans',sans-serif;cursor:pointer;background:var(--cor);color:#fff;text-decoration:none;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.sec{background:transparent;color:var(--tinta);border:1px solid var(--linha)}
+.destaque .btn{background:#fff;color:var(--cor)}
+.linha2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.conta{font:600 40px/1 'Fraunces',serif}
+.check{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.check label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--cor)}
+.pend{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--linha)}
+.pend:first-of-type{border-top:0}
+.estado{font-size:13px;font-weight:600}
+.estado.ok{color:var(--ok)}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:2px;background:var(--linha)}
+.tl li{position:relative;padding:0 0 18px 32px}
+.tl li::before{content:"";position:absolute;left:3px;top:5px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--cor)}
+.tl li.feito::before{background:var(--cor)}
+.tl li.agora::before{background:var(--cor2);border-color:var(--cor2);box-shadow:0 0 0 5px rgb(196 86 106/.25)}
+.tl .quando{font-size:13px;color:var(--suave)}
+.tl details{margin-top:4px}
+.tl summary{cursor:pointer;color:var(--cor2);font-size:14px;font-weight:600;min-height:32px}
+.tl details p{margin:4px 0 0;font-size:14px;color:var(--suave)}
+.filtros{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.filtros button{flex:none;min-height:36px;border-radius:99px;border:1px solid var(--linha);background:var(--card);color:var(--tinta);font:500 14px 'Public Sans',sans-serif;padding:0 14px;cursor:pointer}
+.filtros button[aria-pressed=true]{background:var(--tinta);color:var(--bg)}
+.doc{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--linha)}
+.doc .ic{width:36px;height:36px;border-radius:9px;background:var(--bg);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--cor2);border:1px solid var(--linha)}
+.msg{max-width:85%;padding:10px 12px;border-radius:14px;font-size:15px}
+.msg.eles{background:var(--card);border:1px solid var(--linha)}
+.msg.eu{background:var(--cor);color:#fff;justify-self:end}
+.msg small{display:block;opacity:.7;font-size:12px;margin-top:2px}
+.envio{display:flex;gap:8px}
+.envio input{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--linha);background:var(--card);color:var(--tinta);font:16px 'Public Sans',sans-serif;padding:0 12px}
+.abas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--linha);background:var(--card)}
+.abas button{min-height:60px;background:none;border:0;color:var(--suave);font:600 12px 'Public Sans',sans-serif;display:grid;place-items:center;gap:2px;cursor:pointer;position:relative}
+.abas button svg{width:22px;height:22px}
+.abas button[aria-selected=true]{color:var(--cor2)}
+.abas .bolinha{position:absolute;top:8px;right:calc(50% - 18px);min-width:18px;height:18px;border-radius:99px;background:var(--cor2);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 4px}
+.toast{position:fixed;left:12px;right:12px;margin:0 auto;max-width:440px;bottom:84px;background:var(--tinta);color:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;opacity:0;visibility:hidden;transform:translateY(12px);transition:opacity .3s,transform .35s var(--mola),visibility .3s;z-index:5}
+.toast.on{opacity:1;visibility:visible;transform:none}
+/* Visão do escritório */
+.esc{display:grid;gap:14px;align-content:start}
+.esc .card{border-radius:16px}
+.fila{display:grid;gap:10px}
+.item{border:1px solid var(--linha);border-radius:14px;padding:14px;background:var(--bg);display:grid;gap:8px;transition:opacity .4s,transform .4s var(--mola)}
+.item.saiu{opacity:0;transform:translateX(40px)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:2px 10px;background:var(--linha)}
+.tag.auto{background:rgb(47 107 71/.15);color:var(--ok)}
+.orig{font-size:13px;color:var(--suave);border-left:3px solid var(--linha);padding-left:10px}
+.trad{font-size:15px;border-left:3px solid var(--cor2);padding-left:10px}
+.trad[contenteditable=true]{outline:1px dashed var(--cor2);border-radius:6px;padding:6px 10px}
+.regras{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.regras label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+.chave{appearance:none;width:46px;height:28px;border-radius:99px;background:var(--linha);position:relative;cursor:pointer;flex:none;transition:background .25s}
+.chave::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s var(--mola)}
+.chave:checked{background:var(--cor)}.chave:checked::after{transform:translateX(18px)}
+@media(max-width:1100px){.palco{grid-template-columns:minmax(0,480px)}.palco[data-modo=cliente] .esc,.palco[data-modo=escritorio] .app{display:none}}
+@media(min-width:1101px){.modos .so-cel{display:none}}
+@media(max-width:520px){.palco{padding:0 0 24px}.app{border-radius:0;border-inline:0;min-height:calc(100vh - 110px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="topo-prop">Proposta de desenho do Meu Processo. Escritório, cliente e processo fictícios.</div>
+<div class="modos" role="group" aria-label="O que ver">
+  <button type="button" class="so-cel" data-modo="cliente" aria-pressed="true">Visão do cliente</button>
+  <button type="button" class="so-cel" data-modo="escritorio" aria-pressed="false">Visão do escritório</button>
+</div>
+<div class="palco" id="palco" data-modo="cliente">
+  <section class="app" aria-label="App Meu Processo">
+    <header class="cab"><span class="selo">SP</span><div><b>Silva &amp; Prado Advocacia</b><small>Meu Processo de Rita Moura</small></div>
+      <button class="tema" id="tema" type="button" aria-label="Trocar tema"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></header>
+
+    <div class="tela on" id="t-inicio">
+      <div class="card">
+        <p class="muted" style="margin:0">Auxílio-acidente · fase administrativa</p>
+        <h2>Seu caso está na etapa da perícia</h2>
+        <div class="regua" aria-hidden="true"><i class="feito"></i><i class="feito"></i><i class="agora"></i><i></i><i></i><i></i></div>
+        <div class="etapa"><span>Etapa 3 de 6</span><span>Desde 25/11</span></div>
+        <p style="margin:10px 0 0">O INSS marcou a sua perícia médica. Até lá, você só precisa separar os exames. Depois da perícia, o INSS costuma levar algumas semanas para decidir.</p>
+        <p class="muted" style="margin:8px 0 0">Revisado por Dra. Ana Prado em 28/11.</p>
+      </div>
+      <div class="card destaque">
+        <p class="muted" style="margin:0">Próximo compromisso</p>
+        <h2 style="color:#fff">Perícia médica no INSS</h2>
+        <p style="margin:4px 0"><span class="conta num" id="dias">22</span> dias · 21/01, quarta, às 9h</p>
+        <p class="muted" style="margin:0">Agência do INSS de Joaçaba · Rua XV de Novembro, 100</p>
+        <div class="linha2"><button class="btn" type="button" data-toast="Lembrete salvo na agenda do celular.">Pôr na agenda</button><button class="btn" type="button" data-ir="perícia" style="background:transparent;color:#fff;border:1px solid rgb(255 255 255/.5)">O que levar</button></div>
+      </div>
+      <div class="card">
+        <h2>Você precisa fazer</h2>
+        <div class="pend"><div><b>Enviar o laudo do ortopedista</b><p class="muted" style="margin:0">Pedido em 26/11 · pode ser foto</p></div><button class="btn" type="button" data-envia>Enviar</button></div>
+        <div class="pend"><div><b>Comprovante de endereço atual</b><p class="muted" style="margin:0">Pedido em 26/11</p></div><button class="btn" type="button" data-envia>Enviar</button></div>
+        <div class="pend"><div><b>Carteira de trabalho</b><p class="muted" style="margin:0">Enviado em 20/11</p></div><span class="estado ok">Conferido</span></div>
+      </div>
+      <div class="card">
+        <h2>Resumo da quinzena</h2>
+        <p style="margin:0">De 16 a 30/11: a perícia foi marcada e pedimos dois documentos. Nenhuma outra novidade no INSS, o que é normal nesta fase.</p>
+        <p class="muted" style="margin:8px 0 0">O próximo resumo chega em 15/12, mesmo que não haja novidade.</p>
+      </div>
+    </div>
+
+    <div class="tela" id="t-linha">
+      <div class="filtros" role="group" aria-label="Filtrar"><button type="button" aria-pressed="true" data-f="todos">Tudo</button><button type="button" aria-pressed="false" data-f="inss">INSS</button><button type="button" aria-pressed="false" data-f="voce">Com você</button><button type="button" aria-pressed="false" data-f="escritorio">Escritório</button></div>
+      <div class="card"><ul class="tl" id="tl"></ul></div>
+    </div>
+
+    <div class="tela" id="t-docs">
+      <div class="card"><h2>Pedidos para você</h2><p class="muted" style="margin:0 0 6px">Tire foto ou escolha um arquivo. A equipe confere e avisa aqui.</p>
+        <div class="doc"><span class="ic">PDF</span><div><b>Laudo do ortopedista</b><p class="muted" style="margin:0">Pendente</p></div><button class="btn" type="button" data-envia>Enviar</button></div>
+        <div class="doc"><span class="ic">IMG</span><div><b>Comprovante de endereço</b><p class="muted" style="margin:0">Pendente</p></div><button class="btn" type="button" data-envia>Enviar</button></div>
+      </div>
+      <div class="card"><h2>Enviados por você</h2>
+        <div class="doc"><span class="ic">IMG</span><div><b>Carteira de trabalho</b><p class="muted" style="margin:0">20/11</p></div><span class="estado ok">Conferido</span></div>
+        <div class="doc"><span class="ic">PDF</span><div><b>Exame de raio-X</b><p class="muted" style="margin:0">18/11</p></div><span class="estado ok">Conferido</span></div>
+      </div>
+      <div class="card"><h2>Do escritório para você</h2>
+        <div class="doc"><span class="ic">PDF</span><div><b>Contrato de honorários</b><p class="muted" style="margin:0">Assinado em 02/10</p></div><button class="btn sec" type="button" data-toast="Abrindo o documento.">Ver</button></div>
+        <div class="doc"><span class="ic">PDF</span><div><b>Comprovante do pedido no INSS</b><p class="muted" style="margin:0">02/10</p></div><button class="btn sec" type="button" data-toast="Abrindo o documento.">Ver</button></div>
+      </div>
+    </div>
+
+    <div class="tela" id="t-pericia">
+      <div class="card"><h2>Perícia de 21/01</h2><p class="muted" style="margin:0 0 8px">Marque o que já separou. Fica salvo só no seu celular.</p>
+        <ul class="check">
+          <li><label><input type="checkbox"> Documento com foto</label></li>
+          <li><label><input type="checkbox"> Carteira de trabalho</label></li>
+          <li><label><input type="checkbox"> Exames e laudos originais</label></li>
+          <li><label><input type="checkbox"> Receitas dos remédios que usa</label></li>
+        </ul>
+        <p style="margin:12px 0 0">Chegue 30 minutos antes. Conte ao perito, com suas palavras, o que você sente e o que não consegue mais fazer no trabalho.</p>
+        <div class="linha2"><a class="btn sec" href="https://www.google.com/maps/search/INSS+Joa%C3%A7aba">Ver no mapa</a></div>
+      </div>
+    </div>
+
+    <div class="tela" id="t-conversa">
+      <div class="card" style="display:grid;gap:8px" id="msgs">
+        <div class="msg eles">Oi, Rita! Sua perícia foi marcada para 21/01 às 9h. Veja em “Início” o que levar.<small>Dra. Ana · 28/11, 10:12</small></div>
+        <div class="msg eu">Obrigada! Preciso levar a carteira original?<small>28/11, 10:40</small></div>
+        <div class="msg eles">Sim, a original. Se puder, envie também uma foto aqui no app.<small>Dra. Ana · 28/11, 11:05</small></div>
+      </div>
+      <p class="muted" style="margin:0">A equipe responde em dias úteis, das 9h às 18h.</p>
+      <form class="envio" id="envio"><input id="texto" placeholder="Escreva sua mensagem" aria-label="Mensagem"><button class="btn" type="submit">Enviar</button></form>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+    <nav class="abas" role="tablist" aria-label="Seções">
+      <button role="tab" aria-selected="true" data-t="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+      <button role="tab" aria-selected="false" data-t="linha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4v16M6 7h12M6 12h9M6 17h12"/></svg>Andamento</button>
+      <button role="tab" aria-selected="false" data-t="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Documentos<span class="bolinha num" id="bDocs">2</span></button>
+      <button role="tab" aria-selected="false" data-t="pericia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Perícia</button>
+      <button role="tab" aria-selected="false" data-t="conversa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Conversa</button>
+    </nav>
+  </section>
+
+  <section class="esc" aria-label="Visão do escritório">
+    <div class="card"><h2>No HiAdv: “Para o cliente”</h2><p class="muted" style="margin:0">Cada novidade do processo chega aqui já traduzida para linguagem simples, por modelos prontos do escritório. A equipe só confere e publica.</p></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Para revisar <span class="num" id="nFila">2</span></h3><button class="btn" type="button" id="todos">Publicar todos</button></div>
+      <div class="fila" id="fila" style="margin-top:12px">
+        <div class="item" data-txt="O INSS marcou a sua perícia médica para 21/01 às 9h."><span><span class="tag">Publicação · INSS</span> Rita Moura</span><p class="orig" style="margin:0">Agendamento de perícia médica. Data: 21/01/2027 09:00. APS Joaçaba.</p><p class="trad" style="margin:0">O INSS marcou a sua perícia médica para 21/01 às 9h. Veja em “Perícia” o que levar.</p><div class="linha2" style="margin:0"><button class="btn" type="button" data-pub>Publicar</button><button class="btn sec" type="button" data-edit>Editar</button><button class="btn sec" type="button" data-int>Só interno</button></div></div>
+        <div class="item" data-txt="Pedimos o laudo do ortopedista."><span><span class="tag">Pedido de documento</span> Rita Moura</span><p class="trad" style="margin:0">Precisamos do laudo do ortopedista. Pode enviar uma foto aqui no app.</p><div class="linha2" style="margin:0"><button class="btn" type="button" data-pub>Publicar</button><button class="btn sec" type="button" data-edit>Editar</button><button class="btn sec" type="button" data-int>Só interno</button></div></div>
+      </div>
+      <p class="muted" id="vazio" style="display:none;margin:12px 0 0">Tudo revisado. Nada esperando o cliente.</p>
+    </div>
+    <div class="card"><h3>Regras do escritório</h3><p class="muted" style="margin:0 0 6px">O gestor define o que exige revisão. Sentenças e decisões sempre passam pelo advogado.</p>
+      <ul class="regras">
+        <li><label>Perícia, audiência e pedido de documento: avisar na hora após conferir<input class="chave" type="checkbox" checked></label></li>
+        <li><label>Movimentações de rotina (juntada, conclusão): publicar sem revisão<input class="chave" type="checkbox"></label></li>
+        <li><label>Resumo quinzenal automático, mesmo sem novidade<input class="chave" type="checkbox" checked></label></li>
+        <li><label>Mostrar honorários e parcelas ao cliente<input class="chave" type="checkbox"></label></li>
+      </ul>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); };
+function ir(t) { $$('.tela').forEach(x => x.classList.toggle('on', x.id === 't-' + t)); $$('.abas button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === t))); }
+$$('.abas button').forEach(b => b.addEventListener('click', () => ir(b.dataset.t)));
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.toast) toast(b.dataset.toast);
+  if (b.dataset.ir) ir('pericia');
+  if ('envia' in b.dataset) { const info = b.parentElement.querySelector('.muted'); if (info) info.textContent = 'Enviado agora'; b.outerHTML = '<span class="estado">Em conferência</span>'; const n = $('#bDocs'); n.textContent = String(Math.max(0, +n.textContent - 1)); if (n.textContent === '0') n.remove(); toast('Recebido. A equipe vai conferir e avisar aqui.'); }
+});
+const tl = [
+  ['escritorio', 'feito', '02/10', 'Pedido feito no INSS', 'Protocolamos o seu pedido de auxílio-acidente.', 'O auxílio-acidente é pago a quem ficou com uma sequela que diminui a capacidade de trabalhar.'],
+  ['inss', 'feito', '14/11', 'INSS começou a analisar', 'O pedido entrou na fila de análise.', 'Não há nada a fazer nesta etapa.'],
+  ['voce', 'feito', '20/11', 'Você enviou a carteira de trabalho', 'Documento conferido pela equipe.', ''],
+  ['inss', 'agora', '25/11', 'Perícia marcada para 21/01', 'Veja em “Perícia” o que levar.', 'Na perícia, um médico do INSS avalia a sua sequela. O resultado é usado na decisão.'],
+  ['', '', 'Depois', 'Decisão do INSS', 'Avisaremos aqui assim que sair.', 'Se o INSS negar, o escritório avalia com você o recurso ou a ação na Justiça.'],
+  ['', '', 'Depois', 'Pagamento', 'Se aprovado, começa o pagamento mensal.', '']
+];
+function pintaTl(f) { $('#tl').innerHTML = tl.filter(x => f === 'todos' || x[0] === f).map(([, st, q, t, d, ex]) => `<li class="${st}"><span class="quando num">${q}</span><b style="display:block">${t}</b><span class="muted">${d}</span>${ex ? `<details><summary>O que isso significa?</summary><p>${ex}</p></details>` : ''}</li>`).join(''); }
+pintaTl('todos');
+$$('.filtros button').forEach(b => b.addEventListener('click', () => { $$('.filtros button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); pintaTl(b.dataset.f); }));
+$('#envio').addEventListener('submit', e => { e.preventDefault(); const t = $('#texto').value.trim(); if (!t) return; const d = document.createElement('div'); d.className = 'msg eu'; d.textContent = t; const s = document.createElement('small'); s.textContent = 'agora · enviado à equipe'; d.appendChild(s); $('#msgs').appendChild(d); $('#texto').value = ''; });
+const alvo = new Date(2027, 0, 21), hoje = new Date(); $('#dias').textContent = String(Math.max(0, Math.ceil((alvo - hoje) / 864e5)));
+$('#tema').addEventListener('click', () => { const h = document.documentElement; h.dataset.tema = h.dataset.tema === 'claro' ? 'escuro' : 'claro'; try { localStorage.setItem('mpTema', h.dataset.tema); } catch (e) {} });
+// Visão do escritório
+function conta() { const n = $$('#fila .item').length; $('#nFila').textContent = String(n); $('#vazio').style.display = n ? 'none' : 'block'; $('#todos').disabled = !n; }
+function sai(item, msg) { item.classList.add('saiu'); setTimeout(() => { item.remove(); conta(); }, 400); if (msg) toast(msg); }
+$('#fila').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const item = b.closest('.item');
+  if ('pub' in b.dataset) sai(item, 'Publicado no Meu Processo de Rita.');
+  if ('int' in b.dataset) sai(item, 'Guardado só para a equipe.');
+  if ('edit' in b.dataset) { const t = item.querySelector('.trad'); const on = t.contentEditable !== 'true'; t.contentEditable = String(on); b.textContent = on ? 'Pronto' : 'Editar'; if (on) t.focus(); }
+});
+$('#todos').addEventListener('click', () => { $$('#fila .item').forEach(i => sai(i)); toast('Tudo publicado no Meu Processo.'); });
+$$('.modos button').forEach(b => b.addEventListener('click', () => { $('#palco').dataset.modo = b.dataset.modo; $$('.modos button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }));
+}
+</script>
+</body>
+</html>

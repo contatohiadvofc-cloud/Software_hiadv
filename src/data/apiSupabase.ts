@@ -511,9 +511,24 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map((a) => ({
         agente: a.agente as string, nome: a.nome as string, descricao: a.descricao as string, areas: (a.areas as string[]) ?? null,
         precisa: (a.precisa as string[]) ?? [], usaModelo: !!a.usa_modelo, semCusto: !!a.sem_custo, ativo: !!a.ativo, etapas: (a.etapas as string[]) ?? [],
+        modoBasico: a.modo_basico === undefined ? !!a.sem_custo : !!a.modo_basico, ordem: Number(a.ordem ?? 0),
+        bloqueioBasico: (a.bloqueio_basico as string) ?? null, bloqueioCompleto: (a.bloqueio_completo as string) ?? null,
         parametros: (a.parametros as Record<string, unknown>) ?? {},
         modeloId: (a.modelo_id as string) ?? null, modeloTitulo: (a.modelo_titulo as string) ?? null,
       }))
+    },
+    async agentesPorEtapa() {
+      const r = await sb.rpc('hiadv_agentes_por_etapa')
+      if (r.error) return null
+      return (r.data as number | null) ?? null
+    },
+    async mensagensEtapa() {
+      const r = await sb.rpc('hiadv_mensagens_etapa')
+      if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return []
+      return ((verificar(r) as Array<{ etapa: string; texto: string }> | null) ?? [])
+    },
+    async salvarMensagemEtapa(etapa, texto) {
+      okOuErro(verificar(await sb.rpc('hiadv_mensagem_etapa_salvar', { p_etapa: etapa, p_texto: texto })))
     },
     async configurarAgente(agente, ativo, etapas, modeloId, parametros) {
       okOuErro(verificar(await sb.rpc('agente_configurar', { p_agente: agente, p_ativo: ativo, p_etapas: etapas, p_modelo: modeloId, p_parametros: parametros ?? {} })))
@@ -648,6 +663,10 @@ export function criarApiSupabase(url: string, chave: string): Api {
         assunto: (x.assunto as string) ?? null, etapa: x.etapa as Lead['etapa'], motivoPerda: (x.motivo_perda as string) ?? null, responsavel: (x.responsavel as string) ?? null,
         proximoContato: (x.proximo_contato as string) ?? null, clienteId: (x.cliente_id as string) ?? null, criadoEm: String(x.criado_em),
       }))
+    },
+    async importarLeads(linhas) {
+      const r = okOuErro(verificar(await sb.rpc('hiadv_leads_importar', { p_linhas: linhas }))) as Record<string, unknown>
+      return { importados: Number(r.importados ?? 0), duplicados: Number(r.duplicados ?? 0), erros: (r.erros as { linha: number; erro: string }[]) ?? [] }
     },
     async salvarLead(id, l) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_lead_salvar', { p_id: id, p: {

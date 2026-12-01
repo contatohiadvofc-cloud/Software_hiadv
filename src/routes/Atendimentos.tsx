@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useAreas } from '../data/consultas'
-import { ETAPAS_ABERTAS, MOTIVOS_PERDA, ORIGENS, colunasDoFunil, contatoAtrasado, filtrarLeads, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
+import { ETAPAS_ABERTAS, MODELO_PLANILHA, MOTIVOS_PERDA, ORIGENS, lerPlanilhaAtendimentos, type LeituraPlanilha, colunasDoFunil, contatoAtrasado, filtrarLeads, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
 import { PRODUTOS_PREV, areaPrevidenciaria } from '../data/cadastro'
 import { linkWhatsapp, telefoneTela } from '../data/clientes'
 import { dataTela } from '../data/publicacoes'
@@ -24,6 +24,51 @@ import { usePermissoes } from '../lib/acessos'
 
 const VAZIO: NovoLead = { nome: '', telefone: '', origem: '', area: '', assunto: '', responsavel: '', proximoContato: '' }
 const chaveLeads = (esc?: string | null) => ['leads', esc]
+
+function ImportarPlanilha({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const { perfil } = useSessao()
+  const toast = useToast()
+  const [leitura, setLeitura] = useState<LeituraPlanilha | null>(null)
+  const importar = useMutation({
+    mutationFn: () => api.importarLeads(leitura?.linhas ?? []),
+    onSuccess: (r) => {
+      toast(`${r.importados} ${r.importados === 1 ? 'atendimento incluído' : 'atendimentos incluídos'}${r.duplicados ? ` · ${r.duplicados} já estavam abertos` : ''}${r.erros.length ? ` · ${r.erros.length} com erro` : ''}.`)
+      qc.invalidateQueries({ queryKey: chaveLeads(perfil?.escritorioId) }); setLeitura(null); aoFechar()
+    },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  const baixarModelo = () => {
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + MODELO_PLANILHA], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a'); a.href = url; a.download = 'modelo-atendimentos.csv'; a.click(); URL.revokeObjectURL(url)
+  }
+  const ler = async (f: File | undefined) => {
+    if (!f) return
+    if (f.size > 2 * 1024 * 1024) { setLeitura({ linhas: [], erros: [{ linha: 0, erro: 'A planilha passa de 2 MB.' }] }); return }
+    setLeitura(lerPlanilhaAtendimentos(await f.text()))
+  }
+  return (
+    <Dialog open={aberto} onOpenChange={(o) => { if (!o) { setLeitura(null); aoFechar() } }} title="Importar planilha">
+      <div className="hv-dialog-body catalogo-pilha">
+        <p className="muted">Salve a planilha como CSV, com as colunas nome, telefone, origem e assunto.</p>
+        <div className="catalogo-linha"><Button variant="secondary" onClick={baixarModelo}>Baixar modelo</Button></div>
+        <div className="hv-field">
+          <label htmlFor="planilha-arquivo">Arquivo CSV</label>
+          <input id="planilha-arquivo" className="hv-input" type="file" accept=".csv,text/csv" onChange={(e) => void ler(e.target.files?.[0])} />
+        </div>
+        {leitura && <>
+          <p><b className="num">{leitura.linhas.length}</b> {leitura.linhas.length === 1 ? 'linha pronta' : 'linhas prontas'} para entrar{leitura.erros.length ? <>, <b className="num">{leitura.erros.length}</b> com problema</> : ''}.</p>
+          {leitura.erros.length > 0 && <ul className="muted">{leitura.erros.slice(0, 8).map((e) => <li key={`${e.linha}-${e.erro}`}>{e.linha ? `Linha ${e.linha}: ` : ''}{e.erro}</li>)}</ul>}
+        </>}
+        <div className="catalogo-linha">
+          <Button disabled={!leitura?.linhas.length} loading={importar.isPending} onClick={() => importar.mutate()}>Incluir {leitura?.linhas.length ?? 0} {leitura?.linhas.length === 1 ? 'atendimento' : 'atendimentos'}</Button>
+          <Button variant="ghost" onClick={() => { setLeitura(null); aoFechar() }}>Cancelar</Button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
 
 function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boolean; aoFechar: () => void }) {
   const api = useApi()
@@ -210,6 +255,7 @@ export function Atendimentos() {
   const nomes = useMemo(() => new Map((equipe.data ?? []).map((p) => [p.email, p.nome])), [equipe.data])
   const [editar, setEditar] = useState<Lead | null>(null)
   const [novo, setNovo] = useState(false)
+  const [importar, setImportar] = useState(false)
   const [converter, setConverter] = useState<Lead | null>(null)
   const [perdido, setPerdido] = useState<Lead | null>(null)
   const [aba, setAba] = useState<EtapaLead>('novo')
@@ -254,7 +300,7 @@ export function Atendimentos() {
           <h1>Atendimentos</h1>
           <p className="muted">{q.isSuccess ? `${abertos} em andamento. ` : ''}Quem entrou em contato e ainda não é cliente.</p>
         </div>
-        {podeCriarLead && <div className="pagina-acoes"><Button onClick={() => setNovo(true)}>Novo atendimento</Button></div>}
+        {podeCriarLead && <div className="pagina-acoes"><Button variant="secondary" onClick={() => setImportar(true)}>Importar planilha</Button><Button onClick={() => setNovo(true)}>Novo atendimento</Button></div>}
       </div>
 
       {q.isLoading && <Carregando texto="Carregando os atendimentos…" />}
@@ -305,6 +351,7 @@ export function Atendimentos() {
         )}
       </>}
 
+      <ImportarPlanilha aberto={importar} aoFechar={() => setImportar(false)} />
       <LeadDialog lead={editar} aberto={novo || !!editar} aoFechar={() => { setNovo(false); setEditar(null) }} />
       <ConverterDialog lead={converter} aoFechar={() => setConverter(null)} />
       <PerdidoDialog lead={perdido} aoFechar={() => setPerdido(null)} />

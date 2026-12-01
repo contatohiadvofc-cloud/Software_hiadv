@@ -2,23 +2,32 @@
 import type { PlanoId } from './adesao'
 
 export const RECURSOS_POR_PLANO: Record<PlanoId, string[]> = {
-  // Júnior (o básico): prazos, publicações, casos e o cliente informado. Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda.
+  // Júnior (o básico): prazos, publicações, casos, atendimentos (cadastro manual e planilha) e o cliente informado.
+  // Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda. Agentes em modo básico, um por etapa.
   pro: ['casos', 'clientes', 'prazos', 'publicacoes', 'agenda', 'acompanhamento', 'documentos', 'celular',
-    'intimacoes_conectadas', 'calc_prazos', 'conversas'],
+    'intimacoes_conectadas', 'calc_prazos', 'conversas', 'atendimentos'],
   premium: [],
   senior: [],
   supremo: [],
 }
-// Pleno: atendimentos, equipe, dinheiro, calculadoras, captura avançada (Escavador, JUDIT, webhook), ZapSign, Asaas, Leitor do INSS e IA própria (a chave que o escritório já usa).
-RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'atendimentos', 'financeiro', 'relatorios', 'horas', 'atencao',
+// Pleno: WhatsApp vinculado (o contato que chama vira card), equipe, dinheiro, calculadoras, captura avançada (Escavador, JUDIT, webhook), ZapSign, Asaas, Leitor do INSS e IA própria (a chave que o escritório já usa).
+RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'whatsapp', 'financeiro', 'relatorios', 'horas', 'atencao',
   'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'intimacoes_avancadas', 'webhook', 'leitor_inss', 'ia']
-// Sênior: todas as integrações e as automações sem IA (conferência de dados, pedido de documentos, retorno agendado).
-RECURSOS_POR_PLANO.senior = [...RECURSOS_POR_PLANO.premium, 'assinatura_plus', 'drive', 'identificador', 'whatsapp', 'api', 'automacoes']
+// Sênior: todas as integrações, captação unificada, chatbot de primeiro atendimento e fluxos de agentes sem limite.
+RECURSOS_POR_PLANO.senior = [...RECURSOS_POR_PLANO.premium, 'assinatura_plus', 'drive', 'identificador', 'api', 'automacoes', 'captacao', 'chatbot']
 // Master: não é mais oferecido; quem já tem mantém o que contratou (inclui a IA).
 RECURSOS_POR_PLANO.supremo = [...RECURSOS_POR_PLANO.senior, 'sara']
 
 /** Pacote Sara: a assistente do HiAdv que executa as ações pedidas pela equipe. Contratado à parte, só no Sênior, com implantação; não entra no teste grátis. */
 export const PACOTE_IA = { nome: 'Pacote Sara', preco: 139.99, plano: 'senior' as PlanoId, recursos: ['sara'] }
+
+/** Quantos agentes podem rodar na mesma etapa (null = sem limite). Igual a hiadv_agentes_por_etapa no banco. */
+export function agentesPorEtapa(recursos: string[]): number | null {
+  if (recursos.includes('automacoes')) return null
+  return recursos.includes('ia') ? 3 : 1
+}
+/** Agentes de modo básico liberados no Júnior; do Pleno em diante, todos os modos básicos. */
+export const AGENTES_BASICOS_JUNIOR = ['conferente_dados', 'pedido_documentos', 'mensageira', 'acompanhamento']
 
 /** Plano mínimo que inclui o recurso (para o selo "no plano Pleno"). */
 export function planoMinimo(recurso: string): PlanoId | null {

@@ -61,3 +61,51 @@ export function filtrarLeads(lista: Lead[], busca: string, origem = ''): Lead[] 
     return t.split(/\s+/).every((p) => alvo.includes(p))
   })
 }
+
+/** Uma linha da planilha de atendimentos, já conferida. */
+export type LinhaPlanilha = { nome: string; telefone: string; origem: string; assunto: string }
+export type LeituraPlanilha = { linhas: LinhaPlanilha[]; erros: { linha: number; erro: string }[] }
+
+/** Colunas aceitas (sem acento e minúsculas); a primeira linha precisa ter ao menos "nome". */
+const COLUNAS: Record<string, keyof LinhaPlanilha> = {
+  nome: 'nome', cliente: 'nome', telefone: 'telefone', whatsapp: 'telefone', celular: 'telefone', fone: 'telefone',
+  origem: 'origem', canal: 'origem', assunto: 'assunto', observacao: 'assunto', observacoes: 'assunto', descricao: 'assunto',
+}
+export const MODELO_PLANILHA = 'nome;telefone;origem;assunto\nMaria Exemplo;(49) 99999-0000;Instagram;Acidente de moto em 2024\n'
+
+function quebrarLinha(linha: string, sep: string): string[] {
+  const out: string[] = []; let atual = ''; let aspas = false
+  for (let i = 0; i < linha.length; i++) {
+    const c = linha[i]
+    if (c === '"') { if (aspas && linha[i + 1] === '"') { atual += '"'; i++ } else aspas = !aspas }
+    else if (c === sep && !aspas) { out.push(atual); atual = '' }
+    else atual += c
+  }
+  out.push(atual)
+  return out.map((x) => x.trim())
+}
+
+/** Lê CSV (vírgula ou ponto e vírgula, como o Excel salva), confere e devolve até 500 linhas. */
+export function lerPlanilhaAtendimentos(texto: string): LeituraPlanilha {
+  const linhasTexto = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim())
+  if (!linhasTexto.length) return { linhas: [], erros: [{ linha: 1, erro: 'Planilha vazia.' }] }
+  const sep = (linhasTexto[0].match(/;/g)?.length ?? 0) >= (linhasTexto[0].match(/,/g)?.length ?? 0) ? ';' : ','
+  const cab = quebrarLinha(linhasTexto[0], sep).map((c) => COLUNAS[semAcentoLead(c).replace(/\s+/g, '')])
+  if (!cab.includes('nome')) return { linhas: [], erros: [{ linha: 1, erro: 'A primeira linha precisa ter a coluna "nome".' }] }
+  const linhas: LinhaPlanilha[] = []; const erros: LeituraPlanilha['erros'] = []
+  const vistos = new Set<string>()
+  linhasTexto.slice(1).forEach((l, i) => {
+    const n = i + 2
+    const v = quebrarLinha(l, sep)
+    const r: LinhaPlanilha = { nome: '', telefone: '', origem: '', assunto: '' }
+    cab.forEach((k, j) => { if (k && v[j]) r[k] = r[k] ? `${r[k]} ${v[j]}` : v[j] })
+    const erro = validarLead({ nome: r.nome, telefone: r.telefone, origem: r.origem, area: '', assunto: r.assunto, responsavel: '', proximoContato: '' })
+    if (erro) { erros.push({ linha: n, erro }); return }
+    const tel = r.telefone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+    if (tel && vistos.has(tel)) { erros.push({ linha: n, erro: 'Telefone repetido na planilha.' }); return }
+    if (tel) vistos.add(tel)
+    linhas.push(r)
+  })
+  if (linhas.length > 500) return { linhas: linhas.slice(0, 500), erros: [...erros, { linha: 502, erro: 'Só as primeiras 500 linhas entram por vez.' }] }
+  return { linhas, erros }
+}

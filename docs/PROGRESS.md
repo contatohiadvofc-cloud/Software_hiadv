@@ -172,3 +172,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Etapa 2: exigência e indeferimento viram tarefa com prazo; etapa 3: painel do INSS e avisos no Meu Processo.
 - Ressalva: o leitor usa o texto da tela; não foi testado contra a tela real do INSS (só textos fictícios). Ajustes podem ser necessários na primeira leitura real.
 - Para atualizar o zip da extensão: `python3 scripts/extensao.py`.
+
+## 01/12/2026 · Agentes sem IA e atendimentos por plano (lote 1)
+- [x] Agentes com modo básico (sem IA) e modo completo (IA própria): Conferente de dados, Pedido de documentos, Acompanhamento, Mensageira e Triagem rodam por regras quando o caso entra na etapa, na ordem definida pelo gestor; um passo que falha é registrado e os outros seguem.
+- [x] Limite por plano: Júnior 1 agente por etapa (Conferente, Pedido de documentos, Mensageira e Acompanhamento); Pleno todos os modos básicos e até 3 por etapa; Sênior sem limite. Tela mostra etapa completa e o motivo de cada modo bloqueado.
+- [x] Mensagens por etapa (Configurações → IA e conexões): texto da Mensageira com {{cliente}}, {{etapa}} e {{escritorio}}; vazio volta ao padrão; nada é enviado sozinho.
+- [x] Atendimentos no Júnior: cadastro manual e importação de planilha CSV (modelo para baixar, prévia, erros por linha, repetidos pulados, até 500).
+- [x] Planos: WhatsApp vinculado a partir do Pleno; captação unificada e chatbot no Sênior (textos do site e da adesão).
+- [ ] SQL `hiadv37-agentes-basicos.sql` (depende do hiadv36): aguardando "aplica" para o TESTE.
+- [ ] Lote 2: agente do WhatsApp (contato que chama vira card + Triagem). Lote 3: captação unificada e construtor de roteiro do chatbot.

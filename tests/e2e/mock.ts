@@ -37,6 +37,8 @@ export type Cenario = {
   integracoes?: Array<Record<string, unknown>>
   conectores?: Array<Record<string, unknown>>
   agentes?: Array<Record<string, unknown>>
+  limiteAgentes?: number | null
+  mensagensEtapa?: Array<{ etapa: string; texto: string }>
   recusarAgente?: string
   atencao?: Array<Record<string, unknown>>
   regras?: Record<string, unknown>
@@ -179,6 +181,15 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'integracao_chave_salvar') { const b = registrar(); return json(r, { ok: true, chave_final: String(b.p_chave).slice(-4) }) }
       if (nome === 'integracao_chave_remover') { registrar(); return json(r, { ok: true }) }
       if (nome === 'agentes_listar') return json(r, c.agentes ?? [])
+      if (nome === 'hiadv_agentes_por_etapa') return json(r, c.limiteAgentes ?? null)
+      if (nome === 'hiadv_mensagens_etapa') return json(r, c.mensagensEtapa ?? [])
+      if (nome === 'hiadv_mensagem_etapa_salvar') { registrar(); return json(r, { ok: true }) }
+      if (nome === 'hiadv_leads_importar') {
+        const b = registrar() as { p_linhas: Array<Record<string, unknown>> }
+        const lista = c.leads ?? (c.leads = [])
+        for (const l of b.p_linhas) lista.unshift({ id: `ld-imp-${lista.length + 1}`, ...l, origem: l.origem || 'Planilha', etapa: 'novo', criado_em: '2026-11-21T12:00:00Z' })
+        return json(r, { ok: true, importados: b.p_linhas.length, duplicados: 0, erros: [] })
+      }
       if (nome === 'atencao_listar') return json(r, c.atencao ?? [])
       if (nome === 'pacotes_listar') return json(r, c.pacotes ?? [])
       if (nome === 'pacote_adicionar') { registrar(); return json(r, { ok: true, adicionados: 14 }) }

@@ -7,7 +7,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { AGENTES_EM_BREVE, SERVICOS, faltasDoAgente, type Agente, type Integracao } from '../data/escritorio'
+import { AGENTES_EM_BREVE, SERVICOS, etapasCheias, faltasDoAgente, modoDoAgente, type Agente, type Integracao, type ModoAgente } from '../data/escritorio'
 import { rotuloEtapa } from '../data/quadro'
 import { textoFalha, validarRegras, type RegrasAtencao } from '../data/atencao'
 import { useAreas } from '../data/consultas'
@@ -120,7 +120,7 @@ export function CartaoIntegracao({ i, aoMudar }: { i: Integracao; aoMudar: () =>
   )
 }
 
-function LinhaAgente({ a, integracoes, aoMudar }: { a: Agente; integracoes: Integracao[]; aoMudar: () => void }) {
+function LinhaAgente({ a, integracoes, aoMudar, lista, limite }: { a: Agente; integracoes: Integracao[]; aoMudar: () => void; lista: Agente[]; limite: number | null }) {
   const api = useApi()
   const { perfil } = useSessao()
   const toast = useToast()
@@ -128,13 +128,19 @@ function LinhaAgente({ a, integracoes, aoMudar }: { a: Agente; integracoes: Inte
   const [etapas, setEtapas] = useState<string[]>(a.etapas)
   const [modelo, setModelo] = useState<string | null>(a.modeloId)
   const [dias, setDias] = useState(String(a.parametros?.dias ?? 5))
+  const [modo, setModo] = useState<ModoAgente>(modoDoAgente(a))
+  const [ordem, setOrdem] = useState(String(a.ordem || 1))
+  const doisModos = a.modoBasico && !a.semCusto
+  const cheias = etapasCheias(lista, a.agente, limite)
   const emBreve = AGENTES_EM_BREVE.includes(a.agente)
   const [erro, setErro] = useState<string | null>(null)
   const etapasQ = useQuery({ queryKey: ['etapas-escritorio', perfil?.escritorioId], queryFn: () => api.etapasDoEscritorio(), enabled: aberto })
   const bib = useQuery({ queryKey: ['biblioteca', perfil?.escritorioId], queryFn: () => api.biblioteca(), enabled: aberto && a.usaModelo })
   const faltas = faltasDoAgente(a, integracoes, a.modeloId)
+  const modoSalvo = modoDoAgente(a)
   const salvar = useMutation({
-    mutationFn: (ativo: boolean) => api.configurarAgente(a.agente, ativo, etapas, modelo, a.agente === 'acompanhamento' ? { dias: Number(dias) } : {}),
+    mutationFn: (ativo: boolean) => api.configurarAgente(a.agente, ativo, etapas, modelo,
+      { modo, ordem: Number(ordem) || 0, ...(a.agente === 'acompanhamento' ? { dias: Number(dias) } : {}) }),
     onSuccess: (_d, ativo) => { toast(ativo ? `${a.nome}: ligado.` : `${a.nome}: desligado.`); setAberto(false); aoMudar() },
     onError: (e) => { setErro((e as Error).message); toast(`Não foi possível: ${(e as Error).message}`, 'danger') },
   })
@@ -146,37 +152,62 @@ function LinhaAgente({ a, integracoes, aoMudar }: { a: Agente; integracoes: Inte
     <li className="agente">
       <div className="agente-topo">
         <div>
-          <h3>{a.nome} {a.semCusto && !emBreve && <span className="agente-selo">Sem custo · funciona sem chave</span>}{emBreve && <span className="agente-selo agente-selo-breve">Em breve</span>}</h3>
+          <h3>{a.nome} {a.modoBasico && !emBreve && <span className="agente-selo">{a.semCusto ? 'Sem IA' : 'Sem IA ou com IA própria'}</span>}</h3>
           <p className="muted">{a.descricao}</p>
-          {a.ativo && a.etapas.length > 0 && <p className="agente-quando">Entra quando o caso vai para: {a.etapas.map(rotuloEtapa).join(', ')}</p>}
+          {a.ativo && a.etapas.length > 0 && <p className="agente-quando">Entra quando o caso vai para: {a.etapas.map(rotuloEtapa).join(', ')}{a.ordem ? ` · ${a.ordem}º na etapa` : ''}</p>}
+          {a.ativo && doisModos && <p className="agente-quando">{modoSalvo === 'basico' ? 'Modo básico (sem IA)' : 'Modo completo (IA própria)'}</p>}
           {a.ativo && a.modeloTitulo && <p className="agente-quando">Modelo: {a.modeloTitulo}</p>}
           {a.ativo && a.agente === 'acompanhamento' && <p className="agente-quando">Retorno em {String(a.parametros?.dias ?? 5)} dias úteis</p>}
           {!a.ativo && !emBreve && faltas.length > 0 && <p className="agente-falta">Para ligar: {faltas.join(' · ')}</p>}
         </div>
         <span className="agente-acoes">
           <Badge tone={a.ativo ? 'success' : 'neutral'}>{a.ativo ? 'Ligado' : 'Desligado'}</Badge>
-          {!emBreve && <Button size="sm" variant="ghost" onClick={() => { setEtapas(a.etapas); setModelo(a.modeloId); setDias(String(a.parametros?.dias ?? 5)); setErro(null); setAberto(true) }} aria-label={`Configurar ${a.nome}`}>Configurar</Button>}
+          {!emBreve && <Button size="sm" variant="ghost" onClick={() => { setEtapas(a.etapas); setModelo(a.modeloId); setDias(String(a.parametros?.dias ?? 5)); setModo(modoDoAgente(a)); setOrdem(String(a.ordem || 1)); setErro(null); setAberto(true) }} aria-label={`Configurar ${a.nome}`}>Configurar</Button>}
         </span>
       </div>
 
       <Dialog open={aberto} onOpenChange={setAberto} title={`Configurar: ${a.nome}`}>
         <div className="hv-dialog-body catalogo-pilha">
+          {doisModos && (
+            <fieldset className="integracao-opcoes">
+              <legend>Como trabalha</legend>
+              <label className="alternar">
+                <input type="radio" name={`modo-${a.agente}`} checked={modo === 'basico'} disabled={!!a.bloqueioBasico} onChange={() => setModo('basico')} /> Modo básico, sem IA
+              </label>
+              {a.bloqueioBasico && <span className="hv-hint">{a.bloqueioBasico}</span>}
+              <label className="alternar">
+                <input type="radio" name={`modo-${a.agente}`} checked={modo === 'completo'} disabled={!!a.bloqueioCompleto} onChange={() => setModo('completo')} /> Modo completo, com a IA própria
+              </label>
+              {a.bloqueioCompleto && <span className="hv-hint">{a.bloqueioCompleto}</span>}
+            </fieldset>
+          )}
           <fieldset className="integracao-opcoes">
             <legend>Quando entra em ação</legend>
+            {limite != null && <p className="hv-hint">Seu plano permite {limite} {limite === 1 ? 'agente' : 'agentes'} por etapa.</p>}
             <p className="muted">Escolha as etapas. Quando um caso for movido para uma delas, o agente trabalha e entrega o resultado para revisão.</p>
             {etapasQ.isLoading && <Carregando linhas={2} texto="Carregando etapas…" />}
             {Object.entries(porArea).map(([area, g]) => (
               <div key={area} className="agente-etapas">
                 <b>{g.nome}</b>
-                {g.itens.map((st) => (
-                  <label key={st} className="alternar">
-                    <input type="checkbox" checked={etapas.includes(st)} onChange={(e) => setEtapas(e.target.checked ? [...etapas, st] : etapas.filter((x) => x !== st))} /> {rotuloEtapa(st)}
-                  </label>
-                ))}
+                {g.itens.map((st) => {
+                  const cheia = cheias.includes(st) && !etapas.includes(st)
+                  return (
+                    <label key={st} className="alternar">
+                      <input type="checkbox" checked={etapas.includes(st)} disabled={cheia} onChange={(e) => setEtapas(e.target.checked ? [...etapas, st] : etapas.filter((x) => x !== st))} /> {rotuloEtapa(st)}{cheia && <span className="muted"> · etapa completa</span>}
+                    </label>
+                  )
+                })}
               </div>
             ))}
           </fieldset>
-          {a.usaModelo && (
+          {modo === 'basico' && (
+            <div className="hv-field integracao-limite">
+              <label htmlFor={`ordem-${a.agente}`}>Ordem na etapa</label>
+              <input id={`ordem-${a.agente}`} className="hv-input num" type="number" min={1} max={99} value={ordem} onChange={(e) => setOrdem(e.target.value)} />
+              <span className="hv-hint">Na mesma etapa, o 1º roda antes do 2º.</span>
+            </div>
+          )}
+          {a.usaModelo && modo === 'completo' && (
             <div className="hv-field">
               <label htmlFor={`mod-${a.agente}`}>Modelo da Biblioteca</label>
               <select id={`mod-${a.agente}`} className="hv-input" value={modelo ?? ''} onChange={(e) => setModelo(e.target.value || null)}>
@@ -201,6 +232,48 @@ function LinhaAgente({ a, integracoes, aoMudar }: { a: Agente; integracoes: Inte
         </div>
       </Dialog>
     </li>
+  )
+}
+
+const MENSAGEM_PADRAO = 'Olá, {{cliente}}! Passando para avisar que o seu caso avançou para a etapa "{{etapa}}". Assim que houver novidade, avisamos por aqui. Qualquer dúvida, estamos à disposição. {{escritorio}}'
+
+function MensagensPorEtapa() {
+  const api = useApi()
+  const { perfil } = useSessao()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const etapasQ = useQuery({ queryKey: ['etapas-escritorio', perfil?.escritorioId], queryFn: () => api.etapasDoEscritorio(), enabled: !!perfil })
+  const msgs = useQuery({ queryKey: ['mensagens-etapa', perfil?.escritorioId], queryFn: () => api.mensagensEtapa(), enabled: !!perfil })
+  const [etapa, setEtapa] = useState('')
+  const [texto, setTexto] = useState('')
+  const salvar = useMutation({
+    mutationFn: () => api.salvarMensagemEtapa(etapa, texto),
+    onSuccess: () => { toast(texto.trim() ? 'Mensagem salva.' : 'Voltou à mensagem padrão.'); qc.invalidateQueries({ queryKey: ['mensagens-etapa'] }) },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  if (etapasQ.isLoading || msgs.isLoading) return <Carregando painel texto="Carregando…" />
+  if (etapasQ.isError || msgs.isError) return <ErrorState onRetry={() => { etapasQ.refetch(); msgs.refetch() }} />
+  const escolher = (st: string) => { setEtapa(st); setTexto(msgs.data?.find((m) => m.etapa === st)?.texto ?? '') }
+  const vistas = new Set<string>()
+  const opcoes = (etapasQ.data ?? []).filter((e) => !vistas.has(e.status) && vistas.add(e.status))
+  return (
+    <div className="hv-panel-body catalogo-pilha">
+      <div className="hv-field">
+        <label htmlFor="msg-etapa">Etapa</label>
+        <select id="msg-etapa" className="hv-input" value={etapa} onChange={(e) => escolher(e.target.value)}>
+          <option value="">Escolha a etapa</option>
+          {opcoes.map((e) => <option key={e.status} value={e.status}>{rotuloEtapa(e.status)}{msgs.data?.some((m) => m.etapa === e.status) ? ' · personalizada' : ''}</option>)}
+        </select>
+      </div>
+      {etapa && <>
+        <div className="hv-field">
+          <label htmlFor="msg-texto">Mensagem</label>
+          <textarea id="msg-texto" className="hv-input" rows={5} maxLength={1500} value={texto} placeholder={MENSAGEM_PADRAO} onChange={(e) => setTexto(e.target.value)} />
+          <span className="hv-hint">Use {'{{cliente}}'}, {'{{etapa}}'} e {'{{escritorio}}'}. Em branco, vale a mensagem padrão. Nada é enviado sozinho.</span>
+        </div>
+        <div className="catalogo-linha"><Button disabled={salvar.isPending} onClick={() => salvar.mutate()}>Salvar mensagem</Button></div>
+      </>}
+    </div>
   )
 }
 
@@ -401,6 +474,7 @@ export function Configuracoes() {
   const gestor = perfil?.papel === 'master' || !!perfil?.code
   const integ = useQuery({ queryKey: ['integracoes', perfil?.escritorioId], queryFn: () => api.integracoes(), enabled: !!perfil && gestor })
   const ag = useQuery({ queryKey: ['agentes', perfil?.escritorioId], queryFn: () => api.agentes(), enabled: !!perfil && gestor })
+  const limiteQ = useQuery({ queryKey: ['agentes-por-etapa', perfil?.escritorioId], queryFn: () => api.agentesPorEtapa(), enabled: !!perfil && gestor })
   const atualizar = () => { qc.invalidateQueries({ queryKey: ['integracoes'] }); qc.invalidateQueries({ queryKey: ['agentes'] }) }
 
   const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Este aparelho e a sua agenda', secoes: [
@@ -423,7 +497,7 @@ export function Configuracoes() {
     {ag.isLoading && <Carregando painel texto="Carregando…" />}
     {ag.isError && <ErrorState onRetry={() => ag.refetch()} />}
     {ag.isSuccess && ag.data.length === 0 && <Empty title="Os agentes ainda não foram ativados no servidor." />}
-    {ag.isSuccess && ag.data.length > 0 && <ul className="agentes">{ag.data.filter((a) => !AGENTES_EM_BREVE.includes(a.agente)).map((a) => <LinhaAgente key={a.agente} a={a} integracoes={integ.data ?? []} aoMudar={atualizar} />)}</ul>}
+    {ag.isSuccess && ag.data.length > 0 && <ul className="agentes">{ag.data.filter((a) => !AGENTES_EM_BREVE.includes(a.agente)).map((a) => <LinhaAgente key={a.agente} a={a} integracoes={integ.data ?? []} aoMudar={atualizar} lista={ag.data} limite={limiteQ.data ?? null} />)}</ul>}
   </>
   const claude = integ.data?.find((i) => i.servico === 'claude')
   const grupos: Grupo[] = [
@@ -444,7 +518,8 @@ export function Configuracoes() {
           <Link to="/integracoes" className="hv-btn" data-variant="secondary">Abrir Integrações</Link>
         </div>) },
       ...(gestor ? [{ id: 'aprendizado-ia', titulo: 'Aprendizado da IA', dica: 'O que a equipe pediu e o que a IA do escritório já aprendeu. Vale só para este escritório.', corpo: <AprendizadoIA /> }] : []),
-      { id: 'agentes', titulo: 'Agentes', dica: 'Preparam o trabalho; quem decide e assina é o advogado. “Sem custo” funciona sem IA.', corpo: agentes },
+      { id: 'agentes', titulo: 'Agentes', dica: 'Quando o caso muda de etapa, eles preparam o trabalho na ordem que você escolher. Quem decide e assina é o advogado.', corpo: agentes },
+      { id: 'mensagens-etapa', titulo: 'Mensagens por etapa', dica: 'O texto que a Mensageira deixa pronto quando o caso chega em cada etapa.', corpo: <MensagensPorEtapa /> },
     ] },
     { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [
       { id: 'acessos', titulo: 'Equipe e acessos', dica: 'Convide, mude o papel, libere áreas e desative sem apagar o histórico.', corpo: <EquipeAcessos /> },

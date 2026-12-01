@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HiAdv – prévia do site</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sóbrio, de advogado para advogado, sem promessa.
+   IDEA: um prazo correndo até zero; quando chega, a linha do prazo corta a tela e abre o escritório.
+   PICTURE: contagem gigante 15→0, linha bordô que rasga a tela em duas metades; depois o sistema trabalhando ao vivo.
+   COLOUR and TYPE: grafite, papel quente, bordô como única cor de ação; Fraunces + Public Sans, números tabulares.
+   LAYOUT: coluna com linha lateral; cada seção é uma função que o visitante usa com o dedo. */
+:root{--faixa:#141416;--navbg:rgb(28 28 30/.92);--diautil:#3a3036;--alvo:#2d2226;--apagado:#77726c;--ponto:242,238,233;color-scheme:dark;--bg:#1c1c1e;--bg2:#26262a;--papel:#f2eee9;--tinta:#f2eee9;--suave:#b9b4ad;--bordo:#7a1f2b;--bordo2:#c4566a;--linha:rgb(242 238 233/.14);--serif:'Fraunces',Georgia,serif;--sans:'Public Sans',system-ui,sans-serif;--mola:cubic-bezier(.2,.9,.2,1)}
+
+:root[data-tema=claro]{color-scheme:light;--bg:#f5f2ed;--bg2:#ebe6df;--papel:#ffffff;--tinta:#1c1c1e;--suave:#5e5953;--bordo2:#a3334a;--linha:rgb(28 28 30/.14);--faixa:#e4ded6;--navbg:rgb(245 242 237/.92);--diautil:#e2d3d6;--alvo:#f3e3e6;--apagado:#a39d96;--ponto:28,28,30}
+:root[data-tema=claro] .face.verso,:root[data-tema=claro] .cel,:root[data-tema=claro] .cartao,:root[data-tema=claro] .flut{border-color:#0f0f10}
+:root[data-tema=claro] .cartao,:root[data-tema=claro] .flut,:root[data-tema=claro] .fatos li{box-shadow:0 2px 8px rgb(0 0 0/.08)}
+:root[data-tema=claro] .final .btn{background:#fff}
+.tema{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid var(--linha);background:transparent;color:var(--tinta);cursor:pointer;flex:none;transition:transform .4s var(--mola)}
+.tema:active{transform:rotate(40deg) scale(.95)}
+.tema svg{width:20px;height:20px}
+.tema .sol{display:none}:root[data-tema=claro] .tema .sol{display:block}:root[data-tema=claro] .tema .lua{display:none}
+html.trocando *{transition:background-color .4s,color .4s,border-color .4s!important}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.parte{background:var(--bg2);border:1px solid var(--linha);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.parte .quem{font-size:14px;color:var(--bordo2);font-weight:600}
+.parte p{margin:0;color:var(--suave);font-size:16px}
+.parte ul{margin:6px 0 0;padding-inline-start:18px;font-size:15px;display:grid;gap:4px}
+.seta{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:18px;color:var(--suave);font-size:14px;flex-wrap:wrap}
+@media(max-width:820px){.tres{grid-template-columns:minmax(0,1fr)}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--tinta);font:17px/1.6 var(--sans);overflow-x:clip}
+body.preso{overflow:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--bordo2);outline-offset:3px;border-radius:6px}
+.num,.preco,input,.dia{font-variant-numeric:tabular-nums}
+#intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0e0e10;transition:opacity .5s}
+#intro.some{opacity:0;pointer-events:none}
+#intro svg{width:min(46vw,220px);height:auto;overflow:visible}
+#intro .tr{fill:none;stroke:var(--papel);stroke-width:7;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:desenha .9s var(--mola) forwards}
+#intro .tr:nth-child(2){animation-delay:.15s}#intro .tr:nth-child(3){animation-delay:.3s}#intro .tr:nth-child(4){animation-delay:.45s;stroke:var(--bordo2)}
+#intro .faisca{fill:var(--bordo2);opacity:0;transform-origin:90px 18px;animation:pinga .5s 1s var(--mola) forwards}
+@keyframes pinga{from{opacity:0;transform:translateY(-30px) scale(.3)}to{opacity:1;transform:none}}
+#intro .frase{position:absolute;bottom:22%;left:0;right:0;text-align:center;color:var(--suave);font-size:16px;opacity:0;animation:aparece .6s 1s forwards}
+@keyframes aparece{to{opacity:1}}
+#bloco{position:fixed;z-index:51;background:var(--bordo);border-radius:28px;pointer-events:none;opacity:0}
+#pular{position:absolute;z-index:4;right:16px;bottom:16px;background:none;border:1px solid var(--linha);color:var(--suave);border-radius:10px;min-height:44px;padding:0 16px;font:500 15px var(--sans);cursor:pointer}
+#pontos{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+.palco{position:relative;min-height:440px;perspective:1400px}
+.note{position:absolute;right:0;top:20px;width:min(560px,92%);aspect-ratio:1032/800;border-radius:14px;background:#0f0f10;border:8px solid #0f0f10;box-shadow:0 18px 40px rgb(0 0 0/.35);transform:rotateY(-16deg) rotateX(6deg);transform-style:preserve-3d;transition:transform .4s ease-out}
+.tela{position:absolute;inset:0;overflow:hidden;border-radius:7px;background:#111}
+.tela img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top left;opacity:0;transform:scale(1.04);transition:opacity .7s,transform 2.8s ease-out}
+.tela img.on{opacity:1;transform:none}
+.rotulo{position:absolute;left:10px;bottom:10px;background:rgb(14 14 16/.85);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:5px 12px;transition:opacity .3s}
+.dedo{position:absolute;width:26px;height:26px;border-radius:50%;background:rgb(242 238 233/.85);box-shadow:0 0 0 6px rgb(242 238 233/.18);left:60%;top:60%;transition:left .9s var(--mola),top .9s var(--mola);z-index:3}
+.dedo.toca::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--papel);animation:toque .6s ease-out}
+@keyframes toque{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
+.fone{position:absolute;left:-8px;bottom:-14px;width:min(150px,30%);aspect-ratio:9/18.5;border-radius:26px;border:7px solid #0f0f10;background:#111;overflow:hidden;box-shadow:0 18px 40px rgb(0 0 0/.4);transform:rotate(-5deg);z-index:2}
+.fone img{width:100%;display:block;animation:rola 9s ease-in-out infinite alternate}
+@keyframes rola{to{transform:translateY(-38%)}}
+.flut{position:absolute;z-index:4;background:var(--papel);color:#1c1c1e;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.3;box-shadow:0 8px 18px rgb(0 0 0/.3);max-width:210px;opacity:0;transform:translateY(12px) scale(.92);transition:opacity .5s,transform .6s var(--mola)}
+.flut.on{opacity:1;transform:none;animation:boia 5s ease-in-out infinite}
+.flut b{display:block;color:var(--bordo)}
+@keyframes boia{50%{translate:0 -8px}}
+.f1{right:-6px;top:0}.f2{left:22%;top:46%}.f3{right:6%;bottom:-8px}
+.faixa{overflow:hidden;padding:clamp(36px,5vw,64px) 0;background:var(--faixa)}
+.faixa h2{padding:0 max(5vw,16px) 0 max(8vw,48px)}
+.trilha{display:flex;gap:18px;width:max-content;animation:desliza 48s linear infinite;padding:8px 0}
+.faixa:hover .trilha,.faixa:active .trilha{animation-play-state:paused}
+@keyframes desliza{to{transform:translateX(-50%)}}
+.quadro{width:min(440px,78vw);flex:none;margin:0}
+.quadro img{width:100%;aspect-ratio:1032/800;object-fit:cover;object-position:top left;border-radius:12px;border:1px solid var(--linha);display:block;transition:transform .4s var(--mola)}
+.quadro:hover img{transform:translateY(-6px) rotate(-.6deg)}
+.quadro figcaption{font-size:15px;color:var(--suave);margin-top:8px}
+.aviso{background:var(--bordo);color:#fff;text-align:center;font-size:14px;padding:6px 16px}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px max(5vw,16px);background:var(--navbg);backdrop-filter:blur(8px);border-bottom:1px solid var(--linha)}
+.marca{display:flex;align-items:center;gap:8px;font:600 22px var(--serif);text-decoration:none;margin-inline-end:auto}
+.marca svg path{stroke-dasharray:1;stroke-dashoffset:1;animation:desenha 1.2s .2s var(--mola) forwards}
+@keyframes desenha{to{stroke-dashoffset:0}}
+nav .links{display:flex;gap:18px;flex-wrap:wrap;font-size:15px}
+nav .links a{text-decoration:none;color:var(--suave);background:linear-gradient(var(--bordo2),var(--bordo2)) 0 100%/0 2px no-repeat;transition:background-size .3s,color .2s}
+nav .links a:hover{color:var(--tinta);background-size:100% 2px}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:10px;font:600 16px var(--sans);text-decoration:none;border:0;cursor:pointer;transition:transform .2s var(--mola),background .2s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn-acao{background:var(--bordo);color:#fff}.btn-acao:hover{background:#8e2635}
+.btn-linha{border:1px solid var(--linha);color:var(--tinta);background:transparent}
+.onda{position:absolute;border-radius:50%;background:rgb(255 255 255/.35);transform:scale(0);animation:onda .6s ease-out forwards;pointer-events:none}
+@keyframes onda{to{transform:scale(1);opacity:0}}
+main{position:relative}
+.trilho{position:absolute;top:0;bottom:0;left:max(2.2vw,8px);width:24px;pointer-events:none}
+.trilho svg{position:sticky;top:0;width:24px;height:100vh;display:block}
+.band{padding:clamp(48px,7vw,104px) max(5vw,16px) clamp(48px,7vw,104px) max(8vw,48px)}
+.wrap{max-width:1140px;margin:0 auto}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(40px,7vw,78px);letter-spacing:-.01em}
+h2{font-size:clamp(30px,4.2vw,46px);margin-bottom:16px}
+h3{font-size:22px;margin-bottom:8px}
+.mascara{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
+.mascara>span{display:inline-block;transform:translateY(105%);transition:transform .8s var(--mola)}
+.vis .mascara>span,.vis.revela .mascara>span{transform:none}
+.lead{font-size:clamp(18px,2vw,21px);color:var(--suave);max-width:60ch;margin:20px 0 28px}
+.surge{opacity:0;transform:translateY(14px);transition:opacity .7s,transform .7s var(--mola)}
+.vis .surge,.surge.vis{opacity:1;transform:none}
+p{max-width:66ch}
+.hero{min-height:calc(100vh - 110px);display:grid;align-content:center}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.acoes{display:flex;gap:12px;flex-wrap:wrap}
+.cadeia{display:grid;gap:18px;transition:transform .3s ease-out}
+.elo{background:var(--bg2);border:1px solid var(--linha);border-radius:14px;padding:16px 18px;opacity:0;transform:translateY(10px);transition:opacity .5s,transform .5s var(--mola)}
+.elo.on{opacity:1;transform:none}
+.elo small{display:block;color:var(--bordo2);font-weight:600;font-size:14px;margin-bottom:4px}
+.elo strong{display:block;font-weight:600}.elo span{color:var(--suave);font-size:15px}
+.elo:nth-child(2){margin-inline-start:8%}.elo:nth-child(3){margin-inline-start:16%}
+.nota{font-size:13px;color:var(--suave)}
+.fatos{background:var(--papel);color:#1c1c1e}
+.fatos ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 32px}
+.fatos li{border-top:2px solid var(--bordo);padding-top:12px}
+.fatos li b{display:block;font:600 20px var(--serif)}
+.calc{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+.campos{display:grid;gap:14px;background:var(--bg2);border:1px solid var(--linha);border-radius:14px;padding:18px}
+.campos label{display:grid;gap:6px;font-size:15px;color:var(--suave)}
+.campos input,.campos select{min-height:44px;border-radius:10px;border:1px solid var(--linha);background:var(--bg);color:var(--tinta);font:16px var(--sans);padding:0 12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:460px}
+.cal .sem{font-size:12px;color:var(--suave);text-align:center}
+.dia{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font-size:14px;background:var(--bg2);opacity:0;transform:scale(.6);transition:opacity .25s,transform .35s var(--mola),background .25s}
+.dia.ver{opacity:1;transform:none}
+.dia.fora{background:transparent;color:var(--apagado);text-decoration:line-through}
+.dia.util{background:var(--diautil)}
+.dia.fim{background:var(--bordo);color:#fff;transform:scale(1.12);box-shadow:0 0 0 3px rgb(196 86 106/.35)}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--suave);margin-top:10px}
+.resultado{font:600 21px var(--serif);margin-top:14px;min-height:1.4em}
+.mesa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}
+.coluna{background:var(--bg);border:1px dashed var(--linha);border-radius:14px;min-height:190px;padding:14px;transition:border-color .2s,background .2s}
+.coluna.alvo{border-color:var(--bordo2);background:var(--alvo)}
+.coluna h3{font:600 15px var(--sans);color:var(--suave);margin-bottom:10px}
+.cartao{background:var(--papel);color:#1c1c1e;border-radius:10px;padding:12px;touch-action:none;cursor:grab;user-select:none;animation:pousa .45s var(--mola)}
+@keyframes pousa{from{transform:scale(.9);opacity:.4}}
+.cartao.arrastando{cursor:grabbing;position:relative;z-index:3;box-shadow:0 6px 14px rgb(0 0 0/.25);animation:none}
+.cartao b{display:block;font-size:15px}.cartao span{font-size:14px;color:#55514c}
+.cartao .ok{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--bordo)}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.cels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:620px}
+.cel{aspect-ratio:9/17;border-radius:32px;border:9px solid #0f0f10;background:var(--papel);color:#1c1c1e;padding:20px 14px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden;box-shadow:0 8px 20px rgb(0 0 0/.25)}
+.cel .topo{font:600 17px var(--serif)}
+.cel .quem{font-size:12px;color:#6b665f}
+.passo{display:grid;grid-template-columns:14px 1fr;gap:10px;font-size:14px;line-height:1.35}
+.passo i{width:12px;height:12px;border-radius:50%;border:2px solid var(--bordo);margin-top:3px;transition:background .3s}
+.passo.feito i{background:var(--bordo)}.passo small{display:block;color:#6b665f}
+.notif{position:absolute;left:8px;right:8px;top:8px;background:#fff;border-radius:14px;padding:10px 12px;font-size:13px;box-shadow:0 4px 12px rgb(0 0 0/.2);transform:translateY(-130%);transition:transform .55s var(--mola)}
+.notif.on{transform:none;animation:balanca .5s .55s}
+@keyframes balanca{30%{transform:rotate(-2deg)}60%{transform:rotate(2deg)}}
+.notif b{display:block}
+.cel .btn{margin-top:auto;font-size:15px}
+.duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.grade4{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:28px}
+.recurso{border-top:1px solid var(--linha);padding-top:16px;transition:border-color .3s}
+.recurso:hover{border-color:var(--bordo2)}
+.recurso p{color:var(--suave);font-size:16px;margin:0}
+.limites{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:10px}
+.limites li{padding-inline-start:26px;position:relative}
+.limites li::before{content:"";position:absolute;left:0;top:.55em;width:14px;height:2px;background:var(--bordo2)}
+.chave{display:inline-flex;background:var(--bg);border:1px solid var(--linha);border-radius:12px;padding:4px;gap:4px;position:relative}
+.chave button{position:relative;z-index:1;background:none;border:0;color:var(--suave);font:600 15px var(--sans);min-height:40px;padding:0 16px;border-radius:9px;cursor:pointer;transition:color .3s}
+.chave button[aria-pressed=true]{color:#fff}
+.chave .pilula{position:absolute;top:4px;bottom:4px;left:4px;border-radius:9px;background:var(--bordo);transition:transform .4s var(--mola),width .4s var(--mola)}
+.selo{font-size:14px;color:var(--bordo2);opacity:0;transform:translateX(-6px);transition:opacity .3s,transform .3s}
+.selo.on{opacity:1;transform:none}
+.planos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.ficha{perspective:1200px;min-height:430px}
+.ficha-in{position:relative;height:100%;min-height:430px;transition:transform .7s var(--mola);transform-style:preserve-3d}
+.ficha.virada .ficha-in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:16px;padding:22px;backface-visibility:hidden;display:flex;flex-direction:column;gap:10px;border:1px solid var(--linha);background:var(--bg)}
+.face.verso{transform:rotateY(180deg);background:var(--papel);color:#1c1c1e;overflow:auto}
+.ficha.destaque .frente{border-color:var(--bordo2)}
+.preco{font:600 38px var(--serif)}.preco small{font:400 16px var(--sans);color:var(--suave)}
+.face ul{margin:0;padding-inline-start:18px;font-size:15px;display:grid;gap:6px}
+.face .btn{margin-top:auto}
+.virar{background:none;border:0;color:inherit;font:600 15px var(--sans);text-decoration:underline;cursor:pointer;min-height:44px;text-align:start;padding:0}
+.seg ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;list-style:none;padding:0;margin:24px 0 0}
+.seg li{background:var(--bg2);border-radius:12px;padding:16px}
+details{border-top:1px solid var(--linha);padding:14px 0}
+summary{cursor:pointer;font-weight:600;min-height:32px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--bordo2);font-size:22px;line-height:1;transition:transform .3s var(--mola)}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--suave);margin:10px 0 0;animation:abre .4s var(--mola)}
+@keyframes abre{from{opacity:0;transform:translateY(-6px)}}
+.final{background:var(--bordo);color:#fff;text-align:center}
+.final p{margin:12px auto 24px;color:#f3dfe2}
+.final .btn{background:var(--papel);color:#1c1c1e}
+footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex;flex-wrap:wrap;gap:12px 24px}
+@media(max-width:820px){.hero-grid,.duas,.calc{grid-template-columns:minmax(0,1fr)}.planos{grid-template-columns:minmax(0,1fr)}.ficha,.ficha-in{min-height:390px}}
+@media(max-width:600px){.hero{min-height:0;padding-top:20px}.hero-grid>div:first-child{order:2}.palco{order:1;min-height:300px}h1{font-size:38px}.note{width:94%;top:10px}.fone{width:31%}.flut{max-width:170px;font-size:12px}.f2{left:30%;top:52%}nav{flex-wrap:nowrap;gap:8px}nav .btn{min-height:40px;padding:0 12px;font-size:14px}nav .links{display:none}.band{padding-inline:40px 16px}.mesa{grid-template-columns:minmax(0,1fr)}.coluna{min-height:110px}.elo:nth-child(n){margin-inline-start:0}.cels{gap:10px}.cel{padding:16px 10px;border-width:7px;border-radius:24px}}
+@media(prefers-reduced-motion:reduce){.trilha{animation:none!important;overflow-x:auto;width:auto}.faixa{overflow-x:auto}#pontos{display:none}.flut{opacity:1;transform:none}*,*::before,*::after{transition:none!important;animation:none!important}.elo,.surge,.mascara>span,.dia{opacity:1;transform:none}.marca svg path{stroke-dashoffset:0}}
+</style>
+<script>try{const t=localStorage.getItem('hiadvTema');document.documentElement.dataset.tema=t||(matchMedia('(prefers-color-scheme: light)').matches?'claro':'escuro')}catch(e){document.documentElement.dataset.tema='escuro'}</script>
+</head>
+<body class="preso">
+<div id="intro" aria-hidden="true">
+  <svg viewBox="0 0 120 100"><path class="tr" pathLength="1" d="M14 10v80"/><path class="tr" pathLength="1" d="M14 50h44"/><path class="tr" pathLength="1" d="M58 10v80"/><path class="tr" pathLength="1" d="M90 38v52"/><circle class="faisca" cx="90" cy="18" r="7"/></svg>
+  <p class="frase">Seu escritório no controle, direto do celular.</p>
+  <button id="pular" type="button">Pular</button>
+</div>
+<div id="bloco" aria-hidden="true"></div>
+<div class="aviso">Prévia para aprovação. Não é o site oficial; nomes e processos são fictícios.</div>
+<nav aria-label="Principal">
+  <a class="marca" href="#topo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 3v20M4 13h11M15 3v20M21 9v14" fill="none" stroke="#c4566a" stroke-width="2.6" stroke-linecap="round" pathLength="1"/></svg>HiAdv</a>
+  <div class="links"><a href="#prazo">Prazo</a><a href="#como">Como funciona</a><a href="#meu-processo">Meu Processo</a><a href="#planos">Planos</a></div>
+  <button class="tema" id="tema" type="button" aria-label="Trocar para o tema claro"><svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  <a class="btn btn-linha" href="#topo">Entrar</a>
+  <a class="btn btn-acao" href="#planos">Testar 14 dias</a>
+</nav>
+<main id="topo">
+  <div class="trilho" aria-hidden="true"><svg viewBox="0 0 24 1000" preserveAspectRatio="none"><path d="M12 0 V1000" stroke="rgb(242 238 233 / .12)" stroke-width="2"/><path id="tracado" d="M12 0 V1000" stroke="#c4566a" stroke-width="3" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg></div>
+
+  <section class="band hero" id="hero" style="position:relative"><canvas id="pontos" aria-hidden="true"></canvas>
+    <div class="wrap hero-grid">
+      <div>
+        <h1 id="titulo">Intimação vira prazo. Prazo vira tarefa.</h1>
+        <p class="lead surge">O sistema do advogado autônomo e do pequeno escritório, feito para usar no celular. Você confere e decide; o HiAdv organiza o caminho.</p>
+        <div class="acoes surge"><a class="btn btn-acao" href="#planos">Testar 14 dias</a><a class="btn btn-linha" href="#prazo">Calcular um prazo agora</a></div>
+      </div>
+      <div class="palco" id="palco" aria-label="Telas reais do HiAdv com dados fictícios">
+        <div class="note" id="note"><div class="tela" id="tela">
+          <img src="img/seu-dia.webp" alt="Tela Seu dia" class="on"><img src="img/publicacoes.webp" alt="Tela Publicações"><img src="img/agenda.webp" alt="Tela Agenda"><img src="img/quadro.webp" alt="Quadro de casos"><img src="img/financeiro.webp" alt="Tela Financeiro">
+          <span class="dedo" id="dedo" aria-hidden="true"></span><span class="rotulo" id="rotulo">Seu dia</span>
+        </div></div>
+        <div class="fone"><img src="img/celular.webp" alt="HiAdv no celular"></div>
+        <div class="flut f1"><b>Nova intimação</b>Proc. 5012345-67.2026 · JEF</div>
+        <div class="flut f2"><b>Prazo contado</b>15 dias úteis · vence 22/01</div>
+        <div class="flut f3"><b>Tarefa criada</b>Manifestação · Dra. Ana</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band fatos" aria-label="O que o HiAdv é">
+    <div class="wrap"><ul>
+      <li class="surge"><b>Preço à vista</b>A partir de R$ 139,00 por mês, sem fidelidade no mensal.</li>
+      <li class="surge"><b>Teste com os seus dados</b>14 dias, e a equipe importa a sua planilha de clientes sem custo.</li>
+      <li class="surge"><b>Instala pelo navegador</b>Android, iPhone e computador, como um aplicativo comum.</li>
+      <li class="surge"><b>Decisão do advogado</b>Nada vai ao cliente sem alguém da equipe conferir.</li>
+    </ul></div>
+  </section>
+
+  <section class="faixa" aria-label="Telas do HiAdv">
+    <h2 class="revela" style="margin-bottom:20px">Por dentro do HiAdv</h2>
+    <div class="trilha"><figure class="quadro"><img src="img/seu-dia.webp" alt="Seu dia: o que vence hoje e o que está atrasado" loading="lazy"><figcaption>Seu dia: o que vence hoje e o que está atrasado</figcaption></figure><figure class="quadro"><img src="img/publicacoes.webp" alt="Publicações que viram prazo" loading="lazy"><figcaption>Publicações que viram prazo</figcaption></figure><figure class="quadro"><img src="img/quadro.webp" alt="Casos por área, em etapas" loading="lazy"><figcaption>Casos por área, em etapas</figcaption></figure><figure class="quadro"><img src="img/agenda.webp" alt="Perícias e audiências da equipe" loading="lazy"><figcaption>Perícias e audiências da equipe</figcaption></figure><figure class="quadro"><img src="img/cliente.webp" alt="Ficha do cliente e link do Meu Processo" loading="lazy"><figcaption>Ficha do cliente e link do Meu Processo</figcaption></figure><figure class="quadro"><img src="img/atendimentos.webp" alt="Do contato até virar cliente" loading="lazy"><figcaption>Do contato até virar cliente</figcaption></figure><figure class="quadro"><img src="img/financeiro.webp" alt="Honorários e parcelas" loading="lazy"><figcaption>Honorários e parcelas</figcaption></figure><figure class="quadro"><img src="img/relatorios.webp" alt="Onde os casos param" loading="lazy"><figcaption>Onde os casos param</figcaption></figure><div aria-hidden="true" style="display:contents"><figure class="quadro"><img src="img/seu-dia.webp" alt="" data-alt="Seu dia: o que vence hoje e o que está atrasado" loading="lazy"><figcaption>Seu dia: o que vence hoje e o que está atrasado</figcaption></figure><figure class="quadro"><img src="img/publicacoes.webp" alt="" data-alt="Publicações que viram prazo" loading="lazy"><figcaption>Publicações que viram prazo</figcaption></figure><figure class="quadro"><img src="img/quadro.webp" alt="" data-alt="Casos por área, em etapas" loading="lazy"><figcaption>Casos por área, em etapas</figcaption></figure><figure class="quadro"><img src="img/agenda.webp" alt="" data-alt="Perícias e audiências da equipe" loading="lazy"><figcaption>Perícias e audiências da equipe</figcaption></figure><figure class="quadro"><img src="img/cliente.webp" alt="" data-alt="Ficha do cliente e link do Meu Processo" loading="lazy"><figcaption>Ficha do cliente e link do Meu Processo</figcaption></figure><figure class="quadro"><img src="img/atendimentos.webp" alt="" data-alt="Do contato até virar cliente" loading="lazy"><figcaption>Do contato até virar cliente</figcaption></figure><figure class="quadro"><img src="img/financeiro.webp" alt="" data-alt="Honorários e parcelas" loading="lazy"><figcaption>Honorários e parcelas</figcaption></figure><figure class="quadro"><img src="img/relatorios.webp" alt="" data-alt="Onde os casos param" loading="lazy"><figcaption>Onde os casos param</figcaption></figure></div></div>
+    <p class="nota" style="padding:0 max(5vw,16px) 0 max(8vw,48px)">Telas reais do sistema, com escritório e clientes fictícios. Toque para pausar.</p>
+  </section>
+
+  <section class="band" id="partes">
+    <div class="wrap">
+      <h2 class="revela">Três partes, cada uma no seu lugar</h2>
+      <p class="lead surge">O site apresenta, o HiAdv é onde o escritório trabalha, e o Meu Processo é só do cliente. Cada escritório tem o seu espaço separado dos outros.</p>
+      <div class="tres">
+        <div class="parte surge"><span class="quem">Para quem ainda não usa</span><h3>Site hiadv.com.br</h3><p>Mostra o sistema, os planos e o teste grátis.</p><ul><li>Planos e preços</li><li>Adesão e teste de 14 dias</li><li>Botão “Entrar” para quem já usa</li></ul></div>
+        <div class="parte surge"><span class="quem">Para o escritório</span><h3>HiAdv</h3><p>Onde o advogado e a equipe trabalham. Cada escritório vê só os próprios dados.</p><ul><li>Intimações, prazos e tarefas</li><li>Clientes, casos e financeiro</li><li>Acessos definidos pelo gestor</li></ul></div>
+        <div class="parte surge"><span class="quem">Para o cliente do escritório</span><h3>Meu Processo</h3><p>App com a marca do escritório, aberto por um link pessoal.</p><ul><li>Fase do caso em linguagem simples</li><li>Perícias, audiências e documentos pedidos</li><li>Só o que a equipe revisou</li></ul></div>
+      </div>
+      <div class="seta surge"><span>Equipe revisa no HiAdv</span><span aria-hidden="true">→</span><span>Cliente vê no Meu Processo</span></div>
+    </div>
+  </section>
+
+  <section class="band" id="prazo">
+    <div class="wrap">
+      <h2 class="revela">Conte um prazo aqui mesmo</h2>
+      <p class="lead surge">Mesma regra do app: arts. 219, 220 e 224 do CPC, fins de semana, feriados nacionais e recesso de 20/12 a 20/01. Feriados estaduais e municipais não entram; confira sempre.</p>
+      <div class="calc">
+        <form class="campos" id="formPrazo">
+          <label>Disponibilizado no diário em<input type="date" id="dDisp" min="2026-01-01" max="2027-12-31" required></label>
+          <label>Prazo<select id="dQtd"><option value="5">5 dias úteis</option><option value="10">10 dias úteis</option><option value="15" selected>15 dias úteis</option><option value="30">30 dias úteis</option></select></label>
+          <button class="btn btn-acao" type="submit">Contar o prazo</button>
+          <p class="nota" style="margin:0">Calcula só na sua tela; nada é enviado ou guardado. Datas de 2026 e 2027.</p>
+        </form>
+        <div>
+          <div class="cal" id="cal" aria-hidden="true"></div>
+          <div class="legenda"><span>Quadro destacado: dia útil contado</span><span>Riscado: fim de semana, feriado ou recesso</span><span style="color:var(--bordo2)">Bordô: vencimento</span></div>
+          <p class="resultado" id="resPrazo" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="como" style="background:var(--bg2)">
+    <div class="wrap">
+      <h2 class="revela">Do prazo à tarefa, com um gesto</h2>
+      <p class="lead surge">Arraste o cartão pelas três etapas, ou use o botão. É o mesmo gesto do app.</p>
+      <div class="mesa" id="mesa">
+        <div class="coluna" data-etapa="0"><h3>1. Intimação chega</h3></div>
+        <div class="coluna" data-etapa="1"><h3>2. Prazo conferido</h3></div>
+        <div class="coluna" data-etapa="2"><h3>3. Tarefa da equipe</h3></div>
+      </div>
+      <div class="ctl"><button class="btn btn-acao" id="avancar" type="button">Avançar etapa</button><button class="btn btn-linha" id="reiniciar" type="button">Recomeçar</button><span class="nota" id="estado" aria-live="polite"></span></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2 class="revela">O que vem no núcleo</h2>
+      <div class="grade4">
+        <div class="recurso surge"><h3>Intimações e prazos</h3><p>Publicações pela OAB e prazo calculado, conferido antes de valer.</p></div>
+        <div class="recurso surge"><h3>Clientes e casos</h3><p>Cada área com as suas etapas e o que falta para o caso andar.</p></div>
+        <div class="recurso surge"><h3>Tarefas e agenda</h3><p>Prazos, audiências e perícias da equipe num só calendário.</p></div>
+        <div class="recurso surge"><h3>Financeiro</h3><p>Honorários fixos, de êxito ou mistos, parcelas e atrasos, a partir do Pleno.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="meu-processo" style="background:var(--bg2)">
+    <div class="wrap duas">
+      <div>
+        <h2 class="revela">O cliente acompanha sem precisar perguntar</h2>
+        <p class="lead surge">Toque em “Avisar perícia” no celular do escritório e veja o aviso chegar no Meu Processo do cliente. Na vida real, alguém da equipe confere antes de enviar.</p>
+        <button class="btn btn-linha" id="reiniciarCel" type="button">Recomeçar</button>
+      </div>
+      <div class="cels">
+        <div class="cel" aria-label="Celular do escritório, exemplo fictício">
+          <div class="topo">Escritório</div><div class="quem">Caso de Rita · auxílio-acidente</div>
+          <div class="passo feito"><i></i><div>Perícia marcada<small>21/01 às 9h · JEF</small></div></div>
+          <div class="passo" id="pAviso"><i></i><div>Aviso ao cliente<small id="stAviso">Revisado, pronto para enviar</small></div></div>
+          <button class="btn btn-acao" id="avisar" type="button">Avisar perícia</button>
+        </div>
+        <div class="cel" aria-label="Celular do cliente, exemplo fictício">
+          <div class="notif" id="notif" role="status"><b>Meu Processo</b>Perícia marcada para 21/01 às 9h. Leve documento e exames.</div>
+          <div class="topo">Olá, Rita</div><div class="quem">Meu Processo</div>
+          <div class="passo feito"><i></i><div>Pedido protocolado<small>02/10</small></div></div>
+          <div class="passo" id="pPericia"><i></i><div>Perícia<small id="pPericiaTxt">Aguardando data</small></div></div>
+          <div class="passo"><i></i><div>Decisão</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap duas">
+      <div>
+        <h2 class="revela">A IA do seu escritório, com limites claros</h2>
+        <p class="lead surge">No Sênior, o escritório conecta a chave da IA que já usa. Ela trabalha com os dados do caso e prepara rascunhos para revisão.</p>
+      </div>
+      <ul class="limites">
+        <li class="surge">Prepara minutas e resumos, sempre marcados como minuta.</li>
+        <li class="surge">Não protocola, não assina e não envia nada ao cliente.</li>
+        <li class="surge">Quem decide e assina é sempre o advogado.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="planos" style="background:var(--bg2)">
+    <div class="wrap">
+      <h2 class="revela">Planos</h2>
+      <div class="ctl" style="margin:0 0 6px"><div class="chave" role="group" aria-label="Forma de pagamento"><span class="pilula" id="pilula"></span><button type="button" aria-pressed="true" data-modo="m">Mensal</button><button type="button" aria-pressed="false" data-modo="a">Anual</button></div><span class="selo" id="selo">12 meses pelo preço de 10</span></div>
+      <p class="nota">Toque em “Ver o que inclui” para virar a ficha. Teste de 14 dias em qualquer plano.</p>
+      <div class="planos" id="planosGrade"></div>
+    </div>
+  </section>
+
+  <section class="band seg" id="seguranca">
+    <div class="wrap">
+      <h2 class="revela">Sigilo desde o começo</h2>
+      <ul>
+        <li class="surge">Cada escritório só vê os próprios dados.</li>
+        <li class="surge">Acesso por pessoa, com o que cada papel pode ver definido pelo gestor.</li>
+        <li class="surge">Tudo fica registrado: quem fez o quê e quando.</li>
+        <li class="surge">Os arquivos continuam no Google Drive do escritório.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="duvidas" style="background:var(--bg2)">
+    <div class="wrap">
+      <h2 class="revela">Dúvidas frequentes</h2>
+      <details><summary>Tem fidelidade? Como cancelo?</summary><p>No mensal, não há fidelidade nem multa: basta avisar com 30 dias de antecedência. No anual, as regras de cancelamento estão nos Termos.</p></details>
+      <details><summary>Está na Play Store ou na App Store?</summary><p>Ainda não. Ele se instala pelo navegador e funciona como um aplicativo comum.</p></details>
+      <details><summary>Serve para a área do meu escritório?</summary><p>Vem com trabalhista, cível e família, bancário, penal, previdenciário e extrajudicial. O escritório liga só as áreas que atende.</p></details>
+      <details><summary>A IA escreve as peças sozinha?</summary><p>Não. Ela prepara minutas para o advogado revisar; quem decide e assina é sempre o advogado.</p></details>
+    </div>
+  </section>
+
+  <section class="band final">
+    <div class="wrap"><h2 class="revela">Comece pelo prazo de amanhã</h2><p>14 dias para testar com os dados do seu escritório.</p><a class="btn" href="#planos">Escolher um plano</a></div>
+  </section>
+</main>
+<footer><span>HiAdv</span><a href="#topo">Termos de uso</a><a href="#topo">Privacidade</a><span>Prévia sem valor comercial</span></footer>
+
+<script>
+{
+const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fino = matchMedia('(pointer: fine)').matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+function mascarar(el) { el.innerHTML = el.textContent.trim().split(/\s+/).map((w, i) => `<span class="mascara"><span style="transition-delay:${i * 60}ms">${w}</span></span>`).join(' '); }
+mascarar($('#titulo')); $$('.revela').forEach(mascarar);
+
+// Abertura: logo se desenha, bloco bordô cresce e mergulha na tela do notebook
+const intro = $('#intro'), bloco = $('#bloco');
+let introFim = false;
+function heroEntra() { $('#hero').classList.add('vis'); $$('.flut').forEach((el, i) => setTimeout(() => el.classList.add('on'), 900 + i * 700)); }
+function abrirSite(rapido) {
+  if (introFim) return; introFim = true;
+  if (rapido || reduz) { intro.remove(); bloco.remove(); document.body.classList.remove('preso'); heroEntra(); return; }
+  const v = innerWidth, h = innerHeight, t = 120;
+  Object.assign(bloco.style, { left: (v - t) / 2 + 'px', top: (h - t) / 2 + 'px', width: t + 'px', height: t + 'px', opacity: '1', transform: 'scale(.2)', transition: 'transform .55s cubic-bezier(.7,0,.2,1)' });
+  requestAnimationFrame(() => requestAnimationFrame(() => { bloco.style.transform = `scale(${Math.max(v, h) / t * 1.5})`; }));
+  setTimeout(() => {
+    intro.remove(); document.body.classList.remove('preso'); scrollTo(0, 0);
+    const r = $('#tela').getBoundingClientRect();
+    Object.assign(bloco.style, { transition: 'none', transform: 'none', left: '0', top: '0', width: v + 'px', height: h + 'px', borderRadius: '0' });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      Object.assign(bloco.style, { transition: 'all .8s cubic-bezier(.7,0,.2,1)', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '8px' });
+      setTimeout(() => { bloco.style.transition = 'opacity .5s'; bloco.style.opacity = '0'; heroEntra(); setTimeout(() => bloco.remove(), 600); }, 820);
+    }));
+  }, 600);
+}
+let ja = false; try { ja = sessionStorage.getItem('hiadvIntro') === '1'; sessionStorage.setItem('hiadvIntro', '1'); } catch (e) {}
+if (reduz || ja) abrirSite(true); else setTimeout(() => abrirSite(false), 2100);
+$('#pular').addEventListener('click', () => abrirSite(true));
+
+// Telas do notebook se alternam, com um dedo tocando antes de cada troca
+const imgs = $$('#tela img'), nomes = ['Seu dia', 'Publicações', 'Agenda', 'Casos por área', 'Financeiro'];
+const toques = [[78, 22], [86, 9], [30, 40], [70, 12], [88, 8]];
+let atual = 0;
+function proxima() {
+  const dedo = $('#dedo'), [x, y] = toques[atual];
+  dedo.style.left = x + '%'; dedo.style.top = y + '%';
+  setTimeout(() => { dedo.classList.remove('toca'); void dedo.offsetWidth; dedo.classList.add('toca'); }, 900);
+  setTimeout(() => { imgs[atual].classList.remove('on'); atual = (atual + 1) % imgs.length; imgs[atual].classList.add('on'); $('#rotulo').textContent = nomes[atual]; }, 1250);
+}
+if (!reduz) setInterval(() => { if (!document.hidden) proxima(); }, 3200);
+
+// Fundo de pontos (um calendário que respira e reage ao toque)
+let corPonto = getComputedStyle(document.documentElement).getPropertyValue('--ponto').trim() || '242,238,233';
+const cv = $('#pontos'), cx = cv.getContext('2d');
+let pts = [], mx = -999, my = -999, visivel = true;
+function monta() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); pts = []; const p = innerWidth < 600 ? 34 : 42; for (let y = p / 2; y < r.height; y += p) for (let x = p / 2; x < r.width; x += p) pts.push([x, y]); }
+function quadro(t) {
+  if (visivel) {
+    const r = cv.getBoundingClientRect(); cx.clearRect(0, 0, r.width, r.height);
+    for (const [x, y] of pts) {
+      const onda = Math.sin(x * .02 + y * .015 - t * .0012) * .5 + .5, dd = Math.hypot(x - mx, y - my), perto = Math.max(0, 1 - dd / 160);
+      cx.fillStyle = perto > .05 ? `rgba(196,86,106,${.25 + perto * .75})` : `rgba(${corPonto},${.08 + onda * .14})`;
+      cx.beginPath(); cx.arc(x, y, 1.3 + perto * 2.4 + onda * .5, 0, 6.29); cx.fill();
+    }
+  }
+  requestAnimationFrame(quadro);
+}
+if (!reduz) {
+  monta(); addEventListener('resize', monta); requestAnimationFrame(quadro);
+  const hero = $('#hero');
+  hero.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
+  hero.addEventListener('pointerleave', () => { mx = my = -999; });
+  new IntersectionObserver(es => { visivel = es[0].isIntersecting; }).observe(hero);
+}
+
+
+// Tema claro/escuro
+const bt = $('#tema');
+function rotuloTema() { const claro = document.documentElement.dataset.tema === 'claro'; bt.setAttribute('aria-label', claro ? 'Trocar para o tema escuro' : 'Trocar para o tema claro'); bt.title = bt.getAttribute('aria-label'); }
+bt.addEventListener('click', () => {
+  const h = document.documentElement; h.classList.add('trocando');
+  h.dataset.tema = h.dataset.tema === 'claro' ? 'escuro' : 'claro';
+  try { localStorage.setItem('hiadvTema', h.dataset.tema); } catch (e) {}
+  corPonto = getComputedStyle(h).getPropertyValue('--ponto').trim(); rotuloTema();
+  setTimeout(() => h.classList.remove('trocando'), 450);
+});
+rotuloTema();
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } }), { threshold: .2 });
+$$('.revela, .surge').forEach(el => { if (!el.closest('#hero')) io.observe(el); });
+$$('.surge').forEach((el, i) => el.style.transitionDelay = (i % 4) * 90 + 'ms');
+
+const tr = $('#tracado');
+function linha() { const h = document.documentElement; tr.style.strokeDashoffset = String(1 - h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)); }
+addEventListener('scroll', linha, { passive: true }); linha();
+
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.btn'); if (!b || reduz || b.disabled) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, o = document.createElement('span');
+  o.className = 'onda'; o.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  b.appendChild(o); setTimeout(() => o.remove(), 650);
+});
+if (fino && !reduz) {
+  $$('.btn-acao').forEach(b => {
+    b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .15}px,${(e.clientY - r.top - r.height / 2) * .25}px)`; });
+    b.addEventListener('pointerleave', () => b.style.transform = '');
+  });
+  const cad = $('#note'), hero = $('#hero');
+  hero.addEventListener('pointermove', e => { const r = hero.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; cad.style.transform = `rotateY(${-16 + x * 10}deg) rotateX(${6 - y * 6}deg)`; });
+  hero.addEventListener('pointerleave', () => cad.style.transform = '');
+}
+
+// Calculadora de prazo
+const FERIADOS = new Set(['2026-01-01','2026-02-16','2026-02-17','2026-04-03','2026-04-21','2026-05-01','2026-06-04','2026-09-07','2026-10-12','2026-11-02','2026-11-15','2026-11-20','2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-01','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-15','2027-11-20','2027-12-25','2028-01-01']);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const recesso = d => (d.getMonth() === 11 && d.getDate() >= 20) || (d.getMonth() === 0 && d.getDate() <= 20);
+const util = d => d.getDay() !== 0 && d.getDay() !== 6 && !FERIADOS.has(iso(d)) && !recesso(d);
+const mais1 = d => { const x = new Date(d); x.setDate(x.getDate() + 1); return x; };
+const proximoUtil = d => { let x = mais1(d); while (!util(x)) x = mais1(x); return x; };
+$('#dDisp').value = iso(new Date());
+let timers = [];
+$('#formPrazo').addEventListener('submit', e => {
+  e.preventDefault(); timers.forEach(clearTimeout); timers = [];
+  const [a, m, d] = $('#dDisp').value.split('-').map(Number); if (!a) return;
+  const disp = new Date(a, m - 1, d), qtd = Number($('#dQtd').value);
+  const pub = proximoUtil(disp), ini = proximoUtil(pub);
+  const dias = []; let x = ini, c = 0;
+  while (c < qtd && dias.length < 120) { const u = util(x); if (u) c++; dias.push({ d: x, u, c }); x = mais1(x); }
+  const cal = $('#cal');
+  cal.innerHTML = ['D','S','T','Q','Q','S','S'].map(s => `<div class="sem">${s}</div>`).join('') + '<div></div>'.repeat(ini.getDay()) + dias.map(o => `<div class="dia ${o.u ? 'util' : 'fora'}">${o.d.getDate()}</div>`).join('');
+  const els = $$('.dia', cal), res = $('#resPrazo'), passo = reduz ? 0 : Math.max(18, Math.min(60, 1400 / els.length));
+  res.textContent = 'Contando…';
+  els.forEach((el, i) => timers.push(setTimeout(() => { el.classList.add('ver'); if (dias[i].u) res.textContent = `Dia ${dias[i].c} de ${qtd}`; }, i * passo)));
+  timers.push(setTimeout(() => {
+    els[els.length - 1].classList.add('fim');
+    const v = dias[dias.length - 1].d;
+    res.textContent = `Publicação em ${pub.toLocaleDateString('pt-BR')}. Vence em ${v.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}. Confira antes de valer.`;
+  }, els.length * passo + 150));
+});
+
+// Mesa arrastável
+const etapas = [
+  { b: 'Intimação · Proc. 5012345-67.2026', s: 'JEF · publicada hoje', o: '' },
+  { b: 'Prazo: 15 dias úteis', s: 'Contado pela regra do CPC', o: 'Conferido pela Dra. Ana' },
+  { b: 'Tarefa: manifestação sobre o laudo', s: 'Responsável: Dra. Ana · na agenda', o: 'Pronta para a equipe' }
+];
+const cols = $$('.coluna'), est = $('#estado');
+let etapa = 0; const card = document.createElement('div');
+card.className = 'cartao'; card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', 'Cartão do processo; Enter avança');
+function pinta() { const e = etapas[etapa]; card.innerHTML = `<b>${e.b}</b><span>${e.s}</span>${e.o ? `<span class="ok">${e.o}</span>` : ''}`; card.style.animation = 'none'; void card.offsetWidth; card.style.animation = ''; cols[etapa].appendChild(card); est.textContent = etapa === 2 ? 'Pronto: a intimação virou tarefa, depois da sua conferência.' : `Etapa ${etapa + 1} de 3`; }
+const vai = n => { etapa = Math.max(0, Math.min(2, n)); pinta(); };
+$('#avancar').onclick = () => vai(etapa + 1); $('#reiniciar').onclick = () => vai(0);
+card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); vai(etapa + 1); } });
+let ini0 = null;
+card.addEventListener('pointerdown', e => { ini0 = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+card.addEventListener('pointermove', e => {
+  if (!ini0) return; const dx = e.clientX - ini0.x, dy = e.clientY - ini0.y;
+  if (!card.classList.contains('arrastando') && Math.hypot(dx, dy) > 6) { card.classList.add('arrastando'); card.setPointerCapture(ini0.id); }
+  if (!card.classList.contains('arrastando')) return;
+  card.style.transform = `translate(${dx}px,${dy}px) rotate(${dx * .03}deg)`;
+  cols.forEach(c => { const r = c.getBoundingClientRect(); c.classList.toggle('alvo', e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom); });
+});
+function solta() { if (!ini0) return; const arr = card.classList.contains('arrastando'); ini0 = null; card.classList.remove('arrastando'); card.style.transform = ''; const alvo = cols.find(c => c.classList.contains('alvo')); cols.forEach(c => c.classList.remove('alvo')); if (arr && alvo) vai(+alvo.dataset.etapa); }
+card.addEventListener('pointerup', solta); card.addEventListener('pointercancel', solta);
+pinta();
+
+// Dois celulares
+$('#avisar').addEventListener('click', () => {
+  $('#stAviso').textContent = 'Enviado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('#avisar').disabled = true; $('#pAviso').classList.add('feito'); $('#notif').classList.add('on');
+  setTimeout(() => { $('#pPericia').classList.add('feito'); $('#pPericiaTxt').textContent = '21/01 às 9h · leve documento e exames'; }, reduz ? 0 : 700);
+});
+$('#reiniciarCel').addEventListener('click', () => { $('#pAviso').classList.remove('feito'); $('#notif').classList.remove('on'); $('#avisar').disabled = false; $('#stAviso').textContent = 'Revisado, pronto para enviar'; $('#pPericia').classList.remove('feito'); $('#pPericiaTxt').textContent = 'Aguardando data'; });
+
+// Planos
+const planos = [
+  { n: 'Júnior', m: 139, d: 'Para o advogado autônomo, com ou sem um assistente.', i: ['2 acessos e 1 OAB acompanhada', 'Casos por área, em etapas', 'Prazos com feriados nacionais', 'Publicações pela OAB', 'Atendimentos até virar cliente', 'App Meu Processo para o cliente', 'Conversas da equipe'] },
+  { n: 'Pleno', m: 184.5, d: 'Para o escritório com equipe e financeiro.', i: ['3 gestores, 6 colaboradores e 3 OABs', 'Tudo do Júnior', 'Financeiro e honorários', 'Relatórios e horas da equipe'], dest: 1 },
+  { n: 'Sênior', m: 438.9, d: 'Para escritórios maiores, com a IA do próprio escritório.', i: ['5 gestores, 8 colaboradores e 10 OABs', 'Tudo do Pleno', 'IA própria conectada pela chave do escritório', 'Minutas e resumos para revisão'] }
+];
+const brl = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const g = $('#planosGrade');
+g.innerHTML = planos.map((x, k) => `<div class="ficha${x.dest ? ' destaque' : ''}"><div class="ficha-in">
+<div class="face frente"><h3>${x.n}</h3><div class="preco">R$ <span class="num" data-k="${k}">${brl(x.m)}</span> <small>por mês</small></div><p class="nota" data-tot="${k}" style="margin:0;min-height:1.4em"></p><p style="color:var(--suave);margin:0">${x.d}</p><button class="virar" type="button" aria-expanded="false">Ver o que inclui</button><a class="btn btn-acao" href="#planos">Testar o ${x.n}</a></div>
+<div class="face verso"><h3>${x.n} inclui</h3><ul>${x.i.map(t => `<li>${t}</li>`).join('')}</ul><button class="virar" type="button" aria-expanded="true">Voltar</button></div>
+</div></div>`).join('');
+function faces(f) { const v = f.classList.contains('virada'); f.querySelector('.verso').inert = !v; f.querySelector('.frente').inert = v; f.querySelectorAll('.virar').forEach(b => b.setAttribute('aria-expanded', String(v))); }
+$$('.ficha', g).forEach(faces);
+g.addEventListener('click', e => { const b = e.target.closest('.virar'); if (!b) return; const f = b.closest('.ficha'); f.classList.toggle('virada'); faces(f); f.querySelector(f.classList.contains('virada') ? '.verso .virar' : '.frente .virar').focus({ preventScroll: true }); });
+let modo = 'm';
+function conta(el, de, ate) { if (reduz) { el.textContent = brl(ate); return; } const t0 = performance.now(); const f = t => { const p = Math.min(1, (t - t0) / 600), q = 1 - (1 - p) ** 3; el.textContent = brl(de + (ate - de) * q); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+function pilula() { const b = $(`.chave button[data-modo="${modo}"]`), p = $('#pilula'); p.style.width = b.offsetWidth + 'px'; p.style.transform = `translateX(${b.offsetLeft - 4}px)`; }
+$$('.chave button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.modo === modo) return; modo = b.dataset.modo;
+  $$('.chave button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); pilula();
+  $('#selo').classList.toggle('on', modo === 'a');
+  planos.forEach((x, k) => {
+    const anual = Math.round(x.m * 1000) / 100, porMes = Math.round(anual / 12 * 100) / 100;
+    conta($(`[data-k="${k}"]`), modo === 'a' ? x.m : porMes, modo === 'a' ? porMes : x.m);
+    $(`[data-tot="${k}"]`).textContent = modo === 'a' ? `R$ ${brl(anual)} por ano` : '';
+  });
+}));
+pilula(); addEventListener('resize', pilula);
+}
+</script>
+</body>
+</html>

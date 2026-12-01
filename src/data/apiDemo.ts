@@ -223,23 +223,24 @@ const INTEGRACOES: Integracao[] = [
   { servico: 'google_drive', ativo: false, modo: null, limiteMensal: null, temChave: false, chaveFinal: null, configuradoEm: null, configuradoPor: null },
   ...(['escavador', 'judit', 'clicksign', 'd4sign', 'asaas'] as const).map((servico) => ({ servico, ativo: false, modo: null, limiteMensal: null, temChave: false, chaveFinal: null, configuradoEm: null, configuradoPor: null })),
 ]
-const CATALOGO: Array<Omit<Agente, 'ativo' | 'etapas' | 'modeloId' | 'modeloTitulo' | 'parametros'>> = [
-  { agente: 'conferente_dados', nome: 'Conferente de dados', descricao: 'Quando o caso entra na etapa escolhida, confere relato, dados do benefício ou da área e checklist. Se faltar algo, cria uma tarefa dizendo exatamente o quê.', areas: null, precisa: [], usaModelo: false, semCusto: true },
-  { agente: 'pedido_documentos', nome: 'Pedido de documentos', descricao: 'Quando o caso entra na etapa escolhida, cria uma tarefa com os documentos que faltam e a mensagem pronta para enviar ao cliente. Nada é enviado sozinho.', areas: null, precisa: [], usaModelo: false, semCusto: true },
-  { agente: 'acompanhamento', nome: 'Acompanhamento', descricao: 'Quando o caso entra na etapa escolhida, agenda uma tarefa de retorno em alguns dias úteis, para o caso não ficar parado.', areas: null, precisa: [], usaModelo: false, semCusto: true },
-  { agente: 'triagem', nome: 'Triagem', descricao: 'Lê o relato e os documentos do lead e aponta se o caso parece viável e o que falta. A decisão é do advogado.', areas: null, precisa: ['claude', 'relato'], usaModelo: false, semCusto: false },
-  { agente: 'leitora', nome: 'Leitora de documentos', descricao: 'Extrai de laudos, exames e atestados as datas, CID, sequela e médico, montando a linha do tempo clínica do caso.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false },
-  { agente: 'cnis', nome: 'Analista de CNIS', descricao: 'Confere qualidade de segurado, carência, vínculo na data do fato e lacunas de contribuição.', areas: ['administrativo', 'judicial'], precisa: ['claude'], usaModelo: false, semCusto: false },
-  { agente: 'redatora', nome: 'Redatora', descricao: 'Escreve a minuta da peça a partir do modelo do escritório, do relato e das provas do caso. Entrega para revisão; nunca protocola.', areas: null, precisa: ['claude', 'relato', 'modelo'], usaModelo: true, semCusto: false },
-  { agente: 'quesitos', nome: 'Quesitos periciais', descricao: 'Prepara quesitos citando a documentação médica com datas, no padrão do escritório.', areas: ['administrativo', 'judicial', 'trabalhista'], precisa: ['claude', 'modelo'], usaModelo: true, semCusto: false },
-  { agente: 'laudo', nome: 'Análise de laudo', descricao: 'Compara o laudo pericial com os documentos do caso e prepara a base da manifestação ou impugnação.', areas: ['judicial', 'trabalhista'], precisa: ['claude'], usaModelo: false, semCusto: false },
-  { agente: 'conferente', nome: 'Conferente', descricao: 'Revisa toda minuta: destaca citação que não está na Biblioteca, dado que não bate com o caso e formatação fora do padrão.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false },
-  { agente: 'mensageira', nome: 'Mensageira', descricao: 'Escreve atualizações ao cliente em linguagem simples. Nada sai sem um clique da equipe.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false },
-  { agente: 'intimacoes', nome: 'Leitor de intimações', descricao: 'Transforma publicações e movimentações em tarefas com prazo sugerido, para alguém da equipe conferir.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false },
-  { agente: 'organizadora', nome: 'Organizadora de pastas', descricao: 'Nomeia arquivos com data aaaa_mm_dd e organiza documentos constitutivos e por benefício.', areas: null, precisa: [], usaModelo: false, semCusto: true },
-  { agente: 'verbas', nome: 'Cálculo de verbas', descricao: 'Monta a planilha de verbas rescisórias a partir dos dados do contrato (fórmulas fixas, sem IA).', areas: ['trabalhista'], precisa: [], usaModelo: false, semCusto: true },
+const MENSAGENS_ETAPA: Record<string, string> = {}
+const CATALOGO: Array<Omit<Agente, 'ativo' | 'etapas' | 'modeloId' | 'modeloTitulo' | 'parametros' | 'ordem' | 'bloqueioBasico' | 'bloqueioCompleto'>> = [
+  { agente: 'conferente_dados', nome: 'Conferente de dados', descricao: 'Quando o caso entra na etapa escolhida, confere relato, dados do benefício ou da área e checklist. Se faltar algo, cria uma tarefa dizendo exatamente o quê.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: true },
+  { agente: 'pedido_documentos', nome: 'Pedido de documentos', descricao: 'Quando o caso entra na etapa escolhida, cria uma tarefa com os documentos que faltam e a mensagem pronta para enviar ao cliente. Nada é enviado sozinho.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: true },
+  { agente: 'acompanhamento', nome: 'Acompanhamento', descricao: 'Quando o caso entra na etapa escolhida, agenda uma tarefa de retorno em alguns dias úteis, para o caso não ficar parado.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: true },
+  { agente: 'triagem', nome: 'Triagem', descricao: 'Modo básico: quando o caso entra na etapa, monta o quadro do que tem e do que falta (dados e documentos) e cria a tarefa. Modo completo, com a IA própria: lê o relato e aponta se o caso parece viável. A decisão é do advogado.', areas: null, precisa: ['claude', 'relato'], usaModelo: false, semCusto: false, modoBasico: true },
+  { agente: 'leitora', nome: 'Leitora de documentos', descricao: 'Extrai de laudos, exames e atestados as datas, CID, sequela e médico, montando a linha do tempo clínica do caso.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
+  { agente: 'cnis', nome: 'Analista de CNIS', descricao: 'Confere qualidade de segurado, carência, vínculo na data do fato e lacunas de contribuição.', areas: ['administrativo', 'judicial'], precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
+  { agente: 'redatora', nome: 'Redatora', descricao: 'Escreve a minuta da peça a partir do modelo do escritório, do relato e das provas do caso. Entrega para revisão; nunca protocola.', areas: null, precisa: ['claude', 'relato', 'modelo'], usaModelo: true, semCusto: false, modoBasico: false },
+  { agente: 'quesitos', nome: 'Quesitos periciais', descricao: 'Prepara quesitos citando a documentação médica com datas, no padrão do escritório.', areas: ['administrativo', 'judicial', 'trabalhista'], precisa: ['claude', 'modelo'], usaModelo: true, semCusto: false, modoBasico: false },
+  { agente: 'laudo', nome: 'Análise de laudo', descricao: 'Compara o laudo pericial com os documentos do caso e prepara a base da manifestação ou impugnação.', areas: ['judicial', 'trabalhista'], precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
+  { agente: 'conferente', nome: 'Conferente', descricao: 'Revisa toda minuta: destaca citação que não está na Biblioteca, dado que não bate com o caso e formatação fora do padrão.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
+  { agente: 'mensageira', nome: 'Mensageira', descricao: 'Modo básico: deixa pronta numa tarefa a mensagem-padrão da etapa, já com o nome do cliente. Modo completo, com a IA própria: escreve a atualização em linguagem simples. Nada sai sem um clique da equipe.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: true },
+  { agente: 'intimacoes', nome: 'Leitor de intimações', descricao: 'Transforma publicações e movimentações em tarefas com prazo sugerido, para alguém da equipe conferir.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
+  { agente: 'organizadora', nome: 'Organizadora de pastas', descricao: 'Nomeia arquivos com data aaaa_mm_dd e organiza documentos constitutivos e por benefício.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: false },
+  { agente: 'verbas', nome: 'Cálculo de verbas', descricao: 'Monta a planilha de verbas rescisórias a partir dos dados do contrato (fórmulas fixas, sem IA).', areas: ['trabalhista'], precisa: [], usaModelo: false, semCusto: true, modoBasico: false },
 ]
-const CONFIG_AGENTES: Record<string, { ativo: boolean; etapas: string[]; modeloId: string | null; parametros: Record<string, unknown> }> = {}
+const CONFIG_AGENTES: Record<string, { ativo: boolean; etapas: string[]; modeloId: string | null; ordem?: number; parametros: Record<string, unknown> }> = {}
 
 const EQUIPE: Pessoa[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado' }, { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza' },
@@ -626,20 +627,31 @@ export function criarApiDemo(): Api {
       const ativas = (AREAS[atual] ?? []).map((a) => a.area)
       return CATALOGO.filter((c) => !c.areas || c.areas.some((a) => ativas.includes(a))).map((c) => {
         const cfg = CONFIG_AGENTES[`${atual}:${c.agente}`] ?? { ativo: false, etapas: [], modeloId: null, parametros: {} }
-        return { ...c, ...cfg, modeloTitulo: BIBLIOTECA.find((b) => b.id === cfg.modeloId)?.titulo ?? null }
+        return { ...c, ordem: 0, ...cfg, bloqueioBasico: null, bloqueioCompleto: null, modeloTitulo: BIBLIOTECA.find((b) => b.id === cfg.modeloId)?.titulo ?? null }
       })
+    },
+    async agentesPorEtapa() { return null },
+    async mensagensEtapa() { return Object.entries(MENSAGENS_ETAPA).map(([etapa, texto]) => ({ etapa, texto })) },
+    async salvarMensagemEtapa(etapa, texto) {
+      const t = texto.trim()
+      if (!t) { delete MENSAGENS_ETAPA[etapa]; return }
+      if (t.length < 10 || t.length > 1500) throw new Error('Mensagem com 10 a 1.500 letras.')
+      MENSAGENS_ETAPA[etapa] = t
     },
     async configurarAgente(agente, ativo, etapas, modeloId, parametros) {
       const c = CATALOGO.find((x) => x.agente === agente)
       if (!c) throw new Error('Agente desconhecido.')
       if (ativo && ['organizadora', 'verbas'].includes(agente)) throw new Error('Este agente não está disponível.')
-      if (ativo && c.semCusto && etapas.length === 0) throw new Error('Escolha ao menos uma etapa.')
+      const modo = c.semCusto ? 'basico' : (parametros?.modo === 'completo' || parametros?.modo === 'basico' ? parametros.modo : (c.modoBasico ? 'basico' : 'completo'))
+      if (ativo && modo === 'basico' && !c.modoBasico) throw new Error('Este agente só funciona com a IA própria do escritório.')
+      if (ativo && modo === 'basico' && etapas.length === 0) throw new Error('Escolha ao menos uma etapa.')
       const dias = Number(parametros?.dias ?? 5)
       if (agente === 'acompanhamento' && (!Number.isInteger(dias) || dias < 1 || dias > 60)) throw new Error('Informe de 1 a 60 dias úteis.')
       const claude = INTEGRACOES[0]
-      if (ativo && c.precisa.includes('claude') && !(claude.ativo && claude.temChave)) throw new Error('Ative a Claude em Integrações antes de ligar este agente.')
-      if (ativo && c.usaModelo && !modeloId) throw new Error('Escolha o modelo da Biblioteca que este agente vai usar.')
-      CONFIG_AGENTES[`${atual}:${agente}`] = { ativo, etapas, modeloId, parametros: agente === 'acompanhamento' ? { dias } : {} }
+      if (ativo && modo === 'completo' && c.precisa.includes('claude') && !(claude.ativo && claude.temChave)) throw new Error('Conecte a IA própria em Integrações para usar o modo completo, ou escolha o modo básico.')
+      if (ativo && modo === 'completo' && c.usaModelo && !modeloId) throw new Error('Escolha o modelo da Biblioteca que este agente vai usar.')
+      const ordem = Math.max(0, Math.min(99, Number(parametros?.ordem ?? 0) || 0))
+      CONFIG_AGENTES[`${atual}:${agente}`] = { ativo, etapas, modeloId, ordem, parametros: agente === 'acompanhamento' ? { modo, dias } : { modo } }
     },
     async atencao() {
       const hoje = diaSP(new Date())
@@ -822,6 +834,20 @@ export function criarApiDemo(): Api {
       return { simulado: simular, novos, existentes, erros, linhas }
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async importarLeads(linhas) {
+      let importados = 0; let duplicados = 0
+      const erros: { linha: number; erro: string }[] = []
+      linhas.slice(0, 500).forEach((l, i) => {
+        const tel = l.telefone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+        if (tel && LEADS.some((x) => ['novo', 'conversa', 'proposta'].includes(x.etapa) && (x.telefone ?? '').replace(/\D/g, '').replace(/^55/, '') === tel)) { duplicados++; return }
+        const m = validarLead({ ...l, area: '', responsavel: '', proximoContato: '' })
+        if (m) { erros.push({ linha: i + 2, erro: m }); return }
+        LEADS.unshift({ id: `ld${Date.now()}${i}`, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
+          responsavel: 'ana@silvaprado.exemplo.br', proximoContato: null, etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
+        importados++
+      })
+      return { importados, duplicados, erros }
+    },
     async salvarLead(id, l) {
       const m = validarLead(l); if (m) throw new Error(m)
       const dados = { nome: l.nome.trim(), telefone: l.telefone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '') || null, origem: l.origem || null, area: l.area || null,
