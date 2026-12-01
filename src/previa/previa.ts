@@ -1,6 +1,6 @@
 // "Experimente o HiAdv": prévia guiada, com dados fictícios, que não salva nada.
 // Para não virar uso permanente: tempo curto, uma vez por dia no aparelho, roteiro fechado e,
-// no fim, o convite para o teste de 14 dias com os dados do próprio escritório.
+// no fim, o convite para o teste de 90 dias com os dados do próprio escritório.
 export const DURACAO_MIN = 20
 const CHAVE_INICIO = 'hiadv-previa-inicio'
 const CHAVE_ULTIMA = 'hiadv-previa-ultima'

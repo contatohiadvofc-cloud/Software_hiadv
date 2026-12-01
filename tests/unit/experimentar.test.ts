@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
-import { ROTEIRO } from '../../src/previa/previa'
 
-describe('seção Experimente do site', () => {
+describe('site sem a seção Experimente; palco de telas', () => {
   const html = readFileSync('index.html', 'utf8')
-  it('tem uma parada para cada item do roteiro da prévia, com tela que existe', () => {
-    for (const p of ROTEIRO) {
-      const m = html.match(new RegExp(`data-tela="(/site/[^"]+)"[^>]*data-rota="${p.rota}"`))
-      expect(m, p.rota).toBeTruthy()
-      expect(existsSync(`public${m![1]}`), m![1]).toBe(true)
-    }
+  it('a seção Experimente saiu e nenhum link aponta para ela', () => {
+    expect(html).not.toContain('id="experimentar"')
+    expect(html).not.toContain('href="#experimentar"')
+  })
+  it('o palco tem 8 telas que existem, cada uma com o seu ponto', () => {
+    const telas = [...html.matchAll(/<figure class="quadro" data-i="\d+"><div class="quadro-tela"><img src="(\/site\/[^"]+)"/g)].map((m) => m[1])
+    expect(telas).toHaveLength(8)
+    for (const t of telas) expect(existsSync(`public${t}`), t).toBe(true)
+    expect(html.match(/class="palco-ponto"/g)).toHaveLength(8)
   })
 })

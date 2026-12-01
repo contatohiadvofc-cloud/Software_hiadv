@@ -91,7 +91,7 @@ export function CartaoIntegracao({ i, aoMudar }: { i: Integracao; aoMudar: () =>
         </div>
       )}
 
-      {i.servico === 'google_drive' && <p className="muted integracao-linha">A conexão com a pasta compartilhada chega na próxima etapa. Nada será lido sem a aprovação de um gestor.</p>}
+      {i.servico === 'google_drive' && <p className="muted integracao-linha">Nada da pasta é lido sem a aprovação de um gestor.</p>}
 
       {i.servico !== 'google_drive' && (
         <div className="catalogo-linha">

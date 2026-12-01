@@ -632,7 +632,7 @@ export function criarApiDemo(): Api {
     async configurarAgente(agente, ativo, etapas, modeloId, parametros) {
       const c = CATALOGO.find((x) => x.agente === agente)
       if (!c) throw new Error('Agente desconhecido.')
-      if (ativo && ['organizadora', 'verbas'].includes(agente)) throw new Error('Este agente chega na próxima etapa do HiAdv.')
+      if (ativo && ['organizadora', 'verbas'].includes(agente)) throw new Error('Este agente não está disponível.')
       if (ativo && c.semCusto && etapas.length === 0) throw new Error('Escolha ao menos uma etapa.')
       const dias = Number(parametros?.dias ?? 5)
       if (agente === 'acompanhamento' && (!Number.isInteger(dias) || dias < 1 || dias > 60)) throw new Error('Informe de 1 a 60 dias úteis.')

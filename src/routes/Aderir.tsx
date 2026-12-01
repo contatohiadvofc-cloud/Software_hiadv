@@ -65,7 +65,7 @@ export function Aderir() {
 
         {etapa === 'inicio' && (
           <section className="ad-inicio" aria-labelledby="ad-titulo">
-            {busca.previa === 'usada' && <p className="ad-nota" role="status">Você já fez a prévia hoje neste aparelho. O próximo passo é o teste de 14 dias, com os dados do seu escritório e sem perder nada ao contratar.</p>}
+            {busca.previa === 'usada' && <p className="ad-nota" role="status">Você já fez a prévia hoje neste aparelho. O próximo passo é o teste de 90 dias, com os dados do seu escritório e sem perder nada ao contratar.</p>}
             <h1 id="ad-titulo">Qual HiAdv combina com o seu escritório?</h1>
             <p>Cinco perguntas, menos de um minuto. No fim você vê o plano recomendado, o que ele inclui e pede a adesão. Quem libera o acesso é a equipe do HiAdv, pelo WhatsApp.</p>
             <button type="button" className="ad-botao ad-botao-claro" onClick={() => setEtapa(0)}>Começar</button>

@@ -13,11 +13,14 @@ test('plano mínimo de cada recurso', () => {
   expect(planoMinimo('calculadoras')).toBe('premium')
   expect(planoMinimo('assinatura')).toBe('premium')
   expect(planoMinimo('identificador')).toBe('senior')
-  expect(planoMinimo('sara')).toBe('senior')
+  expect(planoMinimo('sara')).toBeNull()
+  expect(planoMinimo('automacoes')).toBe('senior')
   expect(planoMinimo('atendimentos')).toBe('premium')
   expect(planoMinimo('leitor_inss')).toBe('premium')
   expect(RECURSOS_POR_PLANO.pro).not.toContain('atendimentos')
-  expect(RECURSOS_POR_PLANO.supremo).toEqual(RECURSOS_POR_PLANO.senior)
+  expect(RECURSOS_POR_PLANO.senior).not.toContain('sara')
+  expect(RECURSOS_POR_PLANO.senior).not.toContain('ia')
+  expect(RECURSOS_POR_PLANO.supremo).toEqual(expect.arrayContaining(['ia', 'sara']))
 })
 
 import { avisoAssinatura } from '../../src/data/central'
@@ -27,11 +30,14 @@ test('aviso de mensalidade só a partir de 3 dias corridos de atraso', () => {
   expect(avisoAssinatura(base, new Date(2026, 11, 13))).toMatch(/venceu em 10\/12/)
 })
 
-import { RECURSO_DO_CONECTOR } from '../../src/data/planos'
+import { PACOTE_IA, RECURSO_DO_CONECTOR, ondeEsta } from '../../src/data/planos'
 test('integrações por plano: Júnior 5 básicas, Pleno metade, Sênior todas', () => {
   const de = (p: 'pro' | 'premium' | 'senior') => Object.keys(RECURSO_DO_CONECTOR).filter((c) => RECURSOS_POR_PLANO[p].includes(RECURSO_DO_CONECTOR[c]))
   expect(de('pro').sort()).toEqual(['cnj', 'csv_intimacoes', 'djen_oab', 'email_intimacoes', 'google_agenda'])
   expect(de('premium')).toEqual(expect.arrayContaining(['escavador', 'judit', 'webhook_intimacoes', 'zapsign', 'asaas']))
   expect(de('premium')).not.toContain('clicksign')
-  expect(de('senior')).toHaveLength(Object.keys(RECURSO_DO_CONECTOR).length)
+  const ia = Object.keys(RECURSO_DO_CONECTOR).filter((c) => PACOTE_IA.recursos.includes(RECURSO_DO_CONECTOR[c]))
+  expect(de('senior').length + ia.length).toBe(Object.keys(RECURSO_DO_CONECTOR).length)
+  expect(ondeEsta('sara')).toBe('Pacote IA')
+  expect(PACOTE_IA.preco).toBe(139.99)
 })

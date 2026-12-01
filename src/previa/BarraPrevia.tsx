@@ -30,8 +30,8 @@ export function BarraPrevia() {
       <div className="previa-fim-caixa">
         <h2 id="previa-fim-t">A prévia terminou</h2>
         <p>Você viu {vistas.length} de {ROTEIRO.length} partes do HiAdv com um escritório fictício. Nada do que foi feito aqui ficou guardado.</p>
-        <p>No teste de 14 dias é o seu escritório: as suas OABs puxando as publicações, os seus clientes e os seus prazos, e tudo continua lá quando você contratar.</p>
-        <a className="previa-cta" href="/aderir" onClick={(e) => { e.preventDefault(); sair('/aderir') }}>Começar meu teste de 14 dias</a>
+        <p>No teste de 90 dias é o seu escritório: as suas OABs puxando as publicações, os seus clientes e os seus prazos, e tudo continua lá quando você contratar.</p>
+        <a className="previa-cta" href="/aderir" onClick={(e) => { e.preventDefault(); sair('/aderir') }}>Começar meu teste de 90 dias</a>
         <a className="previa-link" href="/#planos" onClick={(e) => { e.preventDefault(); sair('/#planos') }}>Ver os planos</a>
       </div>
     </div>

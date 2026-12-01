@@ -34,7 +34,6 @@ export function montarSite(doc: Document, win: Window) {
   montarColarMp(doc, win)
   avisoCookies(doc, win)
   montarTour(doc)
-  montarTour(doc, '.sv-exp-lista', 'exp-img', 'painel-exp')
   montarAreas(doc)
   montarVideo(doc, win)
   montarGaleria(doc)

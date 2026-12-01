@@ -13,10 +13,9 @@ import { Dialog } from '../design/components/Dialog'
 import { Field } from '../design/components/Field'
 import { Copiar } from '../design/components/Copiar'
 import { CartaoIntegracao } from './Configuracoes'
-import { RECURSO_DO_CONECTOR, planoMinimo } from '../data/planos'
-import { plano as dadosPlano } from '../data/adesao'
+import { RECURSO_DO_CONECTOR, ondeEsta } from '../data/planos'
 
-const planoDe = (id: string) => { const p = planoMinimo(RECURSO_DO_CONECTOR[id] ?? ''); return p ? dadosPlano(p).nome : null }
+const planoDe = (id: string) => ondeEsta(RECURSO_DO_CONECTOR[id] ?? '')
 const recebeEnvios = (c: Conector) => c.conector === 'email_intimacoes' || c.conector === 'webhook_intimacoes'
 
 /** Conectar, testar, ligar e desconectar (camada hiadv31). Segredo nunca volta para a tela. */
@@ -119,7 +118,7 @@ function Detalhe({ c, gestor, estado }: { c: Conector; gestor: boolean; estado: 
       <h3>Como conectar</h3>
       <ol>{c.comoConectar.map((s) => <li key={s}>{s}</li>)}</ol>
       {c.teste && <p className="muted"><b>Como o teste funciona:</b> {c.teste}</p>}
-      {planoDe(c.id) && <p className="conector-plano">Incluído a partir do plano <b>{planoDe(c.id)}</b>.</p>}
+      {planoDe(c.id) && <p className="conector-plano">{planoDe(c.id) === 'Pacote IA' ? <>Faz parte do <b>Pacote IA</b>, contratado à parte no plano Sênior.</> : <>Incluído a partir do plano <b>{planoDe(c.id)}</b>.</>}</p>}
       <p className="conector-resp"><b>Quem responde pelo dado:</b> {c.responsavel}</p>
       {c.site && <p><a href={c.site} target="_blank" rel="noopener noreferrer">Site de {c.nome}</a></p>}
       {c.estado === 'sob_contrato' && <p className="muted">Depende de contrato e liberação da API pela empresa.</p>}
@@ -173,7 +172,7 @@ export function Integracoes() {
                 <span className="conector-texto">
                   <b>{c.nome}</b>
                   <span className="muted">{c.resumo}</span>
-                  {planoDe(c.id) && <small className="conector-plano-selo">Plano {planoDe(c.id)}</small>}
+                  {planoDe(c.id) && <small className="conector-plano-selo">{planoDe(c.id) === 'Pacote IA' ? 'Pacote IA' : `Plano ${planoDe(c.id)}`}</small>}
                 </span>
                 <Badge tone={r === 'Conectado' ? 'success' : r === 'Falhou no teste' ? 'danger' : 'info'}>{r}</Badge>
               </button>
