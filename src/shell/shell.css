@@ -1610,3 +1610,12 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:600; letter-
 .conector-ok { color: var(--success, inherit); }
 .conector-erro { color: var(--danger, inherit); }
 .topo-tema { padding: 0; width: 42px; justify-content: center; }
+.leitor-inss { border: 1px solid var(--line); border-radius: var(--r-3, 14px); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-4); }
+.leitor-inss h2 { font-size: 1.15rem; margin: 0; }
+.leitor-passos { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--s-2); }
+.leitor-passos code { font-size: .85em; }
+.inss-req { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-3); }
+.inss-req-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0; }
+.inss-lido { font-size: .8rem; margin: 0; }
+.inss-linha li[data-tipo="exigencia"] { border-left-color: var(--warning, #b7791f); }
+.inss-linha li[data-tipo="decisao"] { border-left-color: var(--success, #2f7a6a); }

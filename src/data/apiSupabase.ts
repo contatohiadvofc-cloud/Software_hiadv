@@ -1,6 +1,7 @@
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
 import { contarPaginas, conferirAutos, lerAutos } from './autos'
+import { codigoExtensao, lerLinhaInss } from './inss'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
 import { CredencialInvalida, PrimeiroAcesso, SessaoExpirada } from './api'
@@ -457,6 +458,13 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (r.error || !r.data) throw new Error('Não foi possível abrir o PDF.')
       return r.data.signedUrl
     },
+    async inssLinha(casoId) { return lerLinhaInss(verificar(await sb.rpc('hiadv_inss_linha', { p_caso: casoId }))) },
+    async inssChave() {
+      const r = verificar(await sb.rpc('hiadv_inss_chave_situacao')) as { ativa?: boolean; criada?: string; ultimo_uso?: string | null } | null
+      return { ativa: !!r?.ativa, criada: r?.criada, ultimoUso: r?.ultimo_uso ?? null }
+    },
+    async inssChaveGerar() { return codigoExtensao(url, chave, String(verificar(await sb.rpc('hiadv_inss_chave_gerar')))) },
+    async inssChaveRevogar() { verificar(await sb.rpc('hiadv_inss_chave_revogar')) },
     async integracoes(): Promise<Integracao[]> {
       const r = await sb.rpc('integracoes_listar')
       if (r.error && /integracoes_listar|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []

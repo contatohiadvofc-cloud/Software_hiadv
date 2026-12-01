@@ -20,6 +20,7 @@ import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
+import type { ChaveInss, RequerimentoInss } from './inss'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
@@ -375,4 +376,11 @@ export interface Api {
   autosRemover(id: string): Promise<void>
   /** Link temporário (10 min) para abrir o PDF; null quando não há arquivo. */
   autosLink(caminho: string): Promise<string | null>
+  /** Requerimentos do INSS lidos pela extensão para este caso, com a linha do tempo (situações e comentários). */
+  inssLinha(casoId: string): Promise<RequerimentoInss[]>
+  /** Situação da chave da extensão de quem está logado. */
+  inssChave(): Promise<ChaveInss>
+  /** Gera a chave da extensão (a anterior deixa de valer) e devolve o código para colar na extensão. */
+  inssChaveGerar(): Promise<string>
+  inssChaveRevogar(): Promise<void>
 }

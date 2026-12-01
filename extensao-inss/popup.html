@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>HiAdv · Leitor do INSS</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:0;width:340px;color:#1c1c1e;background:#f5f2ed}
+main{padding:16px;display:grid;gap:12px}
+h1{font:600 17px Georgia,serif;margin:0;color:#7a1f2b}
+p{margin:0;color:#5e5953}
+label{font-weight:600}
+textarea{width:100%;box-sizing:border-box;min-height:56px;border:1px solid #cfc8bd;border-radius:8px;padding:8px;font:12px monospace}
+button{min-height:40px;border:0;border-radius:8px;background:#7a1f2b;color:#fff;font:600 14px system-ui;cursor:pointer}
+button.linha{background:transparent;color:#1c1c1e;border:1px solid #cfc8bd}
+button:disabled{opacity:.5}
+.caixa{background:#fff;border:1px solid #e2dbcf;border-radius:10px;padding:10px;max-height:220px;overflow:auto;font-size:13px}
+.caixa li{margin-bottom:6px}
+.erro{color:#a3334a;font-weight:600}
+.ok{color:#2f7a6a;font-weight:600}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+  <h1>Leitor do INSS</h1>
+  <section id="semCodigo" hidden>
+    <p>Cole o código da extensão. Ele fica no HiAdv, em Integrações, no cartão "Leitor do INSS".</p>
+    <label for="codigo">Código da extensão</label>
+    <textarea id="codigo" spellcheck="false" autocomplete="off"></textarea>
+    <button id="salvar" type="button">Salvar código</button>
+  </section>
+  <section id="comCodigo" hidden>
+    <p>Abra a lista de requerimentos ou o detalhe de um requerimento no Meu INSS ou no INSS Digital e toque em Ler.</p>
+    <button id="ler" type="button">Ler esta tela</button>
+    <div id="previa" hidden>
+      <div class="caixa" id="lista"></div>
+      <button id="enviar" type="button">Enviar ao HiAdv</button>
+    </div>
+    <p id="msg" role="status"></p>
+    <button id="trocar" class="linha" type="button">Trocar o código</button>
+  </section>
+</main><script src="leitor.js"></script><script src="popup.js"></script></body></html>

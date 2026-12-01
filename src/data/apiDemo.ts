@@ -9,6 +9,7 @@ import { conversasDemo } from './conversasDemo'
 import { suporteDemo } from './suporteDemo'
 import { pedidosDemo } from './pedidos'
 import { autosDemo } from './autos'
+import { codigoExtensao, inssDemo } from './inss'
 import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
@@ -288,10 +289,15 @@ export function criarApiDemo(): Api {
   const ouvintes = new Set<(v: boolean) => void>()
   const avisar = () => ouvintes.forEach((f) => f(logado))
 
+  let chaveInss: import('./inss').ChaveInss = { ativa: false }
   return {
     ...conversasDemo(),
     ...pedidosDemo(),
     ...autosDemo(),
+    async inssLinha(casoId) { return casoId ? inssDemo() : [] },
+    async inssChave() { return chaveInss },
+    async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', 'd'.repeat(64)) },
+    async inssChaveRevogar() { chaveInss = { ativa: false } },
     ...suporteDemo((id) => CLIENTES.find((c) => c.id === id)?.nome ?? null, (id) => [...PORTAIS.values()].some((p) => p.cliente === id) || id === 'c1'),
     async temSessao() { return logado },
     async entrar(_email, senha) {

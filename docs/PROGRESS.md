@@ -162,3 +162,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Site oficial com o visual aprovado (abertura animada, telas reais, calculadora de prazo, mesa arrastável, dois celulares, tema claro/escuro). Só Júnior e Pleno; anual fica fora até a decisão do desconto e da regra de cancelamento.
 - [ ] Função `conectores` ainda não publicada em produção (tela Integrações: testar e capturar).
 - [ ] Teste instável conhecido: login-equipe "primeiro acesso" falha ~1 em 50 no perfil celular (não relacionado ao site).
+
+## 01/12/2026 — Leitor do INSS (extensão do Chrome), etapa 1
+- [x] Extensão `extensao-inss/` (Manifest V3): lê a tela do Meu INSS / INSS Digital aberta pela pessoa (ou o trecho selecionado), mostra a prévia e envia ao HiAdv. Sem senha, sem login automático, só em `*.inss.gov.br`.
+- [x] Leitura: protocolo, serviço, situação e comentários com data (classificados em comentário, exigência, decisão, agendamento). Tela não reconhecida = nada enviado.
+- [x] Banco (hiadv35, aplicado no TESTE): `inss_chaves` (hash), `inss_requerimentos`, `inss_eventos` (sem duplicar), RPCs `hiadv_inss_receber` (chave pessoal), `hiadv_inss_linha`, gerar/revogar chave. Liga ao caso pelo protocolo administrativo ou NB.
+- [x] App: cartão "Leitor do INSS" em Integrações (baixar extensão, gerar código pessoal) e seção "INSS" com linha do tempo na ficha do caso.
+- [ ] Produção: aplicar hiadv35 (aguarda autorização).
+- [ ] Etapa 2: exigência e indeferimento viram tarefa com prazo; etapa 3: painel do INSS e avisos no Meu Processo.
+- Ressalva: o leitor usa o texto da tela; não foi testado contra a tela real do INSS (só textos fictícios). Ajustes podem ser necessários na primeira leitura real.
+- Para atualizar o zip da extensão: `python3 scripts/extensao.py`.

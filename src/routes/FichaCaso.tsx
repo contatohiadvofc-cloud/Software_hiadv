@@ -1,3 +1,4 @@
+import { InssLinhaCaso } from './LeitorInss'
 import { useEffect, useState, type FormEvent } from 'react'
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -433,6 +434,8 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
       )}
 
       <Checklist f={f} aoMudar={atualizar} />
+
+      {f.beneficio && <InssLinhaCaso casoId={f.id} />}
 
       <section aria-labelledby="ficha-hist">
         <h3 id="ficha-hist">Histórico</h3>

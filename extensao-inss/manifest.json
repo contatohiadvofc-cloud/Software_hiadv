@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "HiAdv · Leitor do INSS",
+  "version": "1.0.0",
+  "description": "Lê a tela do Meu INSS ou do INSS Digital que você abriu e registra requerimentos, situações e comentários no HiAdv.",
+  "action": { "default_popup": "popup.html", "default_title": "Ler esta tela do INSS" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://*.supabase.co/*"],
+  "icons": { "128": "icone-128.png" }
+}
