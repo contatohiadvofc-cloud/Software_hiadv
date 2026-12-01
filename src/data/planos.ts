@@ -2,20 +2,20 @@
 import type { PlanoId } from './adesao'
 
 export const RECURSOS_POR_PLANO: Record<PlanoId, string[]> = {
-  // Júnior: tudo o que o advogado sozinho precisa para não perder prazo e organizar os casos.
-  pro: ['casos', 'atendimentos', 'clientes', 'prazos', 'publicacoes', 'agenda', 'acompanhamento', 'documentos', 'celular',
+  // Júnior (o básico): prazos, publicações, casos e o cliente informado. Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda.
+  pro: ['casos', 'clientes', 'prazos', 'publicacoes', 'agenda', 'acompanhamento', 'documentos', 'celular',
     'intimacoes_conectadas', 'calc_prazos', 'conversas'],
   premium: [],
   senior: [],
   supremo: [],
 }
-// Pleno: equipe, dinheiro e as calculadoras de cada área (inclui o Bancário).
-RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'financeiro', 'relatorios', 'horas', 'atencao',
-  'calculadoras', 'assinatura', 'cobranca', 'recrutamento']
-// Sênior: Drive com identificador e leitor, WhatsApp oficial, API e a IA própria (chave da Claude do escritório, em Integrações).
-RECURSOS_POR_PLANO.senior = [...RECURSOS_POR_PLANO.premium, 'drive', 'identificador', 'whatsapp', 'api', 'ia']
-// Master: o Sênior com a Sara Integrada (IA do sistema, uso incluído, sem chave própria).
-RECURSOS_POR_PLANO.supremo = [...RECURSOS_POR_PLANO.senior, 'sara']
+// Pleno: atendimentos, equipe, dinheiro, calculadoras, captura avançada (Escavador, JUDIT, webhook), ZapSign, Asaas e o Leitor do INSS.
+RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'atendimentos', 'financeiro', 'relatorios', 'horas', 'atencao',
+  'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'intimacoes_avancadas', 'webhook', 'leitor_inss']
+// Sênior: tudo. Clicksign e D4Sign, Drive com identificador, WhatsApp oficial, API, IA própria e a Sara Integrada.
+RECURSOS_POR_PLANO.senior = [...RECURSOS_POR_PLANO.premium, 'assinatura_plus', 'drive', 'identificador', 'whatsapp', 'api', 'ia', 'sara']
+// Master: não é mais oferecido; quem já tem fica com o mesmo que o Sênior.
+RECURSOS_POR_PLANO.supremo = [...RECURSOS_POR_PLANO.senior]
 
 /** Plano mínimo que inclui o recurso (para o selo "no plano Pleno"). */
 export function planoMinimo(recurso: string): PlanoId | null {
@@ -25,7 +25,8 @@ export function planoMinimo(recurso: string): PlanoId | null {
 
 /** Recurso de cada conector da tela Integrações. */
 export const RECURSO_DO_CONECTOR: Record<string, string> = {
-  cnj: 'publicacoes', escavador: 'intimacoes_conectadas', judit: 'intimacoes_conectadas', google_agenda: 'agenda',
-  zapsign: 'assinatura', clicksign: 'assinatura', d4sign: 'assinatura', asaas: 'cobranca',
-  claude: 'ia', google_drive: 'drive', whatsapp: 'whatsapp', gmail: 'sara', meta_ads: 'api',
+  cnj: 'publicacoes', djen_oab: 'publicacoes', email_intimacoes: 'intimacoes_conectadas', csv_intimacoes: 'intimacoes_conectadas', google_agenda: 'agenda',
+  escavador: 'intimacoes_avancadas', judit: 'intimacoes_avancadas', webhook_intimacoes: 'webhook', zapsign: 'assinatura', asaas: 'cobranca',
+  clicksign: 'assinatura_plus', d4sign: 'assinatura_plus', google_drive: 'drive',
+  claude: 'ia', ia_openai: 'ia', ia_gemini: 'ia', ia_compat: 'ia', ia_anthropic: 'sara', whatsapp: 'whatsapp', gmail: 'sara', meta_ads: 'api',
 }

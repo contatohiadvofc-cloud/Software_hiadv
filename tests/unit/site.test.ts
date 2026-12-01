@@ -17,7 +17,7 @@ describe('site de apresentação', () => {
     }
   })
   it('não promete recurso futuro nem mostra funções congeladas', () => {
-    for (const r of [/Em breve/i, /Master/, /Sara/, /quando forem lançad/i, /lista de espera/i, /ecrutamento/, /chamadas? de (voz|vídeo)/i, /http:\/\//]) expect(html).not.toMatch(r)
+    for (const r of [/Em breve/i, /Master/, /quando forem lançad/i, /lista de espera/i, /ecrutamento/, /chamadas? de (voz|vídeo)/i, /http:\/\//]) expect(html).not.toMatch(r)
     expect(html).not.toContain('id="areas"')
   })
   it('tem WhatsApp e e-mail do HiAdv', () => {

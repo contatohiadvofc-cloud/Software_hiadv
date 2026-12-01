@@ -127,7 +127,7 @@ export function Aderir() {
               </div>
               <h3 className="ad-sub">O que o {p.nome} inclui</h3>
               <ul className="ad-inclui">{p.destaques.map((d) => <li key={d}>{d}</li>)}</ul>
-              <p className="ad-dica">{p.limites}. 14 dias grátis. Sem cartão para começar.</p>
+              <p className="ad-dica">{p.limites}. Teste grátis de 90 dias com tudo liberado. Sem cartão para começar.</p>
               {p.id !== IMPLANTACAO.plano && <p className="ad-dica">A configuração é pelo Manual, no seu ritmo, e a migração da sua planilha de clientes é gratuita.</p>}
             </section>
 

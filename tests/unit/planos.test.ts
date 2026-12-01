@@ -1,8 +1,8 @@
 import { RECURSOS_POR_PLANO, planoMinimo } from '../../src/data/planos'
 import { PLANOS } from '../../src/data/adesao'
 
-test('preços de 24/11/2026', () => {
-  expect(PLANOS.map((p) => p.preco)).toEqual([139, 184.5, 438.9, 524.5])
+test('preços de 01/12/2026', () => {
+  expect(PLANOS.map((p) => p.preco)).toEqual([99.9, 184.5, 328.79, 524.5])
 })
 test('cada plano contém o anterior', () => {
   expect(RECURSOS_POR_PLANO.pro.every((r) => RECURSOS_POR_PLANO.premium.includes(r))).toBe(true)
@@ -13,10 +13,11 @@ test('plano mínimo de cada recurso', () => {
   expect(planoMinimo('calculadoras')).toBe('premium')
   expect(planoMinimo('assinatura')).toBe('premium')
   expect(planoMinimo('identificador')).toBe('senior')
-  expect(planoMinimo('sara')).toBe('supremo')
-  expect(RECURSOS_POR_PLANO.senior).toContain('ia')
-  expect(RECURSOS_POR_PLANO.senior).not.toContain('sara')
-  expect(RECURSOS_POR_PLANO.senior).not.toContain('sara')
+  expect(planoMinimo('sara')).toBe('senior')
+  expect(planoMinimo('atendimentos')).toBe('premium')
+  expect(planoMinimo('leitor_inss')).toBe('premium')
+  expect(RECURSOS_POR_PLANO.pro).not.toContain('atendimentos')
+  expect(RECURSOS_POR_PLANO.supremo).toEqual(RECURSOS_POR_PLANO.senior)
 })
 
 import { avisoAssinatura } from '../../src/data/central'
@@ -24,4 +25,13 @@ test('aviso de mensalidade só a partir de 3 dias corridos de atraso', () => {
   const base = { plano: 'pro' as const, situacao: 'ativo' as const, testeAte: null, pagoAte: '2026-12-10', recursos: [] }
   expect(avisoAssinatura(base, new Date(2026, 11, 12))).toBeNull()
   expect(avisoAssinatura(base, new Date(2026, 11, 13))).toMatch(/venceu em 10\/12/)
+})
+
+import { RECURSO_DO_CONECTOR } from '../../src/data/planos'
+test('integrações por plano: Júnior 5 básicas, Pleno metade, Sênior todas', () => {
+  const de = (p: 'pro' | 'premium' | 'senior') => Object.keys(RECURSO_DO_CONECTOR).filter((c) => RECURSOS_POR_PLANO[p].includes(RECURSO_DO_CONECTOR[c]))
+  expect(de('pro').sort()).toEqual(['cnj', 'csv_intimacoes', 'djen_oab', 'email_intimacoes', 'google_agenda'])
+  expect(de('premium')).toEqual(expect.arrayContaining(['escavador', 'judit', 'webhook_intimacoes', 'zapsign', 'asaas']))
+  expect(de('premium')).not.toContain('clicksign')
+  expect(de('senior')).toHaveLength(Object.keys(RECURSO_DO_CONECTOR).length)
 })
