@@ -339,6 +339,28 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .app-nota{font-size:14px;margin-top:12px}
 @media(max-width:1000px){.apps-grade{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.app-card{grid-template-columns:96px minmax(0,1fr);gap:14px}.app-tela{border-width:5px;border-radius:18px;padding:14px 7px 8px;gap:8px 5px}.app-icone span{font-size:8px}.app-texto{grid-column:1/-1}.app-cabeca{grid-column:2}}
+/* Cartões vivos: o dedo toca o ícone, o app abre em miniatura e volta (ciclo de 8 s; o Meu Processo começa 4 s depois). */
+.app-tela{position:relative;overflow:hidden}
+.app-abre{position:absolute;inset:0;padding:22px 10px 10px;display:flex;flex-direction:column;gap:7px;background:#211c1f;color:#f2eee9;font:600 10px/1.2 var(--sans);opacity:0;transform:scale(.3);transform-origin:50% 22%;animation:app-abre 8s cubic-bezier(.2,.8,.2,1) infinite}
+.app-tela[data-claro] .app-abre{background:#f5f2ed;color:#1c1c1e;animation-delay:4s}
+.app-abre b{font:600 13px var(--serif)}
+.aa-linha{display:flex;align-items:center;gap:6px}
+.aa-linha i{flex:1;height:6px;border-radius:4px;background:currentColor;opacity:.18}
+.aa-linha em{width:7px;height:7px;border-radius:50%;background:#9b8f95;flex:none}
+.aa-linha em[data-cor=alto]{background:#d9536a}.aa-linha em[data-cor=ok]{background:#5cc28f}
+.aa-chip{align-self:flex-start;padding:4px 7px;border-radius:999px;background:var(--bordo);color:#fff;font-size:9px;font-variant-numeric:tabular-nums}
+.aa-trilha{display:flex;justify-content:space-between;align-items:center;margin:4px 2px;height:10px;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;opacity:.9}
+.aa-trilha em{width:9px;height:9px;border-radius:50%;background:var(--bordo);box-shadow:0 0 0 2px #f5f2ed}
+.aa-trilha em:last-child{background:#d9cfc4}
+.aa-aviso{position:absolute;left:6px;right:6px;top:4px;padding:5px 6px;border-radius:8px;background:#fff;color:#1c1c1e;font-size:8.5px;box-shadow:0 4px 10px rgb(0 0 0/.15);transform:translateY(-130%);animation:app-aviso 8s ease-out infinite 4s}
+.app-toque{position:absolute;left:50%;top:21%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgb(255 255 255/.55);box-shadow:0 0 0 0 rgb(255 255 255/.5);opacity:0;animation:app-toque 8s ease-out infinite}
+.app-tela[data-claro] .app-toque{background:rgb(28 28 30/.35);animation-delay:4s}
+@keyframes app-toque{0%,22%{opacity:0;transform:translate(18px,30px) scale(1)}28%{opacity:1;transform:none}32%{opacity:1;transform:scale(.8);box-shadow:0 0 0 0 rgb(255 255 255/.5)}38%{opacity:0;transform:scale(1);box-shadow:0 0 0 14px rgb(255 255 255/0)}100%{opacity:0}}
+@keyframes app-abre{0%,33%{opacity:0;transform:scale(.3)}40%,86%{opacity:1;transform:none}94%,100%{opacity:0;transform:scale(.9)}}
+@keyframes app-aviso{0%,48%{transform:translateY(-130%)}54%,84%{transform:none}90%,100%{transform:translateY(-130%)}}
+@media(max-width:600px){.app-abre{padding:14px 6px 6px;gap:5px;font-size:8px}.app-abre b{font-size:10px}.aa-chip{font-size:7px;padding:3px 5px}.aa-aviso{font-size:7px;padding:4px}.aa-trilha em{width:7px;height:7px}}
+.aa-chip,.aa-aviso{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(prefers-reduced-motion:reduce){.app-abre,.app-toque,.aa-aviso{animation:none}}
 @media(prefers-reduced-motion:reduce){.app-icone img{animation:none;box-shadow:0 0 0 3px rgb(196 86 106/.7)}}
 @keyframes flutua{0%,100%{translate:0 0;rotate:0deg}25%{translate:0 -7px;rotate:.4deg}50%{translate:4px -3px;rotate:0deg}75%{translate:-3px -8px;rotate:-.4deg}}
 @keyframes respira{0%,100%{scale:1}50%{scale:1.015}}
@@ -440,7 +462,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
       </div>
       <div class="apps-grade">
         <article class="app-card" data-app="hiadv" aria-labelledby="t-app-hiadv">
-          <div class="app-tela" aria-hidden="true"><i></i><span class="app-icone"><img src="/icons/icon-192.png" alt="" width="64" height="64"><span>HiAdv</span></span><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="app-tela" aria-hidden="true"><i></i><span class="app-icone"><img src="/icons/icon-192.png" alt="" width="64" height="64"><span>HiAdv</span></span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="app-abre"><b>Hoje</b><span class="aa-linha"><em data-cor="alto"></em><i></i></span><span class="aa-linha"><em></em><i></i></span><span class="aa-linha"><em data-cor="ok"></em><i></i></span><span class="aa-chip">Prazo 11/02</span></div><span class="app-toque"></span></div>
           <div class="app-texto">
             <span class="app-quem">Para o escritório</span>
             <h3 id="t-app-hiadv">HiAdv</h3>
@@ -455,7 +477,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
           </div>
         </article>
         <article class="app-card" data-app="mp" aria-labelledby="t-app-mp">
-          <div class="app-tela" data-claro aria-hidden="true"><i></i><span class="app-icone"><img src="/icons/mp-192.png" alt="" width="64" height="64"><span>Meu Processo</span></span><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="app-tela" data-claro aria-hidden="true"><i></i><span class="app-icone"><img src="/icons/mp-192.png" alt="" width="64" height="64"><span>Meu Processo</span></span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><div class="app-abre"><span class="aa-aviso">Novidade no processo</span><b>Sua etapa</b><span class="aa-chip">Perícia marcada</span><span class="aa-trilha"><em></em><em></em><em></em><em></em></span><span class="aa-linha"><i></i></span></div><span class="app-toque"></span></div>
           <div class="app-texto">
             <span class="app-quem">Para o cliente do escritório</span>
             <h3 id="t-app-mp">Meu Processo</h3>
