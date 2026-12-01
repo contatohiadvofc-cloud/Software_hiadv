@@ -31,6 +31,7 @@ export function montarSite(doc: Document, win: Window) {
 
   if (logado) doc.querySelectorAll<HTMLElement>('[data-abrir-titulo]').forEach((t) => { t.textContent = 'Abrir o HiAdv' })
   montarGuiaInstalar(doc, win)
+  montarColarMp(doc, win)
   avisoCookies(doc, win)
   montarTour(doc)
   montarTour(doc, '.sv-exp-lista', 'exp-img', 'painel-exp')
@@ -205,4 +206,30 @@ export function avisoCookies(doc: Document, win: Window) {
   caixa.innerHTML = '<p><span class="sv-cookies-longo">Usamos só o armazenamento essencial para o site e o sistema funcionarem. Nada de rastreamento ou publicidade.</span><span class="sv-cookies-curto">Só cookies essenciais, sem rastreamento.</span> <a href="/privacidade/#pp-10">Saiba mais</a></p><button type="button" class="sv-btn sv-btn-vinho">Entendi</button>'
   caixa.querySelector('button')!.addEventListener('click', () => { try { win.localStorage.setItem('hiadv-aviso-cookies', '1') } catch { /* sem armazenamento */ } caixa.remove() })
   doc.body.appendChild(caixa)
+}
+
+/** Tira o código do link pessoal do Meu Processo (/mp/<código>, #<código> ou ?t=<código>), mesmo colado no meio da mensagem. */
+export function codigoMeuProcesso(texto: string): string | null {
+  const m = texto.match(/(?:\/mp\/|#|[?&]t=)([0-9a-f]{64})(?![0-9a-f])/)
+  if (m) return m[1]
+  const t = texto.trim()
+  return /^[0-9a-f]{64}$/.test(t) ? t : null
+}
+
+/** "Cole o link do escritório": abre o Meu Processo do cliente, que oferece a instalação. */
+function montarColarMp(doc: Document, win: Window) {
+  const form = doc.getElementById('colarMp') as HTMLFormElement | null
+  const campo = doc.getElementById('linkMp') as HTMLInputElement | null
+  const erro = doc.getElementById('erroMp')
+  if (!form || !campo || !erro) return
+  campo.addEventListener('input', () => { erro.hidden = true; campo.removeAttribute('aria-invalid') })
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    const codigo = codigoMeuProcesso(campo.value)
+    if (!codigo) {
+      erro.textContent = campo.value.trim() ? 'Este não parece o link do Meu Processo. Copie a mensagem inteira do escritório e cole de novo.' : 'Cole aqui o link que o escritório enviou.'
+      erro.hidden = false; campo.setAttribute('aria-invalid', 'true'); campo.focus(); return
+    }
+    win.location.assign('/mp/' + codigo)
+  })
 }

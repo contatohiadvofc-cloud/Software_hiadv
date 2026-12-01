@@ -32,8 +32,8 @@ export function AcompanhamentoCliente({ cliente }: { cliente: { id: string; nome
   })
   const wa = linkWhatsapp(cliente.telefone)
   const msg = link ? mensagemPortal(cliente.nome, perfil?.escritorioNome ?? 'escritório', link) : ''
-  async function copiar() {
-    try { await navigator.clipboard.writeText(link!); toast('Link copiado.') } catch { toast('Não deu para copiar. Selecione o link e copie.') }
+  async function copiar(texto: string, ok: string) {
+    try { await navigator.clipboard.writeText(texto); toast(ok) } catch { toast('Não deu para copiar. Selecione o texto e copie.') }
   }
   const s = sit.data
   return (
@@ -49,8 +49,10 @@ export function AcompanhamentoCliente({ cliente }: { cliente: { id: string; nome
           </div>
           <div className="catalogo-linha">
             {wa && <a className="hv-btn" data-variant="primary" data-size="sm" href={`${wa}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">Enviar pelo WhatsApp</a>}
-            <Button size="sm" variant="secondary" onClick={copiar}>Copiar link</Button>
+            <Button size="sm" variant="secondary" onClick={() => void copiar(msg, 'Mensagem copiada, com o link e o passo a passo de instalação.')}>Copiar mensagem</Button>
+            <Button size="sm" variant="ghost" onClick={() => void copiar(link, 'Link copiado.')}>Copiar só o link</Button>
           </div>
+          <p className="hv-hint">A mensagem já explica como instalar o app Meu Processo. Se o cliente perder o link, ele também pode colar a mensagem em hiadv.com.br, na seção “Baixe os apps”.</p>
           {!wa && <p className="hv-hint">Cadastre o telefone do cliente para enviar direto pelo WhatsApp.</p>}
         </>}
         <div className="catalogo-linha">

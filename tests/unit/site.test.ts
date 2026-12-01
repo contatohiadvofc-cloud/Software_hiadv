@@ -70,3 +70,20 @@ describe('comece agora', () => {
     ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 0, 'pc'], ['Mozilla/5.0 (Linux; Android 14)', 5, 'android'], ['Mozilla/5.0 (Windows NT 10.0)', 0, 'pc'],
   ])('aparelho %s', (ua, t, esperado) => { expect(aparelho(ua, t)).toBe(esperado) })
 })
+
+import { codigoMeuProcesso } from '../../src/site/montar'
+describe('colar o link do Meu Processo', () => {
+  const c = 'a'.repeat(32) + '0123456789abcdef'.repeat(2)
+  it('acha o código no link, no meio da mensagem, no #, no ?t= e sozinho', () => {
+    expect(codigoMeuProcesso(`https://hiadv.com.br/mp/${c}`)).toBe(c)
+    expect(codigoMeuProcesso(`Olá, Rita! ... a qualquer hora: https://hiadv.com.br/mp/${c}\n\nAo abrir`)).toBe(c)
+    expect(codigoMeuProcesso(`https://hiadv.com.br/mp#${c}`)).toBe(c)
+    expect(codigoMeuProcesso(`https://hiadv.com.br/mp?t=${c}`)).toBe(c)
+    expect(codigoMeuProcesso(`  ${c} `)).toBe(c)
+  })
+  it('recusa o que não é link do Meu Processo', () => {
+    expect(codigoMeuProcesso('')).toBeNull()
+    expect(codigoMeuProcesso('https://hiadv.com.br/mp/123')).toBeNull()
+    expect(codigoMeuProcesso(`https://x.com/mp/${c}ff`)).toBeNull()
+  })
+})
