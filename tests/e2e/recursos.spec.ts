@@ -19,7 +19,7 @@ test('recursos: gestor vê o que está ligado, o passo a passo do que está em p
   await expect(painel.getByText('Em Configurações, Integração, API, copie o token de produção.')).toBeHidden()
   await zap.click()
   await expect(painel.getByText('Em Configurações, Integração, API, copie o token de produção.')).toBeVisible()
-  await expect(painel.getByText('WhatsApp oficial com robô de triagem')).toBeVisible()
+  await expect(painel.locator('summary', { hasText: 'WhatsApp oficial vinculado' })).toBeVisible()
   await expect(painel.locator('summary', { hasText: 'Assistente de IA' }).getByText('Chave guardada')).toBeVisible()
   await expect(painel.getByRole('heading', { name: /Para ativar/ })).toBeVisible()
   const { default: AxeBuilder } = await import('@axe-core/playwright')
