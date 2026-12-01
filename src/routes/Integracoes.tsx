@@ -118,7 +118,7 @@ function Detalhe({ c, gestor, estado }: { c: Conector; gestor: boolean; estado: 
       <h3>Como conectar</h3>
       <ol>{c.comoConectar.map((s) => <li key={s}>{s}</li>)}</ol>
       {c.teste && <p className="muted"><b>Como o teste funciona:</b> {c.teste}</p>}
-      {planoDe(c.id) && <p className="conector-plano">{planoDe(c.id) === 'Pacote IA' ? <>Faz parte do <b>Pacote IA</b>, contratado à parte no plano Sênior.</> : <>Incluído a partir do plano <b>{planoDe(c.id)}</b>.</>}</p>}
+      {planoDe(c.id) && <p className="conector-plano">{planoDe(c.id) === 'Pacote Sara' ? <>Faz parte do <b>Pacote Sara</b>, contratado à parte no plano Sênior.</> : <>Incluído a partir do plano <b>{planoDe(c.id)}</b>.</>}</p>}
       <p className="conector-resp"><b>Quem responde pelo dado:</b> {c.responsavel}</p>
       {c.site && <p><a href={c.site} target="_blank" rel="noopener noreferrer">Site de {c.nome}</a></p>}
       {c.estado === 'sob_contrato' && <p className="muted">Depende de contrato e liberação da API pela empresa.</p>}
@@ -172,7 +172,7 @@ export function Integracoes() {
                 <span className="conector-texto">
                   <b>{c.nome}</b>
                   <span className="muted">{c.resumo}</span>
-                  {planoDe(c.id) && <small className="conector-plano-selo">{planoDe(c.id) === 'Pacote IA' ? 'Pacote IA' : `Plano ${planoDe(c.id)}`}</small>}
+                  {planoDe(c.id) && <small className="conector-plano-selo">{planoDe(c.id) === 'Pacote Sara' ? 'Pacote Sara' : `Plano ${planoDe(c.id)}`}</small>}
                 </span>
                 <Badge tone={r === 'Conectado' ? 'success' : r === 'Falhou no teste' ? 'danger' : 'info'}>{r}</Badge>
               </button>

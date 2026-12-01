@@ -9,19 +9,19 @@ insert into public.plano_recursos (plano, recurso)
 select 'pro', unnest(array['casos','clientes','prazos','publicacoes','agenda','acompanhamento','documentos','celular','intimacoes_conectadas','calc_prazos','conversas'])
 union all
 select 'premium', unnest(array['casos','clientes','prazos','publicacoes','agenda','acompanhamento','documentos','celular','intimacoes_conectadas','calc_prazos','conversas',
-  'atendimentos','financeiro','relatorios','horas','atencao','calculadoras','assinatura','cobranca','recrutamento','intimacoes_avancadas','webhook','leitor_inss'])
+  'atendimentos','financeiro','relatorios','horas','atencao','calculadoras','assinatura','cobranca','recrutamento','intimacoes_avancadas','webhook','leitor_inss','ia'])
 union all
 select 'senior', unnest(array['casos','clientes','prazos','publicacoes','agenda','acompanhamento','documentos','celular','intimacoes_conectadas','calc_prazos','conversas',
   'atendimentos','financeiro','relatorios','horas','atencao','calculadoras','assinatura','cobranca','recrutamento','intimacoes_avancadas','webhook','leitor_inss',
-  'assinatura_plus','drive','identificador','whatsapp','api','automacoes'])
+  'ia','assinatura_plus','drive','identificador','whatsapp','api','automacoes'])
 union all
 -- Master (antigo, não oferecido): mantém a IA que já tinha.
 select 'supremo', unnest(array['casos','clientes','prazos','publicacoes','agenda','acompanhamento','documentos','celular','intimacoes_conectadas','calc_prazos','conversas',
   'atendimentos','financeiro','relatorios','horas','atencao','calculadoras','assinatura','cobranca','recrutamento','intimacoes_avancadas','webhook','leitor_inss',
   'assinatura_plus','drive','identificador','whatsapp','api','automacoes','ia','sara']);
--- Pacote IA (R$ 139,99, só no Sênior, fora do teste): liberado pela Central como ajuste do escritório nos recursos 'ia' e 'sara'.
+-- Pacote Sara (R$ 139,99, só no Sênior, fora do teste): liberado pela Central como ajuste do escritório no recurso 'sara'. IA própria ('ia') a partir do Pleno.
 
--- Em teste (dentro do prazo), o escritório usa tudo do Sênior, que não inclui a IA (Pacote IA). Teste vencido sem plano pago fica no básico.
+-- Em teste (dentro do prazo), o escritório usa tudo do Sênior, que não inclui a Sara (Pacote Sara). Teste vencido sem plano pago fica no básico.
 create or replace function public.hiadv_pode_escritorio(p_escritorio uuid, p_recurso text)
 returns boolean language sql stable security definer set search_path to 'public' as $$
   with a as (select * from public.escritorio_assinatura where escritorio_id = p_escritorio),
@@ -123,13 +123,14 @@ begin
   return json_build_object('ok', true, 'id', v_id);
 end $function$;
 
--- Agentes: os sem IA (conferência, pedido de documentos, retorno) são as automações do Sênior; os que usam IA dependem do Pacote IA.
+-- Agentes: os sem IA (conferência, pedido de documentos, retorno) são as automações do Sênior; os que usam IA precisam da IA própria (a partir do Pleno) e só atuam no que o plano libera.
 create or replace function public.hiadv_agente_permitido(p_agente text)
 returns text language sql stable security definer set search_path to 'public' as $$
   select case
     when c.agente is null then 'Agente desconhecido.'
     when c.sem_custo and not public.hiadv_pode('automacoes') then 'As automações fazem parte do plano Sênior.'
-    when not c.sem_custo and not public.hiadv_pode('ia') then 'Este agente usa IA e faz parte do Pacote IA, contratado à parte no plano Sênior.'
+    when not c.sem_custo and not public.hiadv_pode('ia') then 'Este agente usa a IA própria do escritório, disponível a partir do plano Pleno.'
+    when c.agente = 'triagem' and not public.hiadv_pode('atendimentos') then 'A Triagem trabalha nos atendimentos, que fazem parte do plano Pleno.'
     else null end
   from (select 1) x left join public.agentes_catalogo c on c.agente = p_agente
 $$;

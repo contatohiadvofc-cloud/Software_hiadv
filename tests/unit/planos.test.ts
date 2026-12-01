@@ -19,7 +19,7 @@ test('plano mínimo de cada recurso', () => {
   expect(planoMinimo('leitor_inss')).toBe('premium')
   expect(RECURSOS_POR_PLANO.pro).not.toContain('atendimentos')
   expect(RECURSOS_POR_PLANO.senior).not.toContain('sara')
-  expect(RECURSOS_POR_PLANO.senior).not.toContain('ia')
+  expect(planoMinimo('ia')).toBe('premium')
   expect(RECURSOS_POR_PLANO.supremo).toEqual(expect.arrayContaining(['ia', 'sara']))
 })
 
@@ -38,6 +38,7 @@ test('integrações por plano: Júnior 5 básicas, Pleno metade, Sênior todas',
   expect(de('premium')).not.toContain('clicksign')
   const ia = Object.keys(RECURSO_DO_CONECTOR).filter((c) => PACOTE_IA.recursos.includes(RECURSO_DO_CONECTOR[c]))
   expect(de('senior').length + ia.length).toBe(Object.keys(RECURSO_DO_CONECTOR).length)
-  expect(ondeEsta('sara')).toBe('Pacote IA')
+  expect(ondeEsta('sara')).toBe('Pacote Sara')
+  expect(ondeEsta('ia')).toBe('Pleno')
   expect(PACOTE_IA.preco).toBe(139.99)
 })

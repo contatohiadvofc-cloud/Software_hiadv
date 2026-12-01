@@ -9,16 +9,16 @@ export const RECURSOS_POR_PLANO: Record<PlanoId, string[]> = {
   senior: [],
   supremo: [],
 }
-// Pleno: atendimentos, equipe, dinheiro, calculadoras, captura avançada (Escavador, JUDIT, webhook), ZapSign, Asaas e o Leitor do INSS.
+// Pleno: atendimentos, equipe, dinheiro, calculadoras, captura avançada (Escavador, JUDIT, webhook), ZapSign, Asaas, Leitor do INSS e IA própria (a chave que o escritório já usa).
 RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'atendimentos', 'financeiro', 'relatorios', 'horas', 'atencao',
-  'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'intimacoes_avancadas', 'webhook', 'leitor_inss']
+  'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'intimacoes_avancadas', 'webhook', 'leitor_inss', 'ia']
 // Sênior: todas as integrações e as automações sem IA (conferência de dados, pedido de documentos, retorno agendado).
 RECURSOS_POR_PLANO.senior = [...RECURSOS_POR_PLANO.premium, 'assinatura_plus', 'drive', 'identificador', 'whatsapp', 'api', 'automacoes']
 // Master: não é mais oferecido; quem já tem mantém o que contratou (inclui a IA).
-RECURSOS_POR_PLANO.supremo = [...RECURSOS_POR_PLANO.senior, 'ia', 'sara']
+RECURSOS_POR_PLANO.supremo = [...RECURSOS_POR_PLANO.senior, 'sara']
 
-/** Pacote IA: Sara Integrada e IA própria. Contratado à parte, só no Sênior, com implantação; não entra no teste grátis. */
-export const PACOTE_IA = { nome: 'Pacote IA', preco: 139.99, plano: 'senior' as PlanoId, recursos: ['ia', 'sara'] }
+/** Pacote Sara: a assistente do HiAdv que executa as ações pedidas pela equipe. Contratado à parte, só no Sênior, com implantação; não entra no teste grátis. */
+export const PACOTE_IA = { nome: 'Pacote Sara', preco: 139.99, plano: 'senior' as PlanoId, recursos: ['sara'] }
 
 /** Plano mínimo que inclui o recurso (para o selo "no plano Pleno"). */
 export function planoMinimo(recurso: string): PlanoId | null {
@@ -26,7 +26,7 @@ export function planoMinimo(recurso: string): PlanoId | null {
   return null
 }
 
-/** Rótulo de onde o recurso está: "Pleno", "Sênior" ou "Pacote IA". */
+/** Rótulo de onde o recurso está: "Pleno", "Sênior" ou "Pacote Sara". */
 export function ondeEsta(recurso: string): string | null {
   if (PACOTE_IA.recursos.includes(recurso)) return PACOTE_IA.nome
   const p = planoMinimo(recurso)

@@ -49,16 +49,16 @@ export const PLANOS: Plano[] = [
     destaques: ['Casos por área, em etapas, com o que falta para avançar', 'Prazos com feriados nacionais e recesso forense', 'Publicações do diário oficial pela OAB', 'App Meu Processo para o cliente acompanhar o caso', 'Conversas da equipe: chat, áudio e grupos', 'Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda'] },
   { id: 'premium', nome: 'Pleno', preco: 184.5, fundador: 184.5, resumo: 'Para o escritório com equipe, atendimento e financeiro.', limites: '3 gestores, 6 colaboradores e 3 OABs',
     acessos: { gestores: 3, colaboradores: 6, total: 9 },
-    destaques: ['Tudo do Júnior', 'Atendimentos, do contato até virar cliente', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe', 'Leitor do INSS: requerimentos e comentários na linha do tempo do caso', 'Metade das integrações: Escavador, JUDIT, webhook, ZapSign e Asaas'] },
+    destaques: ['Tudo do Júnior', 'Atendimentos, do contato até virar cliente', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe', 'Leitor do INSS: requerimentos e comentários na linha do tempo do caso', 'IA própria: o escritório conecta a chave da IA que já usa (Claude, OpenAI ou Gemini) e os agentes trabalham dentro do que o plano libera', 'Mais integrações: Escavador, JUDIT, webhook, ZapSign e Asaas'] },
   { id: 'senior', nome: 'Sênior', preco: 328.79, fundador: 328.79, resumo: 'Tudo o que o HiAdv faz, com todas as integrações e as automações do escritório.', limites: 'Até 4 gestores e 20 acessos no total, com as permissões que o gestor escolher, e 10 OABs',
     acessos: { gestores: 4, colaboradores: 16, total: 20 },
-    destaques: ['Tudo do Pleno', 'Todas as integrações, incluindo Clicksign, D4Sign e Google Drive', 'Automações sem IA: quando o caso muda de etapa, o HiAdv confere os dados, pede os documentos que faltam e agenda o retorno', 'WhatsApp oficial e API', 'Pode contratar o Pacote IA: Sara Integrada e IA própria, por R$ 139,99 a mais por mês'] },
+    destaques: ['Tudo do Pleno', 'Todas as integrações, incluindo Clicksign, D4Sign e Google Drive', 'Automações sem IA: quando o caso muda de etapa, o HiAdv confere os dados, pede os documentos que faltam e agenda o retorno', 'WhatsApp oficial e API', 'Pode contratar o Pacote Sara: a assistente que executa as ações pedidas pela equipe, por R$ 139,99 a mais por mês'] },
   { id: 'supremo', nome: 'Master', preco: 524.5, fundador: 524.5, aPartirDe: true, resumo: 'Plano antigo, mantido só para quem já é cliente.', limites: 'Os mesmos acessos do contrato', emBreve: true,
     acessos: { gestores: 5, colaboradores: 8, total: 13 },
     destaques: ['O mesmo que o Sênior'] },
 ]
 
-/** Teste grátis: 90 dias com tudo do Sênior (sem o Pacote IA), até 60 processos, 1 gestor e 2 pessoas da equipe. */
+/** Teste grátis: 90 dias com tudo do Sênior (sem o Pacote Sara), até 60 processos, 1 gestor e 2 pessoas da equipe. */
 export const TESTE = { dias: 90, processos: 60, gestores: 1, colaboradores: 2, plano: 'senior' as PlanoId }
 
 /** Quantas pessoas cabem numa chamada de voz ou vídeo: o total de acessos do plano (no Master, o contratado). */
@@ -84,7 +84,7 @@ export function recomendar(r: Respostas): { plano: PlanoId; motivos: string[]; c
   const motivos: string[] = []
   const temEquipe = r.atuacao === 'equipe' || r.atuacao === 'grande'
   if (pr.includes('ia') || r.atuacao === 'grande' || r.oabs === '4mais') {
-    if (pr.includes('ia')) motivos.push('A IA (Sara Integrada e IA própria) é o Pacote IA, contratado à parte no Sênior.')
+    if (pr.includes('ia')) motivos.push('A Sara, que executa as ações pedidas pela equipe, é o Pacote Sara, contratado à parte no Sênior. A IA própria já vem a partir do Pleno.')
     if (r.atuacao === 'grande') motivos.push('O Sênior tem até 20 acessos, com as permissões que você escolher.')
     if (r.oabs === '4mais') motivos.push('O Sênior acompanha até 10 OABs nas publicações.')
     return { plano: 'senior', motivos, comecarCom: null }
