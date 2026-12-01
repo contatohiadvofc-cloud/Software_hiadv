@@ -29,7 +29,7 @@ test('Meu Processo (demonstração): etapa, compromisso, novidades e conversa', 
 
 test('Meu Processo sem link: explica como entrar', async ({ page }) => {
   await page.goto('/mp')
-  await expect(page.getByRole('heading', { name: 'Meu Processo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Seu processo, sem precisar perguntar' })).toBeVisible()
   await expect(page.getByText(/link pessoal que o seu escritório enviou/)).toBeVisible()
 })
 

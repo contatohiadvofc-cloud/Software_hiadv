@@ -7,6 +7,31 @@ import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pon
 type Tela = 'inicio' | 'conversa'
 type InstalarEvento = Event & { prompt: () => Promise<void> }
 
+/** Ilustração viva da capa: o caminho do processo, com o marcador passando pelas etapas e o aviso de novidade. */
+const ETAPAS_CAPA = [{ x: 28, y: 132, nome: 'Documentos' }, { x: 118, y: 72, nome: 'Pedido' }, { x: 210, y: 118, nome: 'Perícia' }, { x: 300, y: 58, nome: 'Decisão' }]
+const TRILHA_CAPA = 'M28 132 C 64 132, 84 72, 118 72 S 172 118, 210 118 S 268 58, 300 58'
+function CapaViva() {
+  return (
+    <div className="mp-capa" aria-hidden="true">
+      <svg viewBox="0 0 328 176" className="mp-capa-svg" focusable="false">
+        <path d={TRILHA_CAPA} className="mp-capa-trilha" />
+        <path d={TRILHA_CAPA} className="mp-capa-feito" pathLength={1} />
+        {ETAPAS_CAPA.map((e, i) => (
+          <g key={e.nome} className="mp-capa-etapa" style={{ ['--i' as string]: i }}>
+            <circle cx={e.x} cy={e.y} r={9} className="mp-capa-ponto" />
+            <circle cx={e.x} cy={e.y} r={9} className="mp-capa-onda" />
+            <text x={e.x} y={e.y + (i % 2 ? -18 : 26)} textAnchor="middle" className="mp-capa-rotulo">{e.nome}</text>
+          </g>
+        ))}
+        <circle r={6} className="mp-capa-marcador">
+          <animateMotion dur="8s" repeatCount="indefinite" path={TRILHA_CAPA} keyPoints="0;0;0.31;0.31;0.63;0.63;1;1" keyTimes="0;0.06;0.22;0.32;0.48;0.58;0.74;1" calcMode="linear" />
+        </circle>
+      </svg>
+      <div className="mp-capa-aviso"><span className="mp-capa-sino" />Novidade no seu processo</div>
+    </div>
+  )
+}
+
 /** Cliente sem link (ou com link vencido): explica e aceita colar o link recebido pelo WhatsApp. */
 export function SemLink({ titulo = 'Meu Processo', texto = 'Para entrar, abra o link pessoal que o seu escritório enviou pelo WhatsApp. Depois disso, o app guarda o acesso neste aparelho.' }: { titulo?: string; texto?: string }) {
   const [link, setLink] = useState('')
@@ -22,7 +47,8 @@ export function SemLink({ titulo = 'Meu Processo', texto = 'Para entrar, abra o 
   return (
     <main className="mp-fora">
       <p className="mp-marca" aria-hidden="true">Meu Processo</p>
-      <h1>{titulo}</h1>
+      {titulo === 'Meu Processo' && <CapaViva />}
+      <h1>{titulo === 'Meu Processo' ? 'Seu processo, sem precisar perguntar' : titulo}</h1>
       <p>{texto}</p>
       <form className="mp-colar" onSubmit={abrir} noValidate>
         <label htmlFor="mp-link">Já tem o link? Cole aqui</label>

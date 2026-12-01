@@ -158,3 +158,26 @@ button { font: inherit; }
   .mp-tela-conversa { max-width: 860px; padding: 32px 40px; }
   .mp-ola { font-size: 34px; }
 }
+
+/* Capa viva: um ciclo de 8 s, igual ao do marcador (animateMotion). */
+.mp-capa { position: relative; margin: 8px 0 20px; padding: 12px 0 8px; }
+.mp-capa-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mp-capa-trilha { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 8; }
+.mp-capa-feito { fill: none; stroke: var(--acc); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: mp-capa-trilha 8s linear infinite; }
+.mp-capa-ponto { fill: var(--card); stroke: var(--line); stroke-width: 2; animation: mp-capa-acende 8s linear infinite; animation-delay: calc(var(--i) * 2s - 0.2s); }
+.mp-capa-onda { fill: none; stroke: var(--acc); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; animation: mp-capa-onda 8s ease-out infinite; animation-delay: calc(var(--i) * 2s - 0.2s); }
+.mp-capa-rotulo { font: 600 11px/1 var(--sans); fill: var(--ink-2); }
+.mp-capa-marcador { fill: var(--acc); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--acc) 55%, transparent)); }
+.mp-capa-aviso { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-pop, 0 6px 18px rgba(0,0,0,.08)); font-size: 13px; font-weight: 600; opacity: 0; transform: translateY(8px) scale(.96); animation: mp-capa-aviso 8s ease-out infinite; }
+.mp-capa-sino { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
+@keyframes mp-capa-trilha { 0%, 6% { stroke-dashoffset: 1 } 74%, 92% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: 1 } }
+@keyframes mp-capa-acende { 0% { fill: var(--card); stroke: var(--line) } 3%, 85% { fill: var(--acc); stroke: var(--acc) } 92%, 100% { fill: var(--card); stroke: var(--line) } }
+@keyframes mp-capa-onda { 0% { opacity: .7; transform: scale(1) } 12%, 100% { opacity: 0; transform: scale(2.4) } }
+@keyframes mp-capa-aviso { 0%, 74% { opacity: 0; transform: translateY(8px) scale(.96) } 79%, 92% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-4px) } }
+@media (prefers-reduced-motion: reduce) {
+  .mp-capa-feito { animation: none; stroke-dashoffset: 0; }
+  .mp-capa-ponto { animation: none; fill: var(--acc); stroke: var(--acc); }
+  .mp-capa-onda { animation: none; }
+  .mp-capa-aviso { animation: none; opacity: 1; transform: none; }
+  .mp-capa-marcador { display: none; }
+}
