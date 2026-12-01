@@ -1,5 +1,6 @@
 // Leitor do INSS: o cartão para baixar a extensão e gerar a chave, e a linha do tempo do INSS dentro da ficha do caso.
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { ROTULO_EVENTO_INSS, diasDesde } from '../data/inss'
@@ -42,6 +43,7 @@ export function LeitorInssCartao() {
         {codigo && <Button size="sm" onClick={() => void copiar()}>Copiar código</Button>}
         <Button size="sm" variant={codigo ? 'ghost' : 'secondary'} loading={gerar.isPending} onClick={() => gerar.mutate()}>{s?.ativa || codigo ? 'Gerar código novo' : 'Gerar meu código'}</Button>
         {(s?.ativa || codigo) && <Button size="sm" variant="ghost" loading={revogar.isPending} onClick={() => revogar.mutate()}>Desativar</Button>}
+        <Link to="/inss" className="hv-btn" data-variant="ghost" data-size="sm">Abrir o painel do INSS</Link>
       </div>
     </section>
   )

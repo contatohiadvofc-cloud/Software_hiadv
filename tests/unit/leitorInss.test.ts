@@ -63,3 +63,34 @@ describe('linha do tempo do INSS no HiAdv', () => {
     expect(codigoExtensao('https://a.supabase.co/', 'pk', 'b'.repeat(64))).toMatch(/^HIADV1\./)
   })
 })
+
+import { filtrarPainelInss, lerPainelInss, tarefaDoEventoInss } from '../../src/data/inss'
+describe('etapas 2 e 3', () => {
+  test('exigência: prazo do texto, dia útil e prazo interno 5 dias antes', () => {
+    // 05/12/2026 é sábado; + 30 dias = 04/01/2027 (segunda)
+    expect(tarefaDoEventoInss({ tipo: 'exigencia', quando: '2026-12-05', texto: 'Apresentar a CAT no prazo de 30 (trinta) dias.' }, 'Ana', '2026-12-05'))
+      .toEqual({ titulo: 'Cumprir exigência do INSS: Ana', fatal: '2027-01-04', prazo: '2026-12-30' })
+    expect(tarefaDoEventoInss({ tipo: 'exigencia', quando: '2026-12-01', texto: 'Juntar documentos.' }, 'Ana', '2026-12-01')!.fatal).toBe('2026-12-31')
+  })
+  test('indeferimento vira recurso ao CRPS; deferimento e comentário não criam tarefa', () => {
+    expect(tarefaDoEventoInss({ tipo: 'decisao', quando: '2026-12-02', texto: 'Benefício indeferido por falta de qualidade de segurado.' }, 'Ana', '2026-12-02'))
+      .toEqual({ titulo: 'Avaliar recurso ao CRPS: Ana', fatal: '2027-01-01', prazo: '2026-12-27' })
+    expect(tarefaDoEventoInss({ tipo: 'decisao', quando: '2026-12-02', texto: 'Benefício concedido.' }, 'Ana', '2026-12-02')).toBeNull()
+    expect(tarefaDoEventoInss({ tipo: 'comentario', quando: null, texto: 'x' }, 'Ana', '2026-12-02')).toBeNull()
+  })
+  test('agendamento futuro prepara o cliente 2 dias antes; passado não cria', () => {
+    expect(tarefaDoEventoInss({ tipo: 'agendamento', quando: '2026-12-10', texto: 'Perícia' }, 'Ana', '2026-12-01')).toEqual({ titulo: 'Preparar o cliente: Ana', fatal: null, prazo: '2026-12-08' })
+    expect(tarefaDoEventoInss({ tipo: 'agendamento', quando: '2026-11-10', texto: 'Perícia' }, 'Ana', '2026-12-01')).toBeNull()
+  })
+  test('painel: leitura e filtros', () => {
+    const itens = lerPainelInss([
+      { protocolo: '111111', situacao: 'Em exigência', caso: 'c1', cliente: 'Ana', ultimo_tipo: 'exigencia', parado_dias: 3, exigencias: 1 },
+      { protocolo: '222222', situacao: 'Em análise', caso: null, parado_dias: 60 },
+      { nada: 1 },
+    ])
+    expect(itens).toHaveLength(2)
+    expect(filtrarPainelInss(itens, 'exigencia').map((i) => i.protocolo)).toEqual(['111111'])
+    expect(filtrarPainelInss(itens, 'parados').map((i) => i.protocolo)).toEqual(['222222'])
+    expect(filtrarPainelInss(itens, 'sem_caso').map((i) => i.protocolo)).toEqual(['222222'])
+  })
+})

@@ -23,3 +23,20 @@ test('o arquivo da extensão existe no site', async ({ request }) => {
   expect(r.status()).toBe(200)
   expect((await r.body()).subarray(0, 2).toString()).toBe('PK')
 })
+
+test('painel do INSS: filtra, mostra parados e liga um requerimento sem caso', async ({ page }) => {
+  await simularSupabase(page, {
+    inssPainel: [
+      { protocolo: '1234567890', servico: 'Auxílio-Acidente', situacao: 'Exigência', caso: 'c1', cliente: 'Paulo Dias', ultimo_tipo: 'exigencia', ultimo_texto: 'Apresentar a CAT em 30 dias.', parado_dias: 5, exigencias: 1 },
+      { protocolo: '9876543210', servico: 'Aposentadoria por Idade Rural', situacao: 'Em análise', caso: null, cliente: null, ultimo_tipo: 'situacao', ultimo_texto: 'Em análise', parado_dias: 61, exigencias: 0 },
+    ],
+  })
+  await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/); await page.goto('/inss')
+  await expect(page.getByRole('heading', { level: 1, name: 'Painel do INSS' })).toBeVisible()
+  await page.getByRole('button', { name: /Parados há 45\+ dias/ }).click()
+  await expect(page.getByText('Paulo Dias')).toHaveCount(0)
+  await expect(page.getByText(/61\s*dias sem andamento/)).toBeVisible()
+  await page.getByRole('button', { name: /Sem caso/ }).click()
+  await page.getByRole('button', { name: 'Ligar ao caso' }).click()
+  await expect(page.getByRole('dialog', { name: 'Ligar o requerimento 9876543210' })).toBeVisible()
+})

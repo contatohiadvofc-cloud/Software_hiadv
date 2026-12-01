@@ -44,3 +44,48 @@ export function inssDemo(): RequerimentoInss[] {
     ],
   }]
 }
+
+/** Tarefa que o banco cria para cada andamento (mesma regra de hiadv_inss_evento_tarefa). null = não cria. */
+export type TarefaInss = { titulo: string; prazo: string; fatal: string | null }
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+function somaDias(dia: string, n: number): Date { const d = new Date(`${dia}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d }
+function diaUtil(d: Date): Date { const w = d.getUTCDay(); if (w === 6) d.setUTCDate(d.getUTCDate() + 2); else if (w === 0) d.setUTCDate(d.getUTCDate() + 1); return d }
+export function tarefaDoEventoInss(e: Pick<EventoInss, 'tipo' | 'quando' | 'texto'>, cliente: string, hoje: string): TarefaInss | null {
+  const base = e.quando ?? hoje
+  const comHoje = (d: string) => (d < hoje ? hoje : d)
+  if (e.tipo === 'exigencia') {
+    const m = e.texto.match(/(\d{1,3})\s*\(?[a-zà-ú ]*\)?\s*dias/i)
+    const dias = Math.max(5, Math.min(Number(m?.[1] ?? 30), 120))
+    const fatal = iso(diaUtil(somaDias(base, dias)))
+    return { titulo: `Cumprir exigência do INSS: ${cliente}`, fatal, prazo: comHoje(iso(somaDias(fatal, -5))) }
+  }
+  if (e.tipo === 'decisao' && /indefer|negad|improced/i.test(e.texto)) {
+    const fatal = iso(diaUtil(somaDias(base, 30)))
+    return { titulo: `Avaliar recurso ao CRPS: ${cliente}`, fatal, prazo: comHoje(iso(somaDias(fatal, -5))) }
+  }
+  if (e.tipo === 'agendamento' && e.quando && e.quando >= hoje) return { titulo: `Preparar o cliente: ${cliente}`, fatal: null, prazo: comHoje(iso(somaDias(e.quando, -2))) }
+  return null
+}
+
+/** Uma linha do painel do INSS. */
+export type ItemPainelInss = {
+  protocolo: string; servico: string | null; situacao: string | null; caso: string | null; cliente: string | null
+  ultimoTipo: TipoEventoInss | null; ultimoTexto: string | null; ultimoQuando: string | null; paradoDias: number; exigencias: number
+}
+export function lerPainelInss(v: unknown): ItemPainelInss[] {
+  if (!Array.isArray(v)) return []
+  return v.filter((x) => x && typeof x.protocolo === 'string').map((x) => ({
+    protocolo: x.protocolo, servico: x.servico ?? null, situacao: x.situacao ?? null, caso: x.caso ?? null, cliente: x.cliente ?? null,
+    ultimoTipo: TIPOS.has(x.ultimo_tipo) ? x.ultimo_tipo : null, ultimoTexto: x.ultimo_texto ?? null, ultimoQuando: x.ultimo_quando ?? null,
+    paradoDias: Math.max(0, Number(x.parado_dias) || 0), exigencias: Number(x.exigencias) || 0,
+  }))
+}
+export type FiltroPainelInss = 'todos' | 'exigencia' | 'parados' | 'sem_caso'
+/** Parado: sem andamento há 45 dias ou mais (prazo de análise que o escritório costuma cobrar). */
+export const DIAS_PARADO_INSS = 45
+export function filtrarPainelInss(itens: ItemPainelInss[], f: FiltroPainelInss): ItemPainelInss[] {
+  if (f === 'exigencia') return itens.filter((i) => i.ultimoTipo === 'exigencia' || /exig/i.test(i.situacao ?? ''))
+  if (f === 'parados') return itens.filter((i) => i.paradoDias >= DIAS_PARADO_INSS)
+  if (f === 'sem_caso') return itens.filter((i) => !i.caso)
+  return itens
+}

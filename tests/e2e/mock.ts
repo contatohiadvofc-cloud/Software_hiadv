@@ -66,6 +66,7 @@ export type Cenario = {
   rhPublica?: Record<string, unknown> | null
   rhErroEnvio?: string
   inssLinha?: unknown[]
+  inssPainel?: unknown[]
   rhResposta?: Record<string, unknown> | null
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
@@ -130,6 +131,8 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_inss_chave_situacao') return json(r, { ativa: false })
       if (nome === 'hiadv_inss_chave_gerar') { estado.rpcs.push({ nome, corpo: {} }); return json(r, 'f'.repeat(64)) }
       if (nome === 'hiadv_inss_linha') return json(r, c.inssLinha ?? [])
+      if (nome === 'hiadv_inss_painel') return json(r, c.inssPainel ?? [])
+      if (nome === 'hiadv_inss_vincular') { estado.rpcs.push({ nome, corpo: {} }); return json(r, { ok: true }) }
       if (nome === 'rh_vaga_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 'vg-nova' }) }
       if (nome === 'rh_vaga_status' || nome === 'rh_candidatura_atualizar' || nome === 'rh_candidatura_apagar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
       if (nome === 'rh_candidaturas_da_vaga') return json(r, c.rhCandidatos ?? [])

@@ -21,7 +21,7 @@ import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
-import type { ChaveInss, RequerimentoInss } from './inss'
+import type { ChaveInss, ItemPainelInss, RequerimentoInss } from './inss'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
@@ -398,4 +398,8 @@ export interface Api {
   /** Gera a chave da extensão (a anterior deixa de valer) e devolve o código para colar na extensão. */
   inssChaveGerar(): Promise<string>
   inssChaveRevogar(): Promise<void>
+  /** Painel com todos os requerimentos do escritório (mais parados primeiro). */
+  inssPainel(): Promise<ItemPainelInss[]>
+  /** Liga um requerimento sem caso ao caso certo. */
+  inssVincular(protocolo: string, casoId: string): Promise<void>
 }

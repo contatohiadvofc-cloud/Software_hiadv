@@ -2,7 +2,7 @@ import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
 import { contarPaginas, conferirAutos, lerAutos } from './autos'
-import { codigoExtensao, lerLinhaInss } from './inss'
+import { codigoExtensao, lerLinhaInss, lerPainelInss } from './inss'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
 import { CredencialInvalida, PrimeiroAcesso, SessaoExpirada } from './api'
@@ -466,6 +466,12 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async inssChaveGerar() { return codigoExtensao(url, chave, String(verificar(await sb.rpc('hiadv_inss_chave_gerar')))) },
     async inssChaveRevogar() { verificar(await sb.rpc('hiadv_inss_chave_revogar')) },
+    async inssPainel() {
+      const r = await sb.rpc('hiadv_inss_painel')
+      if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return []
+      return lerPainelInss(verificar(r))
+    },
+    async inssVincular(protocolo, casoId) { okOuErro(verificar(await sb.rpc('hiadv_inss_vincular', { p_protocolo: protocolo, p_caso: casoId }))) },
     async integracoes(): Promise<Integracao[]> {
       const r = await sb.rpc('integracoes_listar')
       if (r.error && /integracoes_listar|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []

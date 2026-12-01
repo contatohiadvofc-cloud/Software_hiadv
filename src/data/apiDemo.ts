@@ -10,7 +10,7 @@ import { conversasDemo } from './conversasDemo'
 import { suporteDemo } from './suporteDemo'
 import { pedidosDemo } from './pedidos'
 import { autosDemo } from './autos'
-import { codigoExtensao, inssDemo } from './inss'
+import { codigoExtensao, inssDemo, type ItemPainelInss } from './inss'
 import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
@@ -225,6 +225,11 @@ const INTEGRACOES: Integracao[] = [
   ...(['escavador', 'judit', 'clicksign', 'd4sign', 'asaas'] as const).map((servico) => ({ servico, ativo: false, modo: null, limiteMensal: null, temChave: false, chaveFinal: null, configuradoEm: null, configuradoPor: null })),
 ]
 const MENSAGENS_ETAPA: Record<string, string> = {}
+const PAINEL_INSS: ItemPainelInss[] = [
+  { protocolo: '1234567890', servico: 'Auxílio-Acidente', situacao: 'Exigência', caso: 'demo-c1', cliente: 'Paulo Henrique Dias', ultimoTipo: 'exigencia', ultimoTexto: 'Apresentar a CAT e o laudo do acidente no prazo de 30 dias.', ultimoQuando: null, paradoDias: 5, exigencias: 1 },
+  { protocolo: '9876543210', servico: 'Aposentadoria por Idade Rural', situacao: 'Em análise', caso: null, cliente: null, ultimoTipo: 'situacao', ultimoTexto: 'Em análise', ultimoQuando: null, paradoDias: 61, exigencias: 0 },
+  { protocolo: '5556667778', servico: 'Benefício Assistencial (BPC)', situacao: 'Concluída', caso: 'demo-c2', cliente: 'Carla Mendes', ultimoTipo: 'decisao', ultimoTexto: 'Benefício concedido.', ultimoQuando: null, paradoDias: 2, exigencias: 0 },
+]
 const ROTEIRO_DEMO: { atual: Roteiro | null } = { atual: null }
 const CATALOGO: Array<Omit<Agente, 'ativo' | 'etapas' | 'modeloId' | 'modeloTitulo' | 'parametros' | 'ordem' | 'bloqueioBasico' | 'bloqueioCompleto'>> = [
   { agente: 'conferente_dados', nome: 'Conferente de dados', descricao: 'Quando o caso entra na etapa escolhida, confere relato, dados do benefício ou da área e checklist. Se faltar algo, cria uma tarefa dizendo exatamente o quê.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: true },
@@ -298,6 +303,11 @@ export function criarApiDemo(): Api {
     ...pedidosDemo(),
     ...autosDemo(),
     async inssLinha(casoId) { return casoId ? inssDemo() : [] },
+    async inssPainel() { return PAINEL_INSS.map((x) => ({ ...x })) },
+    async inssVincular(protocolo, casoId) {
+      const x = PAINEL_INSS.find((i) => i.protocolo === protocolo); if (!x) throw new Error('Requerimento não encontrado.')
+      x.caso = casoId; x.cliente = CASOS.find((c) => c.id === casoId)?.cliente ?? 'Cliente'
+    },
     async inssChave() { return chaveInss },
     async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', 'd'.repeat(64)) },
     async inssChaveRevogar() { chaveInss = { ativa: false } },
