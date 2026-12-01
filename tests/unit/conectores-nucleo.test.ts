@@ -152,3 +152,22 @@ describe('WhatsApp (Cloud API)', () => {
     expect(await assinaturaMetaValida('segredo-de-teste-123', texto, null)).toBe(false)
   })
 })
+
+import { normalizarCaptacao } from '../../supabase/functions/conectores/nucleo'
+describe('captação', () => {
+  test('formulário do site e nomes em inglês', () => {
+    expect(normalizarCaptacao({ nome: 'Joana Exemplo', telefone: '+55 (49) 98877-6655', origem: 'site', mensagem: 'Acidente em 2024' }))
+      .toEqual({ nome: 'Joana Exemplo', telefone: '49988776655', origem: 'Site', campanha: null, assunto: 'Acidente em 2024' })
+    expect(normalizarCaptacao({ full_name: 'João Teste', phone_number: '49999990000', utm_source: 'Instagram', utm_campaign: 'auxilio-acidente-sc' }))
+      .toMatchObject({ origem: 'Instagram', campanha: 'auxilio-acidente-sc' })
+  })
+  test('Lead Ads da Meta (field_data) vira Anúncio Meta', () => {
+    expect(normalizarCaptacao({ campaign_name: 'Campanha SC', field_data: [{ name: 'full_name', values: ['Ana Teste'] }, { name: 'phone_number', values: ['+5549911112222'] }] }))
+      .toEqual({ nome: 'Ana Teste', telefone: '49911112222', origem: 'Anúncio Meta', campanha: 'Campanha SC', assunto: null })
+  })
+  test('sem nome ou telefone válido é recusado', () => {
+    expect(normalizarCaptacao({ nome: 'A', telefone: '49999990000' })).toBeNull()
+    expect(normalizarCaptacao({ nome: 'Ana', telefone: '123' })).toBeNull()
+    expect(normalizarCaptacao('texto')).toBeNull()
+  })
+})

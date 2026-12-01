@@ -41,7 +41,7 @@ export type Conector = {
   implementacao?: Implementacao
 }
 
-export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp'
+export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp' | 'captacao'
 export type CampoCredencial = {
   id: string
   rotulo: string
@@ -133,6 +133,18 @@ export const CONECTORES: Conector[] = [
     ],
     teste: 'Envie uma mensagem para o número e veja o atendimento chegar.',
     responsavel: 'A Meta cobra as conversas na conta do escritório. As mensagens ficam no HiAdv só para o atendimento.',
+  },
+  {
+    id: 'captacao', conector: 'captacao', nome: 'Captação unificada', categoria: 'atendimento', estado: 'disponivel', implementacao: 'interno',
+    resumo: 'Contatos do site, do formulário do anúncio e de outras ferramentas entram em Atendimentos, com a origem e a campanha.',
+    servicos: ['Formulário do site (envio direto para o endereço)', 'Lead Ads da Meta pelo Make ou Zapier', 'Telefone já em atendimento não duplica: a nova origem fica anotada', 'Responsável por rodízio'],
+    comoConectar: [
+      'Gere o endereço aqui.',
+      'No formulário do site, envie por POST para o endereço os campos nome, telefone, origem, campanha e mensagem.',
+      'Para o anúncio da Meta: no Make ou no Zapier, ao chegar um lead, envie por POST (JSON) para o mesmo endereço.',
+    ],
+    teste: 'Preencha o formulário do site com dados de teste e veja o atendimento chegar.',
+    responsavel: 'Quem preenche o formulário consente com o contato. O escritório responde pelo texto do formulário.',
   },
   {
     id: 'claude', nome: 'Claude', categoria: 'ia', estado: 'disponivel', servico: 'claude', site: 'https://console.anthropic.com',

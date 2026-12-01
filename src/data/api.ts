@@ -14,6 +14,7 @@ import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './fin
 import type { ProcessoCompleto } from './processos'
 import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
+import type { Roteiro } from './chatbot'
 import type { EtapaLead, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
@@ -159,6 +160,10 @@ export interface Api {
   mensagensEtapa(): Promise<{ etapa: string; texto: string }[]>
   /** Só o gestor. Texto vazio volta ao padrão. */
   salvarMensagemEtapa(etapa: string, texto: string): Promise<void>
+  /** Roteiro do chatbot de primeiro atendimento (null = ainda não salvo). */
+  chatbotRoteiro(): Promise<Roteiro | null>
+  /** Só o gestor, no Sênior. O servidor confere o roteiro de novo. */
+  salvarChatbot(r: Roteiro): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
   etapasDoEscritorio(): Promise<EtapaEscritorio[]>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */

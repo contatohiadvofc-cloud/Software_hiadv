@@ -11,7 +11,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
-  normalizarWebhook, normalizarWhatsapp, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
+  normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
   type ItemPublicacao, type ProvedorIA, type ResultadoTeste,
 } from './nucleo.ts'
 
@@ -114,6 +114,17 @@ Deno.serve(async (req) => {
       const g = await sb.rpc('conector_whatsapp_receber', { p_escritorio: a.escritorio, p_itens: itens })
       await sb.rpc('conector_registrar_captura', { p_escritorio: a.escritorio, p_conector: 'whatsapp', p_ok: !g.error, p_msg: g.error ? 'falhou ao gravar' : 'recebido', p_qtd: itens.length })
       return resp({ ok: !g.error, recebidas: itens.length })
+    }
+    if (a.conector === 'captacao') {
+      const tipo = req.headers.get('content-type') ?? ''
+      let corpoC: unknown = null
+      if (tipo.includes('application/x-www-form-urlencoded') || tipo.includes('multipart/form-data')) corpoC = Object.fromEntries(((await req.formData().catch(() => null)) ?? new FormData()).entries())
+      else corpoC = await req.json().catch(() => null)
+      const contato = normalizarCaptacao(corpoC)
+      if (!contato) return resp({ ok: false, erro: 'Informe nome e telefone com DDD.' }, 400)
+      const g = await sb.rpc('conector_captacao_receber', { p_escritorio: a.escritorio, p_item: contato })
+      await sb.rpc('conector_registrar_captura', { p_escritorio: a.escritorio, p_conector: 'captacao', p_ok: !g.error, p_msg: g.error ? 'falhou ao gravar' : `recebido de ${contato.origem}`, p_qtd: 1 })
+      return resp({ ok: !g.error })
     }
     const corpo = await req.json().catch(() => null)
     if (!corpo) return resp({ ok: false, erro: 'JSON inválido.' }, 400)

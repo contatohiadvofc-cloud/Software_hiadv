@@ -1,3 +1,4 @@
+import { validarRoteiro, type Roteiro } from './chatbot'
 import { problemaOrientacao, MAX_ORIENTACOES, type AprendizadoIA } from './iaAprendizado'
 const demoIA: AprendizadoIA & { seq: number } = {
   seq: 10,
@@ -224,6 +225,7 @@ const INTEGRACOES: Integracao[] = [
   ...(['escavador', 'judit', 'clicksign', 'd4sign', 'asaas'] as const).map((servico) => ({ servico, ativo: false, modo: null, limiteMensal: null, temChave: false, chaveFinal: null, configuradoEm: null, configuradoPor: null })),
 ]
 const MENSAGENS_ETAPA: Record<string, string> = {}
+const ROTEIRO_DEMO: { atual: Roteiro | null } = { atual: null }
 const CATALOGO: Array<Omit<Agente, 'ativo' | 'etapas' | 'modeloId' | 'modeloTitulo' | 'parametros' | 'ordem' | 'bloqueioBasico' | 'bloqueioCompleto'>> = [
   { agente: 'conferente_dados', nome: 'Conferente de dados', descricao: 'Quando o caso entra na etapa escolhida, confere relato, dados do benefício ou da área e checklist. Se faltar algo, cria uma tarefa dizendo exatamente o quê.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: true },
   { agente: 'pedido_documentos', nome: 'Pedido de documentos', descricao: 'Quando o caso entra na etapa escolhida, cria uma tarefa com os documentos que faltam e a mensagem pronta para enviar ao cliente. Nada é enviado sozinho.', areas: null, precisa: [], usaModelo: false, semCusto: true, modoBasico: true },
@@ -631,6 +633,11 @@ export function criarApiDemo(): Api {
       })
     },
     async agentesPorEtapa() { return null },
+    async chatbotRoteiro() { return ROTEIRO_DEMO.atual },
+    async salvarChatbot(r) {
+      const e = validarRoteiro(r); if (e.length) throw new Error(e[0])
+      ROTEIRO_DEMO.atual = structuredClone(r)
+    },
     async mensagensEtapa() { return Object.entries(MENSAGENS_ETAPA).map(([etapa, texto]) => ({ etapa, texto })) },
     async salvarMensagemEtapa(etapa, texto) {
       const t = texto.trim()

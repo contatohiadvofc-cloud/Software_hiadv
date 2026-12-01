@@ -172,3 +172,21 @@ test('conectores: colaborador vê o catálogo mas não conecta', async ({ page }
   await expect(d.getByText('Só o ADM do escritório conecta ferramentas.')).toBeVisible()
   await expect(d.getByRole('textbox', { name: 'Chave da API' })).toHaveCount(0)
 })
+
+test('chatbot: edita o roteiro, mostra o erro de promessa, testa a conversa e salva', async ({ page }) => {
+  const est = await simularSupabase(page, { integracoes, agentes, chatbot: null })
+  await abrir(page)
+  await page.getByRole('heading', { name: 'Chatbot de primeiro atendimento' }).scrollIntoViewIfNeeded()
+  const pergunta = page.getByRole('textbox', { name: 'Pergunta' }).first()
+  await pergunta.fill('Seu benefício é garantido! Qual é o seu nome?')
+  await expect(page.getByText('"nome": tire a promessa de resultado.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Salvar roteiro' })).toBeDisabled()
+  await pergunta.fill('Qual é o seu nome completo?')
+  const resp = page.getByRole('textbox', { name: 'Sua resposta de teste' })
+  for (const t of ['Joana Exemplo', '1', 'Caí da moto em 2024', '2']) { await resp.fill(t); await page.getByRole('button', { name: 'Responder' }).click() }
+  await expect(page.getByText('Resumo para o responsável')).toBeVisible()
+  await expect(page.getByText(/Relato: Caí da moto em 2024/)).toBeVisible()
+  await page.getByRole('button', { name: 'Salvar roteiro' }).click()
+  await expect(page.getByText('Roteiro salvo.')).toBeVisible()
+  expect((est.rpcs.find((x) => x.nome === 'hiadv_chatbot_salvar')!.corpo.p_roteiro as { passos: Array<{ pergunta: string }> }).passos[0].pergunta).toBe('Qual é o seu nome completo?')
+})

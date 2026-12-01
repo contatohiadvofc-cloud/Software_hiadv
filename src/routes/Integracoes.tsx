@@ -16,7 +16,7 @@ import { CartaoIntegracao } from './Configuracoes'
 import { RECURSO_DO_CONECTOR, ondeEsta } from '../data/planos'
 
 const planoDe = (id: string) => ondeEsta(RECURSO_DO_CONECTOR[id] ?? '')
-const recebeEnvios = (c: Conector) => c.conector === 'email_intimacoes' || c.conector === 'webhook_intimacoes' || c.conector === 'whatsapp'
+const recebeEnvios = (c: Conector) => c.conector === 'email_intimacoes' || c.conector === 'webhook_intimacoes' || c.conector === 'whatsapp' || c.conector === 'captacao'
 
 /** Conectar, testar, ligar e desconectar (camada hiadv31). Segredo nunca volta para a tela. */
 function PainelConector({ c, estado }: { c: Conector; estado: EstadoConector | undefined }) {

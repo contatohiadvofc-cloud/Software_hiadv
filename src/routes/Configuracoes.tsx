@@ -7,6 +7,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
+import { ChatbotRoteiro } from './ChatbotRoteiro'
 import { AGENTES_EM_BREVE, SERVICOS, etapasCheias, faltasDoAgente, modoDoAgente, type Agente, type Integracao, type ModoAgente } from '../data/escritorio'
 import { rotuloEtapa } from '../data/quadro'
 import { textoFalha, validarRegras, type RegrasAtencao } from '../data/atencao'
@@ -519,6 +520,7 @@ export function Configuracoes() {
         </div>) },
       ...(gestor ? [{ id: 'aprendizado-ia', titulo: 'Aprendizado da IA', dica: 'O que a equipe pediu e o que a IA do escritório já aprendeu. Vale só para este escritório.', corpo: <AprendizadoIA /> }] : []),
       { id: 'agentes', titulo: 'Agentes', dica: 'Quando o caso muda de etapa, eles preparam o trabalho na ordem que você escolher. Quem decide e assina é o advogado.', corpo: agentes },
+      { id: 'chatbot', titulo: 'Chatbot de primeiro atendimento', dica: 'Roteiro de perguntas e botões, sem IA, que acolhe o contato e passa o caso à equipe com o resumo.', corpo: <ChatbotRoteiro /> },
       { id: 'mensagens-etapa', titulo: 'Mensagens por etapa', dica: 'O texto que a Mensageira deixa pronto quando o caso chega em cada etapa.', corpo: <MensagensPorEtapa /> },
     ] },
     { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [

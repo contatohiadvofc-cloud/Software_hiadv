@@ -47,5 +47,5 @@ export const RECURSO_DO_CONECTOR: Record<string, string> = {
   cnj: 'publicacoes', djen_oab: 'publicacoes', email_intimacoes: 'intimacoes_conectadas', csv_intimacoes: 'intimacoes_conectadas', google_agenda: 'agenda',
   escavador: 'intimacoes_avancadas', judit: 'intimacoes_avancadas', webhook_intimacoes: 'webhook', zapsign: 'assinatura', asaas: 'cobranca',
   clicksign: 'assinatura_plus', d4sign: 'assinatura_plus', google_drive: 'drive',
-  claude: 'ia', ia_openai: 'ia', ia_gemini: 'ia', ia_compat: 'ia', ia_anthropic: 'sara', whatsapp: 'whatsapp', gmail: 'sara', meta_ads: 'api',
+  claude: 'ia', ia_openai: 'ia', ia_gemini: 'ia', ia_compat: 'ia', ia_anthropic: 'sara', whatsapp: 'whatsapp', captacao: 'captacao', gmail: 'sara', meta_ads: 'api',
 }

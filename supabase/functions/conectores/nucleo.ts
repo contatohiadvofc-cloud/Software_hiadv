@@ -455,3 +455,34 @@ export async function assinaturaMetaValida(appSecret: string, corpo: string, cab
   for (let i = 0; i < esperado.length; i++) dif |= esperado.charCodeAt(i) ^ recebido.charCodeAt(i)
   return dif === 0
 }
+
+// ---------------------------------------------------------------- Captação (site, formulário do anúncio, Make/Zapier)
+
+export type ContatoCaptado = { nome: string; telefone: string; origem: string; campanha: string | null; assunto: string | null }
+
+const ORIGENS_CAPTACAO: Record<string, string> = {
+  site: 'Site', website: 'Site', formulario: 'Site', form: 'Site', landing: 'Site',
+  facebook: 'Facebook', fb: 'Facebook', instagram: 'Instagram', ig: 'Instagram', meta: 'Anúncio Meta', meta_ads: 'Anúncio Meta', lead_ads: 'Anúncio Meta',
+  google: 'Google', google_ads: 'Google', tiktok: 'TikTok', indicacao: 'Indicação', whatsapp: 'WhatsApp',
+}
+
+/** Aceita JSON simples ({nome, telefone, origem, campanha, mensagem}), nomes em inglês e o field_data do Lead Ads da Meta. */
+export function normalizarCaptacao(corpo: unknown): ContatoCaptado | null {
+  if (!corpo || typeof corpo !== 'object') return null
+  const c = corpo as Record<string, unknown>
+  const campos: Record<string, string> = {}
+  for (const [k, v] of Object.entries(c)) if (typeof v === 'string' || typeof v === 'number') campos[k.toLowerCase()] = String(v)
+  if (Array.isArray(c.field_data)) for (const f of c.field_data as Array<{ name?: string; values?: unknown[] }>) {
+    if (f?.name && Array.isArray(f.values) && f.values.length) campos[String(f.name).toLowerCase()] = String(f.values[0])
+  }
+  const pega = (...ks: string[]) => ks.map((k) => campos[k]).find((v) => v && v.trim())?.trim() ?? ''
+  const nome = pega('nome', 'name', 'full_name', 'nome_completo').slice(0, 120)
+  let tel = digitos(pega('telefone', 'phone', 'phone_number', 'whatsapp', 'celular'))
+  tel = tel.replace(/^55(?=\d{10,11}$)/, '')
+  if (nome.length < 2 || !/^\d{10,11}$/.test(tel)) return null
+  const bruta = pega('origem', 'source', 'utm_source', 'platform', 'canal').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, '_')
+  const origem = ORIGENS_CAPTACAO[bruta] ?? (c.field_data ? 'Anúncio Meta' : bruta ? bruta.slice(0, 40) : 'Site')
+  const campanha = pega('campanha', 'utm_campaign', 'campaign_name', 'campaign', 'ad_name').slice(0, 120) || null
+  const assunto = pega('mensagem', 'assunto', 'message', 'descricao', 'comentario').slice(0, 2000) || null
+  return { nome, telefone: tel, origem, campanha, assunto }
+}

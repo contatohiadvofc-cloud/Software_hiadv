@@ -1,3 +1,4 @@
+import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
 import { contarPaginas, conferirAutos, lerAutos } from './autos'
@@ -521,6 +522,14 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const r = await sb.rpc('hiadv_agentes_por_etapa')
       if (r.error) return null
       return (r.data as number | null) ?? null
+    },
+    async chatbotRoteiro() {
+      const r = await sb.rpc('hiadv_chatbot_roteiro')
+      if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return null
+      return (verificar(r) as Roteiro | null) ?? null
+    },
+    async salvarChatbot(roteiro) {
+      okOuErro(verificar(await sb.rpc('hiadv_chatbot_salvar', { p_roteiro: roteiro })))
     },
     async mensagensEtapa() {
       const r = await sb.rpc('hiadv_mensagens_etapa')
