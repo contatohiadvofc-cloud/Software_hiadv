@@ -5,9 +5,10 @@ import type { Servico } from './escritorio'
  * O HiAdv organiza e concentra; quem capta intimações, publicações e andamentos é a ferramenta
  * contratada pelo escritório, que responde pela captura. Por isso cada conector diz de onde vem o dado.
  */
-export type Categoria = 'intimacoes' | 'ia' | 'documentos' | 'financeiro'
+export type Categoria = 'intimacoes' | 'atendimento' | 'ia' | 'documentos' | 'financeiro'
 export const CATEGORIAS: Array<{ id: Categoria; nome: string }> = [
   { id: 'intimacoes', nome: 'Intimações, prazos e processos' },
+  { id: 'atendimento', nome: 'Atendimento e captação' },
   { id: 'ia', nome: 'Inteligência artificial' },
   { id: 'documentos', nome: 'Documentos e assinatura' },
   { id: 'financeiro', nome: 'Financeiro' },
@@ -40,7 +41,7 @@ export type Conector = {
   implementacao?: Implementacao
 }
 
-export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes'
+export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp'
 export type CampoCredencial = {
   id: string
   rotulo: string
@@ -113,6 +114,25 @@ export const CONECTORES: Conector[] = [
     servicos: ['Até 2.000 linhas por vez', 'Repetidos são ignorados'],
     comoConectar: ['Exporte as publicações do outro sistema em CSV.', 'Cole aqui e importe.'],
     responsavel: 'Os dados são os do arquivo importado.',
+  },
+  {
+    id: 'whatsapp', conector: 'whatsapp', nome: 'WhatsApp oficial (API da Meta)', categoria: 'atendimento', estado: 'disponivel', implementacao: 'nao_testado_conta_real',
+    site: 'https://developers.facebook.com/docs/whatsapp/cloud-api',
+    resumo: 'Quem chama no número oficial do escritório vira um atendimento, com a conversa anexada ao card.',
+    servicos: ['Contato novo vira card em Atendimentos, com responsável por rodízio', 'Mensagens seguintes entram no mesmo card', 'Com a Triagem ligada, cria a tarefa de primeiro contato', 'O HiAdv não responde nem envia nada ao contato'],
+    comoConectar: [
+      'No Gerenciador de Negócios da Meta, crie o app com o produto WhatsApp e cadastre um número exclusivo (que não esteja no WhatsApp comum).',
+      'Aqui, informe o ID do número de telefone e a chave secreta do app (App Secret) e salve.',
+      'Gere o endereço. Na Meta, em Webhooks, cole o endereço como URL de retorno e o código depois de "w=" como token de verificação. Assine o campo "messages".',
+      'Volte aqui e ligue.',
+    ],
+    campos: [
+      { id: 'chave', rotulo: 'Chave secreta do app (App Secret)', tipo: 'segredo', obrigatorio: true, dica: 'Confere que cada mensagem veio mesmo da Meta.' },
+      { id: 'phone_number_id', rotulo: 'ID do número de telefone', tipo: 'config', obrigatorio: true, padrao: '^\\d{6,20}$' },
+      { id: 'numero', rotulo: 'Número exibido (opcional)', tipo: 'config', obrigatorio: false, dica: 'Ex.: (49) 99999-0000' },
+    ],
+    teste: 'Envie uma mensagem para o número e veja o atendimento chegar.',
+    responsavel: 'A Meta cobra as conversas na conta do escritório. As mensagens ficam no HiAdv só para o atendimento.',
   },
   {
     id: 'claude', nome: 'Claude', categoria: 'ia', estado: 'disponivel', servico: 'claude', site: 'https://console.anthropic.com',

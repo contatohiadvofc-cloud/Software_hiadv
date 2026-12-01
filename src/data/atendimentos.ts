@@ -109,3 +109,6 @@ export function lerPlanilhaAtendimentos(texto: string): LeituraPlanilha {
   if (linhas.length > 500) return { linhas: linhas.slice(0, 500), erros: [...erros, { linha: 502, erro: 'Só as primeiras 500 linhas entram por vez.' }] }
   return { linhas, erros }
 }
+
+/** Mensagem recebida pelo WhatsApp vinculado, anexada ao atendimento. */
+export type MensagemLead = { id: string; tipo: string; texto: string | null; enviadaEm: string }

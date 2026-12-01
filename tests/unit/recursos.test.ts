@@ -6,9 +6,9 @@ describe('recursos do HiAdv', () => {
     const c = recursosVisiveis(false)
     expect(c.ativar).toHaveLength(0)
     expect(c.ligado.some((r) => r.id === 'financeiro')).toBe(false)
-    expect(recursosVisiveis(true).preparo.map((r) => r.id)).toEqual(['zapsign', 'whatsapp', 'api'])
-    expect(recursosVisiveis(true).ativar.map((r) => r.id)).toEqual(expect.arrayContaining(['ia', 'drive']))
-    expect(recursosVisiveis(false).preparo.map((r) => r.id)).toEqual(['whatsapp'])
+    expect(recursosVisiveis(true).preparo.map((r) => r.id)).toEqual(['zapsign', 'api'])
+    expect(recursosVisiveis(true).ativar.map((r) => r.id)).toEqual(expect.arrayContaining(['ia', 'drive', 'whatsapp']))
+    expect(recursosVisiveis(false).preparo.map((r) => r.id)).toEqual([])
   })
   it('todo recurso para ativar tem passo a passo e custo', () => {
     for (const r of RECURSOS.filter((x) => x.grupo !== 'ligado')) {

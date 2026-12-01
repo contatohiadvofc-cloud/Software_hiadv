@@ -7,10 +7,11 @@
 //   POST {acao:'conversar', pergunta}         quem pode usar a IA: pergunta à IA do escritório com contexto restrito
 //   POST {agendado:true} + x-hiadv-agenda     agendador: captura de todos os escritórios com conector ativo
 //   POST ?w=<token> (webhook/e-mail)          sem login: o token identifica o escritório (só o hash fica no banco)
+//   GET/POST ?w=<token> (WhatsApp da Meta)     verificação do webhook (hub.challenge) e mensagens recebidas, com assinatura conferida
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
-  normalizarWebhook, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
+  normalizarWebhook, normalizarWhatsapp, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
   type ItemPublicacao, type ProvedorIA, type ResultadoTeste,
 } from './nucleo.ts'
 
@@ -19,7 +20,7 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const AGENDA = Deno.env.get('HIADV_AGENDA_SEGREDO') || ''
 
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' }
 const resp = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } })
 const adm = () => createClient(URL_SB, SERVICE, { auth: { persistSession: false } })
 
@@ -52,6 +53,7 @@ async function testar(conector: string, c: Cred): Promise<ResultadoTeste> {
   if (conector === 'djen_oab') return testarDjen(fetch, c.config.oab ?? '')
   if (conector === 'escavador') return testarEscavador(fetch, c.segredo.chave ?? '', c.config.oab ?? '')
   if (conector === 'judit') return testarJudit(fetch, c.segredo.chave ?? '')
+  if (conector === 'whatsapp') return { ok: true, mensagem: 'Credencial guardada. Para testar, envie uma mensagem para o número do escritório e veja o atendimento chegar.' }
   if (conector === 'webhook_intimacoes' || conector === 'email_intimacoes') return { ok: true, mensagem: 'Endereço gerado. O teste é enviar uma publicação de exemplo para ele.' }
   return { ok: false, mensagem: 'Este conector não tem teste automático.' }
 }
@@ -79,17 +81,40 @@ async function capturar(sb: ReturnType<typeof adm>, esc: string, conector: strin
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
-  if (req.method !== 'POST') return resp({ ok: false, erro: 'Método não permitido.' }, 405)
   const url = new URL(req.url)
   const sb = adm()
+
+  // 0) WhatsApp: a Meta confere o endereço com um GET (hub.verify_token = o próprio token do endereço).
+  if (req.method === 'GET') {
+    const w = url.searchParams.get('w') ?? ''
+    const desafio = url.searchParams.get('hub.challenge') ?? ''
+    if (url.searchParams.get('hub.mode') !== 'subscribe' || !/^[a-f0-9]{48}$/.test(w) || url.searchParams.get('hub.verify_token') !== w || !/^[\w-]{1,100}$/.test(desafio)) return new Response('', { status: 403 })
+    const alvo = await sb.rpc('conector_webhook_escritorio', { p_hash: await sha256(w) })
+    if (alvo.error || (alvo.data as { conector?: string } | null)?.conector !== 'whatsapp') return new Response('', { status: 403 })
+    return new Response(desafio, { status: 200, headers: { 'Content-Type': 'text/plain' } })
+  }
+  if (req.method !== 'POST') return resp({ ok: false, erro: 'Método não permitido.' }, 405)
 
   // 1) Webhook genérico / e-mail encaminhado: sem login, o token define o escritório.
   const w = url.searchParams.get('w')
   if (w) {
     if (!/^[a-f0-9]{48}$/.test(w)) return resp({ ok: false }, 404)
     const alvo = await sb.rpc('conector_webhook_escritorio', { p_hash: await sha256(w) })
-    const a = alvo.data as { escritorio?: string; conector?: string } | null
+    const a = alvo.data as { escritorio?: string; conector?: string; ativo?: boolean } | null
     if (alvo.error || !a?.escritorio) return resp({ ok: false }, 404)
+    if (a.conector === 'whatsapp') {
+      const bruto = (await req.text().catch(() => '')).slice(0, 1_000_000)
+      const c = await credencial(sb, a.escritorio, 'whatsapp')
+      if (!c || !(await assinaturaMetaValida(c.segredo.chave ?? '', bruto, req.headers.get('x-hub-signature-256')))) return resp({ ok: false }, 401)
+      if (!a.ativo) return resp({ ok: true, ignorado: 'desligado' })
+      let corpoW: unknown = null
+      try { corpoW = JSON.parse(bruto) } catch { return resp({ ok: false }, 400) }
+      const itens = normalizarWhatsapp(corpoW)
+      if (!itens.length) return resp({ ok: true, recebidas: 0 })
+      const g = await sb.rpc('conector_whatsapp_receber', { p_escritorio: a.escritorio, p_itens: itens })
+      await sb.rpc('conector_registrar_captura', { p_escritorio: a.escritorio, p_conector: 'whatsapp', p_ok: !g.error, p_msg: g.error ? 'falhou ao gravar' : 'recebido', p_qtd: itens.length })
+      return resp({ ok: !g.error, recebidas: itens.length })
+    }
     const corpo = await req.json().catch(() => null)
     if (!corpo) return resp({ ok: false, erro: 'JSON inválido.' }, 400)
     const itens = a.conector === 'email_intimacoes'

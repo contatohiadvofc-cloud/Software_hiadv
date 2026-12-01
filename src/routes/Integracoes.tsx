@@ -16,7 +16,7 @@ import { CartaoIntegracao } from './Configuracoes'
 import { RECURSO_DO_CONECTOR, ondeEsta } from '../data/planos'
 
 const planoDe = (id: string) => ondeEsta(RECURSO_DO_CONECTOR[id] ?? '')
-const recebeEnvios = (c: Conector) => c.conector === 'email_intimacoes' || c.conector === 'webhook_intimacoes'
+const recebeEnvios = (c: Conector) => c.conector === 'email_intimacoes' || c.conector === 'webhook_intimacoes' || c.conector === 'whatsapp'
 
 /** Conectar, testar, ligar e desconectar (camada hiadv31). Segredo nunca volta para a tela. */
 function PainelConector({ c, estado }: { c: Conector; estado: EstadoConector | undefined }) {
@@ -71,6 +71,7 @@ function PainelConector({ c, estado }: { c: Conector; estado: EstadoConector | u
             {estado?.temWebhook ? 'Trocar endereço' : 'Gerar endereço'}
           </Button>
           {endereco && <p className="conector-endereco"><code>{endereco}</code> <Copiar texto={endereco} rotulo="endereço" /></p>}
+          {endereco && c.conector === 'whatsapp' && <p className="conector-endereco">Token de verificação: <code>{endereco.split('w=')[1]}</code> <Copiar texto={endereco.split('w=')[1] ?? ''} rotulo="token de verificação" /></p>}
         </div>
       )}
       {c.conector === 'csv_intimacoes' && (
@@ -82,7 +83,7 @@ function PainelConector({ c, estado }: { c: Conector; estado: EstadoConector | u
       )}
       <div className="conector-acoes">
         {c.teste && estado && <Button variant="secondary" size="sm" loading={ocupado === 'testar'} onClick={() => void rodar('testar', () => api.conectorAcao('testar', id))}>Testar</Button>}
-        {estado && !recebeEnvios(c) && c.conector !== 'csv_intimacoes' && (
+        {estado && (!recebeEnvios(c) || c.conector === 'whatsapp') && c.conector !== 'csv_intimacoes' && (
           <Button size="sm" variant={estado.ativo ? 'secondary' : 'primary'} loading={ocupado === 'ativar'}
             onClick={() => void rodar('ativar', async () => { await api.conectorAtivar(id, !estado.ativo); return estado.ativo ? 'Desligado.' : 'Ligado.' })}>
             {estado.ativo ? 'Desligar' : 'Ligar'}

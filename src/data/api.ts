@@ -14,7 +14,7 @@ import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './fin
 import type { ProcessoCompleto } from './processos'
 import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
-import type { EtapaLead, Lead, LinhaPlanilha, NovoLead } from './atendimentos'
+import type { EtapaLead, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -190,6 +190,8 @@ export interface Api {
   leads(): Promise<Lead[]>
   /** Inclui (id null) ou edita. Devolve o id. */
   salvarLead(id: string | null, l: NovoLead): Promise<string>
+  /** Conversa recebida pelo WhatsApp vinculado (mais antigas primeiro). */
+  leadMensagens(id: string): Promise<MensagemLead[]>
   /** Importa atendimentos de planilha (até 500). Telefone já em atendimento aberto é pulado. */
   importarLeads(linhas: LinhaPlanilha[]): Promise<{ importados: number; duplicados: number; erros: { linha: number; erro: string }[] }>
   /** Muda a etapa; "perdido" pede o motivo. Para "contratou", use converterLead. */

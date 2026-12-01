@@ -70,6 +70,19 @@ function ImportarPlanilha({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
   )
 }
 
+function ConversaWhatsapp({ leadId }: { leadId: string }) {
+  const api = useApi()
+  const q = useQuery({ queryKey: ['lead-mensagens', leadId], queryFn: () => api.leadMensagens(leadId) })
+  if (!q.data?.length) return null
+  return (
+    <section className="lead-conversa" aria-label="Conversa do WhatsApp">
+      <h3>Conversa do WhatsApp</h3>
+      <ol>{q.data.map((m) => <li key={m.id}><span className="muted num">{dataTela(m.enviadaEm.slice(0, 10))} {m.enviadaEm.slice(11, 16)}</span> {m.texto ?? `[${m.tipo}]`}</li>)}</ol>
+      <p className="hv-hint">Responda pelo WhatsApp do escritório. O HiAdv não envia nada.</p>
+    </section>
+  )
+}
+
 function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boolean; aoFechar: () => void }) {
   const api = useApi()
   const qc = useQueryClient()
@@ -97,6 +110,7 @@ function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boo
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title={lead ? 'Editar atendimento' : 'Novo atendimento'}>
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
+        {lead && lead.origem === 'WhatsApp' && <ConversaWhatsapp leadId={lead.id} />}
         <Field label="Nome" focar maxLength={160} autoComplete="off" value={l.nome} onChange={(e) => setL({ ...l, nome: e.target.value })} />
         <Field label="Telefone ou WhatsApp (opcional)" inputMode="tel" maxLength={20} autoComplete="off" placeholder="(49) 99999-0000" value={l.telefone} onChange={(e) => setL({ ...l, telefone: e.target.value })} />
         <div className="ficha-campos">

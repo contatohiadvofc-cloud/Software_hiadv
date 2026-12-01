@@ -664,6 +664,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
         proximoContato: (x.proximo_contato as string) ?? null, clienteId: (x.cliente_id as string) ?? null, criadoEm: String(x.criado_em),
       }))
     },
+    async leadMensagens(id) {
+      const r = await sb.rpc('hiadv_lead_mensagens', { p_lead: id })
+      if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return []
+      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map((m) => ({ id: String(m.id), tipo: String(m.tipo ?? 'texto'), texto: (m.texto as string) ?? null, enviadaEm: String(m.enviada_em) }))
+    },
     async importarLeads(linhas) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_leads_importar', { p_linhas: linhas }))) as Record<string, unknown>
       return { importados: Number(r.importados ?? 0), duplicados: Number(r.duplicados ?? 0), erros: (r.erros as { linha: number; erro: string }[]) ?? [] }

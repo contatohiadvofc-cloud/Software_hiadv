@@ -59,14 +59,15 @@ export const RECURSOS: Recurso[] = [
 
   // ---------- Em preparação ----------
   {
-    id: 'whatsapp', grupo: 'preparo', nome: 'WhatsApp oficial com robô de triagem',
-    resumo: 'Número oficial do escritório respondendo e qualificando contatos, que entram sozinhos em Atendimentos.',
+    id: 'whatsapp', grupo: 'ativar', nome: 'WhatsApp oficial vinculado', soGestor: true,
+    resumo: 'Quem chama no número oficial do escritório vira um atendimento, com a conversa no card. A partir do plano Pleno.',
     custo: 'Cobrança da Meta por conversa, na conta do escritório.',
     passos: [
-      'Hoje: as mensagens saem prontas pelo botão do WhatsApp e quem envia é sempre o advogado.',
-      'Para ligar quando for liberado: conta no Gerenciador de Negócios da Meta verificada, um número exclusivo (que não esteja no WhatsApp comum) e a aprovação dos modelos de mensagem.',
-      'Mensagem ao cliente continua sem envio automático; o robô só qualifica e organiza.',
+      'Conta no Gerenciador de Negócios da Meta e um número exclusivo (que não esteja no WhatsApp comum).',
+      'Em Integrações, em WhatsApp oficial, informe o ID do número e a chave secreta do app, gere o endereço e cole na Meta.',
+      'O HiAdv não responde nem envia nada ao contato: quem responde é a equipe.',
     ],
+    onde: { rotulo: 'Integrações', to: '/integracoes' },
   },
   {
     id: 'drive', grupo: 'ativar', nome: 'Google Drive do escritório', soGestor: true,

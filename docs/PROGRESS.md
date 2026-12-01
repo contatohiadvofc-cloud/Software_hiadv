@@ -180,4 +180,6 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Atendimentos no Júnior: cadastro manual e importação de planilha CSV (modelo para baixar, prévia, erros por linha, repetidos pulados, até 500).
 - [x] Planos: WhatsApp vinculado a partir do Pleno; captação unificada e chatbot no Sênior (textos do site e da adesão).
 - [ ] SQL `hiadv37-agentes-basicos.sql` (depende do hiadv36): aguardando "aplica" para o TESTE.
-- [ ] Lote 2: agente do WhatsApp (contato que chama vira card + Triagem). Lote 3: captação unificada e construtor de roteiro do chatbot.
+- [x] Lote 2 (código): WhatsApp oficial (Cloud API) a partir do Pleno. Conector em Integrações → Atendimento e captação (App Secret no cofre, ID do número, endereço com token de verificação); a função `conectores` responde ao aperto de mão da Meta, confere a assinatura X-Hub-Signature-256 e grava: contato novo vira card (rodízio pelo menor número de atendimentos abertos), mensagens seguintes entram no mesmo card, Triagem ligada cria "Primeiro contato". Conversa aparece no card. Nada é enviado ao contato.
+- [ ] SQL `hiadv38-whatsapp-atendimentos.sql` (depende do 37) e deploy da função `conectores`: aguardando "aplica".
+- [ ] Lote 3: captação unificada e construtor de roteiro do chatbot.

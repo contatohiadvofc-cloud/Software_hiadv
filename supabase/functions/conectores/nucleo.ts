@@ -404,3 +404,54 @@ export function mensagemConversa(pergunta: string, contexto: Record<string, unkn
   if (!p) throw new Error('Escreva a pergunta.')
   return `DADOS DO ESCRITÓRIO VISÍVEIS PARA QUEM PERGUNTA (JSON):\n${JSON.stringify(contexto)}\n\nPERGUNTA:\n${p}`
 }
+
+// ---------------------------------------------------------------- WhatsApp (Cloud API da Meta)
+
+/** Mensagem recebida no número do escritório, pronta para `conector_whatsapp_receber`. */
+export type MensagemWhatsapp = { id: string; telefone: string; nome: string | null; tipo: string; texto: string | null; quando: string | null }
+
+const ROTULO_MIDIA: Record<string, string> = { image: '[foto]', audio: '[áudio]', video: '[vídeo]', document: '[documento]', sticker: '[figurinha]', location: '[localização]', contacts: '[contato]' }
+
+/** Lê o corpo do webhook "messages" da Meta. Ignora status de entrega e o que não for mensagem recebida. */
+export function normalizarWhatsapp(corpo: unknown): MensagemWhatsapp[] {
+  const out: MensagemWhatsapp[] = []
+  const c = corpo as { object?: string; entry?: Array<{ changes?: Array<{ field?: string; value?: Record<string, unknown> }> }> } | null
+  if (!c || c.object !== 'whatsapp_business_account' || !Array.isArray(c.entry)) return out
+  for (const e of c.entry) for (const ch of e.changes ?? []) {
+    if (ch.field !== 'messages' || !ch.value) continue
+    const contatos = (ch.value.contacts as Array<{ wa_id?: string; profile?: { name?: string } }>) ?? []
+    for (const m of (ch.value.messages as Array<Record<string, unknown>>) ?? []) {
+      const tel = digitos(m.from)
+      const id = String(m.id ?? '')
+      if (!/^\d{10,15}$/.test(tel) || !id || id.length > 200) continue
+      const tipo = String(m.type ?? 'text')
+      let texto: string | null = null
+      if (tipo === 'text') texto = String((m.text as { body?: string })?.body ?? '')
+      else if (tipo === 'button') texto = String((m.button as { text?: string })?.text ?? '')
+      else if (tipo === 'interactive') {
+        const it = m.interactive as { button_reply?: { title?: string }; list_reply?: { title?: string } } | undefined
+        texto = it?.button_reply?.title ?? it?.list_reply?.title ?? null
+      } else {
+        const legenda = (m[tipo] as { caption?: string } | undefined)?.caption
+        texto = [ROTULO_MIDIA[tipo] ?? `[${tipo}]`, legenda].filter(Boolean).join(' ')
+      }
+      const nome = contatos.find((x) => digitos(x.wa_id) === tel)?.profile?.name ?? null
+      out.push({ id, telefone: tel, nome: nome ? nome.slice(0, 120) : null, tipo: tipo === 'text' ? 'texto' : tipo.slice(0, 20), texto: texto ? texto.slice(0, 4000) : null,
+        quando: /^\d{9,11}$/.test(String(m.timestamp ?? '')) ? String(m.timestamp) : null })
+    }
+  }
+  return out.slice(0, 50)
+}
+
+/** Confere o cabeçalho X-Hub-Signature-256 (HMAC-SHA256 do corpo com o App Secret), em tempo constante. */
+export async function assinaturaMetaValida(appSecret: string, corpo: string, cabecalho: string | null): Promise<boolean> {
+  if (!appSecret || !cabecalho?.startsWith('sha256=')) return false
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(appSecret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(corpo)))
+  const esperado = [...sig].map((x) => x.toString(16).padStart(2, '0')).join('')
+  const recebido = cabecalho.slice(7).toLowerCase()
+  if (recebido.length !== esperado.length) return false
+  let dif = 0
+  for (let i = 0; i < esperado.length; i++) dif |= esperado.charCodeAt(i) ^ recebido.charCodeAt(i)
+  return dif === 0
+}

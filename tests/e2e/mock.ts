@@ -38,6 +38,7 @@ export type Cenario = {
   conectores?: Array<Record<string, unknown>>
   agentes?: Array<Record<string, unknown>>
   limiteAgentes?: number | null
+  leadMensagens?: Array<Record<string, unknown>>
   mensagensEtapa?: Array<{ etapa: string; texto: string }>
   recusarAgente?: string
   atencao?: Array<Record<string, unknown>>
@@ -184,6 +185,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_agentes_por_etapa') return json(r, c.limiteAgentes ?? null)
       if (nome === 'hiadv_mensagens_etapa') return json(r, c.mensagensEtapa ?? [])
       if (nome === 'hiadv_mensagem_etapa_salvar') { registrar(); return json(r, { ok: true }) }
+      if (nome === 'hiadv_lead_mensagens') return json(r, c.leadMensagens ?? [])
       if (nome === 'hiadv_leads_importar') {
         const b = registrar() as { p_linhas: Array<Record<string, unknown>> }
         const lista = c.leads ?? (c.leads = [])

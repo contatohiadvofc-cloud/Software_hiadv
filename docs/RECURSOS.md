@@ -92,6 +92,18 @@ Onde fica: Integrações.
 
 Custo: Pago por uso na conta Anthropic do escritório. Dá para definir um limite por mês.
 
+### WhatsApp oficial vinculado (Gestor)
+
+Quem chama no número oficial do escritório vira um atendimento, com a conversa no card. A partir do plano Pleno.
+
+Onde fica: Integrações.
+
+1. Conta no Gerenciador de Negócios da Meta e um número exclusivo (que não esteja no WhatsApp comum).
+2. Em Integrações, em WhatsApp oficial, informe o ID do número e a chave secreta do app, gere o endereço e cole na Meta.
+3. O HiAdv não responde nem envia nada ao contato: quem responde é a equipe.
+
+Custo: Cobrança da Meta por conversa, na conta do escritório.
+
 ### Google Drive do escritório (Gestor)
 
 No Assistente de IA, escolha arquivos do Drive para a IA ler (PDF, Word, Google Docs, fotos) e salve o rascunho de volta na pasta do cliente. Os arquivos não são copiados para o HiAdv.
@@ -118,16 +130,6 @@ Onde fica: Integrações.
 - Deixe os modelos do kit (contrato, procuração, declaração) na Biblioteca. O envio para assinatura é liberado na próxima atualização; até lá, gere os documentos em Word pela página do cliente.
 
 Custo: Plano da ZapSign contratado pelo escritório (há plano gratuito com poucos envios por mês).
-
-### WhatsApp oficial com robô de triagem
-
-Número oficial do escritório respondendo e qualificando contatos, que entram sozinhos em Atendimentos.
-
-- Hoje: as mensagens saem prontas pelo botão do WhatsApp e quem envia é sempre o advogado.
-- Para ligar quando for liberado: conta no Gerenciador de Negócios da Meta verificada, um número exclusivo (que não esteja no WhatsApp comum) e a aprovação dos modelos de mensagem.
-- Mensagem ao cliente continua sem envio automático; o robô só qualifica e organiza.
-
-Custo: Cobrança da Meta por conversa, na conta do escritório.
 
 ### Conexão com outros sistemas (API) (Gestor)
 

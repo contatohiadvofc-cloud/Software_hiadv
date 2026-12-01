@@ -117,3 +117,38 @@ describe('IA do escritório', () => {
     expect(() => mensagemConversa('  ', {})).toThrow()
   })
 })
+
+import { assinaturaMetaValida, normalizarWhatsapp } from '../../supabase/functions/conectores/nucleo'
+describe('WhatsApp (Cloud API)', () => {
+  const corpo = {
+    object: 'whatsapp_business_account',
+    entry: [{ changes: [{ field: 'messages', value: {
+      contacts: [{ wa_id: '5549988776655', profile: { name: 'Joana Exemplo' } }],
+      messages: [
+        { from: '5549988776655', id: 'wamid.A1', timestamp: '1764600000', type: 'text', text: { body: 'Sofri um acidente de moto' } },
+        { from: '5549988776655', id: 'wamid.A2', timestamp: '1764600060', type: 'image', image: { caption: 'meu laudo' } },
+        { from: '123', id: 'wamid.X', type: 'text', text: { body: 'número inválido' } },
+      ],
+      statuses: [{ id: 'wamid.S', status: 'delivered' }],
+    } }] }],
+  }
+  test('lê texto e mídia com legenda; ignora número inválido e status', () => {
+    expect(normalizarWhatsapp(corpo)).toEqual([
+      { id: 'wamid.A1', telefone: '5549988776655', nome: 'Joana Exemplo', tipo: 'texto', texto: 'Sofri um acidente de moto', quando: '1764600000' },
+      { id: 'wamid.A2', telefone: '5549988776655', nome: 'Joana Exemplo', tipo: 'image', texto: '[foto] meu laudo', quando: '1764600060' },
+    ])
+  })
+  test('corpo de outro tipo não gera nada', () => {
+    expect(normalizarWhatsapp({ object: 'page', entry: [] })).toEqual([])
+    expect(normalizarWhatsapp(null)).toEqual([])
+  })
+  test('assinatura da Meta', async () => {
+    const texto = JSON.stringify(corpo)
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('segredo-de-teste-123'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    const hex = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(texto)))].map((x) => x.toString(16).padStart(2, '0')).join('')
+    expect(await assinaturaMetaValida('segredo-de-teste-123', texto, `sha256=${hex}`)).toBe(true)
+    expect(await assinaturaMetaValida('outro-segredo-qualquer', texto, `sha256=${hex}`)).toBe(false)
+    expect(await assinaturaMetaValida('segredo-de-teste-123', texto + ' ', `sha256=${hex}`)).toBe(false)
+    expect(await assinaturaMetaValida('segredo-de-teste-123', texto, null)).toBe(false)
+  })
+})

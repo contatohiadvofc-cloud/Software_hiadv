@@ -136,6 +136,25 @@ test('conectores: ADM salva chave (vai ao cofre, só o final volta), testa, liga
   expect(est.rpcs.some((x) => x.nome === 'conector_remover')).toBe(true)
 })
 
+test('conectores: WhatsApp oficial pede o App Secret, gera endereço com token de verificação e liga', async ({ page }) => {
+  const est = await simularSupabase(page, { integracoes, agentes, conectores: [] })
+  await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/); await page.goto('/integracoes')
+  await page.getByRole('button', { name: 'Atendimento e captação' }).click()
+  await page.getByRole('button', { name: /^WhatsApp oficial/ }).click()
+  const d = page.getByRole('dialog', { name: 'WhatsApp oficial (API da Meta)' })
+  await expect(d.getByRole('textbox', { name: 'Chave secreta do app (App Secret)' })).toHaveAttribute('type', 'password')
+  await d.getByRole('textbox', { name: 'ID do número de telefone' }).fill('abc')
+  await d.getByRole('textbox', { name: 'Chave secreta do app (App Secret)' }).fill('0123456789abcdef0123')
+  await d.getByRole('button', { name: 'Salvar' }).click()
+  await expect(d.getByText('ID do número de telefone: formato inválido.')).toBeVisible()
+  await d.getByRole('textbox', { name: 'ID do número de telefone' }).fill('109876543210')
+  await d.getByRole('button', { name: 'Salvar' }).click()
+  await expect.poll(() => est.rpcs.find((x) => x.nome === 'conector_salvar')?.corpo).toMatchObject({ p_conector: 'whatsapp', p_config: { phone_number_id: '109876543210' } })
+  await d.getByRole('button', { name: 'Gerar endereço' }).click()
+  await expect(d.getByText('Token de verificação:')).toBeVisible()
+  await expect(d.locator('code', { hasText: /^f{48}$/ })).toBeVisible()
+})
+
 test('conectores: webhook mostra o endereço uma vez', async ({ page }) => {
   await simularSupabase(page, { integracoes, agentes, conectores: [] })
   await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/); await page.goto('/integracoes')
