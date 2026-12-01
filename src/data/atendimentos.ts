@@ -111,4 +111,4 @@ export function lerPlanilhaAtendimentos(texto: string): LeituraPlanilha {
 }
 
 /** Mensagem recebida pelo WhatsApp vinculado, anexada ao atendimento. */
-export type MensagemLead = { id: string; tipo: string; texto: string | null; enviadaEm: string }
+export type MensagemLead = { id: string; tipo: string; texto: string | null; enviadaEm: string; direcao: 'entrada' | 'saida'; autor: string | null }

@@ -190,6 +190,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_mensagens_etapa') return json(r, c.mensagensEtapa ?? [])
       if (nome === 'hiadv_mensagem_etapa_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_chatbot_roteiro') return json(r, c.chatbot ?? null)
+      if (nome === 'hiadv_chatbot_ativar') { const b = registrar() as { p_ativo: boolean }; if (c.chatbot) c.chatbot = { ...c.chatbot, ativo: b.p_ativo }; return json(r, { ok: true }) }
       if (nome === 'hiadv_chatbot_salvar') { const b = registrar() as { p_roteiro: Record<string, unknown> }; c.chatbot = b.p_roteiro; return json(r, { ok: true }) }
       if (nome === 'hiadv_lead_mensagens') return json(r, c.leadMensagens ?? [])
       if (nome === 'hiadv_leads_importar') {

@@ -38,7 +38,7 @@ function PainelConector({ c, estado }: { c: Conector; estado: EstadoConector | u
       await atualizar()
     } catch (e) { setMsg({ ok: false, texto: (e as Error).message }) } finally { setOcupado(null) }
   }
-  const segredoCampo = c.campos?.find((f) => f.tipo === 'segredo')
+  const segredos = (c.campos ?? []).filter((f) => f.tipo === 'segredo')
 
   return (
     <div className="conector-painel">
@@ -50,11 +50,13 @@ function PainelConector({ c, estado }: { c: Conector; estado: EstadoConector | u
           const erro = validarCampos(c, valores, !!estado?.temSegredo)
           if (erro) { setMsg({ ok: false, texto: erro }); return }
           const config = Object.fromEntries((c.campos ?? []).filter((f) => f.tipo === 'config').map((f) => [f.id, (valores[f.id] ?? '').trim()]))
-          const segredo = segredoCampo ? (valores[segredoCampo.id] ?? '').trim() || null : null
+          // Com mais de um segredo (WhatsApp: chave do app e token), vão juntos em JSON; o que ficar vazio mantém o anterior.
+          const preenchidos: Record<string, string> = Object.fromEntries(segredos.map((f) => [f.id, (valores[f.id] ?? '').trim()]).filter(([, v]) => v))
+          const segredo = segredos.length > 1 ? (Object.keys(preenchidos).length ? JSON.stringify(preenchidos) : null) : (Object.values(preenchidos)[0] ?? null)
           void rodar('salvar', async () => {
             await api.conectorSalvar(id, config, segredo)
-            setValores((v) => (segredoCampo ? { ...v, [segredoCampo.id]: '' } : v))
-            return segredo ? `Salvo. Chave guardada no cofre (final ${segredo.slice(-4)}).` : 'Salvo.'
+            setValores((v) => ({ ...v, ...Object.fromEntries(segredos.map((f) => [f.id, ''])) }))
+            return segredo ? 'Salvo. A credencial foi guardada no cofre e não aparece de novo.' : 'Salvo.'
           })
         }}>
           {c.campos.map((f) => (

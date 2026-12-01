@@ -171,3 +171,44 @@ describe('captação', () => {
     expect(normalizarCaptacao('texto')).toBeNull()
   })
 })
+
+import { CHATBOT_ABERTURA, CHATBOT_FINAL, CHATBOT_REPASSE, envioWhatsapp, idEnviado, passoChatbot } from '../../supabase/functions/conectores/nucleo'
+import { FRASE_ABERTURA, FRASE_FINAL, ROTEIRO_PADRAO } from '../../src/data/chatbot'
+describe('chatbot no WhatsApp', () => {
+  test('frases fixas iguais às da tela', () => {
+    expect(CHATBOT_ABERTURA).toBe(FRASE_ABERTURA)
+    expect(CHATBOT_FINAL).toBe(FRASE_FINAL)
+  })
+  test('conversa completa, passo a passo', () => {
+    const rot = ROTEIRO_PADRAO as never
+    let s = passoChatbot(rot, { passo: null, respostas: {}, tentativas: 0 }, 'Oi')
+    expect(s.enviar).toEqual([CHATBOT_ABERTURA, 'Para começar, qual é o seu nome completo?'])
+    s = passoChatbot(rot, s.estado, 'Joana Exemplo')
+    expect(s.enviar[0]).toMatch(/^Sobre o que você quer falar\?\n1\. Acidente ou doença/)
+    s = passoChatbot(rot, s.estado, 'x')
+    expect(s.enviar[0]).toBe('Não entendi. Responda com o número de uma das opções.')
+    s = passoChatbot(rot, s.estado, '1')
+    s = passoChatbot(rot, s.estado, 'Caí da moto em 2024')
+    s = passoChatbot(rot, s.estado, '2')
+    expect(s.terminou).toBe(true)
+    expect(s.enviar.at(-1)).toBe(CHATBOT_FINAL)
+    expect(s.resumo).toBe('Nome: Joana Exemplo\nAssunto: Acidente ou doença\nRelato: Caí da moto em 2024')
+  })
+  test('três respostas inválidas passam para a equipe', () => {
+    const rot = ROTEIRO_PADRAO as never
+    let s = passoChatbot(rot, { passo: 'assunto', respostas: {}, tentativas: 0 }, 'a')
+    s = passoChatbot(rot, s.estado, 'b')
+    s = passoChatbot(rot, s.estado, 'c')
+    expect(s.terminou).toBe(true)
+    expect(s.enviar).toEqual([CHATBOT_REPASSE])
+  })
+  test('envio pela Cloud API e leitura do id', () => {
+    const c = envioWhatsapp('109876543210', 'tok-xyz', '5549988776655', ' Olá ')
+    expect(c.url).toBe('https://graph.facebook.com/v21.0/109876543210/messages')
+    expect(JSON.parse(String(c.init.body))).toMatchObject({ to: '5549988776655', type: 'text', text: { body: 'Olá' } })
+    expect(() => envioWhatsapp('109876543210', '', '5549988776655', 'x')).toThrow(/token/)
+    expect(() => envioWhatsapp('109876543210', 't', '49988776655', 'x')).toThrow(/Telefone/)
+    expect(idEnviado({ messages: [{ id: 'wamid.Z' }] })).toBe('wamid.Z')
+    expect(idEnviado({})).toBeNull()
+  })
+})

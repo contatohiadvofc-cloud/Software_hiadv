@@ -644,6 +644,11 @@ export function criarApiDemo(): Api {
     },
     async agentesPorEtapa() { return null },
     async chatbotRoteiro() { return ROTEIRO_DEMO.atual },
+    async chatbotAtivar(ativo) {
+      if (!ROTEIRO_DEMO.atual) throw new Error('Salve o roteiro antes de ligar.')
+      if (ativo) throw new Error('Ligue o WhatsApp oficial em Integrações antes.')
+      ROTEIRO_DEMO.atual = { ...ROTEIRO_DEMO.atual, ativo } as Roteiro
+    },
     async salvarChatbot(r) {
       const e = validarRoteiro(r); if (e.length) throw new Error(e[0])
       ROTEIRO_DEMO.atual = structuredClone(r)
@@ -851,7 +856,8 @@ export function criarApiDemo(): Api {
       return { simulado: simular, novos, existentes, erros, linhas }
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
-    async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z' }] : [] },
+    async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
+    async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
     async importarLeads(linhas) {
       let importados = 0; let duplicados = 0
       const erros: { linha: number; erro: string }[] = []

@@ -164,6 +164,8 @@ export interface Api {
   chatbotRoteiro(): Promise<Roteiro | null>
   /** Só o gestor, no Sênior. O servidor confere o roteiro de novo. */
   salvarChatbot(r: Roteiro): Promise<void>
+  /** Liga ou desliga o chatbot no WhatsApp (só o gestor, no Sênior, com o WhatsApp ligado). */
+  chatbotAtivar(ativo: boolean): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
   etapasDoEscritorio(): Promise<EtapaEscritorio[]>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */
@@ -197,6 +199,8 @@ export interface Api {
   salvarLead(id: string | null, l: NovoLead): Promise<string>
   /** Conversa recebida pelo WhatsApp vinculado (mais antigas primeiro). */
   leadMensagens(id: string): Promise<MensagemLead[]>
+  /** Responde pelo WhatsApp do escritório (até 24 horas depois da última mensagem do contato). Fica registrado na conversa. */
+  whatsappResponder(leadId: string, texto: string): Promise<void>
   /** Importa atendimentos de planilha (até 500). Telefone já em atendimento aberto é pulado. */
   importarLeads(linhas: LinhaPlanilha[]): Promise<{ importados: number; duplicados: number; erros: { linha: number; erro: string }[] }>
   /** Muda a etapa; "perdido" pede o motivo. Para "contratou", use converterLead. */

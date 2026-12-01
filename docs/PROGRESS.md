@@ -194,3 +194,8 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Caixa de entrada única (/caixa, no menu): publicações sem tarefa, contatos novos, mensagens de clientes não lidas, conversas da equipe e INSS em exigência, parado ou sem caso; urgentes primeiro, filtro por tipo, cada item leva à tela certa. Respeita plano e permissões; fonte que falhar fica de fora com aviso.
 - [x] Painel do INSS no menu (plano Pleno em diante).
 - [x] Central: o formulário do plano começa uma vez por escritório (antes a escolha se perdia quando a ficha terminava de carregar).
+
+## 01/12/2026 — exceção aprovada: chatbot com envio automático
+- Felipe aprovou ("Aprovo ambas, prossiga"): (1) hiadv36–41 aplicadas no banco de TESTE; (2) o chatbot de primeiro atendimento pode enviar mensagens automaticamente no WhatsApp, SOMENTE as do roteiro aprovado (abertura e fechamento fixos da OAB, repasse à equipe após 3 respostas inválidas). Fora do chatbot, nada é enviado ao cliente sem confirmação.
+- Função `conectores` v2 no TESTE: se a Meta recusar um envio, o passo do chatbot não avança (tenta de novo na próxima mensagem).
+- Pendente com autorização: hiadv35–41 e função no PROD; publicação.

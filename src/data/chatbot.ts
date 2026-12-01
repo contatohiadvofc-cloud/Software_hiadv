@@ -15,7 +15,7 @@ export type Passo = {
   /** Próximo passo para respostas livres. */
   proximo?: string
 }
-export type Roteiro = { versao: 1; inicio: string; passos: Passo[] }
+export type Roteiro = { versao: 1; inicio: string; passos: Passo[]; /** Ligado no WhatsApp (só leitura; vem do servidor). */ ativo?: boolean }
 
 /** Frases que o chatbot sempre diz e que o escritório não pode tirar (sem promessa de resultado). */
 export const FRASE_ABERTURA = 'Este é o atendimento automático do escritório. Um advogado vai analisar o seu caso pessoalmente.'

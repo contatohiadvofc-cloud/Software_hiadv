@@ -70,20 +70,39 @@ function ImportarPlanilha({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
   )
 }
 
-function ConversaWhatsapp({ leadId }: { leadId: string }) {
+function ConversaWhatsapp({ leadId, podeResponder }: { leadId: string; podeResponder: boolean }) {
   const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [texto, setTexto] = useState('')
   const q = useQuery({ queryKey: ['lead-mensagens', leadId], queryFn: () => api.leadMensagens(leadId) })
+  const enviar = useMutation({
+    mutationFn: () => api.whatsappResponder(leadId, texto.trim()),
+    onSuccess: () => { setTexto(''); toast('Mensagem enviada.'); qc.invalidateQueries({ queryKey: ['lead-mensagens', leadId] }) },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
   if (!q.data?.length) return null
   return (
     <section className="lead-conversa" aria-label="Conversa do WhatsApp">
       <h3>Conversa do WhatsApp</h3>
-      <ol>{q.data.map((m) => <li key={m.id}><span className="muted num">{dataTela(m.enviadaEm.slice(0, 10))} {m.enviadaEm.slice(11, 16)}</span> {m.texto ?? `[${m.tipo}]`}</li>)}</ol>
-      <p className="hv-hint">Responda pelo WhatsApp do escritório. O HiAdv não envia nada.</p>
+      <ol>{q.data.map((m) => (
+        <li key={m.id} data-direcao={m.direcao}>
+          <span className="muted num">{dataTela(m.enviadaEm.slice(0, 10))} {m.enviadaEm.slice(11, 16)}{m.direcao === 'saida' ? ` · ${m.autor === 'chatbot' ? 'chatbot' : m.autor ?? 'equipe'}` : ''}</span> {m.texto ?? `[${m.tipo}]`}
+        </li>))}</ol>
+      {podeResponder && (
+        <div className="lead-responder">
+          <label htmlFor={`resp-${leadId}`} className="sr-only">Responder pelo WhatsApp</label>
+          <textarea id={`resp-${leadId}`} className="hv-input" rows={2} maxLength={4000} placeholder="Responder pelo WhatsApp do escritório" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <Button size="sm" type="button" disabled={!texto.trim()} loading={enviar.isPending} onClick={() => enviar.mutate()}>Enviar</Button>
+        </div>
+      )}
+      <p className="hv-hint">A Meta só aceita texto livre até 24 horas depois da última mensagem do contato.</p>
     </section>
   )
 }
 
 function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boolean; aoFechar: () => void }) {
+  const permissoes = usePermissoes()
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
@@ -110,7 +129,7 @@ function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boo
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title={lead ? 'Editar atendimento' : 'Novo atendimento'}>
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
-        {lead && lead.origem === 'WhatsApp' && <ConversaWhatsapp leadId={lead.id} />}
+        {lead && lead.origem === 'WhatsApp' && <ConversaWhatsapp leadId={lead.id} podeResponder={permissoes.pode('atendimentos', 'editar')} />}
         <Field label="Nome" focar maxLength={160} autoComplete="off" value={l.nome} onChange={(e) => setL({ ...l, nome: e.target.value })} />
         <Field label="Telefone ou WhatsApp (opcional)" inputMode="tel" maxLength={20} autoComplete="off" placeholder="(49) 99999-0000" value={l.telefone} onChange={(e) => setL({ ...l, telefone: e.target.value })} />
         <div className="ficha-campos">

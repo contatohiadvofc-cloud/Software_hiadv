@@ -11,7 +11,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
-  normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
+  normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, envioWhatsapp, idEnviado, passoChatbot, type EstadoBot, type RoteiroBot, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
   type ItemPublicacao, type ProvedorIA, type ResultadoTeste,
 } from './nucleo.ts'
 
@@ -46,6 +46,32 @@ async function gravar(sb: ReturnType<typeof adm>, esc: string, fonte: string, it
   const r = await sb.rpc('conector_publicacoes_gravar', { p_escritorio: esc, p_fonte: fonte, p_itens: itens })
   if (r.error) throw new Error('Não foi possível gravar as publicações.')
   return r.data
+}
+
+/** Envia um texto pelo WhatsApp do escritório e registra na conversa do atendimento. */
+async function enviarWhatsapp(sb: ReturnType<typeof adm>, esc: string, c: Cred, lead: string, para: string, texto: string, autor: string): Promise<boolean> {
+  let ch
+  try { ch = envioWhatsapp(c.config.phone_number_id ?? '', c.segredo.token ?? '', para, texto) } catch { return false }
+  const r = await fetch(ch.url, ch.init).catch(() => null)
+  if (!r || !r.ok) return false
+  const id = idEnviado(await r.json().catch(() => null))
+  await sb.rpc('conector_whatsapp_registrar_saida', { p_escritorio: esc, p_lead: lead, p_texto: texto, p_wa_id: id ?? '', p_autor: autor })
+  return true
+}
+
+/** Chatbot de primeiro atendimento: só para contato novo, com o roteiro ligado e o token cadastrado. */
+async function rodarChatbot(sb: ReturnType<typeof adm>, esc: string, c: Cred, item: { lead: string; telefone: string; texto: string | null; novo: boolean }) {
+  if (!c.segredo.token) return
+  const ctx = await sb.rpc('conector_chatbot_contexto', { p_escritorio: esc, p_lead: item.lead, p_novo: item.novo })
+  const d = ctx.data as { roteiro: RoteiroBot; passo: string | null; respostas: Record<string, string>; tentativas: number } | null
+  if (ctx.error || !d?.roteiro) return
+  const estado: EstadoBot = { passo: d.passo, respostas: d.respostas ?? {}, tentativas: d.tentativas ?? 0 }
+  const saida = passoChatbot(d.roteiro, estado, item.texto)
+  const para = item.telefone.length <= 11 ? `55${item.telefone}` : item.telefone
+  // Se a Meta recusar algum envio, o passo não avança: na próxima mensagem do contato o chatbot tenta de novo.
+  for (const t of saida.enviar) if (!(await enviarWhatsapp(sb, esc, c, item.lead, para, t, 'chatbot'))) return
+  await sb.rpc('conector_chatbot_gravar', { p_escritorio: esc, p_lead: item.lead, p_passo: saida.estado.passo, p_respostas: saida.estado.respostas,
+    p_tentativas: saida.estado.tentativas, p_terminou: saida.terminou, p_resumo: saida.resumo })
 }
 
 async function testar(conector: string, c: Cred): Promise<ResultadoTeste> {
@@ -112,6 +138,8 @@ Deno.serve(async (req) => {
       const itens = normalizarWhatsapp(corpoW)
       if (!itens.length) return resp({ ok: true, recebidas: 0 })
       const g = await sb.rpc('conector_whatsapp_receber', { p_escritorio: a.escritorio, p_itens: itens })
+      const recebidos = ((g.data as { itens?: Array<{ lead: string; telefone: string; texto: string | null; novo: boolean }> } | null)?.itens) ?? []
+      for (const item of recebidos) await rodarChatbot(sb, a.escritorio, c, item).catch(() => null)
       await sb.rpc('conector_registrar_captura', { p_escritorio: a.escritorio, p_conector: 'whatsapp', p_ok: !g.error, p_msg: g.error ? 'falhou ao gravar' : 'recebido', p_qtd: itens.length })
       return resp({ ok: !g.error, recebidas: itens.length })
     }
@@ -152,6 +180,21 @@ Deno.serve(async (req) => {
   if (!auth.startsWith('Bearer ')) return resp({ ok: false, erro: 'Entre no HiAdv.' }, 401)
   const usr = createClient(URL_SB, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
   const acao = String(corpo.acao ?? '')
+
+  // Resposta da equipe pelo card do atendimento: o banco confere permissão, plano, conector ligado e a janela de 24 horas.
+  if (acao === 'whatsapp_responder') {
+    const lead = String(corpo.lead ?? '')
+    const texto = String(corpo.texto ?? '').trim()
+    if (!texto || texto.length > 4000) return resp({ ok: false, erro: 'Escreva a mensagem (até 4.000 letras).' })
+    const prep = await usr.rpc('hiadv_whatsapp_responder_preparar', { p_lead: lead })
+    const pd = prep.data as { ok: boolean; erro?: string; escritorio?: string; telefone?: string; autor?: string } | null
+    if (prep.error || !pd?.ok || !pd.escritorio) return resp({ ok: false, erro: pd?.erro ?? 'Sem acesso.' })
+    const c = await credencial(sb, pd.escritorio, 'whatsapp')
+    if (!c?.segredo.token) return resp({ ok: false, erro: 'Cadastre o token de acesso do WhatsApp em Integrações.' })
+    const ok = await enviarWhatsapp(sb, pd.escritorio, c, lead, pd.telefone ?? '', texto, pd.autor ?? 'equipe')
+    return resp(ok ? { ok: true } : { ok: false, erro: 'A Meta não aceitou o envio. Confira o token e tente de novo.' })
+  }
+
   const conector = String(corpo.conector ?? '')
   const pode = await usr.rpc('conector_preparar', { p_acao: acao, p_conector: conector || null })
   const ctx = pode.data as { ok: boolean; erro?: string; escritorio?: string } | null

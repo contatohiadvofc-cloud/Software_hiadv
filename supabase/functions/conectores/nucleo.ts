@@ -172,7 +172,7 @@ export function normalizarWebhook(corpo: unknown): ItemPublicacao[] {
 
 /** CSV/planilha colada: colunas numero_processo; data; tipo; texto (separador ; , ou tab, aspas aceitas). */
 export function lerCsv(texto: string): { itens: ItemPublicacao[]; erros: string[] } {
-  const linhas = linhasCsv(String(texto ?? '').replace(/^﻿/, ''))
+  const linhas = linhasCsv(String(texto ?? '').replace(/^\uFEFF/, ''))
   if (linhas.length < 2) return { itens: [], erros: ['A planilha precisa do cabeçalho e de ao menos uma linha.'] }
   const n = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z]/g, '')
   const cab = linhas[0].map(n)
@@ -485,4 +485,74 @@ export function normalizarCaptacao(corpo: unknown): ContatoCaptado | null {
   const campanha = pega('campanha', 'utm_campaign', 'campaign_name', 'campaign', 'ad_name').slice(0, 120) || null
   const assunto = pega('mensagem', 'assunto', 'message', 'descricao', 'comentario').slice(0, 2000) || null
   return { nome, telefone: tel, origem, campanha, assunto }
+}
+
+// ---------------------------------------------------------------- Envio pelo WhatsApp e chatbot de primeiro atendimento
+
+/** Chamada da Cloud API para enviar texto (só dentro das 24 horas da última mensagem do contato). */
+export function envioWhatsapp(phoneNumberId: string, token: string, para: string, texto: string): { url: string; init: RequestInit } {
+  if (!/^\d{6,20}$/.test(phoneNumberId)) throw new Error('ID do número inválido.')
+  if (!token) throw new Error('Cadastre o token de acesso do WhatsApp em Integrações.')
+  const tel = digitos(para)
+  if (!/^\d{12,15}$/.test(tel)) throw new Error('Telefone inválido.')
+  const corpo = texto.trim().slice(0, 4000)
+  if (!corpo) throw new Error('Escreva a mensagem.')
+  return {
+    url: `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
+    init: { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: tel, type: 'text', text: { preview_url: false, body: corpo } }) },
+  }
+}
+export function idEnviado(d: unknown): string | null {
+  const id = (d as { messages?: Array<{ id?: string }> } | null)?.messages?.[0]?.id
+  return typeof id === 'string' && id.length <= 200 ? id : null
+}
+
+// Mesmo roteiro e mesmas frases de src/data/chatbot.ts (o editor confere o roteiro; aqui ele só é executado).
+export const CHATBOT_ABERTURA = 'Este é o atendimento automático do escritório. Um advogado vai analisar o seu caso pessoalmente.'
+export const CHATBOT_FINAL = 'Obrigado! Um advogado da equipe vai analisar as informações e falar com você. Não é possível dizer agora se há direito ao benefício nem valores.'
+export const CHATBOT_REPASSE = 'Vou passar a sua conversa para a equipe do escritório, que continua daqui.'
+type PassoBot = { id: string; pergunta: string; tipo: 'texto' | 'opcoes' | 'fim'; campo: 'nome' | 'assunto' | 'area' | 'nenhum'; opcoes?: { rotulo: string; proximo: string }[]; proximo?: string }
+export type RoteiroBot = { versao: 1; inicio: string; passos: PassoBot[] }
+export type EstadoBot = { passo: string | null; respostas: Record<string, string>; tentativas: number }
+export type SaidaBot = { enviar: string[]; estado: EstadoBot; terminou: boolean; resumo: string }
+
+function perguntaBot(p: PassoBot): string {
+  return p.tipo === 'opcoes' ? `${p.pergunta}\n${(p.opcoes ?? []).map((o, i) => `${i + 1}. ${o.rotulo}`).join('\n')}\nResponda com o número.` : p.pergunta
+}
+function resumoBot(r: Record<string, string>): string {
+  return [r.nome && `Nome: ${r.nome}`, r.area && `Assunto: ${r.area}`, r.assunto && `Relato: ${r.assunto}`].filter(Boolean).join('\n') || 'Sem respostas.'
+}
+
+/** Um passo do chatbot: recebe a mensagem do contato (null no início) e devolve o que enviar e o novo estado. */
+export function passoChatbot(rot: RoteiroBot, estado: EstadoBot, entrada: string | null): SaidaBot {
+  const mapa = new Map((rot?.passos ?? []).map((p) => [p.id, p]))
+  const respostas = { ...(estado.respostas ?? {}) }
+  const enviar: string[] = []
+  const chegar = (p: PassoBot | undefined, tentativas: number): SaidaBot => {
+    if (!p) { enviar.push(CHATBOT_REPASSE); return { enviar, estado: { passo: null, respostas, tentativas }, terminou: true, resumo: resumoBot(respostas) } }
+    enviar.push(perguntaBot(p))
+    if (p.tipo === 'fim') { enviar.push(CHATBOT_FINAL); return { enviar, estado: { passo: p.id, respostas, tentativas: 0 }, terminou: true, resumo: resumoBot(respostas) } }
+    return { enviar, estado: { passo: p.id, respostas, tentativas }, terminou: false, resumo: '' }
+  }
+  if (!estado.passo) { enviar.push(CHATBOT_ABERTURA); return chegar(mapa.get(rot.inicio), 0) }
+  const atual = mapa.get(estado.passo)
+  if (!atual || atual.tipo === 'fim') return { enviar, estado, terminou: true, resumo: resumoBot(respostas) }
+  const e = (entrada ?? '').trim().slice(0, 1000)
+  if (atual.tipo === 'texto') {
+    if (!e) return chegar(atual, estado.tentativas)
+    if (atual.campo !== 'nenhum') respostas[atual.campo] = e
+    return chegar(mapa.get(atual.proximo ?? ''), 0)
+  }
+  const ops = atual.opcoes ?? []
+  const n = Number(e)
+  const escolha = Number.isInteger(n) && n >= 1 && n <= ops.length ? ops[n - 1] : ops.find((o) => o.rotulo.toLowerCase() === e.toLowerCase())
+  if (!escolha) {
+    const tentativas = (estado.tentativas ?? 0) + 1
+    if (tentativas >= 3) { enviar.push(CHATBOT_REPASSE); return { enviar, estado: { passo: atual.id, respostas, tentativas }, terminou: true, resumo: resumoBot(respostas) } }
+    enviar.push('Não entendi. Responda com o número de uma das opções.')
+    return chegar(atual, tentativas)
+  }
+  if (atual.campo !== 'nenhum') respostas[atual.campo] = escolha.rotulo
+  return chegar(mapa.get(escolha.proximo), 0)
 }

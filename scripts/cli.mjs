@@ -1,0 +1,13 @@
+import { chromium } from '/home/claude/hiadv/node_modules/@playwright/test/index.mjs'
+const b = await chromium.launch()
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+const page = await ctx.newPage()
+await page.goto('http://127.0.0.1:4173/experimentar'); await page.waitForURL(/seu-dia/)
+await page.getByRole('link', { name: /^Clientes/ }).first().click().catch(()=>{})
+await page.goto('http://127.0.0.1:4173/clientes'); await page.waitForTimeout(800)
+await page.getByRole('link', { name: /Ana Ribeiro/ }).click(); await page.waitForTimeout(1200)
+const r = page.getByRole('region', { name: 'Dados para documentos' }); await r.scrollIntoViewIfNeeded()
+await page.screenshot({ path: '/tmp/shots/cel-dados.png' })
+await r.getByRole('button', { name: /^Estado civil/ }).click(); await page.waitForTimeout(500)
+await page.screenshot({ path: '/tmp/shots/cel-dados-edit.png' })
+await b.close()

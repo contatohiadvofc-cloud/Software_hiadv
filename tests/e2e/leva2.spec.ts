@@ -62,16 +62,21 @@ test('atendimentos: importa planilha com prévia e erros por linha', async ({ pa
   await expect.poll(() => estado.rpcs.find((x) => x.nome === 'hiadv_leads_importar')?.corpo.p_linhas).toEqual([{ nome: 'Joana Lima', telefone: '(49) 98877-6655', origem: 'Facebook', assunto: '' }])
 })
 
-test('atendimentos: contato do WhatsApp mostra a conversa no card', async ({ page }) => {
-  await simularSupabase(page, {
+test('atendimentos: contato do WhatsApp mostra a conversa no card e a equipe responde por ele', async ({ page }) => {
+  const estado = await simularSupabase(page, {
     leads: [{ id: 'ldw', nome: 'Joana Exemplo', telefone: '49988776655', origem: 'WhatsApp', area: null, assunto: 'Sofri um acidente de moto', etapa: 'novo', responsavel: null, proximo_contato: null, criado_em: '2026-11-20T12:00:00Z' }],
-    leadMensagens: [{ id: 'm1', tipo: 'texto', texto: 'Sofri um acidente de moto', enviada_em: '2026-11-20T12:00:00Z' }, { id: 'm2', tipo: 'image', texto: '[foto] meu laudo', enviada_em: '2026-11-20T12:01:00Z' }],
+    leadMensagens: [{ id: 'm1', tipo: 'texto', texto: 'Sofri um acidente de moto', enviada_em: '2026-11-20T12:00:00Z', direcao: 'entrada' }, { id: 'm2', tipo: 'image', texto: '[foto] meu laudo', enviada_em: '2026-11-20T12:01:00Z', direcao: 'entrada' },
+      { id: 'm3', tipo: 'texto', texto: 'Qual é o seu nome completo?', enviada_em: '2026-11-20T12:01:05Z', direcao: 'saida', autor: 'chatbot' }],
   })
   await ir(page, '/atendimentos')
   await page.getByRole('button', { name: 'Joana Exemplo', exact: true }).click()
   const conversa = page.getByRole('region', { name: 'Conversa do WhatsApp' })
   await expect(conversa.getByText('[foto] meu laudo')).toBeVisible()
-  await expect(conversa.getByText('O HiAdv não envia nada.', { exact: false })).toBeVisible()
+  await expect(conversa.getByText(/chatbot/)).toBeVisible()
+  await conversa.getByRole('textbox', { name: 'Responder pelo WhatsApp' }).fill('Olá, Joana! Recebemos seu laudo.')
+  await conversa.getByRole('button', { name: 'Enviar' }).click()
+  await expect(page.getByText('Mensagem enviada.')).toBeVisible()
+  await expect.poll(() => estado.rpcs.find((x) => x.nome === 'fn:conectores')?.corpo).toEqual({ acao: 'whatsapp_responder', lead: 'ldw', texto: 'Olá, Joana! Recebemos seu laudo.' })
 })
 
 test('atendimentos: virou cliente abre o caso e leva para a página do cliente', async ({ page }) => {

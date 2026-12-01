@@ -99,6 +99,12 @@ export function ChatbotRoteiro() {
   const q = useQuery({ queryKey: ['chatbot', perfil?.escritorioId], queryFn: () => api.chatbotRoteiro(), enabled: !!perfil && pode('chatbot') })
   const [r, setR] = useState<Roteiro | null>(null)
   useEffect(() => { if (q.isSuccess) setR(structuredClone(q.data ?? ROTEIRO_PADRAO)) }, [q.isSuccess, q.data])
+  const ativo = !!q.data?.ativo
+  const ativar = useMutation({
+    mutationFn: (v: boolean) => api.chatbotAtivar(v),
+    onSuccess: (_d, v) => { toast(v ? 'Chatbot ligado no WhatsApp.' : 'Chatbot desligado.'); qc.invalidateQueries({ queryKey: ['chatbot'] }) },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
   const salvar = useMutation({
     mutationFn: () => api.salvarChatbot(r!),
     onSuccess: () => { toast('Roteiro salvo.'); qc.invalidateQueries({ queryKey: ['chatbot'] }) },
@@ -134,6 +140,14 @@ export function ChatbotRoteiro() {
       <div className="cb-linha"><Button disabled={erros.length > 0} loading={salvar.isPending} onClick={() => salvar.mutate()}>Salvar roteiro</Button></div>
       <h3>Testar o roteiro</h3>
       <Simulador r={r} />
+      <h3>No WhatsApp do escritório</h3>
+      <p className="muted">{ativo
+        ? 'Ligado: cada contato novo recebe as perguntas do roteiro salvo. No fim, o caso vai para o responsável com o resumo.'
+        : 'Desligado: os contatos chegam em Atendimentos e a equipe responde.'}</p>
+      <div className="cb-linha">
+        <Button variant={ativo ? 'secondary' : 'primary'} disabled={!q.data} loading={ativar.isPending} onClick={() => ativar.mutate(!ativo)}>{ativo ? 'Desligar no WhatsApp' : 'Ligar no WhatsApp'}</Button>
+        {!q.data && <span className="hv-hint">Salve o roteiro antes de ligar.</span>}
+      </div>
     </div>
   )
 }

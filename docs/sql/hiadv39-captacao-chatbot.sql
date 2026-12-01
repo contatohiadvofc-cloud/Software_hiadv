@@ -52,6 +52,7 @@ begin
   return json_build_object('ok', true, 'lead', v_lead, 'novo', true);
 end $$;
 revoke all on function public.conector_captacao_receber(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.conector_captacao_receber(uuid, jsonb) to service_role;
 
 -- Roteiro do chatbot (um por escritório), versionado pelo histórico da auditoria.
 create table if not exists public.chatbot_roteiros (
@@ -76,6 +77,7 @@ declare v_esc uuid := public.meu_escritorio(); p jsonb; o jsonb; v_ids text[]; v
 begin
   if public.meu_papel() is null or public.meu_papel() not in ('master', 'code') then return json_build_object('ok', false, 'erro', 'Só o Gestor Master edita o chatbot.'); end if;
   if not public.hiadv_pode('chatbot') then return json_build_object('ok', false, 'erro', 'O chatbot faz parte do plano Sênior.'); end if;
+  if jsonb_typeof(p_roteiro) = 'object' then p_roteiro := p_roteiro - 'ativo'; end if;
   if jsonb_typeof(p_roteiro) <> 'object' or (p_roteiro ->> 'versao') <> '1' or jsonb_typeof(p_roteiro -> 'passos') <> 'array'
      or jsonb_array_length(p_roteiro -> 'passos') not between 1 and 20 or length(p_roteiro::text) > 20000 then
     return json_build_object('ok', false, 'erro', 'Roteiro inválido.'); end if;
@@ -105,5 +107,83 @@ begin
   return json_build_object('ok', true);
 end $$;
 grant execute on function public.hiadv_chatbot_salvar(jsonb) to authenticated;
+
+-- Chatbot no WhatsApp (decisão do Felipe em 01/12/2026): com o roteiro ligado, o HiAdv responde sozinho só as perguntas do roteiro,
+-- com as frases fixas de ética no início e no fim, e passa o caso à equipe com o resumo. Cada mensagem enviada fica registrada.
+alter table public.chatbot_roteiros add column if not exists ativo boolean not null default false;
+
+create table if not exists public.chatbot_sessoes (
+  lead_id uuid primary key references public.leads(id) on delete cascade,
+  escritorio_id uuid not null references public.escritorios(id) on delete cascade,
+  passo text,
+  respostas jsonb not null default '{}'::jsonb,
+  tentativas int not null default 0,
+  terminou boolean not null default false,
+  iniciado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+alter table public.chatbot_sessoes enable row level security;
+drop policy if exists chatbot_sessoes_ler on public.chatbot_sessoes;
+create policy chatbot_sessoes_ler on public.chatbot_sessoes for select to authenticated using (escritorio_id = public.meu_escritorio() and public.is_equipe());
+
+create or replace function public.hiadv_chatbot_roteiro()
+returns json language sql stable security definer set search_path to 'public' as $$
+  select (roteiro || jsonb_build_object('ativo', ativo))::json from public.chatbot_roteiros where escritorio_id = public.meu_escritorio() and public.is_equipe()
+$$;
+
+create or replace function public.hiadv_chatbot_ativar(p_ativo boolean)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare v_esc uuid := public.meu_escritorio();
+begin
+  if public.meu_papel() is null or public.meu_papel() not in ('master', 'code') then return json_build_object('ok', false, 'erro', 'Só o Gestor Master liga o chatbot.'); end if;
+  if p_ativo and not public.hiadv_pode('chatbot') then return json_build_object('ok', false, 'erro', 'O chatbot faz parte do plano Sênior.'); end if;
+  if p_ativo and not exists (select 1 from public.escritorio_conectores where escritorio_id = v_esc and conector = 'whatsapp' and ativo) then
+    return json_build_object('ok', false, 'erro', 'Ligue o WhatsApp oficial em Integrações antes.'); end if;
+  update public.chatbot_roteiros set ativo = p_ativo, atualizado_por = lower(auth.jwt() ->> 'email'), atualizado_em = now() where escritorio_id = v_esc;
+  if not found then return json_build_object('ok', false, 'erro', 'Salve o roteiro antes de ligar.'); end if;
+  insert into public.auditoria (quem, tipo, acao, alvo, escritorio_id) values (lower(auth.jwt() ->> 'email'), 'chatbot', case when p_ativo then 'ligou no WhatsApp' else 'desligou' end, 'chatbot', v_esc);
+  return json_build_object('ok', true);
+end $$;
+grant execute on function public.hiadv_chatbot_ativar(boolean) to authenticated;
+
+-- Para a função "conectores": roteiro e sessão do contato. Só conversa com contato novo (sessão aberta ao chegar) e para no fim.
+create or replace function public.conector_chatbot_contexto(p_escritorio uuid, p_lead uuid, p_novo boolean)
+returns json language plpgsql security definer set search_path to 'public' as $$
+declare r record; s record;
+begin
+  select * into r from public.chatbot_roteiros where escritorio_id = p_escritorio and ativo;
+  if r is null or not public.hiadv_pode_escritorio(p_escritorio, 'chatbot') then return null; end if;
+  select * into s from public.chatbot_sessoes where lead_id = p_lead;
+  if s is null then
+    if not p_novo then return null; end if;
+    insert into public.chatbot_sessoes (lead_id, escritorio_id) values (p_lead, p_escritorio) returning * into s;
+  end if;
+  if s.terminou or s.atualizado_em < now() - interval '2 days' then return null; end if;
+  return json_build_object('roteiro', r.roteiro, 'passo', s.passo, 'respostas', s.respostas, 'tentativas', s.tentativas);
+end $$;
+revoke all on function public.conector_chatbot_contexto(uuid, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.conector_chatbot_contexto(uuid, uuid, boolean) to service_role;
+
+create or replace function public.conector_chatbot_gravar(p_escritorio uuid, p_lead uuid, p_passo text, p_respostas jsonb, p_tentativas int, p_terminou boolean, p_resumo text)
+returns void language plpgsql security definer set search_path to 'public' as $$
+declare v_resp text; v_nome text;
+begin
+  update public.chatbot_sessoes set passo = left(p_passo, 30), respostas = coalesce(p_respostas, '{}'::jsonb), tentativas = greatest(0, p_tentativas),
+         terminou = p_terminou, atualizado_em = now()
+   where lead_id = p_lead and escritorio_id = p_escritorio;
+  if p_terminou then
+    v_nome := nullif(btrim(p_respostas ->> 'nome'), '');
+    update public.leads set nome = coalesce(left(v_nome, 120), nome),
+           assunto = left(concat_ws(E'\n', nullif(assunto, ''), 'Resumo do chatbot:', p_resumo), 2000), atualizado_em = now()
+     where id = p_lead and escritorio_id = p_escritorio returning responsavel into v_resp;
+    insert into public.tarefas (tipo, titulo, detalhe, responsavel, prazo, origem, chave, escritorio_id)
+    values ('outro', left('Atender: ' || coalesce(v_nome, 'contato do WhatsApp'), 160),
+            left('O chatbot terminou o primeiro atendimento. ' || E'\n' || p_resumo || E'\nContinue a conversa pelo card em Atendimentos.', 2000),
+            v_resp, (now() at time zone 'America/Sao_Paulo')::date, 'auto', 'chatbot:' || p_lead::text, p_escritorio)
+    on conflict (chave) do nothing;
+  end if;
+end $$;
+revoke all on function public.conector_chatbot_gravar(uuid, uuid, text, jsonb, int, boolean, text) from public, anon, authenticated;
+grant execute on function public.conector_chatbot_gravar(uuid, uuid, text, jsonb, int, boolean, text) to service_role;
 
 commit;

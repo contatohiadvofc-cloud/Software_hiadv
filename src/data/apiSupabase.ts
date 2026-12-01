@@ -535,8 +535,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return (verificar(r) as Roteiro | null) ?? null
     },
     async salvarChatbot(roteiro) {
-      okOuErro(verificar(await sb.rpc('hiadv_chatbot_salvar', { p_roteiro: roteiro })))
+      const { ativo: _ativo, ...sem } = roteiro as Roteiro & { ativo?: boolean }
+      void _ativo
+      okOuErro(verificar(await sb.rpc('hiadv_chatbot_salvar', { p_roteiro: sem })))
     },
+    async chatbotAtivar(ativo) { okOuErro(verificar(await sb.rpc('hiadv_chatbot_ativar', { p_ativo: ativo }))) },
     async mensagensEtapa() {
       const r = await sb.rpc('hiadv_mensagens_etapa')
       if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return []
@@ -682,7 +685,17 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async leadMensagens(id) {
       const r = await sb.rpc('hiadv_lead_mensagens', { p_lead: id })
       if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return []
-      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map((m) => ({ id: String(m.id), tipo: String(m.tipo ?? 'texto'), texto: (m.texto as string) ?? null, enviadaEm: String(m.enviada_em) }))
+      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map((m) => ({ id: String(m.id), tipo: String(m.tipo ?? 'texto'), texto: (m.texto as string) ?? null, enviadaEm: String(m.enviada_em), direcao: m.direcao === 'saida' ? 'saida' as const : 'entrada' as const, autor: (m.autor as string) ?? null }))
+    },
+    async whatsappResponder(leadId, texto) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/conectores`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'whatsapp_responder', lead: leadId, texto }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; erro?: string } | null
+      if (!d?.ok) throw new Error(d?.erro ?? 'Não foi possível enviar.')
     },
     async importarLeads(linhas) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_leads_importar', { p_linhas: linhas }))) as Record<string, unknown>

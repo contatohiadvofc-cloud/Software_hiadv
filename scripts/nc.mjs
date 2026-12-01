@@ -1,0 +1,12 @@
+import { chromium } from '/home/claude/hiadv/node_modules/@playwright/test/index.mjs'
+const b = await chromium.launch()
+const page = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+await page.goto('http://127.0.0.1:4173/experimentar'); await page.waitForURL(/seu-dia/)
+await page.goto('http://127.0.0.1:4173/area/trabalhista'); await page.waitForTimeout(1000)
+await page.getByRole('button', { name: 'Novo caso' }).click()
+const d = page.getByRole('dialog', { name: 'Novo caso' })
+await d.getByLabel('Buscar pelo nome').fill('Zé Nin'); await page.waitForTimeout(500)
+await d.getByRole('button', { name: 'Cadastrar cliente novo' }).click(); await page.waitForTimeout(500)
+await page.screenshot({ path: '/tmp/shots/nc.png' })
+console.log(JSON.stringify(await d.evaluate((e) => { const r = e.getBoundingClientRect(); const bt = [...e.querySelectorAll('button')].pop().getBoundingClientRect(); return { r, bt, sh: e.scrollHeight, ch: e.clientHeight } })))
+await b.close()

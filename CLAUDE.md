@@ -46,3 +46,4 @@ Chat de texto, áudio e grupos continuam; controle de horas continua. Para reati
 - Sem textos longos explicativos nas telas: microcopy curta e humana (ex.: "Nenhum prazo vencendo hoje. Tudo em dia.").
 - Datas, prazos, valores e contadores com números tabulares (`font-variant-numeric: tabular-nums`; classe utilitária `.num`).
 - Mudanças visuais começam pelos tokens e componentes de `src/design/` e só depois vão aos casos pontuais.
+- Chatbot com envio automático (aprovado por Felipe em 01/12/2026): no WhatsApp, só o roteiro do chatbot de primeiro atendimento é enviado sem confirmação; todo o resto continua exigindo confirmação e log.
