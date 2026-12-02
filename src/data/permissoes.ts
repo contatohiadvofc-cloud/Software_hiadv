@@ -212,6 +212,7 @@ export function moduloDaRota(caminho: string): Modulo | null {
   if (em('/integracoes')) return 'integracoes'
   if (em('/suporte')) return 'portal'
   if (em('/inss')) return 'casos'
+  if (em('/pecas')) return 'casos'
   return null
 }
 

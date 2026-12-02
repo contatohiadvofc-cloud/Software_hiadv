@@ -556,3 +556,44 @@ export function passoChatbot(rot: RoteiroBot, estado: EstadoBot, entrada: string
   if (atual.campo !== 'nenhum') respostas[atual.campo] = escolha.rotulo
   return chegar(mapa.get(escolha.proximo), 0)
 }
+
+// ---------------------------------------------------------------- Redatora (rascunho de peça) e envio para protocolo
+
+export const REGRAS_REDATORA = [
+  REGRAS_IA,
+  'Tarefa: redigir o RASCUNHO de uma peça jurídica preenchendo o MODELO do escritório com os DADOS do caso.',
+  'Mantenha a estrutura, os títulos e o estilo do modelo. Não acrescente seções que o modelo não tem, salvo a fundamentação pedida por ele.',
+  'Use como fundamento SOMENTE as teses, jurisprudências e referências da lista do escritório. Cite-as como estão; não crie números de processo, ementas ou datas.',
+  'Se faltar um dado, ou se nenhuma tese da lista servir, escreva [completar: o que falta] no lugar. Nunca invente.',
+  'Entregue apenas o texto da peça, sem comentários antes ou depois.',
+].join('\n')
+
+type CtxRedatora = {
+  modelo?: { titulo?: string; conteudo?: string } | null
+  teses?: Array<{ tipo?: string; titulo?: string; conteudo?: string; link?: string | null }>
+  escritorio_dados?: unknown; cliente?: unknown; caso_dados?: unknown; processo?: unknown; documentos?: unknown
+}
+
+/** Mensagem para a IA: modelo + dados do caso + teses do escritório (tudo vem só do escritório do caso). */
+export function mensagemRedatora(c: CtxRedatora): string {
+  const modelo = String(c.modelo?.conteudo ?? '').trim()
+  if (modelo.length < 20) throw new Error('O modelo de peça está vazio.')
+  const teses = (c.teses ?? []).slice(0, 12).map((t, i) => `${i + 1}. [${t.tipo ?? 'tese'}] ${t.titulo ?? ''}\n${String(t.conteudo ?? '').slice(0, 3000)}${t.link ? `\nFonte: ${t.link}` : ''}`).join('\n\n')
+  const dados = JSON.stringify({ escritorio: c.escritorio_dados, cliente: c.cliente, caso: c.caso_dados, processo: c.processo, documentos_juntados: c.documentos })
+  return `MODELO DO ESCRITÓRIO (${c.modelo?.titulo ?? 'peça'}):\n${modelo.slice(0, 30000)}\n\nDADOS DO CASO (JSON):\n${dados.slice(0, 20000)}\n\nTESES E REFERÊNCIAS DO ESCRITÓRIO:\n${teses || '(nenhuma cadastrada: marque a fundamentação com [completar: tese])'}`
+}
+
+/** HMAC-SHA256 do corpo, em hex, para o cabeçalho X-HiAdv-Assinatura (o receptor confere com a mesma chave). */
+export async function assinarCorpo(chave: string, corpo: string): Promise<string> {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(chave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(corpo)))
+  return [...sig].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+
+/** Lê o número de protocolo devolvido pela automação (aceita {protocolo}, {numero} ou {numero_protocolo}). */
+export function numeroProtocolo(d: unknown): string | null {
+  const o = (d ?? {}) as Record<string, unknown>
+  const v = o.protocolo ?? o.numero ?? o.numero_protocolo
+  const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
+  return /^[0-9A-Za-z./ -]{4,60}$/.test(s) ? s : null
+}

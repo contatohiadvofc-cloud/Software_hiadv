@@ -54,7 +54,8 @@ export type Agente = {
 }
 
 /** Agentes que ainda não estão prontos para ligar. */
-export const AGENTES_EM_BREVE = ['organizadora', 'verbas']
+/** Agentes do catálogo que ainda não executam nada sozinhos: ficam fora da tela (sem função só de aparência). */
+export const AGENTES_EM_BREVE = ['organizadora', 'verbas', 'leitora', 'cnis', 'quesitos', 'laudo', 'conferente', 'intimacoes']
 export type EtapaEscritorio = { area: string; areaNome: string; status: string }
 
 /** O que falta para o agente poder ser ligado (mostrado como aviso, o servidor confere de novo). */

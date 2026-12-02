@@ -18,7 +18,7 @@ export function LeitorInssCartao() {
   const chave = ['inss-chave', perfil?.escritorioId, perfil?.email]
   const sit = useQuery({ queryKey: chave, queryFn: () => api.inssChave(), enabled: !!perfil })
   const [codigo, setCodigo] = useState<string | null>(null)
-  const gerar = useMutation({ mutationFn: () => api.inssChaveGerar(), onSuccess: (c) => { setCodigo(c); void qc.invalidateQueries({ queryKey: chave }) }, onError: (e) => toast((e as Error).message) })
+  const gerar = useMutation({ mutationFn: () => api.inssChaveGerar(), onSuccess: (c) => { setCodigo(c); toast('Código novo gerado. O anterior deixou de valer.'); void qc.invalidateQueries({ queryKey: chave }) }, onError: (e) => toast((e as Error).message) })
   const revogar = useMutation({ mutationFn: () => api.inssChaveRevogar(), onSuccess: () => { setCodigo(null); toast('Chave desativada. A extensão para de enviar.'); void qc.invalidateQueries({ queryKey: chave }) }, onError: (e) => toast((e as Error).message) })
   async function copiar() { try { await navigator.clipboard.writeText(codigo!); toast('Código copiado. Cole na extensão.') } catch { toast('Não deu para copiar. Selecione o código e copie.') } }
   const s = sit.data

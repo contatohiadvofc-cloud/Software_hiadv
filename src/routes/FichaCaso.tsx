@@ -20,6 +20,7 @@ import { separarCodigoNome } from '../data/clientes'
 import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
 import { focarAoMontar } from '../lib/foco'
+import { PecasDoCaso } from './Pecas'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -434,6 +435,8 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
       )}
 
       <Checklist f={f} aoMudar={atualizar} />
+
+      <PecasDoCaso casoId={f.id} />
 
       {f.beneficio && <InssLinhaCaso casoId={f.id} />}
 

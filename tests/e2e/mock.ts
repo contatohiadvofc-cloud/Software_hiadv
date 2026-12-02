@@ -67,6 +67,7 @@ export type Cenario = {
   rhErroEnvio?: string
   inssLinha?: unknown[]
   inssPainel?: unknown[]
+  minutas?: Array<Record<string, unknown>>
   rhResposta?: Record<string, unknown> | null
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
@@ -132,6 +133,18 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_inss_chave_gerar') { estado.rpcs.push({ nome, corpo: {} }); return json(r, 'f'.repeat(64)) }
       if (nome === 'hiadv_inss_linha') return json(r, c.inssLinha ?? [])
       if (nome === 'hiadv_inss_painel') return json(r, c.inssPainel ?? [])
+      if (nome === 'hiadv_minutas') return json(r, (c.minutas ?? []).filter((m) => m.status !== 'descartada'))
+      if (nome === 'hiadv_minuta_salvar' || nome === 'hiadv_minuta_aprovar' || nome === 'hiadv_minuta_protocolo_manual' || nome === 'hiadv_minuta_descartar') {
+        const corpo = (req.postDataJSON() ?? {}) as Record<string, string>
+        estado.rpcs.push({ nome, corpo })
+        const m = (c.minutas ?? []).find((x) => x.id === corpo.p_id)
+        if (m && nome === 'hiadv_minuta_salvar') { m.texto = corpo.p_texto; m.status = 'rascunho' }
+        if (m && nome === 'hiadv_minuta_aprovar') m.status = 'aprovada'
+        if (m && nome === 'hiadv_minuta_protocolo_manual') { m.status = 'protocolada'; m.protocolo_numero = corpo.p_numero }
+        if (m && nome === 'hiadv_minuta_descartar') m.status = 'descartada'
+        return json(r, { ok: true })
+      }
+      if (nome === 'hiadv_minuta_protocolo') return json(r, { ok: false, erro: 'Conecte a automação de protocolo em Integrações, ou protocole à mão.' })
       if (nome === 'hiadv_inss_vincular') { estado.rpcs.push({ nome, corpo: {} }); return json(r, { ok: true }) }
       if (nome === 'rh_vaga_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 'vg-nova' }) }
       if (nome === 'rh_vaga_status' || nome === 'rh_candidatura_atualizar' || nome === 'rh_candidatura_apagar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }

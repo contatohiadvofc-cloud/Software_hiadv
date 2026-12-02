@@ -1,7 +1,7 @@
 // Varre cada tela da prévia e clica em cada botão/link; lista os que não fazem nada visível.
 import { chromium } from '@playwright/test'
 const URL = 'http://localhost:4173'
-const ROTAS = ['/seu-dia','/atendimentos','/tarefas','/agenda','/clientes','/clientes/c1','/processos/p1','/conversas','/areas','/publicacoes','/financeiro','/relatorios','/suporte','/biblioteca','/integracoes','/configuracoes','/indicar','/manual']
+const ROTAS = ['/seu-dia','/atendimentos','/tarefas','/agenda','/clientes','/clientes/c1','/processos/p1','/conversas','/areas','/publicacoes','/financeiro','/relatorios','/suporte','/biblioteca','/integracoes','/configuracoes','/indicar','/manual','/pecas','/caixa','/inss'] 
 const b = await chromium.launch()
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })
 const page = await ctx.newPage()

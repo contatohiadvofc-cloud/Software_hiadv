@@ -1,9 +1,12 @@
 import { expect, test } from 'vitest'
-import { CONECTORES, filtrarConectores, lerEstadoConector, situacao, validarCampos } from '../../src/data/conectores'
+import { CATEGORIAS, CONECTORES, filtrarConectores, lerEstadoConector, situacao, validarCampos } from '../../src/data/conectores'
 
 test('busca ignora acento e categoria filtra', () => {
   expect(filtrarConectores(CONECTORES, 'publicacoes', 'todas').map((c) => c.id)).toContain('djen_oab')
-  expect(filtrarConectores(CONECTORES, '', 'financeiro').map((c) => c.id)).toEqual(['asaas'])
+  expect(filtrarConectores(CONECTORES, '', 'documentos').map((c) => c.id)).toContain('protocolo')
+  // Só aparece o que funciona: ferramentas que só guardariam a chave ficam fora, e categoria vazia some.
+  expect(CONECTORES.some((c) => c.leituraPendente)).toBe(false)
+  expect(CATEGORIAS.map((c) => c.id)).not.toContain('financeiro')
   expect(filtrarConectores(CONECTORES, 'xyz', 'todas')).toEqual([])
 })
 

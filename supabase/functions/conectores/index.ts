@@ -12,7 +12,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
   normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, envioWhatsapp, idEnviado, passoChatbot, type EstadoBot, type RoteiroBot, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
-  type ItemPublicacao, type ProvedorIA, type ResultadoTeste,
+  type ItemPublicacao, type ProvedorIA, type ResultadoTeste, REGRAS_REDATORA, mensagemRedatora, assinarCorpo, numeroProtocolo, urlBaseSegura,
 } from './nucleo.ts'
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!
@@ -72,6 +72,45 @@ async function rodarChatbot(sb: ReturnType<typeof adm>, esc: string, c: Cred, it
   for (const t of saida.enviar) if (!(await enviarWhatsapp(sb, esc, c, item.lead, para, t, 'chatbot'))) return
   await sb.rpc('conector_chatbot_gravar', { p_escritorio: esc, p_lead: item.lead, p_passo: saida.estado.passo, p_respostas: saida.estado.respostas,
     p_tentativas: saida.estado.tentativas, p_terminou: saida.terminou, p_resumo: saida.resumo })
+}
+
+/** Redatora: lê o contexto pelo token de uso único, chama a IA própria do escritório e grava o rascunho para revisão. */
+async function rodarRedatora(sb: ReturnType<typeof adm>, token: string): Promise<{ ok: boolean; erro?: string; minuta?: string }> {
+  if (!/^[a-f0-9]{48}$/.test(token)) return { ok: false }
+  const r = await sb.rpc('conector_redatora_contexto', { p_token: token })
+  const ctx = r.data as ({ fila: string; escritorio: string; ia: string | null } & Record<string, unknown>) | null
+  if (r.error || !ctx?.fila) return { ok: false, erro: 'Pedido não encontrado.' }
+  const falhar = async (erro: string) => { await sb.rpc('conector_redatora_gravar', { p_fila: ctx.fila, p_texto: null, p_erro: erro }); return { ok: false, erro } }
+  if (!ctx.ia || !IA[ctx.ia]) return falhar('O escritório não tem IA própria ligada.')
+  const c = await credencial(sb, ctx.escritorio, ctx.ia)
+  if (!c) return falhar('Credencial da IA não encontrada.')
+  let ch
+  try { ch = chamadaIA({ provedor: IA[ctx.ia], chave: c.segredo.chave ?? '', modelo: c.config.modelo, baseUrl: c.config.base_url }, REGRAS_REDATORA, mensagemRedatora(ctx as never), 8000) } catch (e) { return falhar((e as Error).message) }
+  const resp = await fetch(ch.url, ch.init).catch(() => null)
+  if (!resp) return falhar('A IA não respondeu.')
+  if (resp.status === 401 || resp.status === 403) return falhar('A chave da IA foi recusada.')
+  if (resp.status === 429) return falhar('A conta da IA atingiu o limite.')
+  if (!resp.ok) return falhar(`A IA respondeu ${resp.status}.`)
+  const t = textoDaIA(IA[ctx.ia], await resp.json())
+  const g = await sb.rpc('conector_redatora_gravar', { p_fila: ctx.fila, p_texto: t.texto, p_erro: null, p_entrada: t.entrada, p_saida: t.saida })
+  const d = g.data as { ok?: boolean; minuta?: string } | null
+  return d?.ok ? { ok: true, minuta: d.minuta } : { ok: false, erro: 'Não foi possível gravar o rascunho.' }
+}
+
+/** Envia a peça aprovada (depois das duas confirmações) para a automação de protocolo do escritório. */
+async function enviarProtocolo(sb: ReturnType<typeof adm>, d: { escritorio: string; titulo: string; cliente: string | null; processo: string | null; sistema: string | null; texto: string; caso: string; aprovado_por: string | null }, id: string) {
+  const c = await credencial(sb, d.escritorio, 'protocolo')
+  const url = urlBaseSegura(c?.config.base_url ?? '')
+  const fim = async (ok: boolean, numero: string | null, msg: string) => { await sb.rpc('conector_minuta_protocolo_resultado', { p_id: id, p_ok: ok, p_numero: numero, p_msg: msg }); return { ok, numero, mensagem: msg } }
+  if (!c || !url || !c.segredo.chave) return fim(false, null, 'Automação de protocolo sem endereço https ou sem chave.')
+  const corpo = JSON.stringify({ evento: 'protocolo', minuta: id, caso: d.caso, titulo: d.titulo, cliente: d.cliente, processo: d.processo, sistema: d.sistema, aprovado_por: d.aprovado_por, texto: d.texto })
+  const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 30000)
+  const r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'X-HiAdv-Assinatura': 'sha256=' + await assinarCorpo(c.segredo.chave, corpo) }, body: corpo }).catch(() => null)
+  clearTimeout(tm)
+  if (!r) return fim(false, null, 'A automação de protocolo não respondeu.')
+  if (!r.ok) return fim(false, null, `A automação de protocolo respondeu ${r.status}.`)
+  const n = numeroProtocolo(await r.json().catch(() => null))
+  return fim(true, n, n ? 'Protocolado pela automação do escritório.' : 'Recebido pela automação; o número do protocolo será registrado quando ela devolver.')
 }
 
 async function testar(conector: string, c: Cred): Promise<ResultadoTeste> {
@@ -166,6 +205,14 @@ Deno.serve(async (req) => {
 
   const corpo = await req.json().catch(() => ({})) as Record<string, unknown>
 
+  // 1b) Redatora disparada pelo banco (gatilho): o token de uso único é a autorização; responde já e trabalha em segundo plano.
+  if (typeof corpo.redatora === 'string') {
+    const trabalho = rodarRedatora(sb, corpo.redatora).catch(() => null)
+    const er = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime
+    if (er) er.waitUntil(trabalho); else await trabalho
+    return resp({ ok: true })
+  }
+
   // 2) Agendador (cron do Supabase): segredo próprio, nunca o service_role.
   if (corpo.agendado) {
     if (!AGENDA || req.headers.get('x-hiadv-agenda') !== AGENDA) return resp({ ok: false }, 401)
@@ -193,6 +240,23 @@ Deno.serve(async (req) => {
     if (!c?.segredo.token) return resp({ ok: false, erro: 'Cadastre o token de acesso do WhatsApp em Integrações.' })
     const ok = await enviarWhatsapp(sb, pd.escritorio, c, lead, pd.telefone ?? '', texto, pd.autor ?? 'equipe')
     return resp(ok ? { ok: true } : { ok: false, erro: 'A Meta não aceitou o envio. Confira o token e tente de novo.' })
+  }
+
+  // "Gerar peça agora": o banco confere permissão, plano, Redatora ligada, modelo, IA e dados completos.
+  if (acao === 'redatora_gerar') {
+    const p = await usr.rpc('hiadv_redatora_pedir', { p_caso: String(corpo.caso ?? '') })
+    const pd = p.data as { ok: boolean; erro?: string; token?: string } | null
+    if (p.error || !pd?.ok || !pd.token) return resp({ ok: false, erro: pd?.erro ?? 'Sem acesso.' })
+    return resp(await rodarRedatora(sb, pd.token))
+  }
+  // Envio para protocolo: só depois de aprovada e com a segunda confirmação (o banco marca "enviando" e registra quem confirmou).
+  if (acao === 'protocolo_enviar') {
+    if (corpo.confirmo !== true) return resp({ ok: false, erro: 'Confirme o envio.' })
+    const id = String(corpo.minuta ?? '')
+    const p = await usr.rpc('hiadv_minuta_protocolo', { p_id: id, p_confirmar: true })
+    const pd = p.data as ({ ok: boolean; erro?: string } & Record<string, unknown>) | null
+    if (p.error || !pd?.ok) return resp({ ok: false, erro: pd?.erro ?? 'Sem acesso.' })
+    return resp(await enviarProtocolo(sb, pd as never, id))
   }
 
   const conector = String(corpo.conector ?? '')

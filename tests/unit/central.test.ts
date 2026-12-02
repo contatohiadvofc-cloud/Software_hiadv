@@ -7,8 +7,10 @@ describe('Central HiAdv', () => {
   })
   it('plano mínimo pelo nome de tela', () => {
     expect(planoMinimo('financeiro')).toBe('Pleno')
-    expect(planoMinimo('ia')).toBe('Sênior')
-    expect(planoMinimo('sara')).toBe('Master')
+    expect(planoMinimo('ia')).toBe('Pleno')
+    expect(planoMinimo('sara')).toBe('Sênior')
+    expect(planoMinimo('redatora')).toBe('Pleno')
+    expect(planoMinimo('protocolo')).toBe('Sênior')
     expect(planoMinimo('drive')).toBe('Sênior')
     expect(planoMinimo('casos')).toBe('Júnior')
   })

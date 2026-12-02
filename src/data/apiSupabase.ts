@@ -16,10 +16,11 @@ import type { CampoDef, TipoCampo } from './campos'
 import type { Pessoa, Tarefa } from './tarefas'
 import type { ProcessoCompleto } from './processos'
 import type { Situacao } from './central'
+import { lerMinuta } from './minutas'
 import type { Matriz, PresetId } from './permissoes'
 import { configCompleta } from '../lib/drive'
 import { nomeTipo, type Compromisso } from './agenda'
-import { nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
+import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
 import { lerValor } from './financeiro'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
@@ -129,6 +130,16 @@ function lerRegras(d: Record<string, unknown> | null): RegrasAtencao {
 
 export function criarApiSupabase(url: string, chave: string): Api {
   const sb: SupabaseClient = createClient(url, chave, { auth: { persistSession: true, autoRefreshToken: true } })
+  /** Chama a função "conectores" com o login da pessoa (o banco confere permissão e plano). */
+  async function funcaoConectores(corpo: Record<string, unknown>): Promise<unknown> {
+    const { data } = await sb.auth.getSession()
+    if (!data.session) throw new SessaoExpirada()
+    let r: Response
+    try {
+      r = await fetch(`${url}/functions/v1/conectores`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+    } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+    return (await r.json().catch(() => null)) ?? { ok: false, erro: 'O servidor não respondeu.' }
+  }
   type RespEquipe = { ok: boolean; motivo?: string; restam?: number | null; erro?: string }
   async function funcaoEquipe(corpo: Record<string, unknown>): Promise<RespEquipe> {
     try {
@@ -515,7 +526,7 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async agentes(): Promise<Agente[]> {
       const r = await sb.rpc('agentes_listar')
       if (r.error && /agentes_listar|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []
-      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map((a) => ({
+      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).filter((a) => !AGENTES_EM_BREVE.includes(String(a.agente))).map((a) => ({
         agente: a.agente as string, nome: a.nome as string, descricao: a.descricao as string, areas: (a.areas as string[]) ?? null,
         precisa: (a.precisa as string[]) ?? [], usaModelo: !!a.usa_modelo, semCusto: !!a.sem_custo, ativo: !!a.ativo, etapas: (a.etapas as string[]) ?? [],
         modoBasico: a.modo_basico === undefined ? !!a.sem_custo : !!a.modo_basico, ordem: Number(a.ordem ?? 0),
@@ -687,6 +698,27 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (r.error && /PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return []
       return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map((m) => ({ id: String(m.id), tipo: String(m.tipo ?? 'texto'), texto: (m.texto as string) ?? null, enviadaEm: String(m.enviada_em), direcao: m.direcao === 'saida' ? 'saida' as const : 'entrada' as const, autor: (m.autor as string) ?? null }))
     },
+    async minutas(casoId) {
+      const d = (verificar(await sb.rpc('hiadv_minutas', casoId ? { p_caso: casoId } : {})) ?? []) as Record<string, unknown>[]
+      return d.map(lerMinuta)
+    },
+    async redatoraGerar(casoId) {
+      const d = await funcaoConectores({ acao: 'redatora_gerar', caso: casoId }) as { ok?: boolean; erro?: string }
+      if (!d.ok) throw new Error(d.erro ?? 'A Redatora não conseguiu gerar a peça.')
+    },
+    async minutaSalvar(id, texto) { okOuErro(verificar(await sb.rpc('hiadv_minuta_salvar', { p_id: id, p_texto: texto }))) },
+    async minutaAprovar(id) { okOuErro(verificar(await sb.rpc('hiadv_minuta_aprovar', { p_id: id }))) },
+    async minutaDescartar(id) { okOuErro(verificar(await sb.rpc('hiadv_minuta_descartar', { p_id: id }))) },
+    async minutaProtocoloResumo(id) {
+      const d = okOuErro(verificar(await sb.rpc('hiadv_minuta_protocolo', { p_id: id, p_confirmar: false }))) as Record<string, any>
+      return { titulo: d.titulo, cliente: d.cliente ?? null, processo: d.processo ?? null, destino: d.destino ?? '', sistema: d.sistema ?? null }
+    },
+    async minutaProtocoloEnviar(id) {
+      const d = await funcaoConectores({ acao: 'protocolo_enviar', minuta: id, confirmo: true }) as { ok?: boolean; erro?: string; numero?: string | null; mensagem?: string }
+      if (d.erro && !d.mensagem) throw new Error(d.erro)
+      return { ok: !!d.ok, numero: d.numero ?? null, mensagem: d.mensagem ?? d.erro ?? '' }
+    },
+    async minutaProtocoloManual(id, numero) { okOuErro(verificar(await sb.rpc('hiadv_minuta_protocolo_manual', { p_id: id, p_numero: numero }))) },
     async whatsappResponder(leadId, texto) {
       const { data } = await sb.auth.getSession()
       if (!data.session) throw new SessaoExpirada()
@@ -887,8 +919,8 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return d.map((e) => ({
         id: e.id, nome: e.nome, cidade: e.cidade ?? null, ativo: !!e.ativo, oabsMaster: e.oabs_master ?? [],
         plano: e.plano ?? null, situacao: e.situacao ?? null, fundador: !!e.fundador, testeAte: e.teste_ate ?? null, pagoAte: e.pago_ate ?? null, obs: e.obs ?? null,
-        limites: { masters: e.limites?.masters ?? null, colaboradores: e.limites?.colaboradores ?? null, oabs: e.limites?.oabs ?? null, iaMensal: e.limites?.ia_mensal ?? null },
-        uso: { masters: Number(e.uso?.masters ?? 0), colaboradores: Number(e.uso?.colaboradores ?? 0), oabs: Number(e.uso?.oabs ?? 0), iaMes: Number(e.uso?.ia_mes ?? 0) },
+        limites: { masters: e.limites?.masters ?? null, colaboradores: e.limites?.colaboradores ?? null, oabs: e.limites?.oabs ?? null, iaMensal: e.limites?.ia_mensal ?? null, processos: e.limites?.processos ?? null },
+        uso: { masters: Number(e.uso?.masters ?? 0), colaboradores: Number(e.uso?.colaboradores ?? 0), oabs: Number(e.uso?.oabs ?? 0), iaMes: Number(e.uso?.ia_mes ?? 0), processos: Number(e.uso?.processos ?? 0), minutasMes: Number(e.uso?.minutas_mes ?? 0) },
         ajustes: Number(e.ajustes ?? 0),
         preco: e.preco == null ? null : Number(e.preco), saude: e.saude == null ? null : Number(e.saude),
         ultimoAcesso: e.ultimo_acesso ?? null, masterNome: e.master_nome ?? null, casos: Number(e.casos ?? 0),

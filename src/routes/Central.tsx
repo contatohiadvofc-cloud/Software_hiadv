@@ -248,6 +248,8 @@ function AbaResumo({ e }: { e: EscritorioCentral }) {
     ['Colaboradores', lim(e.uso.colaboradores, e.limites.colaboradores)],
     ['OABs', lim(e.uso.oabs, e.limites.oabs)],
     ['IA no mês', lim(e.uso.iaMes, e.limites.iaMensal)],
+    ['Processos', lim(e.uso.processos ?? 0, e.limites.processos ?? null)],
+    ['Peças no mês', String(e.uso.minutasMes ?? 0)],
   ]
   return (
     <div className="ct-aba">

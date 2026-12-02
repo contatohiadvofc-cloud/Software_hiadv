@@ -212,3 +212,26 @@ describe('chatbot no WhatsApp', () => {
     expect(idEnviado({})).toBeNull()
   })
 })
+
+import { assinarCorpo, mensagemRedatora, numeroProtocolo, REGRAS_REDATORA } from '../../supabase/functions/conectores/nucleo'
+describe('Redatora e protocolo', () => {
+  test('mensagem leva modelo, dados e teses; sem teses pede [completar]', () => {
+    const m = mensagemRedatora({ modelo: { titulo: 'Resposta à acusação', conteudo: 'MERITÍSSIMO JUÍZO {{cliente}} ...' }, cliente: { nome: 'João (fictício)' }, teses: [{ tipo: 'tese', titulo: 'Insignificância', conteudo: 'Bem de pequeno valor.' }] })
+    expect(m).toContain('Resposta à acusação'); expect(m).toContain('João (fictício)'); expect(m).toContain('Insignificância')
+    expect(mensagemRedatora({ modelo: { conteudo: 'Modelo com texto suficiente aqui.' } })).toContain('[completar: tese]')
+    expect(() => mensagemRedatora({ modelo: { conteudo: '' } })).toThrow()
+    expect(REGRAS_REDATORA).toContain('Nunca invente')
+  })
+  test('assinatura do envio confere com a da Meta (mesmo HMAC)', async () => {
+    const corpo = '{"evento":"protocolo"}'
+    const h = await assinarCorpo('chave-de-teste-123456', corpo)
+    expect(h).toMatch(/^[a-f0-9]{64}$/)
+    expect(await assinaturaMetaValida('chave-de-teste-123456', corpo, 'sha256=' + h)).toBe(true)
+  })
+  test('número do protocolo devolvido pela automação', () => {
+    expect(numeroProtocolo({ protocolo: '5001234-56.2026.8.24.0019' })).toBe('5001234-56.2026.8.24.0019')
+    expect(numeroProtocolo({ numero: 12345 })).toBe('12345')
+    expect(numeroProtocolo({ ok: true })).toBeNull()
+    expect(numeroProtocolo({ protocolo: '<script>' })).toBeNull()
+  })
+})

@@ -11,6 +11,7 @@ import { suporteDemo } from './suporteDemo'
 import { pedidosDemo } from './pedidos'
 import { autosDemo } from './autos'
 import { codigoExtensao, inssDemo, type ItemPainelInss } from './inss'
+import { faltasDoTexto, podeAprovar, podeEditar, podeProtocolar, type Minuta } from './minutas'
 import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
@@ -31,7 +32,7 @@ import type { Pessoa, Tarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import type { Compromisso } from './agenda'
-import type { Agente, Integracao, ItemBiblioteca } from './escritorio'
+import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
 import { validarLead, type Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import { validarAdesao, type Adesao } from './adesao'
@@ -238,7 +239,7 @@ const CATALOGO: Array<Omit<Agente, 'ativo' | 'etapas' | 'modeloId' | 'modeloTitu
   { agente: 'triagem', nome: 'Triagem', descricao: 'Modo básico: quando o caso entra na etapa, monta o quadro do que tem e do que falta (dados e documentos) e cria a tarefa. Modo completo, com a IA própria: lê o relato e aponta se o caso parece viável. A decisão é do advogado.', areas: null, precisa: ['claude', 'relato'], usaModelo: false, semCusto: false, modoBasico: true },
   { agente: 'leitora', nome: 'Leitora de documentos', descricao: 'Extrai de laudos, exames e atestados as datas, CID, sequela e médico, montando a linha do tempo clínica do caso.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
   { agente: 'cnis', nome: 'Analista de CNIS', descricao: 'Confere qualidade de segurado, carência, vínculo na data do fato e lacunas de contribuição.', areas: ['administrativo', 'judicial'], precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
-  { agente: 'redatora', nome: 'Redatora', descricao: 'Escreve a minuta da peça a partir do modelo do escritório, do relato e das provas do caso. Entrega para revisão; nunca protocola.', areas: null, precisa: ['claude', 'relato', 'modelo'], usaModelo: true, semCusto: false, modoBasico: false },
+  { agente: 'redatora', nome: 'Redatora', descricao: 'Quando o caso chega à etapa escolhida com dados e checklist completos, escreve o rascunho a partir do modelo e das teses da Biblioteca. Vai para revisão em Peças; o protocolo só sai depois da sua aprovação.', areas: null, precisa: ['claude', 'relato', 'modelo'], usaModelo: true, semCusto: false, modoBasico: false },
   { agente: 'quesitos', nome: 'Quesitos periciais', descricao: 'Prepara quesitos citando a documentação médica com datas, no padrão do escritório.', areas: ['administrativo', 'judicial', 'trabalhista'], precisa: ['claude', 'modelo'], usaModelo: true, semCusto: false, modoBasico: false },
   { agente: 'laudo', nome: 'Análise de laudo', descricao: 'Compara o laudo pericial com os documentos do caso e prepara a base da manifestação ou impugnação.', areas: ['judicial', 'trabalhista'], precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
   { agente: 'conferente', nome: 'Conferente', descricao: 'Revisa toda minuta: destaca citação que não está na Biblioteca, dado que não bate com o caso e formatação fora do padrão.', areas: null, precisa: ['claude'], usaModelo: false, semCusto: false, modoBasico: false },
@@ -298,7 +299,21 @@ export function criarApiDemo(): Api {
   const avisar = () => ouvintes.forEach((f) => f(logado))
 
   let chaveInss: import('./inss').ChaveInss = { ativa: false }
+  const minutasDemo: Minuta[] = [{
+    id: 'mn1', casoId: 'k2', cliente: 'Carla Mendes', titulo: 'Petição inicial trabalhista · Carla Mendes', status: 'rascunho', criadoEm: new Date().toISOString(),
+    aprovadoPor: null, aprovadoEm: null, protocoloNumero: null, protocoloEm: null, protocoloMsg: null, faltas: ['comarca'],
+    texto: 'MERITÍSSIMO JUÍZO DA VARA DO TRABALHO DE [completar: comarca]\n\nCARLA MENDES, já qualificada, por seus advogados, vem propor RECLAMAÇÃO TRABALHISTA, pelos fatos e fundamentos a seguir.\n\n(Rascunho de demonstração: dados fictícios.)',
+  }]
+  const minuta = (id: string) => { const m = minutasDemo.find((x) => x.id === id); if (!m) throw new Error('Peça não encontrada.'); return m }
   return {
+    async minutas(casoId) { return minutasDemo.filter((m) => m.status !== 'descartada' && (!casoId || m.casoId === casoId)).map((m) => ({ ...m })) },
+    async redatoraGerar() { throw new Error('Na demonstração a Redatora não chama a IA. Veja o exemplo em Peças.') },
+    async minutaSalvar(id, texto) { const m = minuta(id); if (!podeEditar(m.status)) throw new Error('Esta peça não pode mais ser editada.'); Object.assign(m, { texto, faltas: faltasDoTexto(texto), status: 'rascunho', aprovadoPor: null, aprovadoEm: null }) },
+    async minutaAprovar(id) { const m = minuta(id); if (!podeAprovar(m)) throw new Error('Complete os trechos marcados antes de aprovar.'); Object.assign(m, { status: 'aprovada', aprovadoPor: 'demo@hiadv', aprovadoEm: new Date().toISOString() }) },
+    async minutaDescartar(id) { minuta(id).status = 'descartada' },
+    async minutaProtocoloResumo(id) { const m = minuta(id); if (!podeProtocolar(m.status)) throw new Error('Aprove a peça antes de encaminhar.'); return { titulo: m.titulo, cliente: m.cliente, processo: null, destino: 'hook.make.com (exemplo)', sistema: 'eproc' } },
+    async minutaProtocoloEnviar() { throw new Error('Na demonstração nada é enviado.') },
+    async minutaProtocoloManual(id, numero) { const m = minuta(id); if (!podeProtocolar(m.status) && m.status !== 'enviada') throw new Error('Aprove a peça antes de registrar o protocolo.'); Object.assign(m, { status: 'protocolada', protocoloNumero: numero, protocoloEm: new Date().toISOString(), protocoloMsg: 'registrado à mão' }) },
     ...conversasDemo(),
     ...pedidosDemo(),
     ...autosDemo(),
@@ -309,7 +324,7 @@ export function criarApiDemo(): Api {
       x.caso = casoId; x.cliente = CASOS.find((c) => c.id === casoId)?.cliente ?? 'Cliente'
     },
     async inssChave() { return chaveInss },
-    async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', 'd'.repeat(64)) },
+    async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')) },
     async inssChaveRevogar() { chaveInss = { ativa: false } },
     ...suporteDemo((id) => CLIENTES.find((c) => c.id === id)?.nome ?? null, (id) => [...PORTAIS.values()].some((p) => p.cliente === id) || id === 'c1'),
     async temSessao() { return logado },
@@ -637,7 +652,7 @@ export function criarApiDemo(): Api {
     async removerChave(servico) { Object.assign(INTEGRACOES.find((x) => x.servico === servico)!, { temChave: false, chaveFinal: null, ativo: false }) },
     async agentes() {
       const ativas = (AREAS[atual] ?? []).map((a) => a.area)
-      return CATALOGO.filter((c) => !c.areas || c.areas.some((a) => ativas.includes(a))).map((c) => {
+      return CATALOGO.filter((c) => !AGENTES_EM_BREVE.includes(c.agente) && (!c.areas || c.areas.some((a) => ativas.includes(a)))).map((c) => {
         const cfg = CONFIG_AGENTES[`${atual}:${c.agente}`] ?? { ativo: false, etapas: [], modeloId: null, parametros: {} }
         return { ...c, ordem: 0, ...cfg, bloqueioBasico: null, bloqueioCompleto: null, modeloTitulo: BIBLIOTECA.find((b) => b.id === cfg.modeloId)?.titulo ?? null }
       })

@@ -22,6 +22,7 @@ import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualiz
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
 import type { ChaveInss, ItemPainelInss, RequerimentoInss } from './inss'
+import type { Minuta, ResultadoProtocolo, ResumoProtocolo } from './minutas'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
@@ -406,4 +407,16 @@ export interface Api {
   inssPainel(): Promise<ItemPainelInss[]>
   /** Liga um requerimento sem caso ao caso certo. */
   inssVincular(protocolo: string, casoId: string): Promise<void>
+  /** Peças da Redatora (todas ou de um caso), sem as descartadas. */
+  minutas(casoId?: string): Promise<Minuta[]>
+  /** Pede o rascunho agora (o servidor confere Redatora, modelo, IA e dados completos). */
+  redatoraGerar(casoId: string): Promise<void>
+  minutaSalvar(id: string, texto: string): Promise<void>
+  minutaAprovar(id: string): Promise<void>
+  minutaDescartar(id: string): Promise<void>
+  /** 1ª confirmação: resumo do que vai e para onde. */
+  minutaProtocoloResumo(id: string): Promise<ResumoProtocolo>
+  /** 2ª confirmação: envia para a automação de protocolo do escritório. */
+  minutaProtocoloEnviar(id: string): Promise<ResultadoProtocolo>
+  minutaProtocoloManual(id: string, numero: string): Promise<void>
 }

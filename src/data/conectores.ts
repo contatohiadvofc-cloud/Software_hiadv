@@ -6,7 +6,7 @@ import type { Servico } from './escritorio'
  * contratada pelo escritório, que responde pela captura. Por isso cada conector diz de onde vem o dado.
  */
 export type Categoria = 'intimacoes' | 'atendimento' | 'ia' | 'documentos' | 'financeiro'
-export const CATEGORIAS: Array<{ id: Categoria; nome: string }> = [
+const TODAS_CATEGORIAS: Array<{ id: Categoria; nome: string }> = [
   { id: 'intimacoes', nome: 'Intimações, prazos e processos' },
   { id: 'atendimento', nome: 'Atendimento e captação' },
   { id: 'ia', nome: 'Inteligência artificial' },
@@ -41,7 +41,7 @@ export type Conector = {
   implementacao?: Implementacao
 }
 
-export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp' | 'captacao'
+export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp' | 'captacao' | 'protocolo'
 export type CampoCredencial = {
   id: string
   rotulo: string
@@ -59,7 +59,7 @@ export const IMPLEMENTACAO_ROTULO: Record<Implementacao, string> = {
 
 const OAB: CampoCredencial = { id: 'oab', rotulo: 'OABs acompanhadas', tipo: 'config', obrigatorio: true, dica: 'Uma ou mais, separadas por vírgula. Ex.: 12.345/SC', padrao: '\\d{3}' }
 
-export const CONECTORES: Conector[] = [
+const TODOS_CONECTORES: Conector[] = [
   {
     id: 'cnj', nome: 'DJEN (CNJ)', categoria: 'intimacoes', estado: 'incluso',
     resumo: 'Publicações do Diário de Justiça Eletrônico Nacional, já ligadas para todos. Serve de apoio, não de controle oficial de prazos.',
@@ -148,32 +148,49 @@ export const CONECTORES: Conector[] = [
     responsavel: 'Quem preenche o formulário consente com o contato. O escritório responde pelo texto do formulário.',
   },
   {
+    id: 'protocolo', conector: 'protocolo', nome: 'Automação de protocolo', categoria: 'documentos', estado: 'disponivel', implementacao: 'interno',
+    resumo: 'Depois que o advogado aprova a peça e confirma duas vezes, o HiAdv envia a peça para a automação de protocolo do próprio escritório.',
+    servicos: ['Envio assinado (cabeçalho X-HiAdv-Assinatura, HMAC-SHA256 do corpo com a sua chave)', 'Número do protocolo volta para a peça quando a automação responde {"protocolo": "..."}', 'Tudo registrado no histórico do caso e na auditoria', 'Sem o conector, a peça aprovada é baixada e protocolada à mão'],
+    comoConectar: [
+      'No Make (ou Zapier), crie um cenário que comece por um webhook e termine no protocolo da sua ferramenta (por exemplo, o Legal Mail com o certificado do advogado).',
+      'Cole aqui o endereço https do webhook, o sistema (eproc, PJe, e-SAJ) e uma chave secreta longa, que o cenário usa para conferir a assinatura.',
+      'Ligue o conector. O envio só acontece quando alguém do jurídico aprova a peça e confirma o envio.',
+    ],
+    campos: [
+      { id: 'base_url', rotulo: 'Endereço do webhook (https)', tipo: 'config', obrigatorio: true, padrao: '^https://' },
+      { id: 'sistema', rotulo: 'Sistema do tribunal', tipo: 'config', obrigatorio: false, dica: 'eproc, PJe, e-SAJ…' },
+      { id: 'chave', rotulo: 'Chave para assinar o envio', tipo: 'segredo', obrigatorio: true, dica: 'No mínimo 16 caracteres, sem espaços.' },
+    ],
+    teste: 'Aprove uma peça de teste, encaminhe e veja o cenário receber o envio.',
+    responsavel: 'O protocolo é feito pela ferramenta do escritório, com o certificado do advogado. O HiAdv só envia o que foi aprovado.',
+  },
+  {
     id: 'claude', nome: 'Claude', categoria: 'ia', estado: 'disponivel', servico: 'claude', site: 'https://console.anthropic.com',
-    resumo: 'IA dos agentes, com a chave e o limite de gasto do próprio escritório.',
-    servicos: ['Minutas, quesitos e resumo de documentos e intimações', 'Agentes nas etapas dos casos', 'Limite de gasto mensal'],
+    resumo: 'IA do Assistente (quesitos, minuta e resumos) aberto nas telas, com a chave e o limite de gasto do próprio escritório.',
+    servicos: ['Quesitos, minuta e resumo de documentos e intimações, a pedido, na tela', 'Limite de gasto mensal'],
     comoConectar: ['Crie a conta no console da Anthropic e gere uma chave de API.', 'Cadastre a chave aqui e defina um limite por mês, se quiser.', 'Ligue a integração.'],
     responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
   },
   {
     id: 'ia_openai', conector: 'ia_openai', nome: 'OpenAI (ChatGPT)', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://platform.openai.com',
-    resumo: 'IA da Sara com a chave e o gasto do próprio escritório.',
-    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver', 'Só rascunho: nada é enviado ao cliente'],
+    resumo: 'IA própria do escritório (Sara e Redatora), com a chave e o gasto do próprio escritório.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver', 'Redatora: rascunho de peças quando a etapa fica completa', 'Só rascunho: nada é enviado ao cliente'],
     comoConectar: ['Gere a chave em platform.openai.com.', 'Cole aqui, teste e ligue. Só uma IA própria fica ligada por vez.'],
     campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: false, dica: 'Vazio = padrão do HiAdv.' }], teste: 'Lista os modelos da conta (não gasta tokens).',
     responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
   },
   {
-    id: 'ia_anthropic', conector: 'ia_anthropic', nome: 'Anthropic (Claude) para a Sara', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://console.anthropic.com',
-    resumo: 'Claude como IA da Sara, com a chave do escritório.',
-    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver'],
+    id: 'ia_anthropic', conector: 'ia_anthropic', nome: 'Anthropic (Claude)', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://console.anthropic.com',
+    resumo: 'Claude como IA própria do escritório (Sara e Redatora), com a chave do escritório.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver', 'Redatora: rascunho de peças quando a etapa fica completa'],
     comoConectar: ['Gere a chave no console da Anthropic (começa com sk-ant-).', 'Cole aqui, teste e ligue.'],
     campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true, padrao: '^sk-ant-' }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: false, dica: 'Vazio = padrão do HiAdv.' }], teste: 'Lista os modelos da conta (não gasta tokens).',
     responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
   },
   {
     id: 'ia_gemini', conector: 'ia_gemini', nome: 'Google Gemini', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://aistudio.google.com',
-    resumo: 'Gemini como IA da Sara, com a chave do escritório.',
-    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver'],
+    resumo: 'Gemini como IA própria do escritório (Sara e Redatora), com a chave do escritório.',
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver', 'Redatora: rascunho de peças quando a etapa fica completa'],
     comoConectar: ['Gere a chave no Google AI Studio.', 'Cole aqui, teste e ligue.'],
     campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: false, dica: 'Vazio = padrão do HiAdv.' }], teste: 'Lista os modelos da conta (não gasta tokens).',
     responsavel: 'Tudo o que a IA produz é rascunho para revisão do advogado.',
@@ -181,7 +198,7 @@ export const CONECTORES: Conector[] = [
   {
     id: 'ia_compat', conector: 'ia_compat', nome: 'IA compatível com OpenAI (Groq, OpenRouter e outras)', categoria: 'ia', estado: 'disponivel', implementacao: 'nao_testado_conta_real',
     resumo: 'Qualquer provedor com API no formato da OpenAI, pelo endereço base.',
-    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver'],
+    servicos: ['Conversar com a Sara sobre tarefas e prazos que você pode ver', 'Redatora: rascunho de peças quando a etapa fica completa'],
     comoConectar: ['Pegue no provedor o endereço base (ex.: https://api.groq.com/openai/v1), a chave e o nome do modelo.', 'Cole aqui, teste e ligue.'],
     campos: [{ id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', obrigatorio: true }, { id: 'base_url', rotulo: 'Endereço base', tipo: 'config', obrigatorio: true, dica: 'Começa com https://', padrao: '^https://' }, { id: 'modelo', rotulo: 'Modelo', tipo: 'config', obrigatorio: true }],
     teste: 'Lista os modelos (GET /models).',
@@ -232,6 +249,10 @@ export const CONECTORES: Conector[] = [
 ]
 
 /** Confere os campos antes de enviar (o servidor confere de novo). Devolve o primeiro erro ou null. */
+/** Só entra na tela o que funciona de verdade: ferramentas que só guardariam a chave ficam de fora. */
+export const CONECTORES: Conector[] = TODOS_CONECTORES.filter((c) => !c.leituraPendente)
+export const CATEGORIAS = TODAS_CATEGORIAS.filter((cat) => CONECTORES.some((c) => c.categoria === cat.id))
+
 export function validarCampos(c: Conector, valores: Record<string, string>, temSegredo: boolean): string | null {
   for (const f of c.campos ?? []) {
     const v = (valores[f.id] ?? '').trim()

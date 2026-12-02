@@ -11,13 +11,20 @@ export const NOMES_RECURSO: Record<string, string> = {
   financeiro: 'Financeiro e honorários', relatorios: 'Relatórios', horas: 'Horas trabalhadas', atencao: 'Avisos e rodízio', drive: 'Google Drive',
   ia: 'IA própria do escritório (chave em Integrações)', sara: 'Sara Integrada (IA do HiAdv)', zapsign: 'Assinatura digital', whatsapp: 'WhatsApp oficial', api: 'API e webhooks',
   conversas: 'Conversas da equipe', recrutamento: 'Recrutamento',
+  captacao: 'Captação unificada (site, anúncios)', chatbot: 'Chatbot de primeiro atendimento', automacoes: 'Automações e agentes sem limite',
+  leitor_inss: 'Leitor do INSS', calc_prazos: 'Calculadora de prazos', intimacoes_conectadas: 'Intimações conectadas (DJEN e e-mail)',
+  intimacoes_avancadas: 'Intimações avançadas (Escavador, JUDIT)', webhook: 'Webhook de intimações', calculadoras: 'Calculadoras',
+  assinatura: 'Assinatura digital', assinatura_plus: 'Assinatura digital ampliada', cobranca: 'Cobrança', identificador: 'Identificador de chamadas',
+  redatora: 'Redatora (rascunho de peças com a IA própria)', protocolo: 'Envio para protocolo pela automação do escritório',
 }
 export const nomeRecurso = (r: string) => NOMES_RECURSO[r] ?? r
 
 /** Plano mínimo que inclui o recurso (para a frase "Disponível no plano …"). */
 const MINIMO: Record<string, PlanoId> = {
   financeiro: 'premium', relatorios: 'premium', horas: 'premium', atencao: 'premium', drive: 'senior',
-  ia: 'senior', sara: 'supremo', zapsign: 'premium', whatsapp: 'senior', api: 'senior', recrutamento: 'premium',
+  ia: 'premium', sara: 'senior', zapsign: 'premium', whatsapp: 'premium', api: 'senior', recrutamento: 'premium',
+  leitor_inss: 'premium', redatora: 'premium', calculadoras: 'premium', assinatura: 'premium', cobranca: 'premium',
+  captacao: 'senior', chatbot: 'senior', automacoes: 'senior', protocolo: 'senior', assinatura_plus: 'senior', identificador: 'senior',
 }
 export function planoMinimo(recurso: string): string {
   const id = MINIMO[recurso] ?? 'pro'
@@ -37,6 +44,7 @@ export function recursoDaRota(caminho: string): string | null {
   if (caminho.startsWith('/biblioteca')) return 'documentos'
   if (caminho.startsWith('/recrutamento')) return 'recrutamento'
   if (caminho.startsWith('/inss')) return 'leitor_inss'
+  if (caminho.startsWith('/pecas')) return 'redatora'
   return null
 }
 
@@ -73,8 +81,8 @@ export function avisoAssinatura(meus: MeusRecursos | null | undefined, hoje = ne
 export type EscritorioCentral = {
   id: string; nome: string; cidade: string | null; ativo: boolean; oabsMaster: string[]
   plano: PlanoId | null; situacao: Situacao | null; fundador: boolean; testeAte: string | null; pagoAte: string | null; obs: string | null
-  limites: { masters: number | null; colaboradores: number | null; oabs: number | null; iaMensal: number | null }
-  uso: { masters: number; colaboradores: number; oabs: number; iaMes: number }
+  limites: { masters: number | null; colaboradores: number | null; oabs: number | null; iaMensal: number | null; processos?: number | null }
+  uso: { masters: number; colaboradores: number; oabs: number; iaMes: number; processos?: number; minutasMes?: number }
   ajustes: number
   preco?: number | null; saude?: number | null; ultimoAcesso?: string | null; masterNome?: string | null; casos?: number
 }
@@ -118,6 +126,7 @@ export function acimaDoLimite(e: EscritorioCentral): string[] {
   if (e.limites.colaboradores != null && e.uso.colaboradores > e.limites.colaboradores) l.push(`Colaboradores ${e.uso.colaboradores}/${e.limites.colaboradores}`)
   if (e.limites.oabs != null && e.uso.oabs > e.limites.oabs) l.push(`OABs ${e.uso.oabs}/${e.limites.oabs}`)
   if (e.limites.iaMensal != null && e.limites.iaMensal > 0 && e.uso.iaMes > e.limites.iaMensal) l.push(`IA ${e.uso.iaMes}/${e.limites.iaMensal}`)
+  if (e.limites.processos != null && (e.uso.processos ?? 0) > e.limites.processos) l.push(`Processos ${e.uso.processos}/${e.limites.processos}`)
   return l
 }
 

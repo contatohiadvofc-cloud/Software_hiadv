@@ -108,17 +108,14 @@ export function Aderir() {
               <p className="ad-contador">Seu plano recomendado</p>
               <h2 id="ad-plano" className="ad-plano-nome">{dadosPlano(rec.plano).nome}</h2>
               <ul className="ad-motivos">{rec.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
-              {rec.plano === 'supremo' && rec.comecarCom && (
-                <p className="ad-aviso">O Master é liberado quando a Sara Integrada ficar pronta. Você pode entrar na lista agora ou começar pelo {dadosPlano(rec.comecarCom).nome} e mudar depois.</p>
-              )}
-            </section>
+                          </section>
 
             <section className="ad-cartao" aria-labelledby="ad-escolha">
               <h2 id="ad-escolha">Escolha o plano</h2>
               <div className="ad-planos" role="radiogroup" aria-labelledby="ad-escolha">
                 {PLANOS_VISIVEIS.map((x) => (
                   <button key={x.id} type="button" role="radio" aria-checked={plano === x.id} className="ad-plano" onClick={() => setEscolhido(x.id)}>
-                    <span className="ad-plano-topo"><strong>{x.nome}</strong>{x.id === rec.plano && <span className="ad-selo">Recomendado</span>}{x.emBreve && <span className="ad-selo ad-selo-claro">Em breve</span>}</span>
+                    <span className="ad-plano-topo"><strong>{x.nome}</strong>{x.id === rec.plano && <span className="ad-selo">Recomendado</span>}</span>
                     <span className="ad-preco">{x.aPartirDe && <small>a partir de </small>}{preco(fundador ? x.fundador : x.preco)}<small>/mês</small></span>
                     {fundador && x.fundador < x.preco && <span className="ad-depois">Fundador por 12 meses, depois {preco(x.preco)}</span>}
                     <span className="ad-resumo">{x.resumo}</span>
@@ -156,8 +153,8 @@ export function Aderir() {
             )}
 
             <section className="ad-cartao" aria-labelledby="ad-dados">
-              <h2 id="ad-dados">{p.emBreve ? `Entrar na lista do ${p.nome}` : 'Pedir adesão'}</h2>
-              <p className="ad-dica">{p.emBreve ? `Avisamos você pelo WhatsApp assim que o ${p.nome} for liberado. Nada é cobrado agora.` : 'A equipe do HiAdv chama você pelo WhatsApp para liberar o acesso e ajudar na configuração.'}</p>
+              <h2 id="ad-dados">Pedir adesão</h2>
+              <p className="ad-dica">A equipe do HiAdv chama você pelo WhatsApp para liberar o acesso e ajudar na configuração.</p>
               <form className="ad-form" onSubmit={pedir} noValidate>
                 <Field label="Nome completo" id="ad-nome" name="name" autoComplete="name" enterKeyHint="next" maxLength={160} value={f.nome} onChange={(e) => muda('nome', e.target.value)} error={erros.nome} />
                 <Field label="E-mail" id="ad-email" name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" autoComplete="email" maxLength={160} value={f.email} onChange={(e) => muda('email', e.target.value)} error={erros.email} />
@@ -179,7 +176,7 @@ export function Aderir() {
                 {erro && <p className="ad-erro" role="alert">{erro}</p>}
                 <div className="ad-navega">
                   <button type="button" className="ad-voltar" onClick={() => setEtapa(PERGUNTAS.length - 1)}>Voltar</button>
-                  <button type="submit" className="ad-botao" disabled={enviar.isPending}>{enviar.isPending ? 'Enviando…' : p.emBreve ? 'Entrar na lista' : 'Pedir adesão'}</button>
+                  <button type="submit" className="ad-botao" disabled={enviar.isPending}>{enviar.isPending ? 'Enviando…' : 'Pedir adesão'}</button>
                 </div>
               </form>
             </section>
@@ -188,9 +185,9 @@ export function Aderir() {
 
         {etapa === 'enviado' && (
           <section className="ad-inicio" aria-labelledby="ad-ok" role="status">
-            <h1 id="ad-ok">{p.emBreve ? 'Você está na lista.' : 'Pedido recebido.'}</h1>
-            <p>{p.emBreve ? `Assim que o ${p.nome} for liberado, avisamos você pelo WhatsApp.` : 'Em breve a equipe do HiAdv chama você pelo WhatsApp para liberar o acesso. Se preferir, fale agora.'}</p>
-            <a className="ad-botao ad-botao-claro" href={`https://wa.me/55${WHATSAPP_HIADV}?text=${encodeURIComponent(`Olá! Acabei de pedir ${p.emBreve ? `para entrar na lista do ${p.nome}` : `a adesão ao plano ${p.nome}`} do HiAdv.`)}`} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>
+            <h1 id="ad-ok">Pedido recebido.</h1>
+            <p>A equipe do HiAdv chama você pelo WhatsApp para liberar o acesso. Se preferir, fale agora.</p>
+            <a className="ad-botao ad-botao-claro" href={`https://wa.me/55${WHATSAPP_HIADV}?text=${encodeURIComponent(`Olá! Acabei de pedir a adesão ao plano ${p.nome} do HiAdv.`)}`} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a>
           </section>
         )}
 
