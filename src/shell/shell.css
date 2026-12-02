@@ -1620,3 +1620,40 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:600; letter-
 .inss-lido { font-size: .8rem; margin: 0; }
 .inss-linha li[data-tipo="exigencia"] { border-left-color: var(--warning, #b7791f); }
 .inss-linha li[data-tipo="decisao"] { border-left-color: var(--success, #2f7a6a); }
+
+/* Central > Manuais > Como funciona */
+.tu-barra { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.tu-barra .mc-busca { flex: 1 1 260px; margin: var(--s-3) 0; }
+.tu-sel { width: auto; min-width: 180px; }
+.tu-legenda { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: .8rem; color: var(--ink-2); margin-bottom: var(--s-3); }
+.tu-legenda span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--tu-cor); vertical-align: -1px; }
+[data-quem='equipe'] { --tu-cor: var(--accent); }
+[data-quem='sistema'] { --tu-cor: var(--ink); }
+[data-quem='cliente'] { --tu-cor: #2f7d5b; }
+[data-quem='fora'] { --tu-cor: var(--ink-3); }
+.tu-indice { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); }
+.tu-indice a { font-size: .85rem; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; }
+.tu-cartao { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: var(--s-4); scroll-margin-top: 80px; }
+.tu-cartao h2 { margin: 0 0 var(--s-2); font-size: 1.15rem; }
+.tu-cartao h3 { font-size: .9rem; margin: var(--s-3) 0 var(--s-1); }
+.tu-cartao ol, .tu-cartao ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); }
+.tu-grupo { margin: 0 0 4px; font-size: .8rem; color: var(--ink-2); }
+.tu-resumo { margin: 0 0 var(--s-3); }
+.tu-fluxo { margin: 0 0 var(--s-3); }
+.tu-fluxo ol { list-style: none; padding: 0; margin: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 22px; color: inherit; }
+.tu-etapa { position: relative; display: flex; flex-direction: column; gap: 2px; padding: var(--s-3); border-radius: 10px; border: 1px solid var(--line); border-top: 4px solid var(--tu-cor); background: var(--bg); min-width: 0; }
+.tu-etapa:not(:last-child)::after { content: ''; position: absolute; right: -18px; top: 50%; width: 14px; height: 14px; border-top: 2px solid var(--ink-2); border-right: 2px solid var(--ink-2); transform: translateY(-50%) rotate(45deg); }
+.tu-n { width: 22px; height: 22px; border-radius: 50%; background: var(--tu-cor); color: #fff; font-size: .75rem; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.tu-etapa b { font-size: .9rem; }
+.tu-d { font-size: .8rem; color: var(--ink-2); }
+.tu-quem { font-size: .7rem; color: var(--ink-2); margin-top: auto; }
+.tu-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
+.tu-cuidado { margin-top: var(--s-2); padding: var(--s-2) var(--s-3); border-left: 3px solid var(--accent); background: var(--bg); border-radius: 6px; }
+.tu-cuidado h3 { margin-top: 0; }
+.tu-onde { margin: var(--s-3) 0 0; font-size: .85rem; color: var(--ink-2); }
+@media (max-width: 720px) {
+  .tu-fluxo ol { grid-auto-flow: row; gap: 18px; }
+  .tu-etapa:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -15px; transform: translateX(-50%) rotate(135deg); }
+  .tu-cols { grid-template-columns: 1fr; }
+}
+.tu-etapa[data-quem='sistema'] .tu-n, .tu-etapa[data-quem='fora'] .tu-n { color: var(--bg); }

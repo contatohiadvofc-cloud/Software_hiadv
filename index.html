@@ -403,6 +403,13 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .palco-nota{text-align:center;padding:0 16px}
 @media(max-width:700px){.vitrine{height:clamp(260px,72vw,420px)}.palco-seta{top:auto;bottom:-6px;width:40px;height:40px;font-size:22px}}
 @media(prefers-reduced-motion:reduce){.vitrine{height:auto;perspective:none}.vitrine .trilha{position:static;display:flex;overflow-x:auto;gap:16px;padding:0 16px}.quadro{position:static;transform:none!important;opacity:1!important;filter:none!important;width:min(560px,82vw);flex:none}.quadro figcaption{opacity:1;transform:none}.palco-seta,.palco-pontos,.palco-luz{display:none}}
+.fluxo{list-style:none;padding:0;margin:28px 0 12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;counter-reset:f}
+.fluxo li{position:relative;background:var(--bg2);border:1px solid var(--linha);border-top:4px solid var(--fq);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;counter-increment:f}
+.fluxo li::before{content:counter(f);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;background:var(--fq);color:var(--bg)}
+.fluxo li:not(:last-child)::after{content:'';position:absolute;right:-17px;top:50%;width:12px;height:12px;border-top:2px solid var(--suave);border-right:2px solid var(--suave);transform:translateY(-50%) rotate(45deg)}
+.fluxo li span{color:var(--suave);font-size:.9rem}
+.fluxo [data-q=equipe]{--fq:var(--bordo2)}.fluxo [data-q=hiadv]{--fq:var(--tinta)}
+@media(max-width:820px){.fluxo{grid-template-columns:minmax(0,1fr);gap:18px}.fluxo li:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-14px;transform:translateX(-50%) rotate(135deg)}}
 </style>
     <script>try{const t=localStorage.getItem('hiadvTema');document.documentElement.dataset.tema=t||(matchMedia('(prefers-color-scheme: light)').matches?'claro':'escuro')}catch(e){document.documentElement.dataset.tema='escuro'}</script>
   </head>
@@ -588,11 +595,39 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
     </div>
   </section>
 
+
+  <section class="band" id="peca">
+    <div class="wrap">
+      <h2 class="revela">Da peça pronta ao protocolo</h2>
+      <p class="lead surge">O caso completo vira rascunho, o advogado revisa e aprova, e só então a peça segue para o protocolo do escritório. Nada sai sem a sua confirmação.</p>
+      <ol class="fluxo surge" aria-label="Etapas da peça até o protocolo">
+        <li data-q="equipe"><b>Caso completo</b><span>Dados e checklist na etapa escolhida</span></li>
+        <li data-q="hiadv"><b>Rascunho</b><span>Com o modelo e as teses do escritório; o que falta fica marcado</span></li>
+        <li data-q="equipe"><b>Revisão e aprovação</b><span>Só aprova sem trecho para completar</span></li>
+        <li data-q="hiadv"><b>Envio confirmado duas vezes</b><span>Peça e PDFs na ordem de juntada, com as escolhas do escritório</span></li>
+        <li data-q="hiadv"><b>Número de volta</b><span>Fica no caso; sem número, abre a conferência do dia seguinte</span></li>
+      </ol>
+      <p class="nota surge">Redatora a partir do Pleno, com a IA do próprio escritório. Protocolo pela automação do escritório no Sênior; nos outros planos, a peça aprovada é baixada e protocolada à mão.</p>
+    </div>
+  </section>
+
+  <section class="band" id="inss" style="background:var(--bg2)">
+    <div class="wrap">
+      <h2 class="revela">O INSS respondeu? A tarefa já está pronta</h2>
+      <p class="lead surge">Quem acompanha o Gerid roda a extensão uma vez por dia. Cada andamento vira a tarefa certa, sem duplicar.</p>
+      <div class="tres">
+        <div class="parte surge"><span class="quem">Exigência</span><h3>Cumprir exigência</h3><p>Com o prazo contado a partir do andamento, para conferir com a ciência.</p></div>
+        <div class="parte surge"><span class="quem">Indeferido</span><h3>Avaliar recurso</h3><p>Prazo de 30 dias para o recurso ao CRPS e o nome certo da cópia do processo.</p></div>
+        <div class="parte surge"><span class="quem">Concluído</span><h3>Conferir a decisão</h3><p>Carta, DIB e RMI, com a cópia nomeada “NOME - NB”. Requerimento sem cliente vai para a triagem.</p></div>
+      </div>
+    </div>
+  </section>
+
   <section class="band">
     <div class="wrap">
       <h2 class="revela">O que vem no núcleo</h2>
       <div class="grade4">
-        <div class="recurso surge"><h3>Intimações e prazos</h3><p>Publicações pela OAB e prazo calculado, conferido antes de valer.</p></div>
+        <div class="recurso surge"><h3>Intimações e prazos</h3><p>Publicações pela OAB, com o que cada uma pede, e prazo calculado e conferido antes de valer. Intimações com o mesmo prazo viram uma tarefa só.</p></div>
         <div class="recurso surge"><h3>Clientes e casos</h3><p>Cível, família, penal, bancário, trabalhista, previdenciário e extrajudicial, cada área com as suas etapas.</p></div>
         <div class="recurso surge"><h3>Tarefas e agenda</h3><p>Prazos, audiências e perícias da equipe num só calendário.</p></div>
         <div class="recurso surge"><h3>Financeiro</h3><p>Honorários fixos, de êxito ou mistos, parcelas e atrasos, a partir do Pleno.</p></div>
@@ -916,8 +951,8 @@ $('#reiniciarCel').addEventListener('click', () => { $('#pAviso').classList.remo
 // Planos
 const planos = [
   { n: 'Júnior', m: 99.9, d: 'O básico para o advogado autônomo não perder prazo e manter o cliente informado.', i: ['2 acessos (2 gestores, ou 1 gestor e 1 colaborador) e 1 OAB acompanhada', 'Casos por área, em etapas, com o que falta para avançar', 'Prazos com feriados nacionais e recesso forense', 'Publicações do diário oficial pela OAB', 'App Meu Processo para o cliente acompanhar o caso', 'Atendimentos com cadastro manual ou por planilha', 'Agentes sem IA: um por etapa confere os dados, pede documentos, deixa o aviso ao cliente pronto e agenda o retorno', 'Conversas da equipe: chat, áudio e grupos', 'Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda'] },
-  { n: 'Pleno', m: 184.5, d: 'Para o escritório com equipe, atendimento e financeiro.', i: ['3 gestores, 6 colaboradores e 3 OABs', 'Tudo do Júnior', 'WhatsApp vinculado: quem chama no número do escritório vira um card de atendimento, com a Triagem logo em seguida', 'Agentes sem IA em todos os modos básicos, até 3 por etapa', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe', 'Leitor do INSS: requerimentos e comentários na linha do tempo do caso', 'IA própria: o escritório conecta a chave da IA que já usa (Claude, OpenAI ou Gemini) e os agentes trabalham dentro do que o plano libera', 'Mais integrações: Escavador, JUDIT, webhook, ZapSign e Asaas'], dest: 1 },
-  { n: 'Sênior', m: 328.79, d: 'Tudo o que o HiAdv faz, com todas as integrações e as automações do escritório.', i: ['Até 4 gestores e 20 acessos no total, com as permissões que o gestor escolher, e 10 OABs', 'Tudo do Pleno', 'Todas as integrações, incluindo Clicksign, D4Sign e Google Drive', 'Captação unificada: site, formulário do anúncio e WhatsApp no mesmo funil, com a origem de cada contato', 'Chatbot de primeiro atendimento, com roteiro montado junto com o escritório, que passa o caso ao responsável com o resumo', 'Fluxos de agentes sem limite por etapa', 'API', 'Pode contratar o Pacote Sara: a assistente que executa as ações pedidas pela equipe, por R$ 139,99 a mais por mês'] },
+  { n: 'Pleno', m: 184.5, d: 'Para o escritório com equipe, atendimento e financeiro.', i: ['3 gestores, 6 colaboradores e 3 OABs', 'Tudo do Júnior', 'WhatsApp vinculado: quem chama no número do escritório vira um card de atendimento, com a Triagem logo em seguida', 'Agentes sem IA em todos os modos básicos, até 3 por etapa', 'Financeiro: honorários fixos, de êxito ou mistos, parcelas e atrasos', 'Relatórios, horas e rodízio da equipe', 'Leitor do INSS: requerimentos na linha do tempo do caso, com a tarefa certa para exigência, indeferimento e decisão', 'IA própria: o escritório conecta a chave da IA que já usa (Claude, OpenAI ou Gemini) e os agentes trabalham dentro do que o plano libera', 'Redatora: com dados e checklist completos, a IA do escritório escreve o rascunho da peça com o modelo e as teses da Biblioteca, para revisão', 'Mais integrações: Escavador, JUDIT, webhook e ZapSign'], dest: 1 },
+  { n: 'Sênior', m: 328.79, d: 'Tudo o que o HiAdv faz, com todas as integrações e as automações do escritório.', i: ['Até 4 gestores e 20 acessos no total, com as permissões que o gestor escolher, e 10 OABs', 'Tudo do Pleno', 'Todas as integrações do HiAdv', 'Protocolo pela automação do escritório: a peça aprovada segue, depois de duas confirmações, com os PDFs na ordem de juntada, e o número do protocolo volta para o caso', 'Captação unificada: site, formulário do anúncio e WhatsApp no mesmo funil, com a origem de cada contato', 'Chatbot de primeiro atendimento, com roteiro montado junto com o escritório, que passa o caso ao responsável com o resumo', 'Fluxos de agentes sem limite por etapa', 'API', 'Pode contratar o Pacote Sara: a assistente que executa as ações pedidas pela equipe, por R$ 139,99 a mais por mês'] },
 ];
 const brl = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const g = $('#planosGrade');

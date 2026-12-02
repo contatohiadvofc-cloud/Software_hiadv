@@ -217,3 +217,5 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] PROD: hiadv42, 43, 44, 45 aplicados; `hiadv_ambiente.funcoes_url` da produção; função `conectores` v3 publicada.
 - [ ] TESTE: função `conectores` ainda na versão anterior (banco do teste já tem o hiadv45).
 - [x] Leitor do INSS (hiadv46): concluído → "Conferir decisão" com nome do PDF "NOME - NB…"; indeferido também traz o nome; sem caso → tarefa de triagem (uma por requerimento). Aplicado no TESTE e na PRODUÇÃO.
+- [x] Central > Manuais > "Como funciona": tutorial de cada funcionalidade com fluxo ilustrado (cores por quem faz), passo a passo, o que o HiAdv faz sozinho, atenção e onde fica; pesquisa sem acento e filtro por assunto (src/data/manualTutorial.ts). Ao mudar uma regra, atualizar o tutorial.
+- [x] Site: seções "Da peça pronta ao protocolo" e "O INSS respondeu?"; planos atualizados (Redatora no Pleno, protocolo no Sênior, Leitor do INSS com as tarefas); retiradas do site integrações que o app não oferece (Clicksign, D4Sign, Asaas).
