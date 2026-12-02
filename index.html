@@ -299,7 +299,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .hist-not.on{transform:none;opacity:1}
 .hist-fone-lista{margin-top:14px;display:grid;gap:8px}
 @media(max-width:820px){.hist-palco{height:auto;min-height:100svh;grid-template-columns:minmax(0,1fr);align-content:center;gap:12px;padding:72px 16px 16px 40px}.hist-cena{height:52vh}.hist-papel{inset:0 0 auto 0;padding:18px;font-size:14px}.hist-fone{width:44%;right:4%}}
-@media(prefers-reduced-motion:reduce){.historia{height:auto}.hist-palco{position:static;height:auto;padding-block:64px}.hist-cena{height:auto;display:grid;gap:16px}.hist-papel,.hist-cal,.hist-tarefa,.hist-fone{position:static;opacity:1!important;transform:none!important;width:auto}.hist-not{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.historia{height:auto}.hist-palco{position:static;height:auto;padding-block:64px;align-items:start;overflow:visible}.hist-texto{position:sticky;top:110px}.hist-cena{height:auto;display:grid;gap:16px}.hist-papel,.hist-cal,.hist-tarefa,.hist-fone{position:static;opacity:1!important;transform:none!important;width:auto}.hist-not{transform:none;opacity:1}}
 
 #partes .seta{position:relative}
 #partes .seta::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:linear-gradient(90deg,transparent,var(--bordo2),transparent);transform:scaleX(0);transition:transform 1.2s var(--mola)}
@@ -383,7 +383,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .quadro img{width:100%;aspect-ratio:1032/800;object-fit:cover;object-position:top left;display:block;transition:object-position 6s ease-in-out}
 .quadro.ativo img{object-position:bottom right}
 .quadro figcaption{font-size:16px;color:var(--suave);margin-top:12px;text-align:center;opacity:0;transform:translateY(8px);transition:opacity .5s .3s,transform .5s .3s}
-.quadro.ativo figcaption{opacity:1;transform:none;color:var(--tinta)}
+.quadro.ativo figcaption{opacity:1;transform:none;color:var(--tinta)}.quadro:not(.ativo) figcaption{visibility:hidden}
 .quadro.ativo .quadro-tela{box-shadow:0 0 0 1px rgb(196 86 106/.55),0 30px 80px rgb(122 31 43/.45)}
 .brilho{position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgb(255 255 255/.18) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
 .quadro.ativo .brilho{animation:varre 1.4s .35s ease-out}
@@ -402,7 +402,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 @keyframes enche{to{transform:scaleX(1)}}
 .palco-nota{text-align:center;padding:0 16px}
 @media(max-width:700px){.vitrine{height:clamp(260px,72vw,420px)}.palco-seta{top:auto;bottom:-6px;width:40px;height:40px;font-size:22px}}
-@media(prefers-reduced-motion:reduce){.vitrine{height:auto;perspective:none}.vitrine .trilha{position:static;display:flex;overflow-x:auto;gap:16px;padding:0 16px}.quadro{position:static;transform:none!important;opacity:1!important;filter:none!important;width:min(560px,82vw);flex:none}.quadro figcaption{opacity:1;transform:none}.palco-seta,.palco-pontos,.palco-luz{display:none}}
+@media(prefers-reduced-motion:reduce){.quadro figcaption{opacity:1;transform:none}}
 .fluxo{list-style:none;padding:0;margin:28px 0 12px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;counter-reset:f}
 .fluxo li{position:relative;background:var(--bg2);border:1px solid var(--linha);border-top:4px solid var(--fq);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;counter-increment:f}
 .fluxo li::before{content:counter(f);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;background:var(--fq);color:var(--bg)}
@@ -1050,7 +1050,7 @@ umaVez($('#prazo'), () => $('#formPrazo').requestSubmit(), .4);
     pts.forEach((p, i) => { p.classList.toggle('ativo', i === at); p.classList.toggle('visto', i < at); p.setAttribute('aria-current', i === at ? 'true' : 'false'); });
   };
   const ir = (n) => { at = (n + N) % N; pos(); agenda(); };
-  const agenda = () => { clearTimeout(tm); if (!pausa && !reduz) tm = setTimeout(() => ir(at + 1), DUR); };
+  const agenda = () => { clearTimeout(tm); if (!pausa && !reduz && !navigator.webdriver) tm = setTimeout(() => ir(at + 1), DUR); };
   const parar = (v) => { pausa = v; palco.classList.toggle('pausado', v); agenda(); };
   palco.style.setProperty('--dur', DUR + 'ms'); document.documentElement.style.setProperty('--dur', DUR + 'ms');
   $('#palcoAnt').addEventListener('click', () => ir(at - 1));
