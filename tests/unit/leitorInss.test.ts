@@ -72,10 +72,10 @@ describe('etapas 2 e 3', () => {
       .toEqual({ titulo: 'Cumprir exigência do INSS: Ana', fatal: '2027-01-04', prazo: '2026-12-30' })
     expect(tarefaDoEventoInss({ tipo: 'exigencia', quando: '2026-12-01', texto: 'Juntar documentos.' }, 'Ana', '2026-12-01')!.fatal).toBe('2026-12-31')
   })
-  test('indeferimento vira recurso ao CRPS; deferimento e comentário não criam tarefa', () => {
+  test('indeferimento vira recurso ao CRPS; deferimento vira conferir decisão; comentário não cria tarefa', () => {
     expect(tarefaDoEventoInss({ tipo: 'decisao', quando: '2026-12-02', texto: 'Benefício indeferido por falta de qualidade de segurado.' }, 'Ana', '2026-12-02'))
       .toEqual({ titulo: 'Avaliar recurso ao CRPS: Ana', fatal: '2027-01-01', prazo: '2026-12-27' })
-    expect(tarefaDoEventoInss({ tipo: 'decisao', quando: '2026-12-02', texto: 'Benefício concedido.' }, 'Ana', '2026-12-02')).toBeNull()
+    expect(tarefaDoEventoInss({ tipo: 'decisao', quando: '2026-12-02', texto: 'Benefício concedido.' }, 'Ana', '2026-12-02')).toEqual({ titulo: 'Conferir decisão do INSS: Ana', fatal: null, prazo: '2026-12-04' })
     expect(tarefaDoEventoInss({ tipo: 'comentario', quando: null, texto: 'x' }, 'Ana', '2026-12-02')).toBeNull()
   })
   test('agendamento futuro prepara o cliente 2 dias antes; passado não cria', () => {

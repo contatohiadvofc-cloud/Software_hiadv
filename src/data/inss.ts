@@ -63,6 +63,7 @@ export function tarefaDoEventoInss(e: Pick<EventoInss, 'tipo' | 'quando' | 'text
     const fatal = iso(diaUtil(somaDias(base, 30)))
     return { titulo: `Avaliar recurso ao CRPS: ${cliente}`, fatal, prazo: comHoje(iso(somaDias(fatal, -5))) }
   }
+  if (e.tipo === 'decisao') return { titulo: `Conferir decisão do INSS: ${cliente}`, fatal: null, prazo: iso(diaUtil(somaDias(hoje, 2))) }
   if (e.tipo === 'agendamento' && e.quando && e.quando >= hoje) return { titulo: `Preparar o cliente: ${cliente}`, fatal: null, prazo: comHoje(iso(somaDias(e.quando, -2))) }
   return null
 }
@@ -88,4 +89,16 @@ export function filtrarPainelInss(itens: ItemPainelInss[], f: FiltroPainelInss):
   if (f === 'parados') return itens.filter((i) => i.paradoDias >= DIAS_PARADO_INSS)
   if (f === 'sem_caso') return itens.filter((i) => !i.caso)
   return itens
+}
+
+/** NB citado no andamento, no formato 000.000.000-0 (mesma regra de hiadv_inss_nb). */
+export function nbDoTexto(texto: string): string | null {
+  const m = texto.match(/(?:NB|benef[ií]cio)[^0-9]{0,20}(\d{3}\.?\d{3}\.?\d{3}-?\d)/i)
+  if (!m) return null
+  const d = m[1].replace(/\D/g, '')
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+}
+/** Nome do PDF do processo administrativo, no padrão do escritório. */
+export function nomePdfInss(cliente: string, texto: string): string {
+  return `${cliente.trim().toUpperCase()} - NB ${nbDoTexto(texto) ?? '[número do benefício]'}`
 }

@@ -216,4 +216,5 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Sem número na hora: tarefa "Verificar protocolo" para o dia seguinte; retorno assinado `{protocolo_retorno:{minuta,numero}}` marca protocolada e fecha a tarefa.
 - [x] PROD: hiadv42, 43, 44, 45 aplicados; `hiadv_ambiente.funcoes_url` da produção; função `conectores` v3 publicada.
 - [ ] TESTE: função `conectores` ainda na versão anterior (banco do teste já tem o hiadv45).
-- [ ] Regras do leitor do Gerid (exigência → prazo, conclusão → conferir decisão com PDF "NOME - NB…", sem cliente → triagem).
+- [x] Leitor do INSS (hiadv46): concluído → "Conferir decisão" com nome do PDF "NOME - NB…"; indeferido também traz o nome; sem caso → tarefa de triagem (uma por requerimento). Aplicado no TESTE.
+- [ ] PROD: hiadv46 aguarda autorização.
