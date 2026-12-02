@@ -260,3 +260,16 @@ describe('e-mail com várias publicações', () => {
     expect(semHtml2('Monit&oacute;ria N&ordm; 1 &ndash; dilig&ecirc;ncias')).toBe('Monitória Nº 1 – diligências')
   })
 })
+
+import { ordemJuntada, ordenarJuntada, preferenciasProtocolo } from '../../supabase/functions/conectores/nucleo'
+describe('juntada do protocolo', () => {
+  it('segue a ordem do escritório e deixa o cálculo por último', () => {
+    const docs = ['memoria_de_calculo.pdf', 'CNIS.pdf', 'laudo ortopedico.pdf', 'RG e CPF.pdf', 'Processo administrativo.pdf', 'declaracao de pobreza.pdf', 'Procuracao.pdf'].map((nome) => ({ nome }))
+    expect(ordenarJuntada(docs).map((d) => d.nome)).toEqual(['Procuracao.pdf', 'declaracao de pobreza.pdf', 'RG e CPF.pdf', 'Processo administrativo.pdf', 'CNIS.pdf', 'laudo ortopedico.pdf', 'memoria_de_calculo.pdf'])
+    expect(ordemJuntada('qualquer.pdf')).toBe(6)
+  })
+  it('preferências padrão do escritório', () => {
+    expect(preferenciasProtocolo({})).toEqual({ audiencia_conciliacao: false, juizo_100_digital: true, tramitacao_agil: false })
+    expect(preferenciasProtocolo({ conciliacao: 'sim' }).audiencia_conciliacao).toBe(true)
+  })
+})

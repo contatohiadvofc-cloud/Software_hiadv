@@ -129,3 +129,10 @@ export function resumoDaPublicacao(texto: string | null): string {
   const r = alvo.trim()
   return r.length > 260 ? r.slice(0, 257).trimEnd() + '…' : r
 }
+
+/** Junta o texto de uma nova intimação ao de uma tarefa de prazo já aberta, sem repetir o mesmo trecho. */
+export function juntarDetalhe(atual: string | null, novo: string): string {
+  const a = (atual ?? '').trim(); const n = novo.trim()
+  if (!n || a.includes(n)) return a
+  return (a ? `${a}\n\nOutra intimação com o mesmo prazo:\n${n}` : n).slice(0, 4000)
+}

@@ -38,8 +38,8 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
   })
   const criar = useMutation({
     mutationFn: () => api.criarTarefa({ titulo: titulo.trim(), responsavel: resp, prazo: res!.fim, fatal, detalhe: inicial?.detalhe ?? '', processoId: inicial?.processoId ?? null }),
-    onSuccess: () => {
-      toast(`Tarefa criada com prazo${fatal ? ' fatal' : ''} em ${dataTela(res!.fim)}.`)
+    onSuccess: (r) => {
+      toast(r && r.juntada ? `Juntada à tarefa que já tinha o mesmo prazo fatal (${dataTela(res!.fim)}).` : `Tarefa criada com prazo${fatal ? ' fatal' : ''} em ${dataTela(res!.fim)}.`)
       qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }); qc.invalidateQueries({ queryKey: ['publicacoes'] })
       aoFechar()
     },

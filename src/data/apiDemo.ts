@@ -17,7 +17,7 @@ import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
-import { oabTela, validarPrazo, type Publicacao } from './publicacoes'
+import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
 import { digitosCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -518,6 +518,8 @@ export function criarApiDemo(): Api {
     },
     async criarTarefa(n) {
       if (n.titulo.trim().length < 2) throw new Error('Escreva o que precisa ser feito.')
+      const igual = n.fatal && n.prazo && n.processoId ? tarefasDemo().find((t) => t.status === 'aberta' && t.fatal && t.prazo === n.prazo && PUBLICACOES.some((p) => p.processoId === n.processoId && p.tarefa?.id === t.id)) : undefined
+      if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
       tarefasDemo().push({ id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta' })

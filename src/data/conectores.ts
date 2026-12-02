@@ -150,7 +150,7 @@ const TODOS_CONECTORES: Conector[] = [
   {
     id: 'protocolo', conector: 'protocolo', nome: 'Automação de protocolo', categoria: 'documentos', estado: 'disponivel', implementacao: 'interno',
     resumo: 'Depois que o advogado aprova a peça e confirma duas vezes, o HiAdv envia a peça para a automação de protocolo do próprio escritório.',
-    servicos: ['Envio assinado (cabeçalho X-HiAdv-Assinatura, HMAC-SHA256 do corpo com a sua chave)', 'Número do protocolo volta para a peça quando a automação responde {"protocolo": "..."}', 'Tudo registrado no histórico do caso e na auditoria', 'Sem o conector, a peça aprovada é baixada e protocolada à mão'],
+    servicos: ['Envio assinado (cabeçalho X-HiAdv-Assinatura, HMAC-SHA256 do corpo com a sua chave)', 'Leva os PDFs do cliente na ordem de juntada (procuração, pobreza, pessoais, processo administrativo, INSS, demais e cálculo por último), com link de 1 hora', 'Leva as escolhas fixas: conciliação, Juízo 100% Digital e tramitação ágil', 'Número do protocolo volta para a peça quando a automação responde {"protocolo": "..."} ou depois, pelo retorno assinado {"protocolo_retorno": {"minuta", "numero"}}', 'Sem número na hora, abre a tarefa "Verificar protocolo" para o dia seguinte; com o número, a tarefa fecha sozinha', 'Tudo registrado no histórico do caso e na auditoria', 'Sem o conector, a peça aprovada é baixada e protocolada à mão'],
     comoConectar: [
       'No Make (ou Zapier), crie um cenário que comece por um webhook e termine no protocolo da sua ferramenta (por exemplo, o Legal Mail com o certificado do advogado).',
       'Cole aqui o endereço https do webhook, o sistema (eproc, PJe, e-SAJ) e uma chave secreta longa, que o cenário usa para conferir a assinatura.',
@@ -159,6 +159,9 @@ const TODOS_CONECTORES: Conector[] = [
     campos: [
       { id: 'base_url', rotulo: 'Endereço do webhook (https)', tipo: 'config', obrigatorio: true, padrao: '^https://' },
       { id: 'sistema', rotulo: 'Sistema do tribunal', tipo: 'config', obrigatorio: false, dica: 'eproc, PJe, e-SAJ…' },
+      { id: 'conciliacao', rotulo: 'Audiência de conciliação', tipo: 'config', obrigatorio: false, dica: 'sim ou não. Em branco: não (dispensa).' },
+      { id: 'juizo_digital', rotulo: 'Juízo 100% Digital', tipo: 'config', obrigatorio: false, dica: 'sim ou não. Em branco: sim.' },
+      { id: 'tramitacao_agil', rotulo: 'Tramitação ágil', tipo: 'config', obrigatorio: false, dica: 'sim ou não. Em branco: não.' },
       { id: 'chave', rotulo: 'Chave para assinar o envio', tipo: 'segredo', obrigatorio: true, dica: 'No mínimo 16 caracteres, sem espaços.' },
     ],
     teste: 'Aprove uma peça de teste, encaminhe e veja o cenário receber o envio.',

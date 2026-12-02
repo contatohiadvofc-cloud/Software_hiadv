@@ -630,3 +630,32 @@ export function numeroProtocolo(d: unknown): string | null {
   const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
   return /^[0-9A-Za-z./ -]{4,60}$/.test(s) ? s : null
 }
+
+// ---------------------------------------------------------------- Juntada e preferências do protocolo
+
+/**
+ * Ordem padrão de juntada (regra do escritório): a peça vai primeiro (é o texto), depois procuração, declaração de pobreza,
+ * documentos pessoais, processo administrativo, documentos do INSS, os demais e, por último, a memória de cálculo.
+ */
+const ORDEM_JUNTADA: Array<[number, RegExp]> = [
+  [1, /procura[cç][aã]o/],
+  [2, /pobreza|hipossufici|gratuidade/],
+  [3, /\b(rg|cnh|cpf|identidade|certid[aã]o|comprovante de (resid|endere)|titulo de eleitor|ctps)\b/],
+  [4, /processo administrativo|\bpa\b|indeferiment|requerimento|carta de (decis|concess)/],
+  [5, /\b(cnis|rais|caged|hiscre|ppp|ltcat)\b|hist[oó]rico de cr[eé]ditos|extrato previdenci/],
+  [7, /c[aá]lculo|planilha/],
+]
+export function ordemJuntada(nome: string): number {
+  const n = String(nome ?? '').toLowerCase().normalize('NFC').replace(/[_\-.]+/g, ' ')
+  for (const [ordem, re] of ORDEM_JUNTADA) if (re.test(n)) return ordem
+  return 6
+}
+export function ordenarJuntada<T extends { nome: string }>(docs: T[]): T[] {
+  return docs.map((d, i) => ({ d, i, o: ordemJuntada(d.nome) })).sort((a, b) => a.o - b.o || a.i - b.i).map((x) => x.d)
+}
+
+/** Escolhas fixas do escritório no protocolo (padrão: dispensa conciliação, Juízo 100% Digital, sem tramitação ágil). */
+export function preferenciasProtocolo(cfg: Record<string, string>): { audiencia_conciliacao: boolean; juizo_100_digital: boolean; tramitacao_agil: boolean } {
+  const sim = (v: string | undefined, padrao: boolean) => v == null || v === '' ? padrao : /^(sim|s|true|1)$/i.test(v.trim())
+  return { audiencia_conciliacao: sim(cfg.conciliacao, false), juizo_100_digital: sim(cfg.juizo_digital, true), tramitacao_agil: sim(cfg.tramitacao_agil, false) }
+}

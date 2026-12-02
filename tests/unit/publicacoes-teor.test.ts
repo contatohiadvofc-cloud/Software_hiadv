@@ -20,3 +20,12 @@ describe('teor da publicação (o resumo fala do ato, não do cabeçalho)', () =
     expect(resumoDaPublicacao('Sem cabeçalho nenhum. Só um texto.')).toBe('Sem cabeçalho nenhum.')
   })
 })
+
+import { juntarDetalhe } from '../../src/data/publicacoes'
+describe('juntarDetalhe', () => {
+  it('soma a nova intimação sem repetir', () => {
+    expect(juntarDetalhe('Intimação A', 'Intimação B')).toContain('Outra intimação com o mesmo prazo:\nIntimação B')
+    expect(juntarDetalhe('Intimação A', 'Intimação A')).toBe('Intimação A')
+    expect(juntarDetalhe(null, 'X')).toBe('X')
+  })
+})

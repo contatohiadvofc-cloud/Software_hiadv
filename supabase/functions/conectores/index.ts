@@ -12,7 +12,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
   normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, envioWhatsapp, idEnviado, passoChatbot, type EstadoBot, type RoteiroBot, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
-  type ItemPublicacao, type ProvedorIA, type ResultadoTeste, REGRAS_REDATORA, mensagemRedatora, assinarCorpo, numeroProtocolo, urlBaseSegura,
+  type ItemPublicacao, type ProvedorIA, type ResultadoTeste, REGRAS_REDATORA, mensagemRedatora, assinarCorpo, numeroProtocolo, urlBaseSegura, ordenarJuntada, preferenciasProtocolo,
 } from './nucleo.ts'
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!
@@ -98,12 +98,19 @@ async function rodarRedatora(sb: ReturnType<typeof adm>, token: string): Promise
 }
 
 /** Envia a peça aprovada (depois das duas confirmações) para a automação de protocolo do escritório. */
-async function enviarProtocolo(sb: ReturnType<typeof adm>, d: { escritorio: string; titulo: string; cliente: string | null; processo: string | null; sistema: string | null; texto: string; caso: string; aprovado_por: string | null }, id: string) {
+async function enviarProtocolo(sb: ReturnType<typeof adm>, d: { escritorio: string; titulo: string; cliente: string | null; processo: string | null; sistema: string | null; texto: string; caso: string; aprovado_por: string | null; documentos?: Array<{ nome: string; caminho: string }> | null }, id: string) {
   const c = await credencial(sb, d.escritorio, 'protocolo')
   const url = urlBaseSegura(c?.config.base_url ?? '')
   const fim = async (ok: boolean, numero: string | null, msg: string) => { await sb.rpc('conector_minuta_protocolo_resultado', { p_id: id, p_ok: ok, p_numero: numero, p_msg: msg }); return { ok, numero, mensagem: msg } }
   if (!c || !url || !c.segredo.chave) return fim(false, null, 'Automação de protocolo sem endereço https ou sem chave.')
-  const corpo = JSON.stringify({ evento: 'protocolo', minuta: id, caso: d.caso, titulo: d.titulo, cliente: d.cliente, processo: d.processo, sistema: d.sistema, aprovado_por: d.aprovado_por, texto: d.texto })
+  // Anexos do cliente (só PDF) na ordem de juntada do escritório, com link temporário de 1 hora para a automação baixar.
+  const documentos: Array<{ ordem: number; nome: string; url: string }> = []
+  for (const doc of ordenarJuntada(d.documentos ?? []).slice(0, 40)) {
+    const u = await sb.storage.from('documentos-clientes').createSignedUrl(doc.caminho, 3600)
+    if (u.data?.signedUrl) documentos.push({ ordem: documentos.length + 2, nome: doc.nome, url: u.data.signedUrl })
+  }
+  const corpo = JSON.stringify({ evento: 'protocolo', minuta: id, caso: d.caso, titulo: d.titulo, cliente: d.cliente, processo: d.processo, sistema: d.sistema, aprovado_por: d.aprovado_por, texto: d.texto,
+    documentos, preferencias: preferenciasProtocolo(c.config), retorno: `${URL_SB}/functions/v1/conectores` })
   const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 30000)
   const r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'X-HiAdv-Assinatura': 'sha256=' + await assinarCorpo(c.segredo.chave, corpo) }, body: corpo }).catch(() => null)
   clearTimeout(tm)
@@ -203,7 +210,25 @@ Deno.serve(async (req) => {
     return resp({ ok: true, recebidas: itens.length, ...g })
   }
 
-  const corpo = await req.json().catch(() => ({})) as Record<string, unknown>
+  const bruto = (await req.text().catch(() => '')).slice(0, 2_000_000)
+  let corpo: Record<string, unknown> = {}
+  try { corpo = JSON.parse(bruto || '{}') } catch { corpo = {} }
+
+  // 1a) Retorno da automação de protocolo: { protocolo_retorno: { minuta, numero } }, assinado com a mesma chave do envio.
+  if (corpo.protocolo_retorno && typeof corpo.protocolo_retorno === 'object') {
+    const r = corpo.protocolo_retorno as { minuta?: string; numero?: unknown }
+    const id = String(r.minuta ?? '')
+    if (!/^[0-9a-f-]{36}$/.test(id)) return resp({ ok: false }, 400)
+    const e = await sb.rpc('conector_minuta_escritorio', { p_id: id })
+    const esc = e.data as string | null
+    if (e.error || !esc) return resp({ ok: false }, 404)
+    const c = await credencial(sb, esc, 'protocolo')
+    if (!c?.segredo.chave || !(await assinaturaMetaValida(c.segredo.chave, bruto, req.headers.get('x-hiadv-assinatura')))) return resp({ ok: false }, 401)
+    const numero = numeroProtocolo({ numero: r.numero })
+    if (!numero) return resp({ ok: false, erro: 'Número do protocolo inválido.' }, 400)
+    const g = await sb.rpc('conector_minuta_protocolo_retorno', { p_id: id, p_numero: numero })
+    return resp({ ok: !g.error && g.data === true })
+  }
 
   // 1b) Redatora disparada pelo banco (gatilho): o token de uso único é a autorização; responde já e trabalha em segundo plano.
   if (typeof corpo.redatora === 'string') {
@@ -281,9 +306,9 @@ Deno.serve(async (req) => {
   if (acao === 'conversar') {
     const c = await credencial(sb, esc, conector)
     if (!c || !IA[conector]) return resp({ ok: false, erro: 'O escritório não tem IA própria ligada.' })
-    const bruto = await usr.rpc('conector_ia_contexto') // com o login da pessoa: só o que ela pode ver
+    const brutoIA = await usr.rpc('conector_ia_contexto') // com o login da pessoa: só o que ela pode ver
     let mensagem: string
-    try { mensagem = mensagemConversa(String(corpo.pergunta ?? ''), contextoSeguro(bruto.data)) } catch (e) { return resp({ ok: false, erro: (e as Error).message }) }
+    try { mensagem = mensagemConversa(String(corpo.pergunta ?? ''), contextoSeguro(brutoIA.data)) } catch (e) { return resp({ ok: false, erro: (e as Error).message }) }
     let ch
     try { ch = chamadaIA({ provedor: IA[conector], chave: c.segredo.chave ?? '', modelo: c.config.modelo, baseUrl: c.config.base_url }, REGRAS_IA, mensagem) } catch (e) { return resp({ ok: false, erro: (e as Error).message }) }
     const r = await fetch(ch.url, ch.init).catch(() => null)

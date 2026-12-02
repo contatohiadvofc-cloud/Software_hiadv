@@ -113,7 +113,8 @@ export interface Api {
   equipe(): Promise<Pessoa[]>
   /** Tarefas abertas; pessoa = e-mail para filtrar, null para todas que o usuário pode ver. */
   tarefas(pessoa: string | null): Promise<Tarefa[]>
-  criarTarefa(n: NovaTarefa): Promise<void>
+  /** Prazo fatal do mesmo processo com a mesma data vira uma tarefa só: devolve juntada=true quando somou à existente. */
+  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean } | void>
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
   /** Marca o prazo fatal como conferido por quem está logado (ou desfaz). */

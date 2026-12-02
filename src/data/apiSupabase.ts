@@ -1,3 +1,4 @@
+import { juntarDetalhe } from './publicacoes'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
@@ -348,6 +349,15 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }))
     },
     async criarTarefa(n) {
+      // Mesmo processo e mesmo prazo fatal: soma à tarefa aberta em vez de criar outra (regra do escritório).
+      if (n.fatal && n.prazo && n.processoId) {
+        const ex = await sb.from('tarefas').select('id, titulo, detalhe, responsavel').eq('status', 'aberta').eq('processo_id', n.processoId).eq('prazo_fatal', n.prazo).limit(1)
+        const t0 = (ex.error ? null : (ex.data ?? [])[0]) as { id: string; titulo: string; detalhe: string | null; responsavel: string | null } | null
+        if (t0) {
+          verificar(await sb.rpc('tarefa_editar', { p_id: t0.id, p_titulo: t0.titulo, p_detalhe: juntarDetalhe(t0.detalhe, n.detalhe), p_prazo: n.prazo, p_responsavel: t0.responsavel }))
+          return { juntada: true }
+        }
+      }
       const t = verificar(await sb.rpc('tarefa_criar', { p_titulo: n.titulo.trim(), p_responsavel: n.responsavel || null, p_prazo: n.prazo || null, p_detalhe: n.detalhe.trim() || null, p_processo: n.processoId ?? null })) as { id?: string } | null
       // prazo de intimação vira prazo fatal (hiadv30). Sem a função no banco, fica como prazo comum.
       if (n.fatal && n.prazo && t?.id) {

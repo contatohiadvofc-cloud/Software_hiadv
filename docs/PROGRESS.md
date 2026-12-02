@@ -207,3 +207,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Função `conectores` v3 no TESTE. Prova ponta a ponta: o gatilho pediu o rascunho sozinho, a função chamou a Anthropic e registrou "A chave da IA foi recusada" (chave fictícia). Fluxo de revisão→aprovação→protocolo testado no banco.
 - Tela: /pecas (Peças), bloco "Peças" na ficha do caso com "Gerar peça agora", conector "Automação de protocolo" em Integrações; conectores que só guardavam a chave (Clicksign, D4Sign, Asaas) e a categoria vazia saíram; textos de IA corrigidos; "Em breve" removido da adesão; demo do Leitor do INSS gera código novo de verdade.
 - Pendente: aplicar hiadv42–43 e a função no OFICIAL e publicar (com autorização); teste com chave de IA real e com um cenário real de protocolo (Make/Legal Mail).
+
+## 01/12/2026 (noite): intimações corretas e protocolo no padrão do escritório
+- [x] Resumo da publicação limpo (HTML, CSS, entidades) e começando no ato; vale em Publicações, Caixa e Detalhe do processo (caso Cristina).
+- [x] E-mail com várias publicações (Advise, Legal Mail, AASP) separado por processo: cada CNJ só com o seu trecho.
+- [x] Prazo fatal do mesmo processo com a mesma data vira uma tarefa só (soma o texto da nova intimação).
+- [x] Protocolo leva os PDFs do cliente na ordem de juntada (procuração, pobreza, pessoais, PA, INSS, demais, cálculo) e as escolhas fixas (conciliação, 100% Digital, tramitação ágil).
+- [x] Sem número na hora: tarefa "Verificar protocolo" para o dia seguinte; retorno assinado `{protocolo_retorno:{minuta,numero}}` marca protocolada e fecha a tarefa.
+- [x] PROD: hiadv42, 43, 44, 45 aplicados; `hiadv_ambiente.funcoes_url` da produção; função `conectores` v3 publicada.
+- [ ] TESTE: função `conectores` ainda na versão anterior (banco do teste já tem o hiadv45).
+- [ ] Regras do leitor do Gerid (exigência → prazo, conclusão → conferir decisão com PDF "NOME - NB…", sem cliente → triagem).
