@@ -5,14 +5,15 @@ export const RECURSOS_POR_PLANO: Record<PlanoId, string[]> = {
   // Júnior (o básico): prazos, publicações, casos, atendimentos (cadastro manual e planilha) e o cliente informado.
   // Integrações básicas: DJEN, e-mail de intimações, planilha e Google Agenda. Agentes em modo básico, um por etapa.
   pro: ['casos', 'clientes', 'prazos', 'publicacoes', 'agenda', 'acompanhamento', 'documentos', 'celular',
-    'intimacoes_conectadas', 'calc_prazos', 'conversas', 'atendimentos'],
+    'intimacoes_conectadas', 'calc_prazos', 'conversas', 'atendimentos', 'financeiro', 'intimacoes_avancadas'],
   premium: [],
   senior: [],
   supremo: [],
 }
-// Pleno: WhatsApp vinculado (o contato que chama vira card), equipe, dinheiro, calculadoras, captura avançada (Escavador, JUDIT, webhook), ZapSign, Asaas, Leitor do INSS e IA própria (a chave que o escritório já usa).
-RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'whatsapp', 'financeiro', 'relatorios', 'horas', 'atencao',
-  'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'intimacoes_avancadas', 'webhook', 'leitor_inss', 'ia']
+// Júnior também tem o financeiro básico (honorário fixo e parcelas) e os andamentos pelo Escavador ou JUDIT (chave do escritório).
+// Pleno: WhatsApp vinculado (o contato que chama vira card), equipe, honorários de êxito e mistos, calculadoras, webhook, ZapSign, Asaas, Leitor do INSS e IA própria (a chave que o escritório já usa).
+RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'whatsapp', 'financeiro_exito', 'relatorios', 'horas', 'atencao',
+  'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'webhook', 'leitor_inss', 'ia']
 // Sênior: todas as integrações, captação unificada, chatbot de primeiro atendimento e fluxos de agentes sem limite.
 RECURSOS_POR_PLANO.senior = [...RECURSOS_POR_PLANO.premium, 'assinatura_plus', 'drive', 'identificador', 'api', 'automacoes', 'captacao', 'chatbot']
 // Master: não é mais oferecido; quem já tem mantém o que contratou (inclui a IA).

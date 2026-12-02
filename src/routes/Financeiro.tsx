@@ -18,6 +18,7 @@ import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
 import { EscolherCliente } from './EscolherCliente'
 import { usePermissoes } from '../lib/acessos'
+import { useRecursos } from '../data/consultas'
 
 function useInvalidarFinanceiro() {
   const qc = useQueryClient()
@@ -30,9 +31,11 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
   const invalidar = useInvalidarFinanceiro()
   const hoje = diaSP(new Date())
   const [cli, setCli] = useState<{ id: string; nome: string } | null>(cliente ?? null)
-  const [h, setH] = useState<Omit<NovoHonorario, 'cliente'>>({ caso: null, tipo: 'misto', descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' })
+  const comExito = useRecursos().pode('financeiro_exito')
+  const tipoInicial: TipoHonorario = comExito ? 'misto' : 'fixo'
+  const [h, setH] = useState<Omit<NovoHonorario, 'cliente'>>({ caso: null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' })
   const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setCli(cliente ?? null); setErro(null); setH({ caso: null, tipo: 'misto', descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' }) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aberto) { setCli(cliente ?? null); setErro(null); setH({ caso: null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' }) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
   const criar = useMutation({
     mutationFn: () => api.honorarioCriar({ ...h, cliente: cli!.id }),
     onSuccess: () => { toast('Contrato de honorários lançado.'); invalidar(); aoFechar() },
@@ -46,7 +49,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
     const m = validarHonorario({ ...h, cliente: cli?.id ?? '' }); setErro(m)
     if (!m) criar.mutate()
   }
-  const tipos: [TipoHonorario, string][] = [['fixo', 'Valor fixo'], ['exito', 'Só êxito'], ['misto', 'Fixo + êxito']]
+  const tipos: [TipoHonorario, string][] = comExito ? [['fixo', 'Valor fixo'], ['exito', 'Só êxito'], ['misto', 'Fixo + êxito']] : [['fixo', 'Valor fixo']]
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title="Novo contrato de honorários">
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
@@ -54,6 +57,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
         <div className="segmentos" role="group" aria-label="Tipo de honorário">
           {tipos.map(([t, nome]) => <button key={t} type="button" aria-pressed={h.tipo === t} onClick={() => setH({ ...h, tipo: t })}>{nome}</button>)}
         </div>
+        {!comExito && <p className="hv-hint">Honorário de êxito e misto a partir do Pleno.</p>}
         {h.tipo !== 'exito' && (
           <div className="ficha-campos">
             <Field label="Valor fixo (R$)" inputMode="decimal" value={h.valorFixo} placeholder="3.000,00" onChange={(e) => setH({ ...h, valorFixo: e.target.value })} />

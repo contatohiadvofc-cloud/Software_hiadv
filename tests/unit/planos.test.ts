@@ -34,9 +34,9 @@ test('aviso de mensalidade só a partir de 3 dias corridos de atraso', () => {
 })
 
 import { PACOTE_IA, RECURSO_DO_CONECTOR, ondeEsta } from '../../src/data/planos'
-test('integrações por plano: Júnior 5 básicas, Pleno metade, Sênior todas', () => {
+test('integrações por plano: Júnior básicas + Escavador e JUDIT, Pleno metade, Sênior todas', () => {
   const de = (p: 'pro' | 'premium' | 'senior') => Object.keys(RECURSO_DO_CONECTOR).filter((c) => RECURSOS_POR_PLANO[p].includes(RECURSO_DO_CONECTOR[c]))
-  expect(de('pro').sort()).toEqual(['cnj', 'csv_intimacoes', 'djen_oab', 'email_intimacoes', 'google_agenda'])
+  expect(de('pro').sort()).toEqual(['cnj', 'csv_intimacoes', 'djen_oab', 'email_intimacoes', 'escavador', 'google_agenda', 'judit'])
   expect(de('premium')).toEqual(expect.arrayContaining(['escavador', 'judit', 'webhook_intimacoes', 'zapsign', 'asaas']))
   expect(de('premium')).not.toContain('clicksign')
   const ia = Object.keys(RECURSO_DO_CONECTOR).filter((c) => PACOTE_IA.recursos.includes(RECURSO_DO_CONECTOR[c]))
@@ -51,4 +51,13 @@ test('agentes por etapa: Júnior 1, Pleno 3, Sênior sem limite', () => {
   expect(agentesPorEtapa(RECURSOS_POR_PLANO.pro)).toBe(1)
   expect(agentesPorEtapa(RECURSOS_POR_PLANO.premium)).toBe(3)
   expect(agentesPorEtapa(RECURSOS_POR_PLANO.senior)).toBeNull()
+})
+
+test('Júnior: financeiro básico e Escavador/JUDIT; êxito e misto só do Pleno em diante', () => {
+  expect(RECURSOS_POR_PLANO.pro).toEqual(expect.arrayContaining(['financeiro', 'intimacoes_avancadas']))
+  expect(RECURSOS_POR_PLANO.pro).not.toContain('financeiro_exito')
+  expect(RECURSOS_POR_PLANO.pro).not.toContain('relatorios')
+  expect(planoMinimo('financeiro')).toBe('pro')
+  expect(planoMinimo('financeiro_exito')).toBe('premium')
+  expect(planoMinimo('intimacoes_avancadas')).toBe('pro')
 })

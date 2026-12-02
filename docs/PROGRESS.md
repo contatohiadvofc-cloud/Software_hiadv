@@ -234,3 +234,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Central > Pós-venda: retrato por escritório, chamados, cobranças (criar, emitir, cancelar rascunho), agenda da implantação e conta do Asaas (chave e token do webhook no cofre).
 - [x] Função `cobranca`: emite no Asaas (cliente + cobrança UNDEFINED, linha digitável e Pix) e recebe o webhook (pago, vencido, cancelado).
 - [ ] Cadastrar a chave do Asaas (sandbox primeiro) e o webhook no painel do Asaas; testar uma emissão real no sandbox.
+
+## 02/12/2026 · Ajustes após análise externa (Júnior, suporte, site)
+- [x] Site: preço "a partir de R$ 99,90" (antes dizia 139,00); feriados da comarca no Júnior; chamados no app citados no suporte; fato "mais de 200 processos já acompanhados" (Lanhi: 229 em 02/12).
+- [x] Júnior: financeiro básico (honorário fixo, parcelas e atrasos) e Escavador/JUDIT com a conta do escritório. Êxito e misto (`financeiro_exito`) do Pleno em diante, com bloqueio também no servidor (`hiadv_honorario_criar`). SQL `hiadv49-junior-financeiro-andamentos.sql` no TESTE.
+- [x] Suporte técnico: dias úteis, 8h às 18h (site, Seu HiAdv e Termos).
+- [x] Seu HiAdv: checklist da implantação marca na hora (otimista), corrigindo e2e intermitente.
+- [ ] hiadv49 na produção, com o "pode publicar".
+- [ ] DataJud: a API pública do CNJ respondeu 429 (sobrecarga) e tempo esgotado em 02/12 (TRF4, TJSC, TJSP); sem andamento do DataJud desde 19/11. Não anunciado no site. A função Consutar_processos publicada ainda é a v12 (DataJud ligado, sem desligamento).

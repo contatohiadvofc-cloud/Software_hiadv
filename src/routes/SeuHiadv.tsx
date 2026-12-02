@@ -77,7 +77,7 @@ function Suporte() {
           <label className="sh-largo">O que aconteceu<textarea className="hv-input" rows={4} maxLength={4000} value={texto} onChange={(e) => { setTexto(e.target.value); setErro(null) }} placeholder="Conte em que tela estava e o que esperava acontecer. Não envie dados de saúde dos clientes." /></label>
           {erro && <p className="hv-error sh-largo" role="alert">{erro}</p>}
           <div className="sh-acoes sh-largo"><Button type="submit" disabled={abrir.isPending}>Abrir chamado</Button><a className="hv-btn" data-variant="secondary" href={whats} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</a></div>
-          <p className="muted sh-largo">Resposta em até 6 horas, contadas das 8h às 18h, todos os dias. Assuntos técnicos seguem o horário do suporte técnico: dias úteis, das 13h às 18h.</p>
+          <p className="muted sh-largo">Resposta em até 6 horas, contadas das 8h às 18h, todos os dias. Assuntos técnicos seguem o horário do suporte técnico: dias úteis, das 8h às 18h.</p>
         </form>
       </Panel>
       <Panel title="Seus chamados" labelId="sh-lista">
@@ -94,7 +94,14 @@ function Suporte() {
 export function ChecklistImplantacao({ escritorioId }: { escritorioId?: string }) {
   const api = useApi(); const qc = useQueryClient(); const toast = useToast(); const { perfil } = useSessao()
   const q = useQuery({ queryKey: ['implantacao', escritorioId ?? perfil?.escritorioId], queryFn: () => api.implantacao(escritorioId), enabled: !!perfil })
-  const marcar = useMutation({ mutationFn: (x: { item: string; feito: boolean }) => api.marcarImplantacao(x.item, x.feito, escritorioId), onSuccess: () => qc.invalidateQueries({ queryKey: ['implantacao'] }), onError: (e) => toast((e as Error).message) })
+  // Marca na hora (otimista) e confirma com o servidor; se der erro, volta como estava.
+  const [marcados, setMarcados] = useState<Record<string, boolean>>({})
+  const marcar = useMutation({
+    mutationFn: (x: { item: string; feito: boolean }) => api.marcarImplantacao(x.item, x.feito, escritorioId),
+    onMutate: (x) => setMarcados((m) => ({ ...m, [x.item]: x.feito })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['implantacao'] }),
+    onError: (e, x) => { setMarcados((m) => { const n = { ...m }; delete n[x.item]; return n }); toast((e as Error).message) },
+  })
   if (q.isLoading) return <Carregando texto="Carregando…" />
   const feitos = q.data?.feitos ?? {}
   const n = Object.keys(feitos).length
@@ -112,7 +119,7 @@ export function ChecklistImplantacao({ escritorioId }: { escritorioId?: string }
           <legend>{d.titulo}</legend>
           {d.itens.map((it) => (
             <label key={it.id} className="sh-item">
-              <input type="checkbox" checked={!!feitos[it.id]} disabled={marcar.isPending} onChange={(e) => marcar.mutate({ item: it.id, feito: e.target.checked })} />
+              <input type="checkbox" checked={marcados[it.id] ?? !!feitos[it.id]} onChange={(e) => marcar.mutate({ item: it.id, feito: e.target.checked })} />
               <span>{it.texto}{feitos[it.id] && <small className="muted"> · {dataTela(feitos[it.id]!.em.slice(0, 10))}</small>}</span>
             </label>
           ))}

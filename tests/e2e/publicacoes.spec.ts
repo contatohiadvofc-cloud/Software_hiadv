@@ -49,11 +49,11 @@ test('sem OAB cadastrada, o gestor é levado a cadastrar; OAB é normalizada e s
   await expect(page.getByText('Nenhuma OAB acompanhada ainda.')).toBeVisible()
   await page.getByRole('link', { name: 'Configurações › OABs acompanhadas' }).click()
   await page.getByLabel('Adicionar OAB').fill('30297/sc')
-  await page.getByRole('button', { name: 'Adicionar' }).click()
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
   await expect(page.getByText('OAB/SC 30.297')).toBeVisible()
   expect(estado.rpcs.find((x) => x.nome === 'hiadv_oabs_salvar')?.corpo).toEqual({ p_oabs: ['OAB/SC 30.297'] })
   await page.getByLabel('Adicionar OAB').fill('abc')
-  await page.getByRole('button', { name: 'Adicionar' }).click()
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
   await expect(page.getByText('Não entendi a OAB.', { exact: false })).toBeVisible()
 })
 

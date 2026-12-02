@@ -31,7 +31,7 @@ const MANUAL_CODER_TODO: SecaoManual[] = [
   { id: 'modulos', titulo: 'Módulos prontos', itens: [
     'Seu dia (com Modo foco), Áreas e casos, Tarefas e prazos, Agenda, Clientes e ficha do caso, Biblioteca.',
     'Publicações pela OAB, Atendimentos (do contato ao cliente), link de acompanhamento do cliente.',
-    'Financeiro e Relatórios (Pleno em diante), Integrações, Configurações e Manual do escritório.',
+    'Financeiro (honorário fixo no Júnior; êxito e misto e Relatórios do Pleno em diante), Integrações, Configurações e Manual do escritório.',
     'Conversas da equipe, comunidades moderadas, contatos, áudio com revisão, transcrição e busca no histórico.',
     'Recrutamento etapa 1: vagas, página pública /vagas/<escritório>/<vaga>, inscrição com currículo e funil em cards.',
     'Central HiAdv, Adesões e Indique o HiAdv (só code).',

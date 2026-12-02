@@ -82,7 +82,7 @@ const TERMOS: Secao[] = [
     `Antes do fim do contrato, o escritório pode pedir a exportação dos seus dados. Depois do cancelamento, os dados são arquivados e saem do acesso em até 72 horas, como explica a Política de Privacidade.`,
   ]],
   ['Suporte', [
-    `O WhatsApp do HiAdv atende todos os dias, inclusive sábados, domingos e feriados, das 8h às 18h. O suporte técnico atende de segunda a sexta, em dias úteis, das 13h às 18h. Adesões, a Central HiAdv e as atualizações do sistema ficam com o fundador Deividy.`,
+    `O WhatsApp do HiAdv atende todos os dias, inclusive sábados, domingos e feriados, das 8h às 18h. O suporte técnico atende de segunda a sexta, em dias úteis, das 8h às 18h. Adesões, a Central HiAdv e as atualizações do sistema ficam com o fundador Deividy.`,
     `Nos assuntos do dia a dia, o gestor recebe retorno em até 6 horas, contadas dentro do horário de atendimento: uma mensagem enviada às 10h tem resposta até as 16h. Assuntos que dependem de terceiros, como tribunais e provedores de integração, podem levar mais tempo, e o gestor é avisado do andamento.`,
   ]],
   ['Uso adequado', [
