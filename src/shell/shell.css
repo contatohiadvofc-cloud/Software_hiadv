@@ -1657,3 +1657,8 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:600; letter-
   .tu-cols { grid-template-columns: 1fr; }
 }
 .tu-etapa[data-quem='sistema'] .tu-n, .tu-etapa[data-quem='fora'] .tu-n { color: var(--bg); }
+.fl-lista { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fl-lista li { display: grid; grid-template-columns: 96px 1fr auto; gap: var(--s-2); align-items: center; }
+.fl-form { display: grid; grid-template-columns: 170px 1fr auto; gap: var(--s-2); align-items: end; }
+.fl-form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+@media (max-width: 640px) { .fl-form { grid-template-columns: 1fr; } }

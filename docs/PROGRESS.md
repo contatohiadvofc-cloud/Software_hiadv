@@ -219,3 +219,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Leitor do INSS (hiadv46): concluído → "Conferir decisão" com nome do PDF "NOME - NB…"; indeferido também traz o nome; sem caso → tarefa de triagem (uma por requerimento). Aplicado no TESTE e na PRODUÇÃO.
 - [x] Central > Manuais > "Como funciona": tutorial de cada funcionalidade com fluxo ilustrado (cores por quem faz), passo a passo, o que o HiAdv faz sozinho, atenção e onde fica; pesquisa sem acento e filtro por assunto (src/data/manualTutorial.ts). Ao mudar uma regra, atualizar o tutorial.
 - [x] Site: seções "Da peça pronta ao protocolo" e "O INSS respondeu?"; planos atualizados (Redatora no Pleno, protocolo no Sênior, Leitor do INSS com as tarefas); retiradas do site integrações que o app não oferece (Clicksign, D4Sign, Asaas).
+
+## 02/12/2026: revisão externa do site
+- [x] Rodapé do site: 90 dias (estava 14). Resposta sobre IA atualizada (Redatora + protocolo). Prazo do suporte esclarecido (6 h no horário do WhatsApp).
+- [x] Cancelamento sem aviso prévio: acesso até o fim do período pago (site + Termos, versão 02/12/2026).
+- [x] Feriados da comarca (hiadv47): Configurações > Escritório; entram em dia_util e aparecem nos dias pulados do prazo.
+- [x] Prazo lido na intimação: mais formas ("quinze (15) dias", "em 10 dias") e aviso "Lido na intimação. Confira."
+- [x] Meu Processo: 3 primeiros dígitos do CPF no primeiro acesso de cada aparelho (portal_aparelhos; token "<link>.<aparelho>"; 5 erros/h bloqueiam). mp-documento aceita o formato novo. Página antiga /acompanhar oferece "Abrir no Meu Processo".
+- [x] Site: seção animada "Duas IAs, dois papéis" (IA do escritório × Sara), revezamento automático, estático com movimento reduzido.

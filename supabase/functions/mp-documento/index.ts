@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   const token = String(form.get('token') ?? '')
   const pendencia = String(form.get('pendencia') ?? '')
   const arquivos = form.getAll('arquivo').filter((x): x is File => x instanceof File)
-  if (!/^[0-9a-f]{64}$/.test(token) || !UUID.test(pendencia)) return resp({ ok: false, erro: 'Link ou pedido inválido.' }, 400)
+  if (!/^[0-9a-f]{64}(\.[0-9a-f]{48})?$/.test(token) || !UUID.test(pendencia)) return resp({ ok: false, erro: 'Link ou pedido inválido.' }, 400)
   if (!arquivos.length) return resp({ ok: false, erro: 'Escolha ao menos uma foto ou arquivo.' }, 400)
   if (arquivos.length > MAX_ARQUIVOS) return resp({ ok: false, erro: `Envie até ${MAX_ARQUIVOS} páginas de cada vez.` }, 400)
 

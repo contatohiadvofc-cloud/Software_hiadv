@@ -69,6 +69,10 @@ export interface Api {
   /** Só o Gestor. Devolve as OABs normalizadas. */
   salvarOabs(oabs: string[]): Promise<string[]>
   calcularPrazo(p: PedidoPrazo): Promise<ResultadoPrazo>
+  /** Feriados estaduais, municipais e suspensões do fórum cadastrados pelo escritório (entram na contagem de prazo). */
+  feriadosLocais(): Promise<FeriadoLocal[]>
+  salvarFeriadoLocal(dia: string, nome: string): Promise<void>
+  removerFeriadoLocal(id: string): Promise<void>
   /** Financeiro (só Gestor): lançamentos com vencimento no período e os atrasados de antes. */
   finLista(de: string, ate: string): Promise<Lancamento[]>
   finLancar(l: NovoLancamento): Promise<void>
@@ -421,3 +425,5 @@ export interface Api {
   minutaProtocoloEnviar(id: string): Promise<ResultadoProtocolo>
   minutaProtocoloManual(id: string, numero: string): Promise<void>
 }
+
+export type FeriadoLocal = { id: string; dia: string; nome: string }

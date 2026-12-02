@@ -61,16 +61,17 @@ export const TUTORIAIS: Tutorial[] = [
       'Em Tarefas, quem confere toca em "Conferir prazo". O prazo só fica verde depois disso.',
     ],
     sozinho: [
-      'Conta só dias úteis (arts. 219, 220 e 224 do CPC), pula fins de semana, feriados nacionais e o recesso de 20/12 a 20/01.',
+      'Conta só dias úteis (arts. 219, 220 e 224 do CPC), pula fins de semana, feriados nacionais, o recesso de 20/12 a 20/01 e os feriados da comarca cadastrados pelo escritório.',
+      'Já preenche os dias quando a intimação diz o prazo ("no prazo de 05 (cinco) dias", "em 10 dias") e avisa "Lido na intimação. Confira."',
       'Prazo fatal e prazo interno: o interno vem antes, para sobrar folga.',
       'Junta intimações do mesmo processo com a mesma data fatal numa tarefa só. Datas diferentes ficam separadas.',
     ],
     cuidado: [
-      'Feriados estaduais e municipais não entram na conta: confira sempre.',
+      'Feriados estaduais, municipais e suspensões do fórum só entram se o Gestor cadastrar em Configurações > Escritório > Feriados da comarca. Confira sempre.',
       'A junção só acontece com o mesmo processo e a mesma data fatal; mesmo dia com prazos diferentes vira tarefas separadas, de propósito.',
     ],
-    ondeFica: 'Publicações > Criar prazo · Tarefas · Seu dia',
-    termos: ['CPC', 'dias úteis', 'feriado', 'recesso', 'prazo fatal', 'conferência', 'juntar', 'duplicada'],
+    ondeFica: 'Publicações > Criar prazo · Tarefas · Seu dia · Configurações > Escritório > Feriados da comarca',
+    termos: ['CPC', 'dias úteis', 'feriado', 'comarca', 'municipal', 'estadual', 'recesso', 'prazo fatal', 'conferência', 'juntar', 'duplicada'],
   },
   {
     id: 'seu-dia', grupo: 'Intimações e prazos', titulo: 'Seu dia e Caixa de entrada',
@@ -202,7 +203,7 @@ export const TUTORIAIS: Tutorial[] = [
   },
   {
     id: 'meu-processo', grupo: 'Atendimento e cliente', titulo: 'Meu Processo (app do cliente)',
-    resumo: 'O cliente abre por um link pessoal e vê a fase do caso em linguagem simples, audiências, perícias e documentos pedidos. Ele só vê o que a equipe revisou.',
+    resumo: 'O cliente abre por um link pessoal e, no primeiro acesso de cada aparelho, confirma os 3 primeiros números do CPF. Depois vê a fase do caso em linguagem simples, audiências, perícias e documentos pedidos, só o que a equipe revisou.',
     fluxo: [
       { t: 'Andamento', d: 'publicação, perícia, etapa', quem: 'sistema' },
       { t: 'Suporte revisa', d: 'texto em linguagem simples', quem: 'equipe' },
@@ -210,10 +211,10 @@ export const TUTORIAIS: Tutorial[] = [
       { t: 'Cliente vê', d: 'e envia documentos pedidos', quem: 'cliente' },
     ],
     comoUsar: ['Na ficha do cliente, copie o link do Meu Processo e envie.', 'Em Suporte, revise e publique as novidades.'],
-    sozinho: ['Documento enviado pelo cliente fica na ficha dele.'],
-    cuidado: ['Nada é publicado ao cliente sem revisão.'],
+    sozinho: ['Documento enviado pelo cliente fica na ficha dele.', 'Link encaminhado não abre em outro aparelho sem o CPF; 5 erros seguidos bloqueiam por 1 hora.', 'Cliente sem CPF cadastrado abre só com o link: cadastre o CPF para ligar a proteção.'],
+    cuidado: ['Nada é publicado ao cliente sem revisão.', 'Se o cliente trocar de celular, ele confirma o CPF de novo.'],
     ondeFica: 'Ficha do cliente · Menu > Suporte',
-    termos: ['portal', 'cliente', 'link', 'acompanhamento'],
+    termos: ['portal', 'cliente', 'link', 'acompanhamento', 'CPF', 'segurança', 'aparelho'],
   },
   {
     id: 'integracoes', grupo: 'Integrações', titulo: 'Integrações do escritório',

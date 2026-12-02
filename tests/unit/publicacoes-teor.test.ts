@@ -29,3 +29,12 @@ describe('juntarDetalhe', () => {
     expect(juntarDetalhe(null, 'X')).toBe('X')
   })
 })
+
+describe('prazoNoTexto', () => {
+  it('lê as formas comuns de prazo na intimação', () => {
+    expect(prazoNoTexto('Intime-se a parte autora para, no prazo de 05 (cinco) dias, juntar o documento.')).toBe(5)
+    expect(prazoNoTexto('Concedo o prazo de quinze (15) dias para manifestação.')).toBe(15)
+    expect(prazoNoTexto('Manifeste-se em 10 (dez) dias úteis.')).toBe(10)
+    expect(prazoNoTexto('Vista às partes.')).toBeNull()
+  })
+})

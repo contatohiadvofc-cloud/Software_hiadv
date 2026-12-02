@@ -42,7 +42,9 @@ export function porDia(itens: Publicacao[]): { dia: string; itens: Publicacao[] 
 /** Prazo sugerido pelo texto da publicação ("prazo de 15 dias"). */
 export function prazoNoTexto(texto: string | null): number | null {
   const t = (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
-  const m = t.match(/PRAZO (?:LEGAL )?(?:COMUM )?(?:DE )?(\d{1,3})\s*(?:\(?[A-Z]+(?: [A-Z]+)?\)?\s*)?DIAS?/)
+  const m = t.match(/PRAZO (?:LEGAL )?(?:COMUM )?(?:SUCESSIVO )?(?:DE )?(\d{1,3})\s*(?:\(?[A-Z]+(?: [A-Z]+)?\)?\s*)?DIAS?/)
+    ?? t.match(/PRAZO (?:LEGAL )?(?:COMUM )?(?:SUCESSIVO )?(?:DE )?[A-Z]+(?: [A-Z]+)? \((\d{1,3})\)\s*DIAS?/)
+    ?? t.match(/\bEM (\d{1,3})\s*(?:\([A-Z ]+\)\s*)?DIAS? (?:UTEIS|CORRIDOS)?/)
   const n = m ? Number(m[1]) : NaN
   return n > 0 && n <= 365 ? n : null
 }

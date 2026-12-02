@@ -27,6 +27,7 @@ export function Acompanhar() {
             <div className="hv-panel-body">
               <h1 className="acomp-titulo">Este link não está mais valendo</h1>
               <p className="muted">Ele pode ter vencido ou sido trocado por um novo. Peça um link atualizado ao seu escritório.</p>
+              {ok && <p><a className="hv-btn" data-variant="primary" href={`/mp/${token}`}>Abrir no Meu Processo</a></p>}
             </div>
           </Panel>
         )}

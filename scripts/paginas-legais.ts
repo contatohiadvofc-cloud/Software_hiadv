@@ -2,7 +2,7 @@
 // Rodar: npx tsx scripts/paginas-legais.ts. Texto revisável pelos fundadores; data da versão no topo.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 
-const VERSAO = '27 de novembro de 2026'
+const VERSAO = '2 de dezembro de 2026'
 const CONTATO = 'hiadvofc@gmail.com'
 
 type Secao = [string, string[]]
@@ -78,7 +78,7 @@ const TERMOS: Secao[] = [
     `O valor do plano é o combinado na adesão. Ele é revisto a cada 2 anos, por um percentual combinado entre os gestores do escritório e o gerenciamento do HiAdv. Melhorias ou recursos novos contratados à parte são cobrados à parte e não alteram o valor do plano.`,
   ]],
   ['Cancelamento', [
-    `Não há fidelidade nem multa. O escritório pode cancelar a qualquer momento, avisando com no mínimo 30 dias de antecedência pelo WhatsApp ou pelo e-mail ${CONTATO}.`,
+    `Não há fidelidade, multa nem aviso prévio. O escritório pode cancelar a qualquer momento pelo WhatsApp ou pelo e-mail ${CONTATO}; o acesso continua até o fim do período já pago e não há cobrança depois disso.`,
     `Antes do fim do contrato, o escritório pode pedir a exportação dos seus dados. Depois do cancelamento, os dados são arquivados e saem do acesso em até 72 horas, como explica a Política de Privacidade.`,
   ]],
   ['Suporte', [

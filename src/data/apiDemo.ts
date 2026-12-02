@@ -292,6 +292,8 @@ const DUPLICADOS: ParDuplicado[] = [{ a: { id: 'c1', nome: 'Paulo Henrique Dias'
 const FALHAS: Falha[] = [{ id: 1, casoId: 'k3', cliente: 'Rosa Maria Lima', area: 'judicial', etapa: 'fazendo inicial', origem: 'Agente', detalhe: 'Agente interno não concluiu: modelo da petição não encontrado na Biblioteca', em: '2026-11-20T14:05:00Z' }]
 let REGRAS_DEMO: RegrasAtencao = { ...REGRAS_PADRAO }
 
+const FERIADOS_LOCAIS_DEMO: { id: string; dia: string; nome: string }[] = [{ id: 'fl-1', dia: '2027-02-24', nome: 'Aniversário da cidade (exemplo)' }]
+
 export function criarApiDemo(): Api {
   let logado = ler()
   let atual = 'demo-sp'
@@ -744,6 +746,14 @@ export function criarApiDemo(): Api {
       OABS_DEMO.splice(0, OABS_DEMO.length, ...lista)
       return lista
     },
+    async feriadosLocais() { return [...FERIADOS_LOCAIS_DEMO].sort((a, b) => a.dia.localeCompare(b.dia)) },
+    async salvarFeriadoLocal(dia, nome) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || nome.trim().length < 2) throw new Error('Informe a data e o nome do feriado.')
+      const i = FERIADOS_LOCAIS_DEMO.findIndex((f) => f.dia === dia)
+      if (i >= 0) FERIADOS_LOCAIS_DEMO[i] = { ...FERIADOS_LOCAIS_DEMO[i], nome: nome.trim() }
+      else FERIADOS_LOCAIS_DEMO.push({ id: `fl-${dia}`, dia, nome: nome.trim() })
+    },
+    async removerFeriadoLocal(id) { const i = FERIADOS_LOCAIS_DEMO.findIndex((f) => f.id === id); if (i >= 0) FERIADOS_LOCAIS_DEMO.splice(i, 1) },
     async calcularPrazo(p) {
       const erro = validarPrazo(p); if (erro) throw new Error(erro)
       const util = (d: Date) => d.getUTCDay() !== 0 && d.getUTCDay() !== 6

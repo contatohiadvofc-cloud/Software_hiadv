@@ -618,6 +618,12 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const r = okOuErro(verificar(await sb.rpc('hiadv_oabs_salvar', { p_oabs: oabs })))
       return (r.oabs as string[]) ?? []
     },
+    async feriadosLocais() {
+      const d = verificar(await sb.rpc('hiadv_feriados_locais')) as { id: string; dia: string; nome: string }[] | null
+      return (d ?? []).map((x) => ({ id: String(x.id), dia: String(x.dia), nome: String(x.nome) }))
+    },
+    async salvarFeriadoLocal(dia, nome) { okOuErro(verificar(await sb.rpc('hiadv_feriado_local_salvar', { p_dia: dia, p_nome: nome }))) },
+    async removerFeriadoLocal(id) { okOuErro(verificar(await sb.rpc('hiadv_feriado_local_remover', { p_id: id }))) },
     async calcularPrazo(p) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_prazo', { p_inicio: p.inicio, p_dias: p.dias, p_contagem: p.contagem, p_justica: p.justica, p_disponibilizacao: p.disponibilizacao })))
       return { publicacao: String(r.publicacao), fim: String(r.fim), coberturaAte: (r.cobertura_ate as string) ?? null, pulados: (r.pulados as { dia: string; nome: string }[]) ?? [] }

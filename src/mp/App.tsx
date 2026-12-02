@@ -33,6 +33,39 @@ function CapaViva() {
 }
 
 /** Cliente sem link (ou com link vencido): explica e aceita colar o link recebido pelo WhatsApp. */
+/** Primeiro acesso neste aparelho: o cliente confirma os 3 primeiros dígitos do CPF. */
+export function ConfirmarCpf({ escritorio, verificar, aoConfirmar }: { escritorio: string | null; verificar: (cpf3: string) => Promise<{ ok: boolean; erro?: string; aparelho?: string }>; aoConfirmar: (aparelho: string) => void }) {
+  const [cpf3, setCpf3] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  useEffect(() => { document.title = 'Confirme que é você · Meu Processo' }, [])
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (!/^\d{3}$/.test(cpf3)) { setErro('Digite os 3 primeiros números do seu CPF.'); return }
+    setEnviando(true)
+    try {
+      const r = await verificar(cpf3)
+      if (r.ok && r.aparelho) aoConfirmar(r.aparelho)
+      else { setErro(r.erro ?? 'Não foi possível confirmar agora.'); setCpf3('') }
+    } catch (x) { setErro((x as Error).message) } finally { setEnviando(false) }
+  }
+  return (
+    <main className="mp-fora">
+      <p className="mp-marca" aria-hidden="true">Meu Processo</p>
+      <h1>Confirme que é você</h1>
+      <p>{escritorio ? `${escritorio} protege` : 'O escritório protege'} os dados do seu processo. Neste aparelho, só na primeira vez, digite os 3 primeiros números do seu CPF.</p>
+      <form className="mp-colar" onSubmit={enviar} noValidate>
+        <label htmlFor="mp-cpf3">3 primeiros números do CPF</label>
+        <input id="mp-cpf3" className="mp-cpf3" inputMode="numeric" autoComplete="off" maxLength={3} enterKeyHint="go" placeholder="000"
+          value={cpf3} onChange={(e) => { setCpf3(e.target.value.replace(/\D/g, '').slice(0, 3)); setErro(null) }} aria-invalid={erro ? 'true' : undefined} aria-describedby={erro ? 'mp-cpf3-erro' : undefined} />
+        {erro && <p className="mp-erro" id="mp-cpf3-erro" role="alert">{erro}</p>}
+        <button type="submit" className="mp-btn" disabled={cpf3.length !== 3 || enviando}>{enviando ? 'Conferindo…' : 'Entrar'}</button>
+      </form>
+      <p className="mp-fora-nota">Recebeu este link de outra pessoa? Peça o seu ao escritório. O link é pessoal.</p>
+    </main>
+  )
+}
+
 export function SemLink({ titulo = 'Meu Processo', texto = 'Para entrar, abra o link pessoal que o seu escritório enviou pelo WhatsApp. Depois disso, o app guarda o acesso neste aparelho.' }: { titulo?: string; texto?: string }) {
   const [link, setLink] = useState('')
   const [erro, setErro] = useState<string | null>(null)

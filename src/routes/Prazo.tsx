@@ -66,6 +66,7 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
           <div className="hv-field">
             <label htmlFor="pz-dias">Prazo (dias)</label>
             <input id="pz-dias" className="hv-input" inputMode="numeric" maxLength={3} value={diasTexto} onChange={(e) => { setDiasTexto(e.target.value.replace(/\D/g, '')); setRes(null) }} />
+            {inicial?.dias != null && <small className="muted">Lido na intimação. Confira.</small>}
           </div>
           <div className="hv-field">
             <label htmlFor="pz-contagem">Contagem</label>

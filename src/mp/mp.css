@@ -181,3 +181,5 @@ button { font: inherit; }
   .mp-capa-aviso { animation: none; opacity: 1; transform: none; }
   .mp-capa-marcador { display: none; }
 }
+
+.mp-cpf3 { font-size: 28px !important; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums; max-width: 180px; }
