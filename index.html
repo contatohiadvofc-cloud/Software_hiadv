@@ -221,7 +221,7 @@ details p{color:var(--suave);margin:10px 0 0;animation:abre .4s var(--mola)}
 footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex;flex-wrap:wrap;gap:12px 24px}
 @media(max-width:820px){.hero-grid,.duas,.calc{grid-template-columns:minmax(0,1fr)}.planos{grid-template-columns:minmax(0,1fr)}.ficha,.ficha-in{min-height:390px}}
 @media(max-width:600px){.hero{min-height:0;padding-top:20px}.hero-grid>div:first-child{order:2}.palco{order:1;min-height:300px}h1{font-size:38px}.note{width:94%;top:10px}.fone{width:31%}.flut{max-width:170px;font-size:12px}.f2{left:30%;top:52%}nav{flex-wrap:nowrap;gap:8px}nav .btn{min-height:40px;padding:0 12px;font-size:14px}nav .links{display:none}.band{padding-inline:40px 16px}.mesa{grid-template-columns:minmax(0,1fr)}.coluna{min-height:110px}.elo:nth-child(n){margin-inline-start:0}.cels{gap:10px}.cel{padding:16px 10px;border-width:7px;border-radius:24px}}
-@media(prefers-reduced-motion:reduce){.trilha{animation:none!important;overflow-x:auto;width:auto}.faixa{overflow-x:auto}#pontos{display:none}.flut{opacity:1;transform:none}*,*::before,*::after{transition:none!important;animation:none!important}.elo,.surge,.mascara>span,.dia{opacity:1;transform:none}.marca svg path{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.trilha:not(.vitrine .trilha){animation:none!important;overflow-x:auto;width:auto}.vitrine .trilha{overflow:visible}.faixa{overflow-x:auto}#pontos{display:none}.flut{opacity:1;transform:none}*,*::before,*::after{transition:none!important;animation:none!important}.elo,.surge,.mascara>span,.dia{opacity:1;transform:none}.marca svg path{stroke-dashoffset:0}}
 
 /* blocos do site oficial */
 .sv-pular{position:absolute;left:-999px;top:8px;z-index:60;background:var(--papel);color:#1c1c1e;padding:10px 14px;border-radius:8px}
@@ -1060,7 +1060,15 @@ umaVez($('#prazo'), () => $('#formPrazo').requestSubmit(), .4);
   palco.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') parar(true); });
   palco.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') parar(false); });
   palco.addEventListener('focusin', () => parar(true)); palco.addEventListener('focusout', () => parar(false));
-  palco.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') ir(at + 1); if (e.key === 'ArrowLeft') ir(at - 1); });
+  if (reduz) { const n = $('.palco-nota'); if (n) n.textContent = 'Telas reais do sistema, com escritório e clientes fictícios. Use as setas para trocar de tela.' }
+  // Setas do teclado: funcionam com a vitrine na tela, sem precisar clicar nela antes.
+  let naTela = false
+  new IntersectionObserver((es) => { naTela = es[0].isIntersecting }, { threshold: .5 }).observe(palco)
+  document.addEventListener('keydown', (e) => {
+    if (!naTela || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return
+    if (e.key === 'ArrowRight') { e.preventDefault(); ir(at + 1) }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); ir(at - 1) }
+  });
   let x0 = null; palco.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
   palco.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) ir(at + (dx < 0 ? 1 : -1)); x0 = null; });
   new IntersectionObserver((es) => { if (es[0].isIntersecting) agenda(); else clearTimeout(tm); }).observe(palco);
