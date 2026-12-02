@@ -299,7 +299,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .hist-not.on{transform:none;opacity:1}
 .hist-fone-lista{margin-top:14px;display:grid;gap:8px}
 @media(max-width:820px){.hist-palco{height:auto;min-height:100svh;grid-template-columns:minmax(0,1fr);align-content:center;gap:12px;padding:72px 16px 16px 40px}.hist-cena{height:52vh}.hist-papel{inset:0 0 auto 0;padding:18px;font-size:14px}.hist-fone{width:44%;right:4%}}
-@media(prefers-reduced-motion:reduce){.historia{height:auto}.hist-palco{position:static;height:auto;padding-block:64px;align-items:start;overflow:visible}.hist-texto{position:sticky;top:110px}.hist-cena{height:auto;display:grid;gap:16px}.hist-papel,.hist-cal,.hist-tarefa,.hist-fone{position:static;opacity:1!important;transform:none!important;width:auto}.hist-not{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.historia{height:auto}.hist-palco{position:static;height:auto;padding-block:64px;align-items:start;overflow:visible}.hist-texto{position:sticky;top:110px}.hist-fone{width:min(270px,70%)!important;justify-self:center}.hist-etapa{display:block;margin-top:14px}.hist-etapa b{color:var(--bordo2,#c4566a)}.hist-passos{display:none}.hist-cena{height:auto;display:grid;gap:16px}.hist-papel,.hist-cal,.hist-tarefa,.hist-fone{position:static;opacity:1!important;transform:none!important;width:auto}.hist-not{transform:none;opacity:1}}
 
 #partes .seta{position:relative}
 #partes .seta::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:linear-gradient(90deg,transparent,var(--bordo2),transparent);transform:scaleX(0);transition:transform 1.2s var(--mola)}
@@ -1081,6 +1081,8 @@ umaVez($('#partes'), () => $('#partes').classList.add('ligado'), .35);
 {
   const sec = $('#historia'), papel = $('#histPapel'), cal = $('#histCal'), tarefa = $('#histTarefa'), fone = $('#histFone'), not = $('#histNot'), marca = $('#histMarca');
   const legendas = ['Saiu no diário oficial. O HiAdv lê pela OAB do escritório.', 'O prazo é contado em dias úteis, sem fins de semana, feriados nem recesso.', 'Alguém da equipe confere, e o prazo vira tarefa com responsável.', 'No dia certo, a tarefa aparece no Seu dia de quem vai fazer.'];
+  // Sem animação: as quatro etapas aparecem juntas, ao lado das telas.
+  if (reduz) { const l = $('#histLegenda'); if (l) { l.removeAttribute('aria-live'); l.innerHTML = legendas.map((t, i) => `<span class="hist-etapa"><b>${i + 1}.</b> ${t}</span>`).join('') } }
   // intimação em 21/01/2026 (quarta); o prazo conta a partir do dia útil seguinte (CPC, art. 224)
   const dias = []; let c = 0; const d0 = new Date(2026, 0, 18);
   for (let x = new Date(d0); dias.length < 28; x.setDate(x.getDate() + 1)) { const fds = x.getDay() === 0 || x.getDay() === 6, n = x.getDate(), m = x.getMonth(); const conta = !fds && (m > 0 || n > 21); dias.push({ n, fds, ini: m === 0 && n === 21, k: conta ? ++c : 0 }); }
