@@ -394,7 +394,7 @@ export function Central() {
     <div className="pagina">
       <div className="pagina-cabeca">
         <div><h1>Central HiAdv</h1><p className="muted">Receita, saúde e controle de cada escritório. Tudo o que muda aqui fica no histórico.</p></div>
-        <div className="ct-cabeca-acoes"><Link to="/central/manuais" className="hv-btn" data-variant="secondary">Manuais do Coder</Link>
+        <div className="ct-cabeca-acoes"><Link to="/central/pos-venda" className="hv-btn" data-variant="primary">Pós-venda</Link><Link to="/central/manuais" className="hv-btn" data-variant="secondary">Manuais do Coder</Link>
         <Button variant={novo ? 'secondary' : 'primary'} onClick={() => setNovo(!novo)} aria-expanded={novo}>{novo ? 'Fechar' : 'Novo escritório'}</Button></div>
       </div>
       {novo && <Panel title="Novo escritório" labelId="ct-novo"><div className="hv-panel-body"><NovoEscritorioForm aoCriar={(id) => { setNovo(false); setAberto(id) }} /></div></Panel>}

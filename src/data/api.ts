@@ -1,3 +1,4 @@
+import type { CategoriaChamado, Chamado, Cobranca, ConfigCobranca, DadosCobranca, Implantacao, PosVendaEscritorio } from './posvenda'
 import type { AprendizadoIA } from './iaAprendizado'
 import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade, Etiqueta, NotaContato, EventoContato } from './conversas'
 import type { CanalChamada } from './chamada'
@@ -71,6 +72,24 @@ export interface Api {
   calcularPrazo(p: PedidoPrazo): Promise<ResultadoPrazo>
   /** Feriados estaduais, municipais e suspensões do fórum cadastrados pelo escritório (entram na contagem de prazo). */
   feriadosLocais(): Promise<FeriadoLocal[]>
+  // ---- Pós-venda do HiAdv (suporte, implantação, plano e cobranças)
+  chamados(): Promise<Chamado[]>
+  abrirChamado(assunto: string, categoria: CategoriaChamado, texto: string): Promise<void>
+  responderChamado(id: string, texto: string): Promise<void>
+  resolverChamado(id: string): Promise<void>
+  implantacao(escritorioId?: string): Promise<Implantacao>
+  marcarImplantacao(item: string, feito: boolean, escritorioId?: string): Promise<void>
+  agendarImplantacao(escritorioId: string, inicio: string | null, fundador: string, obs: string, concluida: boolean): Promise<void>
+  dadosCobranca(): Promise<DadosCobranca | null>
+  contratar(plano: string, dados: DadosCobranca, diaVencimento: number): Promise<{ cobranca: string; vencimento: string; valor: number }>
+  minhasCobrancas(): Promise<Cobranca[]>
+  emitirCobranca(id: string): Promise<void>
+  centralCobrancas(): Promise<(Cobranca & { escritorioNome: string })[]>
+  criarCobranca(escritorioId: string, descricao: string, valor: number, vencimento: string, referencia: string): Promise<void>
+  cancelarCobranca(id: string): Promise<void>
+  cobrancaConfig(): Promise<ConfigCobranca>
+  salvarCobrancaConfig(chave: string, ambiente: 'sandbox' | 'producao', webhook: string): Promise<void>
+  centralPosVenda(): Promise<PosVendaEscritorio[]>
   salvarFeriadoLocal(dia: string, nome: string): Promise<void>
   removerFeriadoLocal(id: string): Promise<void>
   /** Financeiro (só Gestor): lançamentos com vencimento no período e os atrasados de antes. */

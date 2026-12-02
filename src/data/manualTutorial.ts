@@ -255,6 +255,35 @@ export const TUTORIAIS: Tutorial[] = [
     termos: ['planos', 'limites', 'pausar', 'adesão', 'escritórios', 'Sênior', 'Pleno'],
   },
   {
+    id: 'posvenda', grupo: 'Administração', titulo: 'Pós-venda: suporte, implantação e cobranças',
+    resumo: 'O Gestor de cada escritório fala com os fundadores em Seu HiAdv (chamado ou WhatsApp), acompanha a implantação em 7 dias e contrata o plano. Os fundadores respondem, agendam a implantação e emitem boleto e Pix pelo Asaas do HiAdv em Central > Pós-venda.',
+    fluxo: [
+      { t: 'Gestor pede ajuda', d: 'chamado em Seu HiAdv ou WhatsApp', quem: 'cliente' },
+      { t: 'Prazo de 6 h', d: 'contado das 8h às 18h', quem: 'sistema' },
+      { t: 'Fundador responde', d: 'Central > Pós-venda > Chamados', quem: 'equipe' },
+      { t: 'Contrata o plano', d: 'dados de cobrança e dia do vencimento', quem: 'cliente' },
+      { t: 'Boleto + Pix', d: 'Asaas do HiAdv; pago estende o "pago até"', quem: 'sistema' },
+    ],
+    comoUsar: [
+      'Gestor: menu Seu HiAdv > Suporte, Implantação ou Plano e pagamentos.',
+      'Fundador: Central > Pós-venda > Escritórios (implantação e nova cobrança), Chamados, Cobranças e Conta do Asaas.',
+      'Conta do Asaas: cole a chave da API, escolha sandbox ou produção e cadastre no Asaas o webhook com o endereço e o token mostrados.',
+    ],
+    sozinho: [
+      'Calcula o prazo de resposta de cada chamado (6 horas, das 8h às 18h) e marca os atrasados.',
+      'Ao contratar, cria a mensalidade com vencimento depois do fim do teste e gera boleto + Pix na hora (vai também para o e-mail do financeiro).',
+      'Pagamento confirmado pelo Asaas: cobrança paga, "pago até" +1 mês e situação ativa. Vencida: situação "Pagamento em atraso".',
+      'Implantação: 20 itens em 7 dias; o Gestor e o fundador marcam, e a Central mostra o percentual.',
+    ],
+    cuidado: [
+      'A chave do Asaas fica no cofre do servidor e não aparece de novo; nunca envie por mensagem.',
+      'Boleto já emitido se cancela no próprio Asaas; no HiAdv só se cancela rascunho ou cobrança com erro.',
+      'Teste no sandbox antes de trocar para produção.',
+    ],
+    ondeFica: 'Menu > Seu HiAdv (Gestor) · Central > Pós-venda (fundadores)',
+    termos: ['suporte', 'chamado', 'WhatsApp', 'implantação', 'boleto', 'Pix', 'Asaas', 'contratar', 'plano', 'pagamento', 'webhook', 'cobrança'],
+  },
+  {
     id: 'seguranca', grupo: 'Administração', titulo: 'Segurança e regras que não mudam',
     resumo: 'Cada escritório só vê os próprios dados. Ações que saem do sistema ou não têm volta pedem confirmação e ficam registradas.',
     fluxo: [

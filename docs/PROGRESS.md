@@ -227,3 +227,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Prazo lido na intimação: mais formas ("quinze (15) dias", "em 10 dias") e aviso "Lido na intimação. Confira."
 - [x] Meu Processo: 3 primeiros dígitos do CPF no primeiro acesso de cada aparelho (portal_aparelhos; token "<link>.<aparelho>"; 5 erros/h bloqueiam). mp-documento aceita o formato novo. Página antiga /acompanhar oferece "Abrir no Meu Processo".
 - [x] Site: seção animada "Duas IAs, dois papéis" (IA do escritório × Sara), revezamento automático, estático com movimento reduzido.
+
+## 02/12/2026: pós-venda do HiAdv (hiadv48 + função cobranca)
+- [x] Preços da tabela planos alinhados ao site (99,90 / 184,50 / 328,79).
+- [x] Seu HiAdv (Gestor): chamados com prazo de 6 h (8h–18h) + WhatsApp; checklist da implantação em 7 dias; contratação do plano com dados de cobrança e boleto + Pix.
+- [x] Central > Pós-venda: retrato por escritório, chamados, cobranças (criar, emitir, cancelar rascunho), agenda da implantação e conta do Asaas (chave e token do webhook no cofre).
+- [x] Função `cobranca`: emite no Asaas (cliente + cobrança UNDEFINED, linha digitável e Pix) e recebe o webhook (pago, vencido, cancelado).
+- [ ] Cadastrar a chave do Asaas (sandbox primeiro) e o webhook no painel do Asaas; testar uma emissão real no sandbox.

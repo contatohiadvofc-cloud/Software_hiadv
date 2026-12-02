@@ -64,6 +64,7 @@ const TODOS_ITENS: ItemNav[] = [
   { id: 'biblioteca', rota: '/biblioteca', rotulo: 'Biblioteca', grupo: 'ferramentas', icone: ICONES.biblioteca },
   { id: 'integracoes', rota: '/integracoes', rotulo: 'Integrações', grupo: 'ferramentas', icone: ICONES.integracoes },
   { id: 'indicar', rota: '/indicar', rotulo: 'Indique o HiAdv', grupo: 'ferramentas', icone: ICONES.indicar },
+  { id: 'seu-hiadv', rota: '/seu-hiadv', rotulo: 'Seu HiAdv', descricao: 'Suporte, implantação e pagamentos do plano', grupo: 'conta', icone: ICONES.manual, exige: 'gestor' },
   { id: 'manual', rota: '/manual', rotulo: 'Ajuda e manual', grupo: 'conta', icone: ICONES.manual },
   { id: 'configuracoes', rota: '/configuracoes', rotulo: 'Configurações', grupo: 'conta', icone: ICONES.config },
 ]

@@ -1,3 +1,4 @@
+import type { Chamado, Cobranca, DadosCobranca, Implantacao } from './posvenda'
 import { validarRoteiro, type Roteiro } from './chatbot'
 import { problemaOrientacao, MAX_ORIENTACOES, type AprendizadoIA } from './iaAprendizado'
 const demoIA: AprendizadoIA & { seq: number } = {
@@ -291,6 +292,14 @@ const RESOLVIDAS = new Set<number>()
 const DUPLICADOS: ParDuplicado[] = [{ a: { id: 'c1', nome: 'Paulo Henrique Dias', telefone: '49999110001', cpf: '52998224725', codigo: '02739', desde: '2026-08-02T12:00:00Z' }, b: { id: 'c9', nome: 'Paulo Henrique Dias', telefone: '49999110001', cpf: null, codigo: null, desde: '2026-11-20T12:00:00Z' }, motivos: ['mesmo telefone', 'mesmo nome'] }]
 const FALHAS: Falha[] = [{ id: 1, casoId: 'k3', cliente: 'Rosa Maria Lima', area: 'judicial', etapa: 'fazendo inicial', origem: 'Agente', detalhe: 'Agente interno não concluiu: modelo da petição não encontrado na Biblioteca', em: '2026-11-20T14:05:00Z' }]
 let REGRAS_DEMO: RegrasAtencao = { ...REGRAS_PADRAO }
+
+const DEMO_PV: { chamados: Chamado[]; feitos: Implantacao['feitos']; dados: DadosCobranca | null; cobrancas: Cobranca[] } = {
+  chamados: [{ id: 'ch-1', escritorio: 'demo', escritorioNome: 'Silva & Prado Advocacia', assunto: 'Como cadastro o feriado municipal?', categoria: 'duvida', status: 'respondido', abertoPor: 'ana.prado@silvaprado.exemplo.br',
+    criadoEm: '2026-12-01T13:00:00Z', prazoResposta: '2026-12-01T19:00:00Z', respondidoEm: '2026-12-01T15:10:00Z', resolvidoEm: null,
+    mensagens: [{ autor: 'ana.prado@silvaprado.exemplo.br', hiadv: false, texto: 'Como cadastro o feriado municipal da comarca?', em: '2026-12-01T13:00:00Z' }, { autor: 'deividy@hiadv', hiadv: true, texto: 'Em Configurações > Escritório > Feriados da comarca.', em: '2026-12-01T15:10:00Z' }] }],
+  feitos: { 'd1-reuniao': { em: '2026-12-01T12:00:00Z', por: 'demo' }, 'd1-dados': { em: '2026-12-01T12:30:00Z', por: 'demo' } },
+  dados: null, cobrancas: [],
+}
 
 const FERIADOS_LOCAIS_DEMO: { id: string; dia: string; nome: string }[] = [{ id: 'fl-1', dia: '2027-02-24', nome: 'Aniversário da cidade (exemplo)' }]
 
@@ -746,6 +755,34 @@ export function criarApiDemo(): Api {
       OABS_DEMO.splice(0, OABS_DEMO.length, ...lista)
       return lista
     },
+    async chamados() { return DEMO_PV.chamados.map((c) => ({ ...c, mensagens: [...c.mensagens] })) },
+    async abrirChamado(assunto, categoria, texto) {
+      if (assunto.trim().length < 3 || texto.trim().length < 5) throw new Error('Escreva o assunto e conte o que aconteceu.')
+      const agora = new Date().toISOString()
+      DEMO_PV.chamados.unshift({ id: `ch-${Date.now()}`, escritorio: 'demo', escritorioNome: 'Silva & Prado Advocacia', assunto: assunto.trim(), categoria, status: 'aberto', abertoPor: 'voce@exemplo.br', criadoEm: agora,
+        prazoResposta: new Date(Date.now() + 6 * 3600e3).toISOString(), respondidoEm: null, resolvidoEm: null, mensagens: [{ autor: 'voce@exemplo.br', hiadv: false, texto: texto.trim(), em: agora }] })
+    },
+    async responderChamado(id, texto) { const c = DEMO_PV.chamados.find((x) => x.id === id); if (!c) throw new Error('Chamado não encontrado.'); c.mensagens.push({ autor: 'voce@exemplo.br', hiadv: false, texto, em: new Date().toISOString() }); c.status = 'aberto' },
+    async resolverChamado(id) { const c = DEMO_PV.chamados.find((x) => x.id === id); if (c) { c.status = 'resolvido'; c.resolvidoEm = new Date().toISOString() } },
+    async implantacao() { return { feitos: { ...DEMO_PV.feitos }, agenda: { inicio: '2026-12-07', fundador: 'Deividy', obs: null, concluidaEm: null } } },
+    async marcarImplantacao(item, feito) { if (feito) DEMO_PV.feitos[item] = { em: new Date().toISOString(), por: 'voce@exemplo.br' }; else delete DEMO_PV.feitos[item] },
+    async agendarImplantacao() { /* demonstração */ },
+    async dadosCobranca() { return DEMO_PV.dados },
+    async contratar(plano, d) {
+      const valor = plano === 'pro' ? 99.9 : plano === 'premium' ? 184.5 : 328.79
+      DEMO_PV.dados = d
+      const venc = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10)
+      DEMO_PV.cobrancas.unshift({ id: `cb-${Date.now()}`, escritorio: 'demo', descricao: `HiAdv · mensalidade`, valor, vencimento: venc, referencia: 'plano', status: 'rascunho', linkFatura: null, linkBoleto: null, linhaDigitavel: null, pixCopia: null, erro: null, pagoEm: null })
+      return { cobranca: DEMO_PV.cobrancas[0]!.id, vencimento: venc, valor }
+    },
+    async minhasCobrancas() { return DEMO_PV.cobrancas.map((c) => ({ ...c })) },
+    async emitirCobranca() { throw new Error('Na demonstração o boleto não é emitido.') },
+    async centralCobrancas() { return DEMO_PV.cobrancas.map((c) => ({ ...c, escritorioNome: 'Silva & Prado Advocacia' })) },
+    async criarCobranca() { throw new Error('Na demonstração não há cobrança real.') },
+    async cancelarCobranca() { /* demonstração */ },
+    async cobrancaConfig() { return { ambiente: 'sandbox' as const, temChave: false, temWebhook: false } },
+    async salvarCobrancaConfig() { throw new Error('Na demonstração a chave não é guardada.') },
+    async centralPosVenda() { return [] },
     async feriadosLocais() { return [...FERIADOS_LOCAIS_DEMO].sort((a, b) => a.dia.localeCompare(b.dia)) },
     async salvarFeriadoLocal(dia, nome) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || nome.trim().length < 2) throw new Error('Informe a data e o nome do feriado.')

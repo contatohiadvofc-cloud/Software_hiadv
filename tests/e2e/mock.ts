@@ -83,6 +83,7 @@ const USER = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'an
 export async function simularSupabase(page: Page, c: Cenario = {}) {
   const estado = { funcao: [] as Array<Record<string, unknown>>, senhaCriada: false, atual: c.escritorios?.find((e) => e.atual)?.id ?? 'esc-1', falhas: c.falharSeuDia ?? 0, chamadasBusca: 0, movidos: [] as Array<Record<string, unknown>>, salvos: [] as Array<Record<string, unknown>>, tarefasMudadas: [] as Array<Record<string, unknown>>, tarefasCriadas: [] as Array<Record<string, unknown>>, beneficios: [] as Array<Record<string, unknown>>, gates: [] as Array<Record<string, unknown>>, rpcs: [] as Array<{ nome: string; corpo: Record<string, unknown> }>, uploads: [] as string[] }
   const feitas = new Set<string>()
+  const pv = { chamados: [] as Record<string, unknown>[], feitos: {} as Record<string, { em: string; por: string }>, cobrancas: [] as Record<string, unknown>[] }
   const json = (r: Route, corpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
 
   await page.route('**/*.supabase.co/**', async (r) => {
@@ -114,6 +115,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
       return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
     }
+    if (p.endsWith('/functions/v1/cobranca')) {
+      const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+      estado.rpcs.push({ nome: 'fn:cobranca', corpo: b })
+      const cb = pv.cobrancas.find((x) => x.id === b.cobranca)
+      if (cb) Object.assign(cb, { status: 'emitida', link_fatura: 'https://sandbox.asaas.com/i/teste', linha_digitavel: '23793.38128 60000.000003 00000.000400 1 99990000032879', pix_copia: '00020126pixficticio' })
+      return json(r, { ok: true })
+    }
     if (p.endsWith('/functions/v1/ia')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'funcao_ia', corpo: b })
@@ -133,6 +141,24 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_inss_chave_gerar') { estado.rpcs.push({ nome, corpo: {} }); return json(r, 'f'.repeat(64)) }
       if (nome === 'hiadv_inss_linha') return json(r, c.inssLinha ?? [])
       if (nome === 'hiadv_inss_painel') return json(r, c.inssPainel ?? [])
+      if (nome.startsWith('hiadv_chamado') || nome.startsWith('hiadv_implantacao') || nome.startsWith('hiadv_cobranca') || ['hiadv_contratar', 'hiadv_minhas_cobrancas', 'hiadv_central_cobrancas', 'hiadv_central_posvenda'].includes(nome)) {
+        const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        estado.rpcs.push({ nome, corpo: b })
+        const agora = new Date().toISOString()
+        if (nome === 'hiadv_chamados_lista') return json(r, pv.chamados)
+        if (nome === 'hiadv_chamado_abrir') { pv.chamados.unshift({ id: `ch-${pv.chamados.length + 1}`, escritorio: 'esc-1', escritorio_nome: 'Escritório Teste', assunto: b.p_assunto, categoria: b.p_categoria, status: 'aberto', aberto_por: 'gestor@exemplo.br', criado_em: agora, prazo_resposta: new Date(Date.now() + 6 * 3600e3).toISOString(), mensagens: [{ autor: 'gestor@exemplo.br', hiadv: false, texto: b.p_texto, em: agora }] }); return json(r, { ok: true }) }
+        if (nome === 'hiadv_chamado_responder') { const ch = pv.chamados.find((x) => x.id === b.p_id) as { mensagens: unknown[]; status: string } | undefined; ch?.mensagens.push({ autor: 'deividy@hiadv', hiadv: true, texto: b.p_texto, em: agora }); if (ch) ch.status = 'respondido'; return json(r, { ok: true }) }
+        if (nome === 'hiadv_chamado_resolver') { const ch = pv.chamados.find((x) => x.id === b.p_id) as { status: string } | undefined; if (ch) ch.status = 'resolvido'; return json(r, { ok: true }) }
+        if (nome === 'hiadv_implantacao_ver') return json(r, { ok: true, feitos: pv.feitos, agenda: null })
+        if (nome === 'hiadv_implantacao_marcar') { if (b.p_feito) pv.feitos[String(b.p_item)] = { em: agora, por: 'gestor@exemplo.br' }; else delete pv.feitos[String(b.p_item)]; return json(r, { ok: true }) }
+        if (nome === 'hiadv_cobranca_dados_ver') return json(r, null)
+        if (nome === 'hiadv_contratar') { const id = `cb-${pv.cobrancas.length + 1}`; pv.cobrancas.unshift({ id, escritorio: 'esc-1', descricao: 'HiAdv Sênior · mensalidade de 12/2026', valor: 328.79, vencimento: '2026-12-10', status: 'rascunho' }); return json(r, { ok: true, cobranca: id, vencimento: '2026-12-10', valor: 328.79 }) }
+        if (nome === 'hiadv_minhas_cobrancas') return json(r, pv.cobrancas)
+        if (nome === 'hiadv_central_cobrancas') return json(r, pv.cobrancas.map((x) => ({ cobranca: x, escritorio_nome: 'Escritório Teste' })))
+        if (nome === 'hiadv_cobranca_config') return json(r, c.papel === 'code' ? { ambiente: 'sandbox', tem_chave: false, tem_webhook: false } : null)
+        if (nome === 'hiadv_central_posvenda') return json(r, [{ id: 'esc-1', nome: 'Escritório Teste', plano: 'senior', situacao: 'teste', teste_ate: '2026-12-31', pago_ate: null, implantacao_feitos: Object.keys(pv.feitos).length, implantacao_inicio: null, implantacao_concluida: null, chamados_abertos: pv.chamados.filter((x) => (x as { status: string }).status === 'aberto').length, chamados_atrasados: 0, cobranca_aberta: pv.cobrancas[0] ?? null, tem_dados_cobranca: true, ultimo_acesso: agora }])
+        return json(r, { ok: true })
+      }
       if (nome === 'hiadv_minutas') return json(r, (c.minutas ?? []).filter((m) => m.status !== 'descartada'))
       if (nome === 'hiadv_minuta_salvar' || nome === 'hiadv_minuta_aprovar' || nome === 'hiadv_minuta_protocolo_manual' || nome === 'hiadv_minuta_descartar') {
         const corpo = (req.postDataJSON() ?? {}) as Record<string, string>

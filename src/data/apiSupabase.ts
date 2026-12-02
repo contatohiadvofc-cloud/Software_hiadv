@@ -1,3 +1,4 @@
+import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
 import { juntarDetalhe } from './publicacoes'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
@@ -132,6 +133,15 @@ function lerRegras(d: Record<string, unknown> | null): RegrasAtencao {
 export function criarApiSupabase(url: string, chave: string): Api {
   const sb: SupabaseClient = createClient(url, chave, { auth: { persistSession: true, autoRefreshToken: true } })
   /** Chama a função "conectores" com o login da pessoa (o banco confere permissão e plano). */
+  async function funcaoCobranca(corpo: Record<string, unknown>): Promise<{ ok?: boolean; erro?: string }> {
+    const { data } = await sb.auth.getSession()
+    if (!data.session) throw new SessaoExpirada()
+    let r: Response
+    try {
+      r = await fetch(`${url}/functions/v1/cobranca`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+    } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+    return ((await r.json().catch(() => null)) as { ok?: boolean; erro?: string } | null) ?? { ok: false, erro: 'O servidor não respondeu.' }
+  }
   async function funcaoConectores(corpo: Record<string, unknown>): Promise<unknown> {
     const { data } = await sb.auth.getSession()
     if (!data.session) throw new SessaoExpirada()
@@ -617,6 +627,45 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async salvarOabs(oabs) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_oabs_salvar', { p_oabs: oabs })))
       return (r.oabs as string[]) ?? []
+    },
+    async chamados() { return ((verificar(await sb.rpc('hiadv_chamados_lista')) as Record<string, unknown>[] | null) ?? []).map(lerChamado) },
+    async abrirChamado(assunto, categoria, texto) { okOuErro(verificar(await sb.rpc('hiadv_chamado_abrir', { p_assunto: assunto, p_categoria: categoria, p_texto: texto }))) },
+    async responderChamado(id, texto) { okOuErro(verificar(await sb.rpc('hiadv_chamado_responder', { p_id: id, p_texto: texto }))) },
+    async resolverChamado(id) { okOuErro(verificar(await sb.rpc('hiadv_chamado_resolver', { p_id: id }))) },
+    async implantacao(escritorioId) {
+      const r = (verificar(await sb.rpc('hiadv_implantacao_ver', { p_escritorio: escritorioId ?? null })) ?? {}) as { feitos?: Implantacao['feitos']; agenda?: Record<string, unknown> | null }
+      const a = r.agenda
+      return { feitos: r.feitos ?? {}, agenda: a ? { inicio: (a.inicio as string) ?? null, fundador: (a.fundador as string) ?? null, obs: (a.obs as string) ?? null, concluidaEm: (a.concluida_em as string) ?? null } : null }
+    },
+    async marcarImplantacao(item, feito, escritorioId) { okOuErro(verificar(await sb.rpc('hiadv_implantacao_marcar', { p_item: item, p_feito: feito, p_escritorio: escritorioId ?? null }))) },
+    async agendarImplantacao(escritorioId, inicio, fundador, obs, concluida) { okOuErro(verificar(await sb.rpc('hiadv_implantacao_agendar', { p_escritorio: escritorioId, p_inicio: inicio, p_fundador: fundador, p_obs: obs, p_concluida: concluida }))) },
+    async dadosCobranca() {
+      const d = verificar(await sb.rpc('hiadv_cobranca_dados_ver')) as Record<string, string> | null
+      return d ? { nome: d.nome ?? '', documento: d.documento ?? '', email: d.email ?? '', telefone: d.telefone ?? '', cep: d.cep ?? '', numero: d.numero ?? '' } : null
+    },
+    async contratar(plano, d, dia) {
+      const r = okOuErro(verificar(await sb.rpc('hiadv_contratar', { p_plano: plano, p_nome: d.nome, p_documento: d.documento, p_email: d.email, p_telefone: d.telefone, p_cep: d.cep, p_numero: d.numero, p_vencimento: dia })))
+      return { cobranca: String(r.cobranca), vencimento: String(r.vencimento), valor: Number(r.valor) }
+    },
+    async minhasCobrancas() { return ((verificar(await sb.rpc('hiadv_minhas_cobrancas')) as Record<string, unknown>[] | null) ?? []).map(lerCobranca) },
+    async emitirCobranca(id) { const r = await funcaoCobranca({ acao: 'emitir', cobranca: id }); if (!r.ok) throw new Error(r.erro ?? 'Não foi possível emitir o boleto.') },
+    async centralCobrancas() {
+      return ((verificar(await sb.rpc('hiadv_central_cobrancas')) as { cobranca: Record<string, unknown>; escritorio_nome: string }[] | null) ?? []).map((x) => ({ ...lerCobranca(x.cobranca), escritorioNome: String(x.escritorio_nome ?? '') }))
+    },
+    async criarCobranca(esc, descricao, valor, vencimento, referencia) { okOuErro(verificar(await sb.rpc('hiadv_cobranca_criar', { p_escritorio: esc, p_descricao: descricao, p_valor: valor, p_vencimento: vencimento, p_referencia: referencia }))) },
+    async cancelarCobranca(id) { okOuErro(verificar(await sb.rpc('hiadv_cobranca_cancelar', { p_id: id }))) },
+    async cobrancaConfig() {
+      const r = (verificar(await sb.rpc('hiadv_cobranca_config')) ?? {}) as Record<string, unknown>
+      return { ambiente: (r.ambiente as 'sandbox' | 'producao') ?? null, temChave: r.tem_chave === true, temWebhook: r.tem_webhook === true }
+    },
+    async salvarCobrancaConfig(c, amb, wh) { okOuErro(verificar(await sb.rpc('hiadv_cobranca_chave_salvar', { p_chave: c, p_ambiente: amb, p_webhook: wh }))) },
+    async centralPosVenda() {
+      return ((verificar(await sb.rpc('hiadv_central_posvenda')) as Record<string, unknown>[] | null) ?? []).map((e) => ({
+        id: String(e.id), nome: String(e.nome ?? ''), plano: (e.plano as string) ?? null, situacao: (e.situacao as string) ?? null, testeAte: (e.teste_ate as string) ?? null, pagoAte: (e.pago_ate as string) ?? null,
+        implantacaoFeitos: Number(e.implantacao_feitos ?? 0), implantacaoInicio: (e.implantacao_inicio as string) ?? null, implantacaoConcluida: (e.implantacao_concluida as string) ?? null,
+        chamadosAbertos: Number(e.chamados_abertos ?? 0), chamadosAtrasados: Number(e.chamados_atrasados ?? 0),
+        cobrancaAberta: e.cobranca_aberta ? lerCobranca(e.cobranca_aberta as Record<string, unknown>) : null, temDadosCobranca: e.tem_dados_cobranca === true, ultimoAcesso: (e.ultimo_acesso as string) ?? null,
+      }))
     },
     async feriadosLocais() {
       const d = verificar(await sb.rpc('hiadv_feriados_locais')) as { id: string; dia: string; nome: string }[] | null
