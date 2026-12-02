@@ -235,3 +235,28 @@ describe('Redatora e protocolo', () => {
     expect(numeroProtocolo({ protocolo: '<script>' })).toBeNull()
   })
 })
+
+import { normalizarEmail as normalizarEmail2, semHtml as semHtml2, trechosPorProcesso } from '../../supabase/functions/conectores/nucleo'
+describe('e-mail com várias publicações', () => {
+  const email = [
+    'Olá, ESCRITÓRIO. Você tem 2 novas publicações!',
+    'Diário da Justiça de Santa Catarina',
+    'Processo: 5010453-92.2025.8.24.0019',
+    'DESPACHO Homologo o cálculo. Expeça-se RPV.',
+    'Diário da Justiça de Santa Catarina',
+    'Processo: 5010462-20.2026.8.24.0019',
+    'Procedimento Comum Nº 5010462-20.2026.8.24.0019/SC AUTOR : FULANA ADVOGADO(A) : ADV DESPACHO/DECISÃO Determino a produção antecipada de prova pericial.',
+  ].join('\n')
+  test('cada processo fica só com o próprio trecho', () => {
+    const t = trechosPorProcesso(email)
+    expect(t.get('50104539220258240019')).toContain('Homologo o cálculo')
+    expect(t.get('50104622020268240019')).toContain('prova pericial')
+    expect(t.get('50104622020268240019')).not.toContain('Homologo')
+    const itens = normalizarEmail2({ assunto: 'Publicações', texto: email, id: 'm1', data: '2026-11-23' })
+    const it = itens.find((i) => i.numeroCnj === '50104622020268240019')!
+    expect(it.texto).toContain('prova pericial'); expect(it.texto).not.toContain('Homologo')
+  })
+  test('decodifica acentos do diário', () => {
+    expect(semHtml2('Monit&oacute;ria N&ordm; 1 &ndash; dilig&ecirc;ncias')).toBe('Monitória Nº 1 – diligências')
+  })
+})

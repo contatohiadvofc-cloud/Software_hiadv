@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { nomeLimpo } from '../data/clientes'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { cnjTela, dataTela, porDia, prazoNoTexto, type Publicacao } from '../data/publicacoes'
+import { cnjTela, dataTela, porDia, prazoNoTexto, resumoDaPublicacao, teorDaPublicacao, type Publicacao } from '../data/publicacoes'
 import { diaSP } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -28,7 +28,9 @@ function rotuloDia(dia: string, hoje: string) {
 
 function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicacao) => void; aoResumir?: (p: Publicacao) => void }) {
   const [aberto, setAberto] = useState(false)
-  const longo = (p.texto?.length ?? 0) > 220
+  const teor = teorDaPublicacao(p.texto)
+  const resumo = p.publicacao ? resumoDaPublicacao(p.texto) : ''
+  const longo = teor.length > 220
   return (
     <li className="pub-item" data-tipo={p.publicacao ? 'publicacao' : 'andamento'}>
       <div className="pub-cabeca">
@@ -39,8 +41,9 @@ function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicaca
         {p.clienteId ? <Link to="/clientes/$id" params={{ id: p.clienteId }}>{nomeLimpo(p.cliente)}</Link> : <span>Processo sem cliente vinculado</span>}
         {p.numeroCnj && <span className="pub-cnj"><Link to="/processos/$id" params={{ id: p.processoId }} aria-label={`Abrir o processo ${cnjTela(p.numeroCnj)}`}>{cnjTela(p.numeroCnj)}</Link><Copiar texto={cnjTela(p.numeroCnj)} rotulo="número do processo" /></span>}
       </p>
-      {p.texto && (
-        <p className="pub-texto">{longo && !aberto ? `${p.texto.slice(0, 220).trimEnd()}…` : p.texto}
+      {resumo && <p className="pub-resumo"><strong>O que pede:</strong> {resumo}</p>}
+      {teor && (
+        <p className="pub-texto">{longo && !aberto ? `${teor.slice(0, 220).trimEnd()}…` : teor}
           {longo && <button type="button" className="pub-mais" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : 'Ler tudo'}</button>}
         </p>
       )}
@@ -73,12 +76,12 @@ export function Publicacoes() {
   const gestor = perfil?.papel === 'master' || !!perfil?.code
 
   function abrirPrazo(p: Publicacao) {
-    setPrazo({ inicio: diaSP(new Date(p.quando)), dias: prazoNoTexto(p.texto), disponibilizacao: true, titulo: `${p.titulo}${p.cliente ? ` · ${nomeLimpo(p.cliente)}` : ''}`.slice(0, 160), detalhe: (p.texto ?? '').slice(0, 900), processoId: p.processoId })
+    setPrazo({ inicio: diaSP(new Date(p.quando)), dias: prazoNoTexto(p.texto), disponibilizacao: true, titulo: `${p.titulo}${p.cliente ? ` · ${nomeLimpo(p.cliente)}` : ''}`.slice(0, 160), detalhe: `${resumoDaPublicacao(p.texto)}\n\n${teorDaPublicacao(p.texto)}`.slice(0, 900), processoId: p.processoId })
   }
 
   return (
     <div className="pagina">
-      {resumir && <AssistenteIA open onOpenChange={(v) => { if (!v) setResumir(null) }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', resumir.texto ?? ''].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
+      {resumir && <AssistenteIA open onOpenChange={(v) => { if (!v) setResumir(null) }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', teorDaPublicacao(resumir.texto)].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
       <div className="pagina-cabeca">
         <div>
           <h1>Publicações</h1>

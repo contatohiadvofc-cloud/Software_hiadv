@@ -370,6 +370,7 @@ li.hv-row.cliente-caso { cursor: default; }
 .pub-meta a { color: var(--ink); font-weight: 600; }
 .pub-cnj { font-variant-numeric: tabular-nums; }
 .pub-texto { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.pub-resumo { margin: 0 0 4px; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .pub-mais { background: none; border: 0; padding: 0 0 0 6px; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
 .pub-acoes { display: flex; gap: var(--s-2); }
 .pub-tarefa { font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); text-decoration: none; }

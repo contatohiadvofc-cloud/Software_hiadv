@@ -9,7 +9,7 @@ import { useToast } from '../design/components/Toast'
 import { rotuloEtapa } from '../data/quadro'
 import { nomeLimpo, type CasoDoCliente, type ProcessoDoCliente } from '../data/clientes'
 import { copiarTexto, mesmoProcesso, numeroProcessoTela, publicacoesDoProcesso, situacaoProcesso } from '../data/processos'
-import { dataTela } from '../data/publicacoes'
+import { dataTela, teorDaPublicacao } from '../data/publicacoes'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -80,7 +80,7 @@ export function DetalheProcesso({ processo, cliente, casos, aoFechar, aoAbrirCas
                 {lista.map((p) => (
                   <li key={p.id}>
                     <span><strong>{p.publicacao ? 'Publicação' : 'Andamento'}</strong>: {p.titulo}</span>
-                    {p.texto && <details><summary>Ler o texto completo</summary><p className="detalhe-dia-texto">{p.texto}</p></details>}
+                    {p.texto && <details><summary>Ler o texto completo</summary><p className="detalhe-dia-texto">{teorDaPublicacao(p.texto)}</p></details>}
                     <span className="muted">{quando.format(new Date(p.quando))}{p.tarefa ? ` · tarefa ${p.tarefa.feita ? 'concluída' : 'aberta'}${p.tarefa.prazo ? `, prazo ${dataTela(p.tarefa.prazo)}` : ''}` : ''}</span>
                   </li>
                 ))}

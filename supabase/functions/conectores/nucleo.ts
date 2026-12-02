@@ -38,12 +38,21 @@ export function extrairCnjs(texto: string): string[] {
   return [...new Set(achados.map(digitos).filter((d) => d.length === 20))]
 }
 
+const ENTIDADES: Record<string, string> = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ordm: 'º', ordf: 'ª', deg: '°', sect: '§', ndash: '–', mdash: '—', hellip: '…',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', agrave: 'à', Agrave: 'À',
+  acirc: 'â', ecirc: 'ê', ocirc: 'ô', Acirc: 'Â', Ecirc: 'Ê', Ocirc: 'Ô', atilde: 'ã', otilde: 'õ', Atilde: 'Ã', Otilde: 'Õ', ccedil: 'ç', Ccedil: 'Ç', uuml: 'ü', Uuml: 'Ü',
+}
+
 export function semHtml(t: unknown): string {
   return String(t ?? '')
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&(#\d{1,6}|#x[0-9a-f]{1,6}|[a-z]{2,8});/gi, (m, e: string) => {
+      if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m }
+      return ENTIDADES[e] ?? m
+    })
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim()
 }
 
@@ -157,7 +166,31 @@ export function normalizarEmail(e: { assunto?: unknown; texto?: unknown; html?: 
   const cnjs = extrairCnjs(tudo)
   const base = e.id ? String(e.id) : 'h' + fnv(tudo)
   if (!cnjs.length) return deduplicar([item('email', base, null, data, assunto || 'e-mail', tudo)])
-  return deduplicar(cnjs.map((c) => item('email', `${base}:${c}`, c, data, assunto || 'e-mail', tudo)))
+  if (cnjs.length === 1) return deduplicar([item('email', `${base}:${cnjs[0]}`, cnjs[0], data, assunto || 'e-mail', tudo)])
+  // E-mail com várias publicações (Advise, Legal Mail, AASP): cada processo fica só com o seu trecho.
+  // Antes cada processo recebia o e-mail inteiro, e o resumo de um falava da publicação de outro.
+  const trechos = trechosPorProcesso(corpo)
+  return deduplicar(cnjs.map((c) => item('email', `${base}:${c}`, c, data, assunto || 'e-mail', trechos.get(c) || tudo)))
+}
+
+/** Divide um texto com várias publicações: do primeiro aparecimento de cada processo até o do processo seguinte. */
+export function trechosPorProcesso(texto: string): Map<string, string> {
+  const re = /\b\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}\b/g
+  const inicios: { cnj: string; pos: number }[] = []
+  for (const m of texto.matchAll(re)) {
+    const c = digitos(m[0]); if (c.length !== 20) continue
+    if (inicios.length && inicios[inicios.length - 1].cnj === c) continue
+    // recua até o começo da linha ("Processo: …", "Diário da Justiça …")
+    const linha = texto.lastIndexOf('\n', m.index ?? 0)
+    inicios.push({ cnj: c, pos: linha >= 0 ? linha + 1 : (m.index ?? 0) })
+  }
+  const out = new Map<string, string>()
+  inicios.forEach((x, i) => {
+    const fim = i + 1 < inicios.length ? inicios[i + 1].pos : texto.length
+    const parte = texto.slice(x.pos, fim).trim()
+    out.set(x.cnj, out.has(x.cnj) ? `${out.get(x.cnj)}\n${parte}` : parte)
+  })
+  return out
 }
 
 /** Webhook genérico: { itens: [{ id?, numero_processo, data, tipo?, texto, tribunal? }] } ou um item só. */

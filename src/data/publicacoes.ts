@@ -81,3 +81,51 @@ export function oabTela(t: string): string | null {
   if (!uf || num.length < 1 || num.length > 7 || s.replace(/\D/g, '').length < 3) return null
   return `OAB/${uf} ${num.length > 3 ? `${num.slice(0, -3)}.${num.slice(-3)}` : num}`
 }
+
+// ---------------------------------------------------------------- Leitura do texto da publicação
+// O diário entrega o teor com entidades HTML (&oacute;), às vezes com o CSS da página colado no início e sempre
+// com o cabeçalho (classe, partes, advogados). Mostrar os primeiros caracteres crus fazia o "resumo" da tela
+// falar do cabeçalho, e não do que foi decidido ou pedido. Aqui o texto é limpo e começa no ato.
+
+const ENTIDADES: Record<string, string> = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ordm: 'º', ordf: 'ª', deg: '°', sect: '§', ndash: '–', mdash: '—', hellip: '…', laquo: '«', raquo: '»',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
+  agrave: 'à', Agrave: 'À', acirc: 'â', ecirc: 'ê', ocirc: 'ô', Acirc: 'Â', Ecirc: 'Ê', Ocirc: 'Ô', atilde: 'ã', otilde: 'õ', Atilde: 'Ã', Otilde: 'Õ',
+  ccedil: 'ç', Ccedil: 'Ç', uuml: 'ü', Uuml: 'Ü',
+}
+export function decodificarEntidades(t: string): string {
+  return t.replace(/&(#\d{1,6}|#x[0-9a-f]{1,6}|[a-z]{2,8});/gi, (m, e: string) => {
+    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m }
+    return ENTIDADES[e] ?? m
+  })
+}
+
+/** Texto limpo: sem tags, sem CSS colado, entidades decodificadas e espaços normalizados. */
+export function limparTextoPublicacao(texto: string | null): string {
+  let t = decodificarEntidades(String(texto ?? '').replace(/<[^>]+>/g, ' '))
+  t = t.replace(/^\s*(?:[#.]?[\w-]+\s*\{[^}]*\}\s*;?\s*)+/, '') // "body{ … }; #divHeader{ … }" do início
+  return t.replace(/\s+/g, ' ').trim()
+}
+
+const ATOS = /\b(ATO ORDINAT[ÓO]RIO|DESPACHO\s*\/\s*DECIS[ÃA]O|DESPACHO|DECIS[ÃA]O|SENTEN[ÇC]A|AC[ÓO]RD[ÃA]O|INTIMA[ÇC][ÃA]O|EDITAL|CITA[ÇC][ÃA]O|CERTID[ÃA]O|ATA DE AUDI[ÊE]NCIA)\b/
+
+/** Onde começa o conteúdo (o ato), depois do cabeçalho com classe, partes e advogados. */
+export function teorDaPublicacao(texto: string | null): string {
+  const t = limparTextoPublicacao(texto)
+  const fimCabecalho = Math.max(t.lastIndexOf('ADVOGADO(A)'), t.lastIndexOf('ADVOGADO :'), t.lastIndexOf('Advogado(s):'))
+  const depois = fimCabecalho >= 0 ? t.slice(fimCabecalho) : t
+  const m = ATOS.exec(depois)
+  if (m) return depois.slice(m.index).trim()
+  const m2 = ATOS.exec(t)
+  return (m2 ? t.slice(m2.index) : t).trim()
+}
+
+/** Uma frase do que a publicação pede ou decide (a da intimação, se houver), para a lista e para a tarefa. */
+export function resumoDaPublicacao(texto: string | null): string {
+  const teor = teorDaPublicacao(texto)
+  const corpo = teor.replace(ATOS, '').replace(/^[\s:.-]+/, '')
+  const frases = corpo.split(/(?<=[.;])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/)
+  const alvo = frases.find((f) => /intimad[oa]s?\b|fica(m)? intimad|manifest|apresent|junt|pagamento|comparec|cumpr|prazo/i.test(f)) ?? frases[0] ?? ''
+  const r = alvo.trim()
+  return r.length > 260 ? r.slice(0, 257).trimEnd() + '…' : r
+}

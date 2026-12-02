@@ -3,6 +3,7 @@
 import type { Lead } from './atendimentos'
 import type { ConversaCliente } from './suporte'
 import type { Publicacao } from './publicacoes'
+import { resumoDaPublicacao, teorDaPublicacao } from './publicacoes'
 import type { ItemPainelInss } from './inss'
 import { DIAS_PARADO_INSS } from './inss'
 
@@ -24,7 +25,7 @@ export function montarCaixa(f: FontesCaixa): ItemCaixa[] {
   const itens: ItemCaixa[] = []
   for (const p of f.publicacoes ?? []) {
     if (p.tarefa) continue
-    itens.push({ id: `pub-${p.id}`, tipo: 'publicacao', titulo: p.cliente ? `${p.titulo} · ${p.cliente}` : p.titulo, detalhe: curto(p.texto) || (p.numeroCnj ?? ''), quando: p.quando, urgente: p.publicacao, rota: '/publicacoes' })
+    itens.push({ id: `pub-${p.id}`, tipo: 'publicacao', titulo: p.cliente ? `${p.titulo} · ${p.cliente}` : p.titulo, detalhe: curto(resumoDaPublicacao(p.texto) || teorDaPublicacao(p.texto)) || (p.numeroCnj ?? ''), quando: p.quando, urgente: p.publicacao, rota: '/publicacoes' })
   }
   for (const l of f.leads ?? []) {
     if (l.etapa !== 'novo') continue
