@@ -127,13 +127,13 @@ export default defineConfig({
         navigateFallback: '/app.html',
         // o site de apresentação e os vídeos não passam pelo aplicativo
         // o Workbox compara caminho + parâmetros ("/?v=1"): o site público nunca pode cair no app
-        navigateFallbackDenylist: [/^\/(\?.*)?$/, /^\/index\.html(\?.*)?$/, /^\/video\//, /^\/mp(\/|\?|$)/, /^\/meu-processo/, ...PAGINAS_SEO.map((p) => new RegExp(`^/${p}(/|\\?|$)`))],
+        navigateFallbackDenylist: [/^\/(\?.*)?$/, /^\/index\.html(\?.*)?$/, /^\/video\//, /^\/mp(\/|\?|$)/, /^\/zas-demo(\/|\?|$)/, /^\/meu-processo/, ...PAGINAS_SEO.map((p) => new RegExp(`^/${p}(/|\\?|$)`))],
         // Dados do escritório nunca ficam no cache do aparelho: só os arquivos do aplicativo.
         runtimeCaching: [],
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
         // imagens do manual e do site não precisam ficar no aparelho (menos download na instalação)
         // o site (index.html) sempre vem da rede: atualização aparece na hora, sem cache antigo
-        globIgnores: ['index.html', 'manual/**', 'site/**', 'video/**', 'og-hiadv.png'],
+        globIgnores: ['index.html', 'manual/**', 'site/**', 'video/**', 'zas-demo/**', 'og-hiadv.png'],
         cleanupOutdatedCaches: true,
       },
     }),
