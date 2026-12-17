@@ -171,10 +171,15 @@ h3.hv-group-title { margin: 0; font-weight: 600; letter-spacing: 0; }
 .cartao-destaques dt { color: var(--ink-3); flex: none; }
 .cartao-destaques dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cartao:hover { border-color: var(--accent-text); }
-.cartao { display: flex; flex-direction: column; gap: 4px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); cursor: grab; }
+.cartao { display: flex; flex-direction: column; gap: 4px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
 .cartao:active { cursor: grabbing; }
 .cartao-nome { font-weight: 600; font: inherit; font-weight: 600; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
-.cartao-nome:hover, .link-botao:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cartao:hover .cartao-nome, .cartao-nome:hover, .link-botao:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Cartão inteiro clicável: o botão do nome se estende por todo o cartão; "Mover para" e WhatsApp ficam por cima, com a própria ação. */
+.cartao { position: relative; }
+.cartao-nome::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.cartao .menu-mover, .cartao .lead-acoes { position: relative; } /* sem z-index: vêm depois do nome, então ficam por cima do nome */
+.cartao:focus-within { z-index: 2; } /* com o "Mover para" aberto, o cartão (e a lista) passa por cima dos vizinhos, mesmo durante o efeito de toque */
 .link-botao { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
 
 /* ---------- ficha do caso ---------- */
