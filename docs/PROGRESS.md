@@ -251,3 +251,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Telas da vitrine do site (`public/site/novo`) refeitas com as novas cores.
 - Testes: 632 de lógica e 630 de tela passando; build, typecheck e lint sem erros.
 - [x] Ajuste 60/30/10 pedido por Felipe: barra lateral, topo e barra inferior em Azul Sprint; item ativo do menu em Verde Check; cartões no Branco Pixel; tema claro como padrão do app e do site; páginas de busca e legais no Branco Pixel com topo e rodapé em Azul Sprint. Vitrine refeita no tema claro.
+
+## Paleta do site felipelanhi.com.br (17/12/2026)
+
+- Felipe e Deividy não gostaram da Pixel · Sprint · Check. O tema escuro dela (PR #2) não foi publicado.
+- [x] Tokens claro e escuro com as cores do CSS do felipelanhi.com.br: Névoa `#F4F7FC`, Marinho `#0B1B33`, Azul Real `#1D4ED8`, Azul Claro `#6F9BFF`; escuro `#0A1730` com cartões `#12254A`. Navegação em Marinho; item ativo em Azul Claro.
+- [x] Cores fixas do sistema, Meu Processo, site (página inicial, busca e legais), barra do celular, manifestos, ícones (inclusive os do Meu Processo), favicon, imagem de compartilhamento e telas da vitrine.
+- [ ] Trocar as telas do HiAdv no site felipelanhi.com.br (repositório `felipelanhi/site-felipe-lanhi`).

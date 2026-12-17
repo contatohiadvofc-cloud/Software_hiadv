@@ -21,7 +21,7 @@
 
 /* Pergunta antes de gravar (C-032): diálogo do próprio app, por cima da chamada */
 .ch-pergunta { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .6); }
-.ch-pergunta > div { width: min(440px, 100%); background: #161a33; color: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 18px 50px rgb(0 0 0 / .5); }
+.ch-pergunta > div { width: min(440px, 100%); background: #12254a; color: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 18px 50px rgb(0 0 0 / .5); }
 .ch-pergunta h2 { margin: 0 0 8px; font-size: 18px; }
 .ch-pergunta p { margin: 0; font-size: 14px; line-height: 1.5; color: rgb(255 255 255 / .85); }
 .ch-pergunta-bts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
@@ -39,7 +39,7 @@
   .ch:not([data-mini]) .ch-controles::-webkit-scrollbar { display: none; }
   .ch:not([data-mini]) .ch-controles button { flex: none; width: 52px; height: 52px; }
   .ch:not([data-mini]) .ch-controles button small { display: none; }
-  .ch:not([data-mini]) .ch-controles .ch-sair { position: sticky; right: 0; margin-left: auto; box-shadow: -10px 0 12px #0b0d1c; }
+  .ch:not([data-mini]) .ch-controles .ch-sair { position: sticky; right: 0; margin-left: auto; box-shadow: -10px 0 12px #07122b; }
   /* C-031: duas pessoas no celular em pé: uma em cima da outra, ocupando a largura */
   .ch-grade[data-modo="grade"][data-n="2"] .ch-quadros { flex-direction: column; flex-wrap: nowrap; }
 }

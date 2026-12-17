@@ -93,9 +93,9 @@ test('tema: a barra de status acompanha o tema escolhido', async ({ page }) => {
   await page.getByRole('button', { name: /^Conta de/ }).click()
   await page.getByRole('menuitemradio', { name: 'Claro' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f8ff')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b1b33')
   await page.getByRole('menuitemradio', { name: 'Escuro' }).click()
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0e1124')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#07122b')
 })
 
 test('celular: "Mais" dá acesso a Agenda, Financeiro e Configurações', async ({ page, isMobile }) => {

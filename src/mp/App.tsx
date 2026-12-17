@@ -103,7 +103,7 @@ function BotaoTema() {
     const novo = escuro ? 'claro' : 'escuro'
     document.documentElement.dataset.tema = novo
     try { localStorage.setItem('mpTema', novo) } catch { /* sem armazenamento: vale só nesta visita */ }
-    document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', novo === 'escuro' ? '#0e1124' : '#f7f8ff')
+    document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', novo === 'escuro' ? '#0a1730' : '#f4f7fc')
     setEscuro(!escuro)
   }
   return (
