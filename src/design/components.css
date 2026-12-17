@@ -7,7 +7,7 @@
 .hv-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   min-height: var(--touch); padding: 0 var(--s-4);
-  border: 1px solid transparent; border-radius: var(--r);
+  border: 1px solid transparent; border-radius: var(--r-pill);
   font-weight: 600; font-size: var(--fs-md); cursor: pointer; white-space: nowrap;
   text-decoration: none;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);

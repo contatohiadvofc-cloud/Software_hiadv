@@ -3,8 +3,8 @@
    Trocar a identidade visual = mudar só este arquivo. */
 :root,
 [data-theme='light'] {
-  --font: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-marca: 'Fraunces', Georgia, serif; /* títulos de página e de painel, como no site */
+  --font: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif; /* moderna e compacta, como a referência do Rito */
+  --font-marca: 'Inter Tight', var(--font); /* títulos e marca: sem serifa, moderno (a Fraunces saiu do app em 12/2026) */
 
   /* Paleta do site felipelanhi.com.br: Névoa no fundo, Marinho na navegação,
      Azul Real nas ações e Azul Claro só em destaques (item ativo, selos). */
@@ -17,8 +17,8 @@
   --bg: #f4f7fc;
   --surface: #ffffff;    /* cartões brancos sobre a Névoa, como no site */
   --surface-2: #eef2f9;
-  --line: #e1e8f2;
-  --line-strong: #c9d3e3;
+  --line: #e6ebf3;        /* bordas bem suaves */
+  --line-strong: #cfd8e6;
 
   /* texto: Tinta Meia-noite */
   --ink: #0b1b33;
@@ -52,12 +52,15 @@
   --t-tarefa: #55647a;
 
   /* forma e ritmo */
-  --r-sm: 6px;
-  --r: 10px;
-  --r-lg: 14px;
+  --r-sm: 10px;
+  --r: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px; /* botões e selos em pílula */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   /* sombra leve, só para o que flutua (menus, diálogos, avisos) */
   --shadow-pop: 0 6px 18px -10px rgb(11 27 51 / 0.18);
+  /* cartões: quase nada, só para descolar do fundo */
+  --shadow-card: 0 1px 2px rgb(11 27 51 / 0.05), 0 1px 3px rgb(11 27 51 / 0.04);
   --focus: 0 0 0 3px rgb(29 78 216 / 0.4);
   --sidebar-w: 248px;
   --touch: 44px;
@@ -108,6 +111,7 @@
   --t-pericia: #ad8df0;
   --t-tarefa: #9fb0cf;
   --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25);
   --focus: 0 0 0 3px rgb(111 155 255 / 0.5);
   color-scheme: dark;
 }
