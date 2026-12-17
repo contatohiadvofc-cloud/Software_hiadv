@@ -8,6 +8,7 @@
 :root {
   --sprint: #3a4fe6;
   --check: #1ec97f;
+  --check-ink: #0a3d27;
   --vinho: #161a33;       /* superfície azul-noite (faixas, topo, planos) */
   --vinho-fundo: #0e1124;
   --vinho-claro: #1ec97f;
@@ -498,3 +499,35 @@ body.sv { overflow-x: clip; }
 .sv-pasta, .sv-pasta::before { background: var(--rose); }
 .man-caixa { fill: rgb(140 155 255 / .06); stroke: var(--rose); } .man-linha { stroke: var(--rose); } .man-ponta, .man-bola { fill: var(--rose); } .man-legenda-n { background: var(--bordo); }
 .sv-exp-lista small { color: #8c9bff; }
+
+/* ---------- Paleta 60/30/10 nas páginas de busca e legais (12/2026) ----------
+   60% Branco Pixel no fundo, 30% Azul Sprint no topo, no rodapé e nos botões, 10% Verde Check no botão do topo,
+   nas faixas dos blocos e nos marcadores. Texto em Tinta Meia-noite. Verde Check nunca é texto sobre o claro. */
+body.sv { background: #f7f8ff; color: #141833; --linha: #e1e4f2; --tinta-2: #4a5070; }
+.sv-topo, .sv-topo[class] { background: var(--sprint); border-bottom-color: transparent; backdrop-filter: none; }
+.sv-topo .marca-pasta b { background: #ffffff; color: var(--sprint); }
+.sv-topo .marca-nome { color: #ffffff; }
+.sv-topo .sv-experimentar { color: #ffffff !important; }
+.sv-topo .sv-btn-claro, .sv-topo .sv-btn-claro:hover { background: var(--check); color: var(--check-ink) !important; }
+.sv-seo-trilha { color: #5e6483; }
+.sv-seo-trilha a { color: var(--sprint); }
+.sv-seo .sv-heroi-sub { color: #4a5070; }
+.sv-seo .sv-btn-contorno { border-color: var(--sprint); color: var(--sprint) !important; }
+.sv-seo .sv-btn-contorno:hover { background: #e7eafd; border-color: var(--sprint); }
+.sv-seo .sv-btn-claro:hover { background: #2e40c9; }
+.sv-seo-blocos article { background: #ffffff; box-shadow: inset 0 3px 0 var(--check), 0 0 0 1px #e1e4f2; }
+.sv-seo-blocos p { color: #4a5070; }
+.sv-seo-mais a { border-color: #c7cbe0; color: #141833; }
+.sv-seo-mais a:hover { border-color: var(--check); }
+.sv-duvidas summary::after { color: var(--sprint); }
+.sv-legal-versao { color: #5e6483; }
+.sv-legal section { border-top-color: #e1e4f2; }
+.sv-legal p { color: #4a5070; }
+.sv :focus-visible, .sv-secao :focus-visible { outline-color: var(--sprint); }
+.sv-topo :focus-visible, .sv-rodape :focus-visible { outline-color: #ffffff; }
+.sv-rodape { background: var(--sprint); color: #ebedfc; border-top: 0; }
+.sv-rodape-fim { border-top-color: rgb(255 255 255 / .22); }
+.sv-rodape .marca-pasta b { background: #ffffff; color: var(--sprint); }
+.sv-cookies { background: #ffffff; color: #141833; box-shadow: 0 6px 18px -10px rgb(20 24 51 / .3), 0 0 0 1px #e1e4f2; }
+.sv-cookies p { color: #4a5070; }
+.sv-cookies a { color: var(--sprint); }

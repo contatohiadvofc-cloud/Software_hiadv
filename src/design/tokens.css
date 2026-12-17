@@ -15,7 +15,7 @@
 
   /* superfícies */
   --bg: #f7f8ff;
-  --surface: #ffffff;
+  --surface: #f7f8ff;    /* cartões no próprio Branco Pixel, separados por linha: o 60% fica inteiro */
   --surface-2: #eef0fb;
   --line: #e1e4f2;
   --line-strong: #c7cbe0;

@@ -18,7 +18,7 @@
     <meta property="og:image" content="https://hiadv.com.br/og-hiadv.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Marca do HiAdv: a pasta dourada com Hi, sobre fundo grafite" />
+    <meta property="og:image:alt" content="Marca do HiAdv: a pasta azul com Hi e aba verde, sobre fundo azul-noite" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://hiadv.com.br/og-hiadv.png" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -34,7 +34,7 @@
     <style>
 /* VOICE: sóbrio, de advogado para advogado, sem promessa.
    IDEA: um prazo correndo até zero; quando chega, a linha do prazo corta a tela e abre o escritório.
-   PICTURE: contagem gigante 15→0, linha bordô que rasga a tela em duas metades; depois o sistema trabalhando ao vivo.
+   PICTURE: contagem gigante 15→0, linha azul que rasga a tela em duas metades; depois o sistema trabalhando ao vivo.
    COLOUR and TYPE: Paleta Pixel · Sprint · Check (azul-noite/Branco Pixel, Azul Sprint na ação, Verde Check no destaque); Fraunces + Public Sans, números tabulares.
    LAYOUT: coluna com linha lateral; cada seção é uma função que o visitante usa com o dedo. */
 :root{--faixa:#0b0d1c;--navbg:rgb(14 17 36/.92);--diautil:#262b55;--alvo:#1d2350;--apagado:#6b7190;--ponto:247,248,255;color-scheme:dark;--bg:#0e1124;--bg2:#161a33;--papel:#f7f8ff;--tinta:#f7f8ff;--suave:#9aa0c2;--bordo:#3a4fe6;--bordo2:#8c9bff;--check:#1ec97f;--check-ink:#0a3d27;--linha:rgb(247 248 255/.14);--serif:'Fraunces',Georgia,serif;--sans:'Public Sans',system-ui,sans-serif;--mola:cubic-bezier(.2,.9,.2,1)}
@@ -438,8 +438,17 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
 .ia-regras{margin:0;padding-left:1.1rem;color:var(--suave);font-size:.9rem;display:flex;flex-direction:column;gap:4px}
 #iasPalco.fixo *{transition:none!important}
 @media(max-width:820px){.ias-palco{grid-template-columns:minmax(0,1fr)}}
+
+/* Paleta 60/30/10 (12/2026): 60% Branco Pixel no fundo, 30% Azul Sprint no topo, nas faixas e no rodapé, 10% Verde Check no botão principal do topo e nos destaques. */
+nav{background:var(--bordo);border-bottom-color:transparent}
+nav .marca{color:#fff}nav .marca svg path{stroke:#fff}
+nav .links a{color:#ebedfc;background-image:linear-gradient(var(--check),var(--check))}nav .links a:hover{color:#fff}
+nav .tema,nav .btn-linha{color:#fff;border-color:rgb(255 255 255/.4)}
+nav .btn-acao{background:var(--check);color:var(--check-ink)}
+:root[data-tema=claro] .historia{background:var(--bordo)}
+footer.rodape{background:var(--bordo);color:#ebedfc}footer.rodape a,footer.rodape .rodape-titulo{color:#fff}
 </style>
-    <script>try{const t=localStorage.getItem('hiadvTema');document.documentElement.dataset.tema=t||(matchMedia('(prefers-color-scheme: light)').matches?'claro':'escuro')}catch(e){document.documentElement.dataset.tema='escuro'}</script>
+    <script>try{const t=localStorage.getItem('hiadvTema');document.documentElement.dataset.tema=t||'claro'}catch(e){document.documentElement.dataset.tema='claro'}</script>
   </head>
 <body class="preso inicio">
 <div id="intro" aria-hidden="true">
@@ -507,7 +516,7 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--suave);display:flex
             <ol class="app-passos">
               <li>Toque em “Instalar o HiAdv”.</li>
               <li>Confirme no aviso do aparelho. No iPhone: Compartilhar e “Adicionar à Tela de Início”.</li>
-              <li>Abra pelo ícone vinho com “Hi” e entre com o seu e-mail.</li>
+              <li>Abra pelo ícone azul com “Hi” e entre com o seu e-mail.</li>
             </ol>
             <div class="app-botoes"><button type="button" class="btn btn-acao" data-instalar-guia>Instalar o HiAdv</button><a class="btn btn-linha" href="/login" data-entrar>Entrar pelo navegador</a></div>
           </div>
@@ -847,7 +856,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 function mascarar(el) { el.innerHTML = el.textContent.trim().split(/\s+/).map((w, i) => `<span class="mascara"><span style="transition-delay:${i * 60}ms">${w}</span></span>`).join(' '); }
 mascarar($('#titulo')); $$('.revela').forEach(mascarar);
 
-// Abertura: logo se desenha, bloco bordô cresce e mergulha na tela do notebook
+// Abertura: logo se desenha, bloco azul cresce e mergulha na tela do notebook
 const intro = $('#intro'), bloco = $('#bloco'); $('#pular').addEventListener('click', () => abrirSite(true));
 let introFim = false;
 function heroEntra() { $('#hero').classList.add('vis'); $$('.flut').forEach((el, i) => setTimeout(() => el.classList.add('on'), 900 + i * 700)); }

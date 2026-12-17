@@ -6,8 +6,8 @@ export const COR_BARRA: Record<'light' | 'dark', string> = { light: '#f7f8ff', d
 export function lerPreferencia(): PreferenciaTema {
   try {
     const t = localStorage.getItem(CHAVE_TEMA)
-    return t === 'light' || t === 'dark' || t === 'auto' ? t : 'dark'
-  } catch { return 'dark' }
+    return t === 'light' || t === 'dark' || t === 'auto' ? t : 'light'
+  } catch { return 'light' }
 }
 
 export function aparelhoEscuro(): boolean {
