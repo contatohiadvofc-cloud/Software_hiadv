@@ -64,3 +64,33 @@ describe('subSemCodigo', () => {
     expect(subSemCodigo({ tipo: 'audiencia', sub: '02739 Vara' })).toBe('02739 Vara')
   })
 })
+
+describe('painel em três faixas', () => {
+  it('monta o mês em semanas inteiras, começando no domingo', async () => {
+    const { diasDoCalendario } = await import('../../src/routes/SeuDia')
+    const dez = diasDoCalendario(2026, 11) // dezembro de 2026 começa numa terça
+    expect(dez.length % 7).toBe(0)
+    expect(dez[0]).toEqual({ iso: '2026-11-29', dia: 29, doMes: false })
+    expect(dez.find((d) => d.doMes)?.iso).toBe('2026-12-01')
+    expect(dez.filter((d) => d.doMes)).toHaveLength(31)
+    expect(dez.at(-1)?.iso).toBe('2027-01-02')
+  })
+
+  it('soma casos por área e calcula o percentual de cada uma', async () => {
+    const { casosPorArea } = await import('../../src/routes/SeuDia')
+    const etapa = (area: string, casos: number) => ({ area, etapa: 'x', casos, media_dias: 0, maior_dias: 0 })
+    expect(casosPorArea([etapa('trabalhista', 1), etapa('previdenciario', 2), etapa('trabalhista', 1), etapa('civel', 0)])).toEqual([
+      { area: 'previdenciario', casos: 2, pct: 50 },
+      { area: 'trabalhista', casos: 2, pct: 50 },
+      { area: 'civel', casos: 0, pct: 0 },
+    ])
+    expect(casosPorArea([])).toEqual([])
+  })
+
+  it('calcula a conversão de atendimentos em contratos', async () => {
+    const { taxaConversao } = await import('../../src/routes/SeuDia')
+    expect(taxaConversao({ novos: 8, contratou: 3, perdido: 2, em_aberto: 3, motivos: [] })).toBe(38)
+    expect(taxaConversao({ novos: 0, contratou: 0, perdido: 0, em_aberto: 0, motivos: [] })).toBeNull()
+    expect(taxaConversao(undefined)).toBeNull()
+  })
+})

@@ -258,3 +258,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tokens claro e escuro com as cores do CSS do felipelanhi.com.br: Névoa `#F4F7FC`, Marinho `#0B1B33`, Azul Real `#1D4ED8`, Azul Claro `#6F9BFF`; escuro `#0A1730` com cartões `#12254A`. Navegação em Marinho; item ativo em Azul Claro.
 - [x] Cores fixas do sistema, Meu Processo, site (página inicial, busca e legais), barra do celular, manifestos, ícones (inclusive os do Meu Processo), favicon, imagem de compartilhamento e telas da vitrine.
 - [ ] Trocar as telas do HiAdv no site felipelanhi.com.br (repositório `felipelanhi/site-felipe-lanhi`).
+
+## Seu dia em três faixas e visual moderno (17/12/2026)
+
+- Referências: painel do Eterno Jurídico (contadores no topo, casos por área e contratos no centro, agenda à direita), ADVBOX e Juridiq (microcopy amigável) e RITO (Inter Tight, cantos redondos, pílulas, cartões sem borda). Só padrões; nada de marca, texto ou arte.
+- [x] Contadores no topo: Atrasados, Para hoje, Publicações (7 dias) e Exigências do INSS, cada um com ícone colorido; os dois primeiros filtram a agenda, os outros abrem a tela.
+- [x] Coluna da direita: mini-calendário (ponto nos dias com compromisso, clique filtra o dia) e "Sua agenda".
+- [x] "Como vai o escritório" (só Gestor): casos abertos por área com anel de %, novos casos, contratos fechados, conversão e recebido por mês, com filtro de período.
+- [x] Tokens: títulos e texto em Inter Tight, cantos 10/14/22 px, botões em pílula, cartões sem borda no claro (sombra `--shadow-card` bem leve) e com borda fina no escuro; cabeçalho de painel sem linha.
+- Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
+- [ ] Publicar, com o "pode publicar" do Felipe.

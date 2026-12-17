@@ -7,7 +7,7 @@
 .hv-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   min-height: var(--touch); padding: 0 var(--s-4);
-  border: 1px solid transparent; border-radius: var(--r);
+  border: 1px solid transparent; border-radius: var(--r-pill);
   font-weight: 600; font-size: var(--fs-md); cursor: pointer; white-space: nowrap;
   text-decoration: none;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
@@ -15,7 +15,7 @@
 .hv-btn[data-size='sm'] { min-height: 36px; padding: 0 var(--s-3); font-size: var(--fs-sm); }
 .hv-btn[data-variant='primary'] { background: var(--accent); color: var(--accent-ink); }
 .hv-btn[data-variant='primary']:hover { background: var(--accent-hover); }
-.hv-btn[data-variant='secondary'] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.hv-btn[data-variant='secondary'] { background: var(--surface); color: var(--ink); border-color: var(--line); }
 .hv-btn[data-variant='secondary']:hover { background: var(--surface-2); }
 .hv-btn[data-variant='ghost'] { background: transparent; color: var(--ink-2); }
 .hv-btn[data-variant='ghost']:hover { background: var(--surface-2); color: var(--ink); }
@@ -48,8 +48,8 @@
 .hv-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
 /* ---------- painel ---------- */
-.hv-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.hv-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-4); border-bottom: 1px solid var(--line); }
+.hv-panel { background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--r-lg); box-shadow: var(--shadow-card); overflow: hidden; }
+.hv-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-4) var(--s-4) var(--s-3); }
 .hv-panel-head h2 { font-size: var(--fs-lg); }
 .hv-panel-body { padding: var(--s-4); }
 @media (min-width: 721px) { .hv-panel-head, .hv-panel-body { padding-left: var(--s-5); padding-right: var(--s-5); } }
