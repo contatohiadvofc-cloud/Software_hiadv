@@ -104,7 +104,7 @@ const html = `<!doctype html>
     <title>${titulo} | HiAdv</title>
     <meta name="description" content="${descricao}" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#0e0e0e" />
+    <meta name="theme-color" content="#0e1124" />
     <link rel="canonical" href="https://hiadv.com.br/${slug}/" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="/icons/favicon-96.png" sizes="96x96" />

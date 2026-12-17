@@ -39,7 +39,7 @@
 .cv-sel-acoes { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 .cv-sel-acoes button { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .cv-sel-acoes button:disabled { opacity: .5; cursor: not-allowed; }
-.cv-sel-acoes button[data-perigo] { color: var(--danger, #e5484d); border-color: currentColor; }
+.cv-sel-acoes button[data-perigo] { color: var(--danger, #c8243a); border-color: currentColor; }
 .cv-sel-acoes button:active:not(:disabled) { filter: brightness(.92); transform: scale(.97); }
 .cv-extra { list-style: none; border-top: 1px solid var(--line); }
 .cv-extra-lista { list-style: none; margin: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; }
@@ -74,11 +74,11 @@
 .cv-balao.cv-apagada { background: transparent !important; color: var(--ink-3) !important; box-shadow: inset 0 0 0 1px var(--line) !important; font-style: italic; }
 .cv-balao.cv-apagada .cv-texto { display: inline-flex; align-items: center; gap: 6px; }
 /* C-015: citação leva à original, que pisca em destaque */
-button.cv-citada { width: 100%; border: 0; border-left: 3px solid var(--gold); color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+button.cv-citada { width: 100%; border: 0; border-left: 3px solid var(--check); color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 button.cv-citada:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cv-linha[data-destaque] .cv-balao { animation: cv-destaque 1.6s ease-out; }
-@keyframes cv-destaque { 0%, 40% { box-shadow: 0 0 0 3px var(--gold); } 100% { box-shadow: none; } }
-@media (prefers-reduced-motion: reduce) { .cv-linha[data-destaque] .cv-balao { animation: none; outline: 3px solid var(--gold); } }
+@keyframes cv-destaque { 0%, 40% { box-shadow: 0 0 0 3px var(--check); } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .cv-linha[data-destaque] .cv-balao { animation: none; outline: 3px solid var(--check); } }
 
 /* C-018: filtros da lista */
 .cv-filtros { list-style: none; display: flex; gap: 6px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; }

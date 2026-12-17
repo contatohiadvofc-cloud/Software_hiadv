@@ -1,48 +1,55 @@
-/* HiAdv · tokens do design system (Identidade D · Pasta: bordô primária, ouro secundária, sobre grafite, 2026-11).
+/* HiAdv · tokens do design system (Paleta Pixel · Sprint · Check, 2026-12: Branco Pixel, Azul Sprint e Verde Check).
    Trocar a identidade visual = mudar só este arquivo. */
 :root,
 [data-theme='light'] {
   --font: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-marca: 'Fraunces', Georgia, serif; /* títulos de página e de painel, como no site */
 
-  /* superfícies: papel */
-  --bg: #f5f2ed;
+  /* Paleta Pixel · Sprint · Check (60/30/10)
+     60% Branco Pixel no fundo, 30% Azul Sprint em marca, navegação e botões,
+     10% Verde Check só em destaques. Verde Check não é cor de texto no tema claro (2:1). */
+  --pixel: #f7f8ff;
+  --sprint: #3a4fe6;
+  --check: #1ec97f;      /* ícones, selos, indicadores e "feito" */
+  --check-ink: #0a3d27;  /* texto sobre o Verde Check (5,7:1) */
+
+  /* superfícies */
+  --bg: #f7f8ff;
   --surface: #ffffff;
-  --surface-2: #ebe6df;
-  --line: #e2ddd5;
-  --line-strong: #cbc4ba;
+  --surface-2: #eef0fb;
+  --line: #e1e4f2;
+  --line-strong: #c7cbe0;
 
-  /* texto: grafite */
-  --ink: #1c1c1e;
-  --ink-2: #4f4a45;
-  --ink-3: #5e5953;
+  /* texto: Tinta Meia-noite */
+  --ink: #141833;
+  --ink-2: #4a5070;
+  --ink-3: #5e6483;
 
-  /* marca e ação: vinho. Vinho é só marca, botão e item escolhido; nunca alerta. */
-  --accent: #7a1f2b;
-  --accent-hover: #8e2635;
+  /* marca e ação: Azul Sprint. Azul é marca, botão e item escolhido; nunca alerta. */
+  --accent: #3a4fe6;
+  --accent-hover: #2e40c9;
   --accent-ink: #ffffff;
-  --accent-soft: #f3e3e6;
-  --accent-soft-ink: #6b1a2c;
-  --accent-text: #a3334a;  /* bordô para texto e links */
-  --gold: #8f6f33;         /* secundária: aba aberta, selos, detalhes */
-  --gold-soft: #f4ecdc;
-  --brand-tab: #b8955a;
-  --brand-mark: #7a1f33;
+  --accent-soft: #e7eafd;
+  --accent-soft-ink: #2533a8;
+  --accent-text: #3a4fe6;  /* azul para texto e links (5,8:1) */
+  --gold: #0b7a4b;         /* destaque em texto: Verde Check escurecido para leitura */
+  --gold-soft: #e3f8ee;
+  --brand-tab: #1ec97f;
+  --brand-mark: #3a4fe6;
   --brand-mark-ink: #ffffff;
-  /* ponto rosé do "i" */
-  --brand-deep: #7a1f33;   /* toques: faixa do topo, item ativo */
+  --brand-deep: #3a4fe6;   /* toques: faixa do topo, item ativo */
 
-  /* estados: alerta em vermelho-alaranjado e aviso em âmbar, longe do vinho */
-  --info: #6b5424;    --info-soft: #f4ecdc;
-  --success: #1f7a4d; --success-soft: #e5f4ec;
-  --warning: #8a6100; --warning-soft: #fbf2d9;
-  --danger: #b43a0a;  --danger-soft: #fdede3; --danger-solid: #b43a0a;
+  /* estados: Vermelho Prazo para vencido, Âmbar Aviso para perto de vencer */
+  --info: #2e40c9;    --info-soft: #e7eafd;
+  --success: #0b7a4b; --success-soft: #e3f8ee;
+  --warning: #9a5b00; --warning-soft: #fff3dc; --warning-solid: #f5a524; --warning-solid-ink: #141833;
+  --danger: #c8243a;  --danger-soft: #fde8eb; --danger-solid: #c8243a;
 
   /* tipos de item */
-  --t-prazo: #946000;
-  --t-audiencia: #2f7a6a;
+  --t-prazo: #9a5b00;
+  --t-audiencia: #0e7490;
   --t-pericia: #6a4cc9;
-  --t-tarefa: #8c8084;
+  --t-tarefa: #5e6483;
 
   /* forma e ritmo */
   --r-sm: 6px;
@@ -50,8 +57,8 @@
   --r-lg: 14px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   /* sombra leve, só para o que flutua (menus, diálogos, avisos) */
-  --shadow-pop: 0 6px 18px -10px rgb(34 27 30 / 0.18);
-  --focus: 0 0 0 3px rgb(163 51 74 / 0.4);
+  --shadow-pop: 0 6px 18px -10px rgb(20 24 51 / 0.18);
+  --focus: 0 0 0 3px rgb(58 79 230 / 0.4);
   --sidebar-w: 248px;
   --touch: 44px;
 
@@ -67,37 +74,41 @@
 }
 
 [data-theme='dark'] {
-  --bg: #1c1c1e;
-  --surface: #26262a;
-  --surface-2: #212124;
-  --line: #3a3a3f;
-  --line-strong: #4d4c51;
-  --ink: #f2eee9;
-  --ink-2: #c9c4bd;
-  --ink-3: #b9b4ad;
-  --accent: #7a1f2b;
-  --accent-hover: #8e2635;
+  /* Escuro: fundo azul-noite. O Branco Pixel vira texto e o Verde Check pode ser texto (7,9:1). */
+  --pixel: #f7f8ff;
+  --sprint: #3a4fe6;
+  --check: #1ec97f;
+  --check-ink: #0a3d27;
+  --bg: #0e1124;
+  --surface: #161a33;
+  --surface-2: #12152b;
+  --line: #262b4a;
+  --line-strong: #363c61;
+  --ink: #f7f8ff;
+  --ink-2: #c3c8e4;
+  --ink-3: #9aa0c2;
+  --accent: #3a4fe6;
+  --accent-hover: #4c60f0;
   --accent-ink: #ffffff;
-  --accent-soft: #2b1419;
-  --accent-soft-ink: #f2b8c5;
-  --accent-text: #d97a8c;
-  --gold: #c9a872;
-  --gold-soft: #2e281d;
-  --brand-tab: #c9a872;
-  --brand-mark: #7a1f2b;
+  --accent-soft: #1d2350;
+  --accent-soft-ink: #c9d0ff;
+  --accent-text: #8c9bff;
+  --gold: #1ec97f;
+  --gold-soft: #0f2e25;
+  --brand-tab: #1ec97f;
+  --brand-mark: #3a4fe6;
   --brand-mark-ink: #ffffff;
-  
-  --brand-deep: #c4566a;
-  --info: #d9c08e;    --info-soft: #2e281d;
-  --success: #a9d19f; --success-soft: #22301f;
-  --warning: #e8c38a; --warning-soft: #332a1a;
-  --danger: #ff8a50;  --danger-soft: #3a1c10; --danger-solid: #c2410c;
-  --t-prazo: #e0a33c;
-  --t-audiencia: #7cc4b2;
+  --brand-deep: #5b6cff;
+  --info: #a7b1ff;    --info-soft: #1d2350;
+  --success: #1ec97f; --success-soft: #0f2e25;
+  --warning: #ffb547; --warning-soft: #33270f; --warning-solid: #f5a524; --warning-solid-ink: #141833;
+  --danger: #ff6b7a;  --danger-soft: #3a1520; --danger-solid: #d92d43;
+  --t-prazo: #ffb547;
+  --t-audiencia: #5fd4e8;
   --t-pericia: #ad8df0;
-  --t-tarefa: #a8989b;
-  --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.45);
-  --focus: 0 0 0 3px rgb(196 86 106 / 0.5);
+  --t-tarefa: #a3a9c9;
+  --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.5);
+  --focus: 0 0 0 3px rgb(140 155 255 / 0.5);
   color-scheme: dark;
 }
 
