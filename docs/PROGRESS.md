@@ -251,3 +251,4 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Telas da vitrine do site (`public/site/novo`) refeitas com as novas cores.
 - Testes: 632 de lógica e 630 de tela passando; build, typecheck e lint sem erros.
 - [x] Ajuste 60/30/10 pedido por Felipe: barra lateral, topo e barra inferior em Azul Sprint; item ativo do menu em Verde Check; cartões no Branco Pixel; tema claro como padrão do app e do site; páginas de busca e legais no Branco Pixel com topo e rodapé em Azul Sprint. Vitrine refeita no tema claro.
+- [x] Tema escuro: barra lateral, topo e barra inferior em azul-noite `#12152B` (o Azul Sprint saturado pesava ao lado do fundo escuro); Azul Sprint só em botões e filtros, Verde Check no item ativo. 630 testes de tela e 632 unitários passando.
