@@ -184,7 +184,7 @@ function html(p: Pagina): string {
     <title>${esc(p.titulo)}</title>
     <meta name="description" content="${esc(p.descricao)}" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <meta name="theme-color" content="#3a4fe6" />
+    <meta name="theme-color" content="#0b1b33" />
     <link rel="canonical" href="${URL}/${p.slug}/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="HiAdv" />

@@ -103,8 +103,8 @@ export default defineConfig({
         start_url: '/app.html?origem=app',
         scope: '/',
         display: 'standalone',
-        background_color: '#0e1124',
-        theme_color: '#0e1124',
+        background_color: '#f4f7fc',
+        theme_color: '#0b1b33',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
