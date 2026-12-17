@@ -515,7 +515,7 @@ body.sv { background: #f7f8ff; color: #141833; --linha: #e1e4f2; --tinta-2: #4a5
 .sv-seo .sv-btn-contorno { border-color: var(--sprint); color: var(--sprint) !important; }
 .sv-seo .sv-btn-contorno:hover { background: #e7eafd; border-color: var(--sprint); }
 .sv-seo .sv-btn-claro:hover { background: #2e40c9; }
-.sv-seo-blocos article { background: #ffffff; box-shadow: inset 0 3px 0 var(--check), 0 0 0 1px #e1e4f2; }
+.sv-seo-blocos article { background: #f7f8ff; box-shadow: inset 0 3px 0 var(--check), 0 0 0 1px #e1e4f2; }
 .sv-seo-blocos p { color: #4a5070; }
 .sv-seo-mais a { border-color: #c7cbe0; color: #141833; }
 .sv-seo-mais a:hover { border-color: var(--check); }
