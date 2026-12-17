@@ -156,7 +156,7 @@ span.tarefa-check-44 { width: 44px; }
 .pecas-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
 .pecas-cabeca h2, .pecas-cabeca h3 { margin: 0; }
 .pecas-texto { width: 100%; min-height: 52vh; font: 15px/1.6 var(--sans, system-ui); resize: vertical; white-space: pre-wrap; }
-.pecas-faltas { background: var(--warning-soft, #fbf1dc); border-radius: var(--radius-sm, 8px); padding: 8px 12px; margin: 0 0 10px; }
+.pecas-faltas { background: var(--warning-soft, #fff3dc); border-radius: var(--radius-sm, 8px); padding: 8px 12px; margin: 0 0 10px; }
 .pecas-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pecas-resumo { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 .pecas-resumo dt { color: var(--ink-3); }

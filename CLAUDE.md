@@ -41,7 +41,7 @@ Chat de texto, áudio e grupos continuam; controle de horas continua. Para reati
 
 ## Regras de design
 - Interface limpa, direta e mobile-first (375px), sem rolagem lateral.
-- Paleta neutra com **uma** cor de destaque (o bordô do design system, `--accent`) para ações primárias.
+- Paleta Pixel · Sprint · Check (12/2026), na proporção 60/30/10: Branco Pixel `#F7F8FF` no fundo (no escuro, azul-noite `#0E1124`), Azul Sprint `#3A4FE6` (`--accent`/`--sprint`) na barra lateral, no topo, na barra inferior e nas ações primárias, e Verde Check `#1EC97F` (`--check`) só em destaques (item ativo do menu, aba da pasta, "feito"). O tema claro é o padrão. No tema claro o Verde Check nunca é cor de texto (2:1); texto sobre ele usa `--check-ink`. Texto corrido em Tinta Meia-noite `#141833`, alerta em Vermelho Prazo `#C8243A` e aviso em Âmbar `#9A5B00`. Contraste mínimo WCAG AA.
 - Proibido: gradientes chamativos, sombras pesadas (no máximo `--shadow-pop`), excesso de bordas e cards dentro de cards.
 - Sem textos longos explicativos nas telas: microcopy curta e humana (ex.: "Nenhum prazo vencendo hoje. Tudo em dia.").
 - Datas, prazos, valores e contadores com números tabulares (`font-variant-numeric: tabular-nums`; classe utilitária `.num`).

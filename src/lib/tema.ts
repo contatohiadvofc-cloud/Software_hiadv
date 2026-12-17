@@ -1,13 +1,13 @@
 /** Tema do HiAdv: claro, escuro ou automático (segue o aparelho). A barra de status do celular acompanha. */
 export type PreferenciaTema = 'light' | 'dark' | 'auto'
 export const CHAVE_TEMA = 'hiadv-tema'
-export const COR_BARRA: Record<'light' | 'dark', string> = { light: '#f5f2ed', dark: '#1c1c1e' }
+export const COR_BARRA: Record<'light' | 'dark', string> = { light: '#f7f8ff', dark: '#0e1124' }
 
 export function lerPreferencia(): PreferenciaTema {
   try {
     const t = localStorage.getItem(CHAVE_TEMA)
-    return t === 'light' || t === 'dark' || t === 'auto' ? t : 'dark'
-  } catch { return 'dark' }
+    return t === 'light' || t === 'dark' || t === 'auto' ? t : 'light'
+  } catch { return 'light' }
 }
 
 export function aparelhoEscuro(): boolean {

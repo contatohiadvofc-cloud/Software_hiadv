@@ -58,9 +58,9 @@
 .sem-net {
   position: static; top: auto; z-index: 12; left: auto; transform: none; max-width: none; width: 100%;
   display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 30px; padding: 4px 12px;
-  border-radius: 0; border: 0; border-bottom: 1px solid #6b5520; box-shadow: none; font-size: .8rem; line-height: 1.25; text-align: center;
+  border-radius: 0; border: 0; border-bottom: 1px solid #9a5b00; box-shadow: none; font-size: .8rem; line-height: 1.25; text-align: center;
 }
-.sem-net[data-voltou] { border-bottom-color: #1f6b40; }
+.sem-net[data-voltou] { border-bottom-color: #0b7a4b; }
 .sem-net button { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; min-height: 30px; cursor: pointer; padding: 0 4px; }
 .sem-net-detalhe { flex-basis: 100%; margin: 0; font-size: .78rem; opacity: .9; }
 .sem-net { flex-wrap: wrap; }

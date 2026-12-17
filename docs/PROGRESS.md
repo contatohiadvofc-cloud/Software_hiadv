@@ -242,3 +242,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Seu HiAdv: checklist da implantação marca na hora (otimista), corrigindo e2e intermitente.
 - [ ] hiadv49 na produção, com o "pode publicar".
 - [ ] DataJud: a API pública do CNJ respondeu 429 (sobrecarga) e tempo esgotado em 02/12 (TRF4, TJSC, TJSP); sem andamento do DataJud desde 19/11. Não anunciado no site. A função Consutar_processos publicada ainda é a v12 (DataJud ligado, sem desligamento).
+
+## Nova paleta Pixel · Sprint · Check (17/12/2026)
+
+- [x] Tokens claro e escuro em `src/design/tokens.css`: Branco Pixel, Azul Sprint e Verde Check (60/30/10), Tinta Meia-noite para texto, Vermelho Prazo e Âmbar Aviso para prazos. Fundo escuro azul-noite. Todos os pares de texto passam no WCAG AA.
+- [x] Cores fixas do sistema (casca, conversas, chamada, trabalho, Meu Processo) trocadas para a paleta.
+- [x] Site (página inicial, páginas de busca e legais), cor da barra do celular, manifesto, ícones, favicon e imagem de compartilhamento.
+- [x] Telas da vitrine do site (`public/site/novo`) refeitas com as novas cores.
+- Testes: 632 de lógica e 630 de tela passando; build, typecheck e lint sem erros.
+- [x] Ajuste 60/30/10 pedido por Felipe: barra lateral, topo e barra inferior em Azul Sprint; item ativo do menu em Verde Check; cartões no Branco Pixel; tema claro como padrão do app e do site; páginas de busca e legais no Branco Pixel com topo e rodapé em Azul Sprint. Vitrine refeita no tema claro.

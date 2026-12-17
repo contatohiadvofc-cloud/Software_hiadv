@@ -1,4 +1,4 @@
-// Gera os ícones do app e a imagem de compartilhamento a partir da marca (Identidade D · Pasta).
+// Gera os ícones do app e a imagem de compartilhamento a partir da marca (Paleta Pixel · Sprint · Check: pasta em Azul Sprint com aba Verde Check).
 // Uso: node scripts/marca.mjs   (precisa do Playwright; os arquivos vão para public/)
 import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const fonte = (p) => `data:font/woff2;base64,${readFileSync(`${raiz}node_modules/@fontsource/public-sans/files/public-sans-latin-${p}-normal.woff2`).toString('base64')}`
-export const COR = { fundo: '#0e0e0e', grafite: '#161616', pasta: '#232322', ouro: '#c9a872', bordo: '#9e2b48', texto: '#f2f2f0', apoio: '#a9a9a4' }
+export const COR = { fundo: '#0e1124', grafite: '#161a33', pasta: '#1d2350', ouro: '#1ec97f', bordo: '#3a4fe6', texto: '#f7f8ff', apoio: '#9aa0c2' }
 const css = `@font-face{font-family:P;font-weight:800;src:url(${fonte(800)}) format('woff2')}@font-face{font-family:P;font-weight:400;src:url(${fonte(400)}) format('woff2')}
 html,body{margin:0;background:transparent}body{font-family:P,sans-serif}`
 
