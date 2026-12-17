@@ -1,55 +1,55 @@
-/* HiAdv · tokens do design system (Paleta Pixel · Sprint · Check, 2026-12: Branco Pixel, Azul Sprint e Verde Check).
+/* HiAdv · tokens do design system (paleta do site felipelanhi.com.br, 2026-12: Marinho, Azul Real e Azul Claro).
+   Os nomes --pixel, --sprint e --check ficaram da paleta anterior: hoje são Névoa, Marinho e Azul Claro.
    Trocar a identidade visual = mudar só este arquivo. */
 :root,
 [data-theme='light'] {
   --font: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-marca: 'Fraunces', Georgia, serif; /* títulos de página e de painel, como no site */
 
-  /* Paleta Pixel · Sprint · Check (60/30/10)
-     60% Branco Pixel no fundo, 30% Azul Sprint em marca, navegação e botões,
-     10% Verde Check só em destaques. Verde Check não é cor de texto no tema claro (2:1). */
-  --pixel: #f7f8ff;
-  --sprint: #3a4fe6;
-  --check: #1ec97f;      /* ícones, selos, indicadores e "feito" */
-  --check-ink: #0a3d27;  /* texto sobre o Verde Check (5,7:1) */
+  /* Paleta do site felipelanhi.com.br: Névoa no fundo, Marinho na navegação,
+     Azul Real nas ações e Azul Claro só em destaques (item ativo, selos). */
+  --pixel: #f4f7fc;     /* Névoa: fundo do site felipelanhi.com.br */
+  --sprint: #0b1b33;    /* Marinho: navegação, como as faixas escuras do site */
+  --check: #6f9bff;      /* Azul Claro: item ativo, selos e destaques */
+  --check-ink: #0a1730;  /* texto sobre o Azul Claro (6,6:1) */
 
   /* superfícies */
-  --bg: #f7f8ff;
-  --surface: #f7f8ff;    /* cartões no próprio Branco Pixel, separados por linha: o 60% fica inteiro */
-  --surface-2: #eef0fb;
-  --line: #e1e4f2;
-  --line-strong: #c7cbe0;
+  --bg: #f4f7fc;
+  --surface: #ffffff;    /* cartões brancos sobre a Névoa, como no site */
+  --surface-2: #eef2f9;
+  --line: #e1e8f2;
+  --line-strong: #c9d3e3;
 
   /* texto: Tinta Meia-noite */
-  --ink: #141833;
-  --ink-2: #4a5070;
-  --ink-3: #5e6483;
+  --ink: #0b1b33;
+  --ink-2: #3d4b63;
+  --ink-3: #55647a;
 
-  /* marca e ação: Azul Sprint. Azul é marca, botão e item escolhido; nunca alerta. */
-  --accent: #3a4fe6;
-  --accent-hover: #2e40c9;
+  /* marca e ação: Azul Real. Azul é marca, botão e item escolhido; nunca alerta. */
+  --accent: #1d4ed8;
+  --accent-hover: #1a43bd;
   --accent-ink: #ffffff;
-  --accent-soft: #e7eafd;
-  --accent-soft-ink: #2533a8;
-  --accent-text: #3a4fe6;  /* azul para texto e links (5,8:1) */
-  --gold: #0b7a4b;         /* destaque em texto: Verde Check escurecido para leitura */
-  --gold-soft: #e3f8ee;
-  --brand-tab: #1ec97f;
-  --brand-mark: #3a4fe6;
+  --accent-soft: #e6edfd;
+  --accent-soft-ink: #153da8;
+  --accent-text: #1d4ed8;  /* Azul Real para texto e links (6,2:1) */
+  --gold: #1d4ed8;         /* destaque em texto */
+  --gold-soft: #e6edfd;
+  --brand-tab: #6f9bff;
+  --brand-mark: #1d4ed8;
   --brand-mark-ink: #ffffff;
-  --brand-deep: #3a4fe6;   /* toques: faixa do topo, item ativo */
+  --brand-deep: #1d4ed8;   /* toques: faixa do topo, item ativo */
 
   /* estados: Vermelho Prazo para vencido, Âmbar Aviso para perto de vencer */
-  --info: #2e40c9;    --info-soft: #e7eafd;
+  --info: #1a43bd;    --info-soft: #e6edfd;
   --success: #0b7a4b; --success-soft: #e3f8ee;
-  --warning: #9a5b00; --warning-soft: #fff3dc; --warning-solid: #f5a524; --warning-solid-ink: #141833;
+  --warning: #9a5b00; --warning-soft: #fff3dc; --warning-solid: #f5a524; --warning-solid-ink: #0b1b33;
   --danger: #c8243a;  --danger-soft: #fde8eb; --danger-solid: #c8243a;
 
   /* tipos de item */
   --t-prazo: #9a5b00;
   --t-audiencia: #0e7490;
   --t-pericia: #6a4cc9;
-  --t-tarefa: #5e6483;
+  --t-tarefa: #55647a;
 
   /* forma e ritmo */
   --r-sm: 6px;
@@ -57,8 +57,8 @@
   --r-lg: 14px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   /* sombra leve, só para o que flutua (menus, diálogos, avisos) */
-  --shadow-pop: 0 6px 18px -10px rgb(20 24 51 / 0.18);
-  --focus: 0 0 0 3px rgb(58 79 230 / 0.4);
+  --shadow-pop: 0 6px 18px -10px rgb(11 27 51 / 0.18);
+  --focus: 0 0 0 3px rgb(29 78 216 / 0.4);
   --sidebar-w: 248px;
   --touch: 44px;
 
@@ -74,41 +74,41 @@
 }
 
 [data-theme='dark'] {
-  /* Escuro: fundo azul-noite. O Branco Pixel vira texto e o Verde Check pode ser texto (7,9:1). */
-  --pixel: #f7f8ff;
-  --sprint: #3a4fe6;
-  --check: #1ec97f;
-  --check-ink: #0a3d27;
-  --bg: #0e1124;
-  --surface: #161a33;
-  --surface-2: #12152b;
-  --line: #262b4a;
-  --line-strong: #363c61;
-  --ink: #f7f8ff;
-  --ink-2: #c3c8e4;
-  --ink-3: #9aa0c2;
-  --accent: #3a4fe6;
-  --accent-hover: #4c60f0;
+  /* Escuro: o azul-noite do site felipelanhi.com.br (#0a1730), cartões #12254a e Azul Claro nos destaques. */
+  --pixel: #f4f7fc;
+  --sprint: #07122b;
+  --check: #6f9bff;
+  --check-ink: #0a1730;
+  --bg: #0a1730;
+  --surface: #12254a;
+  --surface-2: #0e1d3b;
+  --line: #203a6b;
+  --line-strong: #2c4a80;
+  --ink: #eef3ff;
+  --ink-2: #c5d1ea;
+  --ink-3: #9fb0cf;
+  --accent: #2f5fd6;
+  --accent-hover: #3f6fe0;
   --accent-ink: #ffffff;
-  --accent-soft: #1d2350;
-  --accent-soft-ink: #c9d0ff;
-  --accent-text: #8c9bff;
-  --gold: #1ec97f;
-  --gold-soft: #0f2e25;
-  --brand-tab: #1ec97f;
-  --brand-mark: #3a4fe6;
+  --accent-soft: #18306a;
+  --accent-soft-ink: #dbe7ff;
+  --accent-text: #8fb3ff;
+  --gold: #8fb3ff;
+  --gold-soft: #18306a;
+  --brand-tab: #6f9bff;
+  --brand-mark: #2f5fd6;
   --brand-mark-ink: #ffffff;
-  --brand-deep: #5b6cff;
-  --info: #a7b1ff;    --info-soft: #1d2350;
-  --success: #1ec97f; --success-soft: #0f2e25;
-  --warning: #ffb547; --warning-soft: #33270f; --warning-solid: #f5a524; --warning-solid-ink: #141833;
+  --brand-deep: #6f9bff;
+  --info: #8fb3ff;    --info-soft: #18306a;
+  --success: #3ccf8e; --success-soft: #0f2e2a;
+  --warning: #ffb547; --warning-soft: #33270f; --warning-solid: #f5a524; --warning-solid-ink: #0b1b33;
   --danger: #ff6b7a;  --danger-soft: #3a1520; --danger-solid: #d92d43;
   --t-prazo: #ffb547;
   --t-audiencia: #5fd4e8;
   --t-pericia: #ad8df0;
-  --t-tarefa: #a3a9c9;
+  --t-tarefa: #9fb0cf;
   --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.5);
-  --focus: 0 0 0 3px rgb(140 155 255 / 0.5);
+  --focus: 0 0 0 3px rgb(111 155 255 / 0.5);
   color-scheme: dark;
 }
 

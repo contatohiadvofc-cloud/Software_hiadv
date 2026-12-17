@@ -708,7 +708,7 @@ button.hv-kpi:focus-visible { box-shadow: var(--focus); }
 .hv-kpi[data-tom="ok"] strong { color: var(--success); }
 .hv-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .hv-chip { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 12px; min-height: 36px; font: 600 var(--fs-sm)/1 var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-.hv-chip[aria-pressed="true"] { background: var(--sprint); color: #ffffff; border-color: var(--sprint); font-weight: 700; }
+.hv-chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 .hv-chip:focus-visible { box-shadow: var(--focus); outline: none; }
 .hv-chip-qtd { font-variant-numeric: tabular-nums; opacity: .75; }
 .hv-chip[aria-pressed="true"] .hv-chip-qtd { opacity: 1; }
@@ -1706,30 +1706,33 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:600; letter-
 @media (max-width: 720px) { .sh-form, .sh-planos, .cpv-dados { grid-template-columns: 1fr; } .sh-cob { grid-template-columns: 1fr auto; } .sh-cob .hv-badge { grid-column: 1 / -1; justify-self: start; } }
 .sh .mc-abas, .cpv .mc-abas { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-3) 0; }
 
-/* ---------- paleta 60/30/10: navegação em Azul Sprint (30%) ----------
-   Barra lateral, topo e barra inferior ficam em Azul Sprint nos dois temas; o fundo das telas é o Branco Pixel (60%,
-   azul-noite no escuro) e o Verde Check marca o item ativo, a aba da pasta e os "feito" (10%).
-   Texto branco sobre o azul: 6,1:1; texto #ebedfc: 5,3:1; controles em #2e40c9 com texto branco: 7,8:1. */
+/* ---------- navegação em Marinho (paleta do site felipelanhi.com.br) ----------
+   Barra lateral, topo e barra inferior ficam em Marinho (#0b1b33; no escuro, #07122b, um tom abaixo do fundo),
+   como as faixas escuras do site. O Azul Claro marca o item ativo; o Azul Real fica nos botões das telas.
+   Texto branco sobre o Marinho: 17:1; #c5d1ea: 11:1; texto #0a1730 sobre o Azul Claro: 6,6:1. */
 .lateral {
-  background: var(--sprint); border-right-color: transparent;
-  --ink: #ffffff; --ink-2: #ebedfc; --ink-3: #ebedfc; --line: rgb(255 255 255 / .22); --line-strong: rgb(255 255 255 / .4);
-  --surface: #2e40c9; --surface-2: #2e40c9; --accent-soft: #2e40c9; --accent-soft-ink: #ffffff; --accent-text: #ffffff;
-  --brand-deep: var(--check); --brand-tab: var(--check); --brand-mark: #ffffff; --brand-mark-ink: var(--sprint);
+  background: var(--sprint); border-right: 1px solid transparent;
+  --ink: #ffffff; --ink-2: #c5d1ea; --ink-3: #c5d1ea; --line: rgb(255 255 255 / .14); --line-strong: rgb(255 255 255 / .28);
+  --surface: #12254a; --surface-2: #12254a; --accent-soft: #18306a; --accent-soft-ink: #ffffff; --accent-text: #8fb3ff;
+  --brand-deep: var(--check); --brand-tab: var(--check); --brand-mark: #ffffff; --brand-mark-ink: #0b1b33;
   color: #ffffff;
 }
+[data-theme='dark'] .lateral { border-right-color: #203a6b; }
 .lateral .escritorio-select { color: #ffffff; }
-/* item ativo em Verde Check (10%), texto escuro sobre o verde (5,7:1) */
+/* item ativo em Azul Claro, texto marinho sobre ele */
 .lateral .lateral-item[aria-current='page'] { background: var(--check); color: var(--check-ink); box-shadow: none; }
-.lateral .escritorio-select option { color: #141833; background: #ffffff; }
-.topo { background: var(--sprint); border-bottom-color: transparent; color: #ffffff; }
+.lateral .escritorio-select option { color: #0b1b33; background: #ffffff; }
+.topo { background: var(--sprint); border-bottom: 1px solid transparent; color: #ffffff; }
+[data-theme='dark'] .topo { border-bottom-color: #203a6b; }
 .topo > .topo-voltar, .topo > .topo-busca, .topo .topo-tema, .topo .conta-avatar-bt > .conta-avatar {
-  background: #2e40c9; color: #ffffff; border-color: rgb(255 255 255 / .22);
+  background: #12254a; color: #ffffff; border-color: rgb(255 255 255 / .14);
 }
-.topo > .topo-voltar:hover, .topo .topo-tema:hover, .topo > .topo-busca:hover { background: #2537b5; }
-.topo > .topo-busca, .topo > .topo-busca span { color: #ebedfc; }
-.topo > .topo-busca .hv-kbd { background: transparent; color: #ebedfc; border-color: rgb(255 255 255 / .35); }
+.topo > .topo-voltar:hover, .topo .topo-tema:hover, .topo > .topo-busca:hover { background: #18306a; }
+.topo > .topo-busca, .topo > .topo-busca span { color: #c5d1ea; }
+.topo > .topo-busca .hv-kbd { background: transparent; color: #c5d1ea; border-color: rgb(255 255 255 / .28); }
 @media (max-width: 768px) {
-  .inferior { background: var(--sprint); border-top-color: transparent; }
-  .inferior-item { color: #ebedfc; }
+  .inferior { background: var(--sprint); border-top: 1px solid transparent; }
+  [data-theme='dark'] .inferior { border-top-color: #203a6b; }
+  .inferior-item { color: #c5d1ea; }
   .inferior-item[aria-current='page'] { color: #ffffff; box-shadow: inset 0 3px 0 var(--check); }
 }
