@@ -1,4 +1,5 @@
 import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
+import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
 import { juntarDetalhe } from './publicacoes'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
@@ -31,6 +32,7 @@ import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { IndicadoresFunil, Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
+import type { ItemLixeira, RegistroAuditoria, TipoLixeira } from './lixeira'
 import type { Portal } from './portal'
 import type { GrupoAtualizacoes, MensagemCliente } from './suporte'
 import type { Adesao, Indicacao, PlanoId } from './adesao'
@@ -120,6 +122,7 @@ function rpc29<T>(r: { data: T; error: PostgrestError | null; status?: number })
 }
 
 /** Função ou coluna nova (SQL hiadv28) ainda não aplicada no banco: a tela cai no caminho antigo. */
+const SEM_LIXEIRA = 'A Lixeira e a Auditoria ainda não estão ligadas neste servidor (script hiadv64).'
 const faltaNoBanco = (e: PostgrestError | null) => !!e && (e.code === '42703' || e.code === 'PGRST202' || e.code === '42883' || /does not exist|Could not find the function|schema cache/i.test(e.message))
 const lerClienteRpc = (c: Record<string, unknown>): ClienteResumo => ({
   id: String(c.id), nome: String(c.nome ?? ''), telefone: (c.telefone as string) ?? null, origem: (c.origem as string) ?? null, desde: (c.criado_em as string) ?? null,
@@ -352,6 +355,29 @@ export function criarApiSupabase(url: string, chave: string): Api {
         modelo: (t.modelo as string) ?? null, processual: t.processual === true, ativo: t.ativo !== false, ordem: Number(t.ordem ?? 0),
       }))
     },
+    async lembretesConfig() {
+      const r = await sb.rpc('lembretes_config')
+      if (faltaNoBanco(r.error)) return null
+      const d = (verificar(r) ?? {}) as Record<string, unknown>
+      return {
+        whatsapp: d.whatsapp === true, modelo: String(d.modelo ?? MODELO_PADRAO), idioma: String(d.idioma ?? 'pt_BR'),
+        alteradoPor: (d.alteradoPor as string) ?? null, alteradoEm: (d.alteradoEm as string) ?? null, whatsappConectado: d.whatsappConectado === true,
+        clientesAceitaram: Number(d.clientesAceitaram ?? 0), enviados30d: Number(d.enviados30d ?? 0), falhas30d: Number(d.falhas30d ?? 0),
+        provedor: d.provedor === 'conversapp' ? 'conversapp' : 'meta', conversappCanal: (d.conversappCanal as string) ?? null, conversappFinal: (d.conversappFinal as string) ?? null,
+      }
+    },
+    async salvarLembretesConfig(e) {
+      const msg = validarLembretes(e); if (msg) throw new Error(msg)
+      const r = await sb.rpc('lembretes_config_salvar', { p_whatsapp: e.whatsapp, p_modelo: e.modelo.trim().toLowerCase(), p_idioma: e.idioma.trim(), p_confirmo: e.confirmo, p_provedor: e.provedor, p_canal: e.canal.trim() || null })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async salvarChaveConversapp(chave) {
+      const msg = validarChaveConversapp(chave); if (msg) throw new Error(msg)
+      const r = await sb.rpc('lembretes_conversapp_chave', { p_chave: chave.trim() })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
     async salvarTarefaTipo(t) {
       const r = await sb.rpc('tarefa_tipo_salvar', { p: { id: t.id ?? null, nome: t.nome.trim(), prazo_dias: t.prazoDias.trim() || null, responsavel: t.responsavel || null, modelo: t.modelo.trim() || null, processual: t.processual, ativo: t.ativo ?? true } })
       if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
@@ -495,6 +521,32 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async excluirTarefa(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_tarefa_arquivar', { p_id: id, p_desfazer: desfazer })))
+    },
+    async lixeira(antigos = false) {
+      const r = await sb.rpc('hiadv_lixeira', { p_antigos: antigos })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      return ((verificar(r) as Record<string, unknown>[] | null) ?? []).map((i): ItemLixeira => ({
+        tipo: String(i.tipo) as TipoLixeira, id: String(i.id), titulo: String(i.titulo ?? ''), detalhe: (i.detalhe as string) || null,
+        quem: (i.quem as string) ?? null, em: String(i.em),
+      }))
+    },
+    async lixeiraRestaurar(tipo, id) {
+      const r = await sb.rpc('hiadv_lixeira_restaurar', { p_tipo: tipo, p_id: id })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      okOuErro(verificar(r))
+    },
+    async auditoria(f) {
+      const r = await sb.rpc('hiadv_auditoria', { p_quem: f.quem || null, p_tipo: f.tipo || null, p_de: f.de || null, p_ate: f.ate || null, p_antes: f.antes || null, p_limite: 50 })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      const v = okOuErro(verificar(r))
+      return {
+        itens: ((v.itens as Record<string, unknown>[] | null) ?? []).map((a): RegistroAuditoria => ({
+          em: String(a.em), quem: String(a.quem ?? ''), nome: String(a.nome ?? a.quem ?? ''), tipo: String(a.tipo ?? ''), acao: String(a.acao ?? ''),
+          alvo: (a.alvo as string) ?? null, alvoNome: (a.alvo_nome as string) ?? null,
+        })),
+        pessoas: ((v.pessoas as string[] | null) ?? []).map(String).sort(),
+        tipos: ((v.tipos as string[] | null) ?? []).map(String).sort(),
+      }
     },
     async cliente(id): Promise<ClienteFicha> {
       const [c, cs, ps, ts] = await Promise.all([

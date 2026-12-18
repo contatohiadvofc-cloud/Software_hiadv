@@ -2,7 +2,8 @@ import { baixarAgenda, icsCompromisso, linkComoChegar, nomeArquivoAgenda } from 
 import { AVISOS_FOTO, conferirFoto, conferirLista, montarPdf, nomeArquivoPdf, prepararFoto, type ProblemaFoto } from './fotos'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useVoltarFecha } from '../lib/historicoDialogo'
-import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpMensagem } from './dados'
+import { lembreteDoDia } from './lembrete'
+import { CAMINHO, tokenDoEndereco, dataLonga, diasAte, horaCurta, linkWhats, pontoNoCaminho, quandoFoi, type MpApi, type MpCaso, type MpInicio, type MpLembretesWhats, type MpMensagem } from './dados'
 
 type Tela = 'inicio' | 'conversa'
 type InstalarEvento = Event & { prompt: () => Promise<void> }
@@ -152,15 +153,61 @@ function Compromissos({ d }: { d: MpInicio }) {
               {c.local && <p className="mp-comp-local">{c.local}</p>}
               {n >= 0 && (
                 <div className="mp-comp-acoes">
-                  <button type="button" className="mp-btn mp-btn-contorno" onClick={() => baixarAgenda(icsCompromisso(c, d.escritorio.nome), nomeArquivoAgenda(c.tipo, c.quando))}>Pôr na agenda com 2 alarmes</button>
+                  <button type="button" className="mp-btn mp-btn-contorno" onClick={() => baixarAgenda(icsCompromisso(c, d.escritorio.nome), nomeArquivoAgenda(c.tipo, c.quando))}>Pôr na agenda com 3 alarmes</button>
                   {c.local && <a className="mp-btn mp-btn-contorno" href={linkComoChegar(c.local)} target="_blank" rel="noopener noreferrer">Como chegar</a>}
                 </div>
               )}
-              {n >= 0 && <p className="mp-comp-dica">A agenda avisa na véspera e 3 horas antes.</p>}
+              {n >= 0 && <p className="mp-comp-dica">A agenda avisa 7 dias antes, na véspera e 3 horas antes.</p>}
             </div>
           </article>
         )
       })}
+    </section>
+  )
+}
+
+/** Lembrete do compromisso: 7 dias antes, na véspera e no dia, com o que levar. Aparece sozinho, só a partir do que o cliente já vê. */
+function Lembrete({ d, aoConversar }: { d: MpInicio; aoConversar: () => void }) {
+  const l = lembreteDoDia(d.compromissos)
+  if (!l) return null
+  const c = l.compromisso
+  return (
+    <section className="mp-lembrete" data-marco={l.marco} aria-labelledby="t-lembrete" role="status">
+      <p className="mp-rotulo">Lembrete</p>
+      <h2 id="t-lembrete">{l.titulo}</h2>
+      <p className="mp-lem-quando">{dataLonga(c.quando)}, às {horaCurta(c.quando)}{c.local ? ` · ${c.local}` : ''}</p>
+      <p className="mp-lem-texto">{l.texto}</p>
+      <p className="mp-lem-levar-t">O que levar</p>
+      <ul className="mp-lem-levar">{l.levar.map((x) => <li key={x}>{x}</li>)}</ul>
+      <div className="mp-comp-acoes">
+        {c.local && <a className="mp-btn" href={linkComoChegar(c.local)} target="_blank" rel="noopener noreferrer">Como chegar</a>}
+        <button type="button" className="mp-btn mp-btn-contorno" onClick={aoConversar}>Avisar a equipe</button>
+      </div>
+    </section>
+  )
+}
+
+/** O próprio cliente escolhe receber os lembretes também pelo WhatsApp (só aparece se o escritório ligou). */
+function LembretesWhatsapp({ api }: { api: MpApi }) {
+  const [s, setS] = useState<MpLembretesWhats | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [salvando, setSalvando] = useState(false)
+  useEffect(() => { let vivo = true; void api.lembretes().then((r) => { if (vivo) setS(r) }).catch(() => {}); return () => { vivo = false } }, [api])
+  if (!s?.disponivel) return null
+  async function mudar(v: boolean) {
+    setSalvando(true); setErro(null)
+    try { await api.aceitarLembretes(v); setS((x) => (x ? { ...x, whatsapp: v } : x)) } catch (e) { setErro((e as Error).message) } finally { setSalvando(false) }
+  }
+  return (
+    <section className="mp-bloco mp-lem-whats" aria-labelledby="t-lem-whats">
+      <h2 className="mp-titulo" id="t-lem-whats">Lembretes no WhatsApp</h2>
+      <label className="mp-chave">
+        <input type="checkbox" checked={s.whatsapp} disabled={salvando || (!s.temTelefone && !s.whatsapp)} onChange={(e) => void mudar(e.target.checked)} />
+        <span>Quero receber no WhatsApp o lembrete da perícia e da audiência: 7 dias antes, na véspera e no dia.</span>
+      </label>
+      {!s.temTelefone && <p className="mp-comp-dica">O escritório ainda não tem o seu celular. Peça pela conversa.</p>}
+      {s.whatsapp && <p className="mp-comp-dica">Combinado. Para parar, é só desmarcar.</p>}
+      {erro && <p className="mp-erro" role="alert">{erro}</p>}
     </section>
   )
 }
@@ -383,6 +430,7 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
           <div className="mp-col">
           <h1 className="mp-ola">Olá, {dados.cliente}</h1>
           {erro && <p className="mp-erro" role="alert">{erro}</p>}
+          <Lembrete d={dados} aoConversar={() => setTela('conversa')} />
           {dados.casos.length ? dados.casos.map((c) => <Caminho key={c.area + c.fase} caso={c} />) : (
             <section className="mp-caso"><h2 className="mp-fase">Seu caso está sendo preparado</h2><p className="mp-vazio">Assim que ele for registrado, você acompanha cada etapa por aqui.</p></section>
           )}
@@ -391,9 +439,10 @@ export function MeuProcesso({ api, demo }: { api: MpApi; demo: boolean }) {
           </div>
           <div className="mp-col mp-col-lado">
           <Novidades d={dados} novas={novas} />
+          <LembretesWhatsapp api={api} />
           <Instalar />
           <footer className="mp-rodape">
-            <p>Os andamentos do seu processo são informados somente aqui no app, nos dias 1 e 15 de cada mês, depois de conferidos pela equipe do escritório. Perícia, audiência e pedido de documento aparecem assim que acontecem.</p>
+            <p>Os andamentos do seu processo são informados somente aqui no app, nos dias 1 e 15 de cada mês, depois de conferidos pela equipe do escritório. Perícia, audiência e pedido de documento aparecem assim que acontecem, com lembrete 7 dias antes, na véspera e no dia.</p>
             {whats && <a className="mp-link" href={whats} target="_blank" rel="noopener noreferrer">Falar no WhatsApp do escritório</a>}
             <p className="mp-hiadv">Meu Processo · HiAdv</p>
           </footer>

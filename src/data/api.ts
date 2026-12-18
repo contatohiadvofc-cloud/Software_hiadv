@@ -9,6 +9,7 @@ import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } fro
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
+import type { FiltroAuditoria, ItemLixeira, PaginaAuditoria, TipoLixeira } from './lixeira'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
 import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
@@ -18,6 +19,7 @@ import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoe
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
+import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
 import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
@@ -156,6 +158,12 @@ export interface Api {
   tarefaTipos(): Promise<TipoTarefa[] | null>
   /** Cria (sem id) ou altera um tipo de tarefa. */
   salvarTarefaTipo(t: EdicaoTipoTarefa): Promise<void>
+  /** Lembretes de perícia e audiência ao cliente (hiadv63); null quando a função ainda não foi ativada no servidor. */
+  lembretesConfig(): Promise<ConfigLembretes | null>
+  /** Liga ou desliga os lembretes pelo WhatsApp (só o Gestor; ligar exige a confirmação do modelo aprovado). */
+  salvarLembretesConfig(e: EdicaoLembretes): Promise<void>
+  /** Guarda a chave da API do Conversapp no cofre (vazia apaga). */
+  salvarChaveConversapp(chave: string): Promise<void>
   /** Define o tipo da tarefa (null tira). */
   definirTipoTarefa(tarefaId: string, tipoId: string | null): Promise<void>
   /** Liga a tarefa ao caso (null solta). Fica no histórico do caso. */
@@ -193,6 +201,13 @@ export interface Api {
   arquivarCliente(id: string, desfazer?: boolean): Promise<void>
   /** Arquiva o caso (sai do quadro; histórico fica guardado). desfazer = true traz de volta. */
   arquivarCaso(id: string, desfazer?: boolean): Promise<void>
+  /** Clientes, casos e tarefas excluídos (hiadv64). Gestor vê os do escritório; a equipe, os que ela excluiu.
+   *  antigos = true (só fundador) traz também os de mais de 90 dias. */
+  lixeira(antigos?: boolean): Promise<ItemLixeira[]>
+  /** Traz o item de volta (até 90 dias; depois disso, só fundador). Fica na auditoria. */
+  lixeiraRestaurar(tipo: TipoLixeira, id: string): Promise<void>
+  /** Quem fez o quê e quando, do mais recente para o mais antigo. Só gestor; só leitura. */
+  auditoria(f: FiltroAuditoria): Promise<PaginaAuditoria>
   /** Até 100 clientes, em ordem alfabética; termo filtra pelo nome. */
   clientes(termo: string): Promise<ClienteResumo[]>
   cliente(id: string): Promise<ClienteFicha>

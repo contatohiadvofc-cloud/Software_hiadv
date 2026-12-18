@@ -1,4 +1,5 @@
 import type { Chamado, Cobranca, DadosCobranca, Implantacao } from './posvenda'
+import { MODELO_PADRAO, validarChaveConversapp, validarLembretes, type ConfigLembretes } from './lembretes'
 import { validarRoteiro, type Roteiro } from './chatbot'
 import { problemaOrientacao, MAX_ORIENTACOES, type AprendizadoIA } from './iaAprendizado'
 const demoIA: AprendizadoIA & { seq: number } = {
@@ -17,6 +18,7 @@ import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
+import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, type TipoLixeira } from './lixeira'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
 import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
@@ -198,8 +200,41 @@ const CPFS: Record<string, string> = { c1: '52998224725' }
 const LOTES: Array<LoteMigracao & { ids: { clientes: string[]; casos: string[]; tarefas: string[] } }> = []
 const CODIGOS: Record<string, string> = { c1: '02739', c2: '02811' }
 const EMAILS: Record<string, string> = {}
-const ARQUIVADOS = new Set<string>()
+const ARQUIVADOS = new Set<string>(['c9'])
 const CASOS_ARQUIVADOS = new Set<string>()
+// Lixeira e auditoria da demonstração (hiadv64): quem excluiu e quando; o que o fundador ainda recupera depois dos 90 dias.
+const excluidoHa = (d: number, h = 10) => new Date(Date.now() - d * 864e5 - h * 3600e3).toISOString()
+const ANA = 'ana@silvaprado.exemplo.br', MARCOS = 'marcos@silvaprado.exemplo.br', JULIA = 'julia@silvaprado.exemplo.br'
+const EXCLUIDOS = new Map<string, { em: string; quem: string }>([
+  ['cliente:c9', { em: excluidoHa(20), quem: ANA }],
+  ['tarefa:t11', { em: excluidoHa(2), quem: MARCOS }],
+  ['tarefa:t12', { em: excluidoHa(37), quem: ANA }],
+  ['tarefa:t13', { em: excluidoHa(120), quem: ANA }],
+])
+const NOMES_DEMO: Record<string, string> = { [ANA]: 'Ana Prado', [MARCOS]: 'Marcos Lima', [JULIA]: 'Júlia Reis', 'rafael@silvaprado.exemplo.br': 'Rafael Souza', 'fundador@hiadv.exemplo.br': 'Fundador (demonstração)' }
+const AUDITORIA_DEMO: RegistroAuditoria[] = [
+  { em: excluidoHa(0, 1), quem: ANA, nome: 'Ana Prado', tipo: 'conector', acao: 'salvou configuração', alvo: 'djen', alvoNome: null },
+  { em: excluidoHa(0, 3), quem: MARCOS, nome: 'Marcos Lima', tipo: 'cliente', acao: 'editou o contato', alvo: 'c1', alvoNome: 'Rita Moura' },
+  { em: excluidoHa(2), quem: MARCOS, nome: 'Marcos Lima', tipo: 'tarefa', acao: 'excluiu (arquivou)', alvo: 't11', alvoNome: 'Juntar substabelecimento · Bruno Teixeira' },
+  { em: excluidoHa(4), quem: ANA, nome: 'Ana Prado', tipo: 'exportacao', acao: 'exportou todos os dados do escritório', alvo: null, alvoNome: null },
+  { em: excluidoHa(6), quem: JULIA, nome: 'Júlia Reis', tipo: 'tarefa', acao: 'restaurou', alvo: 't4', alvoNome: 'Conferir documentos recebidos' },
+  { em: excluidoHa(6, 11), quem: JULIA, nome: 'Júlia Reis', tipo: 'tarefa', acao: 'excluiu (arquivou)', alvo: 't4', alvoNome: 'Conferir documentos recebidos' },
+  { em: excluidoHa(9), quem: ANA, nome: 'Ana Prado', tipo: 'caso', acao: 'desarquivou', alvo: 'k5', alvoNome: 'Lúcia Farias' },
+  { em: excluidoHa(20), quem: ANA, nome: 'Ana Prado', tipo: 'cliente', acao: 'arquivou', alvo: 'c9', alvoNome: 'Sérgio Ramos' },
+  { em: excluidoHa(37), quem: ANA, nome: 'Ana Prado', tipo: 'tarefa', acao: 'excluiu (arquivou)', alvo: 't12', alvoNome: 'Cobrar honorários iniciais · Sérgio Ramos' },
+  { em: excluidoHa(41), quem: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza', tipo: 'minuta', acao: 'protocolo confirmado', alvo: '5001234-56.2026.4.04.7210', alvoNome: null },
+]
+function emailDemo(): string {
+  const v = papelDemo()
+  return v === 'fundador' ? 'fundador@hiadv.exemplo.br' : v === 'colaborador' ? MARCOS : v === 'parceiro' ? 'paulo@parceiro.exemplo.br' : ANA
+}
+function auditarDemo(tipo: string, acao: string, alvo: string, alvoNome: string | null) {
+  const quem = emailDemo()
+  AUDITORIA_DEMO.unshift({ em: new Date().toISOString(), quem, nome: NOMES_DEMO[quem] ?? quem, tipo, acao, alvo, alvoNome })
+}
+function marcarExcluido(tipo: TipoLixeira, id: string, desfazer: boolean) {
+  if (desfazer) EXCLUIDOS.delete(`${tipo}:${id}`); else EXCLUIDOS.set(`${tipo}:${id}`, { em: new Date().toISOString(), quem: emailDemo() })
+}
 const comExtras = (c: ClienteResumo): ClienteResumo => ({ ...c, codigo: CODIGOS[c.id] ?? null, cpf: CPFS[c.id] ?? null, email: EMAILS[c.id] ?? null })
 const OABS_DEMO: string[] = ['OAB/SP 123.456']
 const DADOS_CLIENTE: Record<string, Record<string, string>> = { c1: { nacionalidade: 'brasileira', estado_civil: 'casada', profissao: 'costureira', cidade: 'São Paulo', uf: 'SP' } }
@@ -254,6 +289,7 @@ const CLIENTES: ClienteResumo[] = [
   { id: 'c6', nome: 'Diego Alves', telefone: '49999110006', origem: 'whatsapp', desde: '2026-06-30T12:00:00Z' },
   { id: 'c7', nome: 'Lúcia Farias', telefone: '49999110007', origem: 'site', desde: '2026-11-03T12:00:00Z' },
   { id: 'c8', nome: 'Paula Nunes', telefone: '49999110008', origem: 'chatbot', desde: '2026-11-12T12:00:00Z' },
+  { id: 'c9', nome: 'Sérgio Ramos', telefone: '49999110009', origem: 'site', desde: '2026-09-02T12:00:00Z' },
 ]
 
 const RELATOS: Record<string, string> = {
@@ -319,6 +355,9 @@ function tarefasDemo() {
     { id: 't8', titulo: 'Pedir exames atualizados · Rita Moura', detalhe: 'Levar para a perícia: raio-x do punho e laudo do ortopedista.', prazo: dia(1), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
     { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
     { id: 't10', titulo: 'Decisão: analisar e avisar a cliente · Rita Moura', detalhe: 'Lançada antes de ligar ao caso: abra e use "Ligar a um caso".', prazo: dia(3), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
+    { id: 't11', titulo: 'Juntar substabelecimento · Bruno Teixeira', detalhe: null, prazo: dia(5), fatal: false, responsavel: EQUIPE[2].email, status: 'arquivada' },
+    { id: 't12', titulo: 'Cobrar honorários iniciais · Sérgio Ramos', detalhe: null, prazo: null, fatal: false, responsavel: EQUIPE[0].email, status: 'arquivada' },
+    { id: 't13', titulo: 'Agendar reunião de fechamento · Sérgio Ramos', detalhe: null, prazo: null, fatal: false, responsavel: EQUIPE[0].email, status: 'arquivada' },
   ]
   for (const t of TAREFAS) {
     t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null
@@ -375,6 +414,9 @@ const DEMO_PV: { chamados: Chamado[]; feitos: Implantacao['feitos']; dados: Dado
 }
 
 const FERIADOS_LOCAIS_DEMO: { id: string; dia: string; nome: string }[] = [{ id: 'fl-1', dia: '2027-02-24', nome: 'Aniversário da cidade (exemplo)' }]
+
+/** Lembretes ao cliente na demonstração: WhatsApp conectado, lembretes ainda desligados. */
+const LEMBRETES_DEMO: ConfigLembretes = { whatsapp: false, modelo: MODELO_PADRAO, idioma: 'pt_BR', alteradoPor: null, alteradoEm: null, whatsappConectado: true, clientesAceitaram: 3, enviados30d: 0, falhas30d: 0, provedor: 'conversapp', conversappCanal: null, conversappFinal: null }
 
 export function criarApiDemo(): Api {
   let logado = ler()
@@ -521,6 +563,18 @@ export function criarApiDemo(): Api {
       return { caso: atual ? ler(atual) : null, opcoes: CASOS.filter((k) => !CASOS_ARQUIVADOS.has(k.id) && cli && CLIENTE_DO_CASO[k.id] === cli).map(ler) }
     },
     async tarefaTipos() { return TIPOS_TAREFA.map((t) => ({ ...t })) },
+    async lembretesConfig() { return { ...LEMBRETES_DEMO } },
+    async salvarLembretesConfig(e) {
+      const msg = validarLembretes(e); if (msg) throw new Error(msg)
+      if (e.whatsapp && e.provedor === 'conversapp' && !LEMBRETES_DEMO.conversappFinal) throw new Error('Salve a chave da API e o canal do Conversapp antes.')
+      Object.assign(LEMBRETES_DEMO, { whatsapp: e.whatsapp, modelo: e.modelo.trim().toLowerCase(), idioma: e.idioma.trim(), provedor: e.provedor,
+        conversappCanal: e.canal.trim() || LEMBRETES_DEMO.conversappCanal, alteradoPor: 'voce@demo', alteradoEm: new Date().toISOString() })
+    },
+    async salvarChaveConversapp(chave) {
+      const msg = validarChaveConversapp(chave); if (msg) throw new Error(msg)
+      LEMBRETES_DEMO.conversappFinal = chave.trim() ? chave.trim().slice(-4) : null
+      if (!chave.trim() && LEMBRETES_DEMO.provedor === 'conversapp') LEMBRETES_DEMO.whatsapp = false
+    },
     async salvarTarefaTipo(t) {
       const nome = t.nome.trim()
       if (nome.length < 2) throw new Error('Dê um nome de 2 a 60 letras ao tipo.')
@@ -684,6 +738,7 @@ export function criarApiDemo(): Api {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
       t.status = desfazer ? 'aberta' : 'arquivada'
+      marcarExcluido('tarefa', id, desfazer); auditarDemo('tarefa', desfazer ? 'restaurou' : 'excluiu (arquivou)', id, t.titulo)
     },
     async editarCliente(id, d) {
       const c = CLIENTES.find((x) => x.id === id)
@@ -700,10 +755,45 @@ export function criarApiDemo(): Api {
     async arquivarCliente(id, desfazer = false) {
       if (!CLIENTES.some((x) => x.id === id)) throw new Error('Cliente não encontrado.')
       if (desfazer) ARQUIVADOS.delete(id); else ARQUIVADOS.add(id)
+      marcarExcluido('cliente', id, desfazer); auditarDemo('cliente', desfazer ? 'desarquivou' : 'arquivou', id, CLIENTES.find((x) => x.id === id)?.nome ?? null)
     },
     async arquivarCaso(id, desfazer = false) {
       if (!CASOS.some((x) => x.id === id)) throw new Error('Caso não encontrado.')
       if (desfazer) CASOS_ARQUIVADOS.delete(id); else CASOS_ARQUIVADOS.add(id)
+      marcarExcluido('caso', id, desfazer); auditarDemo('caso', desfazer ? 'desarquivou' : 'arquivou', id, CASOS.find((x) => x.id === id)?.cliente ?? null)
+    },
+    async lixeira(antigos = false) {
+      const eu = emailDemo(), v = papelDemo(), gestor = v === 'master' || v === 'fundador', fundador = v === 'fundador'
+      const itens: ItemLixeira[] = []
+      for (const [chave, x] of EXCLUIDOS) {
+        const [tipo, id] = chave.split(':') as [TipoLixeira, string]
+        if (!gestor && x.quem !== eu) continue
+        if (expirado(x.em) && !(antigos && fundador)) continue
+        if (tipo === 'cliente') { const c = CLIENTES.find((k) => k.id === id); if (c) itens.push({ tipo, id, titulo: c.nome, detalhe: null, quem: x.quem, em: x.em }) }
+        if (tipo === 'caso') { const k = CASOS.find((c) => c.id === id); if (k) itens.push({ tipo, id, titulo: k.cliente, detalhe: [AREA_DO_CASO[id], k.produto].filter(Boolean).join(' · '), quem: x.quem, em: x.em }) }
+        if (tipo === 'tarefa') { const t = tarefasDemo().find((k) => k.id === id); if (t) itens.push({ tipo, id, titulo: t.titulo, detalhe: t.detalhe, quem: x.quem, em: x.em }) }
+      }
+      return itens.sort((a, b) => b.em.localeCompare(a.em))
+    },
+    async lixeiraRestaurar(tipo, id) {
+      const x = EXCLUIDOS.get(`${tipo}:${id}`)
+      if (!x) throw new Error('Este item não está na Lixeira.')
+      const v = papelDemo()
+      if (expirado(x.em) && v !== 'fundador') throw new Error('Passou dos 90 dias. Peça ao suporte do HiAdv para recuperar.')
+      if (v !== 'master' && v !== 'fundador' && x.quem !== emailDemo()) throw new Error('Só quem excluiu ou o gestor pode restaurar.')
+      let nome: string | null = null
+      if (tipo === 'cliente') { ARQUIVADOS.delete(id); nome = CLIENTES.find((c) => c.id === id)?.nome ?? null }
+      else if (tipo === 'caso') { CASOS_ARQUIVADOS.delete(id); nome = CASOS.find((c) => c.id === id)?.cliente ?? null }
+      else { const t = tarefasDemo().find((k) => k.id === id); if (t) { t.status = 'aberta'; nome = t.titulo } }
+      marcarExcluido(tipo, id, true)
+      auditarDemo(tipo, 'restaurou da lixeira', id, nome)
+    },
+    async auditoria(f) {
+      const v = papelDemo()
+      if (v !== 'master' && v !== 'fundador') throw new Error('A auditoria fica com o gestor do escritório.')
+      const tipos = [...new Set(AUDITORIA_DEMO.map((a) => a.tipo))].sort()
+      const pessoas = [...new Set(AUDITORIA_DEMO.map((a) => a.quem))].sort()
+      return { itens: filtrarAuditoria(AUDITORIA_DEMO, f), pessoas, tipos }
     },
     async editarTarefa(id, d) {
       const t = tarefasDemo().find((x) => x.id === id)

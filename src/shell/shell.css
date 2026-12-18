@@ -921,6 +921,15 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .cfg-estado { font-weight:600; display:inline-flex; align-items:center; gap:8px }
 .cfg-estado::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--ink-3) }
 .cfg-estado[data-ok="sim"]::before { background:var(--success) }
+.lembretes-cfg { display:flex; flex-direction:column; align-items:flex-start; gap:var(--s-3) }
+.lembretes-cfg > p { margin:0; width:100% }
+.lembretes-cfg .hv-link { border:0; background:none; padding:0; cursor:pointer }
+.lembretes-cfg .hv-field { width:100%; max-width:520px }
+.lembretes-via { border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--s-1) }
+.lembretes-via legend { font-weight:600; padding:0; margin-bottom:var(--s-1) }
+.lembretes-chave { display:flex; gap:var(--s-2); flex-wrap:wrap }
+.lembretes-chave .hv-input { flex:1 1 220px }
+.lembretes-modelo { margin:0; padding:var(--s-3); border-radius:10px; background:var(--surface-2, var(--bg)); white-space:pre-wrap; font:inherit; font-size:var(--fs-sm); max-width:100% }
 @media (max-width: 900px) {
   .cfg-grade { grid-template-columns:1fr; gap:var(--s-3) }
   .cfg-menu { position:static; flex-direction:row; overflow-x:auto; gap:4px; scrollbar-width:none; margin:0 calc(var(--s-4) * -1); padding:0 var(--s-4) }

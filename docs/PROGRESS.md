@@ -27,6 +27,7 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
 - [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
+- [x] Lixeira e auditoria (18/12, publicado): Configurações > Lixeira e auditoria. Lixeira com clientes, casos e tarefas excluídos nos últimos 90 dias, quem excluiu, quanto falta e Restaurar (a equipe vê só o que excluiu; o gestor, tudo). Depois de 90 dias o item continua guardado e só o fundador vê e restaura (decisão do Felipe). Auditoria só do gestor, só leitura, com filtros por pessoa, tipo e período e "Ver mais antigos". SQL `docs/sql/hiadv64-lixeira-auditoria.sql` (AGUARDA teste); sem ele as telas avisam que falta ligar no servidor.
 - [x] Indicadores do funil (18/12, publicado): em Atendimentos, "Como o funil está indo" com % que seguiu adiante e tempo típico (mediana) em cada etapa, quem está parado nela e quantos viraram clientes, em 30/90 dias ou 12 meses. SQL `docs/sql/hiadv67-funil-indicadores.sql` (histórico lead_etapas por gatilho + hiadv_funil_indicadores), a aplicar no teste. Atendimentos de antes do script entram com data aproximada.
 - [ ] Prazo interno ao lado do fatal (18/12, PR aberto): cartões, lista, calendário de Tarefas, Agenda, tarefa, processo e Seu dia mostram "Interno dd/mm · Fatal dd/mm". A calculadora (publicações) sugere o interno N dias úteis antes do fatal, pulando os feriados da contagem (N nas Regras de atenção, padrão 2) e deixa mudar; na tarefa, o campo de data do prazo fatal passa a ser o do interno. N fica em `docs/sql/hiadv60-prazo-interno.sql` (AGUARDA teste); sem ele vale 2.
 - [ ] Novo no dia (18/12, PR aberto): na Agenda, "+ Novo em dd/mm" (mês) e "+" em cada dia (semana) abrem tarefa/diligência, prazo fatal, perícia, audiência ou honorário com a data do dia e a busca do caso (cliente e depois o caso; um caso só já vem escolhido). Perícia e audiência usam `docs/sql/hiadv56-agenda-criar-compromisso.sql` (AGUARDA teste); tarefa e prazo dependem do hiadv51 (#7) para o vínculo com o caso.
@@ -332,6 +333,19 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 14 de lógica novos (DRE, CSV, categorias, nota, corpo e aviso do Asaas) e 8 de tela novos em 3 tamanhos.
 - [ ] Aplicar o hiadv50 e o hiadv70 no TESTE, publicar a função `conectores` (com autorização) e emitir uma nota no sandbox do Asaas.
 - [ ] Produção só com autorização dos gestores.
+
+## Lembretes de perícia e audiência ao cliente · hiadv63 (18/12/2026)
+
+- [x] Meu Processo: lembrete no topo 7 dias antes (a semana toda), na véspera e no dia, com hora, local, "O que levar", "Como chegar" e "Avisar a equipe". Calculado a partir dos compromissos que o cliente já vê, sem SQL novo (`src/mp/lembrete.ts`).
+- [x] Agenda do celular (.ics) com três alarmes: 7 dias antes, na véspera e 3 horas antes.
+- [x] WhatsApp opcional, só pela API oficial e só com o modelo aprovado pela Meta (categoria Utilidade, parâmetros nomeados): o Gestor liga em Configurações › Escritório › Lembretes ao cliente (confirmação do modelo aprovado + auditoria), e o próprio cliente aceita no Meu Processo (auditoria). Texto sem CID, laudo, CPF ou número do processo.
+- [x] Função `lembretes` (nova, separada da `conectores`): o agendador chama de hora em hora; manda das 8h às 20h de Brasília; um registro por compromisso, data e marco, sem repetir; remarcou, vale a data nova; falha não reenvia sozinha e aparece no contador.
+- Testes: 674 de lógica (10 novos) e e2e do lembrete e das Configurações. SQL conferido em Postgres 16 local com tabelas de mentira (`hiadv63_conferir()` todo true; rodar duas vezes não quebra).
+- [ ] Rodar o `docs/sql/hiadv63-lembretes-cliente.sql` no Supabase de teste e conferir com `select * from hiadv63_conferir()`.
+- [ ] Publicar a função `lembretes` no teste e criar o agendador (bloco comentado no fim do SQL).
+- [x] Envio pelo Conversapp (WTS Chat, `api.wts.chat`), para o escritório que já atende por lá: chave da API no cofre (só o final aparece), canal do número e o mesmo modelo aprovado (`templateId` + parâmetros). A Lanhi usa o Conversapp; escolha em Configurações › Lembretes ao cliente.
+- [ ] Cadastrar o modelo `lembrete_compromisso` (no Conversapp ou na Meta) e esperar a aprovação antes de ligar.
+- [ ] Ao ligar na Lanhi, desligar no Make os cenários "LNH - Perícias lembrete VÉSPERA (09h)" e "DO DIA (06h)", para o cliente não receber dois lembretes.
 ## Resumo da publicação com IA e tarefas sugeridas (18/12/2026)
 
 - [x] "Resumir com IA" em Publicações abre o resumo em três blocos (o que aconteceu, o que importa, próximo passo), escrito pela IA do escritório (função `ia`, formato "blocos", com a chave da Claude do escritório e as orientações aprovadas do "Resumo de intimação"). A resposta vem em JSON pelo structured outputs da API e é conferida de novo na tela (`src/data/triagemPublicacao.ts`).
