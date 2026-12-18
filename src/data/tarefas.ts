@@ -10,12 +10,14 @@ export type Tarefa = {
   fatal: boolean
   responsavel: string | null
   clienteId?: string | null
+  /** Caso a que a tarefa pertence (hiadv51). */
+  casoId?: string | null
   /** Conferência do prazo fatal: quem conferiu (e-mail) e quando (ISO). */
   conferidoPor?: string | null
   conferidoEm?: string | null
 }
 export type EdicaoTarefa = { titulo: string; detalhe: string; prazo: string; responsavel: string }
-export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean }
+export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean; /** liga a tarefa a este caso (hiadv51) */ casoId?: string | null }
 export type GruposTarefas = { atrasadas: Tarefa[]; hoje: Tarefa[]; semana: Tarefa[]; depois: Tarefa[]; semData: Tarefa[] }
 
 function somaDias(dia: string, n: number): string {
@@ -86,4 +88,13 @@ export function validarTarefaCampo(n: NovaTarefa, hoje?: string): { campo: 'titu
   const m = validarNovaTarefa(n, hoje)
   if (!m) return null
   return { campo: /data/i.test(m) ? 'prazo' : 'titulo', mensagem: m }
+}
+
+/** Caso a que uma tarefa pode pertencer (hiadv51, tarefa_vinculo). */
+export type CasoVinculo = { id: string; produto: string | null; status: string; area: string; cliente: string }
+export type VinculoTarefa = { caso: CasoVinculo | null; opcoes: CasoVinculo[] }
+
+/** "CELSO DALMEDICO · Auxílio-acidente" */
+export function rotuloCaso(c: CasoVinculo): string {
+  return [c.cliente, c.produto ?? c.area].filter(Boolean).join(' · ')
 }

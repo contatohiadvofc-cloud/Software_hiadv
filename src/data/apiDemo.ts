@@ -29,7 +29,7 @@ import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
-import type { Pessoa, Tarefa } from './tarefas'
+import type { CasoVinculo, Pessoa, Tarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import type { Compromisso } from './agenda'
@@ -265,9 +265,19 @@ function tarefasDemo() {
     { id: 't5', titulo: 'Recurso ordinário', detalhe: 'Diego Alves x Comércio Beta', prazo: dia(4), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
     { id: 't6', titulo: 'Calcular verbas rescisórias', detalhe: 'Lúcia Farias', prazo: dia(12), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
     { id: 't7', titulo: 'Organizar pasta do cliente', detalhe: 'Marcos Dias', prazo: null, fatal: false, responsavel: null, status: 'aberta' },
+    { id: 'tp1', titulo: 'Manifestação sobre o laudo · Rita Moura', detalhe: 'Intimação: manifestar-se sobre o laudo pericial juntado no evento 32 (15 dias).', prazo: dia(14), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta' },
+    { id: 't8', titulo: 'Pedir exames atualizados · Rita Moura', detalhe: 'Levar para a perícia: raio-x do punho e laudo do ortopedista.', prazo: dia(1), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
+    { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
   ]
+  for (const t of TAREFAS) t.casoId ??= CASO_DA_TAREFA[t.id] ?? null
   return TAREFAS
 }
+
+/** Vínculo tarefa → caso no modo demonstração (hiadv51). t7 é tarefa solta do cliente, sem caso. */
+const CASO_DA_TAREFA: Record<string, string> = { t1: 'k2', t2: 'k1', t3: 'k8', t4: 'k7', t5: 'k4', t6: 'k5', tp1: 'k6', t8: 'k6', t9: 'k6' }
+/** Quando cada tarefa demo foi criada (dias atrás) e concluída. */
+const CRIADA_HA: Record<string, number> = { t1: 6, t2: 9, t3: 5, t4: 2, t5: 3, t6: 1, t7: 10, tp1: 0, t8: 4, t9: 15 }
+const PROCESSO_DO_CASO: Record<string, string> = { k6: 'p1', k1: 'p2', k8: 'p3' }
 
 const SUB_DEMO: Record<string, string> = {
   t1: 'Trabalhista · Carla Mendes', t2: 'Trabalhista · Bruno Teixeira x Metalúrgica Alfa', t3: 'Previdenciário · José Lima', t4: 'Previdenciário · Paula Nunes',
@@ -414,6 +424,46 @@ export function criarApiDemo(): Api {
         cliente: cli ? { id: cli.id, nome: cli.nome } : null, andamentos, tarefas, casos,
       }
     },
+    async linhaDoTempo(casoId) {
+      const c = CASOS.find((x) => x.id === casoId)
+      if (!c) throw new Error('Caso não encontrado.')
+      const proc = PROCESSO_DO_CASO[casoId] ?? null
+      const cli = CLIENTE_DO_CASO[casoId]
+      const ev: Record<string, unknown>[] = []
+      ;[...(HIST[casoId] ?? []), { evento: 'status', de: null, para: c.status, detalhe: null, quem: 'Ana Prado', em: new Date(Date.now() - c.dias * 86400000).toISOString() }]
+        .forEach((h, n) => ev.push({ id: `h:${n}`, tipo: 'caso', quando: h.em, evento: h.evento, de: h.de, para: h.para, detalhe: h.detalhe, quem: h.quem }))
+      for (const t of tarefasDemo().filter((x) => x.casoId === casoId && x.status !== 'arquivada')) {
+        ev.push({ id: `t:${t.id}`, tarefa_id: t.id, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, detalhe: t.detalhe, quem: t.responsavel, situacao: t.status, prazo: t.prazo,
+          criada_em: haDias(CRIADA_HA[t.id] ?? 0, 11), concluida_em: t.status === 'feita' ? haDias(Math.max(0, (CRIADA_HA[t.id] ?? 1) - 3), 16) : null, conferido_por: t.conferidoPor ?? null, conferido_em: t.conferidoEm ?? null })
+      }
+      for (const p of PUBLICACOES.filter((x) => proc && x.processoId === proc)) ev.push({ id: `m:${p.id}`, tipo: p.publicacao ? 'publicacao' : 'andamento', quando: p.quando, titulo: p.titulo, detalhe: p.texto, processo_id: p.processoId, fonte: p.publicacao ? 'DJEN' : 'Tribunal' })
+      if (casoId === 'k6') {
+        ev.push({ id: 'p:d3', tipo: 'pericia', quando: new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10) + 'T12:30:00Z', titulo: 'Perícia médica', detalhe: 'Justiça Federal de Joaçaba, sala 2', quem: EQUIPE[0].email })
+        ev.push({ id: 'p:d0', tipo: 'pericia', quando: haDias(40, 13), titulo: 'Perícia administrativa (INSS)', detalhe: 'Agência de Capinzal', quem: EQUIPE[0].email })
+      }
+      if (casoId === 'k1') ev.push({ id: 'a:d4', tipo: 'audiencia', quando: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10) + 'T17:00:00Z', titulo: 'Audiência de conciliação', detalhe: 'Por videoconferência', quem: EQUIPE[1].email })
+      for (const h of HONORARIOS.filter((x) => x.clienteId === cli)) {
+        for (const l of LANCAMENTOS.filter((x) => x.honorarioId === h.id)) ev.push({ id: `f:${l.id}`, tipo: 'honorario', titulo: l.titulo, valor: l.valor, prazo: l.vencimento, pago_em: l.pagoEm, situacao: l.pagoEm ? 'paga' : 'aberta' })
+      }
+      return { eventos: ev, processoId: proc }
+    },
+    async tarefaVinculo(tarefaId) {
+      const t = tarefasDemo().find((x) => x.id === tarefaId)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      const ler = (k: (typeof CASOS)[number]): CasoVinculo => ({ id: k.id, produto: k.produto, status: k.status, area: AREA_DO_CASO[k.id], cliente: k.cliente })
+      const atual = t.casoId ? CASOS.find((k) => k.id === t.casoId) : undefined
+      const cli = atual ? CLIENTE_DO_CASO[atual.id] : CLIENTES.find((c) => (t.detalhe ?? '').includes(c.nome) || t.titulo.includes(c.nome))?.id
+      return { caso: atual ? ler(atual) : null, opcoes: CASOS.filter((k) => !CASOS_ARQUIVADOS.has(k.id) && cli && CLIENTE_DO_CASO[k.id] === cli).map(ler) }
+    },
+    async vincularTarefaCaso(tarefaId, casoId) {
+      const t = tarefasDemo().find((x) => x.id === tarefaId)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      if (casoId && !CASOS.some((k) => k.id === casoId)) throw new Error('Caso não encontrado.')
+      const agora = new Date().toISOString()
+      if (t.casoId && t.casoId !== casoId) (HIST[t.casoId] ??= []).unshift({ evento: 'tarefa', de: 'desvinculada', para: null, detalhe: `Tarefa saiu deste caso: ${t.titulo}`, quem: 'Ana Prado', em: agora })
+      if (casoId && t.casoId !== casoId) (HIST[casoId] ??= []).unshift({ evento: 'tarefa', de: 'vinculada', para: null, detalhe: `Tarefa ligada a este caso: ${t.titulo}`, quem: 'Ana Prado', em: agora })
+      t.casoId = casoId
+    },
     async ficha(id): Promise<Ficha> {
       const c = CASOS.find((x) => x.id === id)
       if (!c) throw new Error('Caso não encontrado.')
@@ -533,7 +583,9 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      tarefasDemo().push({ id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta' })
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null }
+      tarefasDemo().push(nova)
+      CRIADA_HA[nova.id] = 0
     },
     async conferirPrazo(id, desfazer = false) {
       const t = tarefasDemo().find((x) => x.id === id)

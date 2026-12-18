@@ -1,23 +1,27 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { usePodeTela } from '../lib/podeTela'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { CampoData } from '../design/components/CampoData'
 import { useToast } from '../design/components/Toast'
-import { prazoAdiado, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
+import { prazoAdiado, rotuloCaso, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
 import { dataBR } from '../data/datas'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
+import './linhaDoTempo.css'
 
-const CHAVES = ['tarefas', 'seu-dia', 'atencao', 'cliente']
+// Carregada só quando alguém abre a ficha pela tarefa (e evita o ciclo FichaCaso → linha do tempo → tarefa).
+const FichaCaso = lazy(() => import('./FichaCaso').then((m) => ({ default: m.FichaCaso })))
+
+const CHAVES = ['tarefas', 'seu-dia', 'atencao', 'cliente', 'linha', 'vinculo']
 
 /**
  * Detalhe da tarefa (padrão ClickUp/ADVBOX): tocar na tarefa abre aqui.
  * Editar título, responsável, prazo e detalhe; adiar (+1 dia, +1 semana); reatribuir; concluir e excluir, os dois com "Desfazer".
  * Excluir não apaga: arquiva (hiadv28, hiadv_tarefa_arquivar) e o Desfazer traz de volta.
  */
-export function DetalheTarefa({ tarefa, equipe, aoFechar }: { tarefa: Tarefa | null; equipe: Pessoa[]; aoFechar: () => void }) {
+export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tarefa: Tarefa | null; equipe: Pessoa[]; aoFechar: () => void; /** aberta pela ficha do caso: não oferece abrir a ficha de novo */ dentroDoCaso?: boolean }) {
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
@@ -29,6 +33,7 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar }: { tarefa: Tarefa | n
   const [r, setR] = useState({ titulo: '', detalhe: '', prazo: '', responsavel: '' })
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo' | null; mensagem: string } | null>(null)
   const [confirmar, setConfirmar] = useState(false)
+  const [fichaAberta, setFichaAberta] = useState<{ id: string; nome: string } | null>(null)
   const titulo = useRef<HTMLInputElement>(null)
   const prazo = useRef<HTMLInputElement>(null)
 
@@ -73,11 +78,13 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar }: { tarefa: Tarefa | n
   }
 
   return (
+    <>
     <Dialog open={!!tarefa} onOpenChange={(v) => !v && aoFechar()} title={podeEditar ? 'Tarefa' : tarefa?.titulo ?? 'Tarefa'}>
       {tarefa && (
         <form className="hv-dialog-body catalogo-pilha" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); enviar() }}>
           {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: <span className="num">{dataBR(tarefa.prazo)}</span>. O prazo fatal não muda por aqui.</p>}
           {tarefa.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe} />}
+          <CasoDaTarefa tarefaId={tarefa.id} podeEditar={podeEditar} dentroDoCaso={dentroDoCaso} aoAbrir={(id, nome) => { aoFechar(); setFichaAberta({ id, nome }) }} />
           <div className="hv-field">
             <label htmlFor="dt-titulo">O que precisa ser feito</label>
             <input ref={titulo} id="dt-titulo" className="hv-input" value={r.titulo} maxLength={200} disabled={!podeEditar}
@@ -131,5 +138,59 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar }: { tarefa: Tarefa | n
         </form>
       )}
     </Dialog>
+    {fichaAberta && <Suspense fallback={null}><FichaCaso casoId={fichaAberta.id} nome={fichaAberta.nome} aoFechar={() => setFichaAberta(null)} /></Suspense>}
+    </>
+  )
+}
+
+/** De qual caso é a tarefa (hiadv51): mostra, abre a ficha e deixa trocar. Sem a função no servidor, não aparece. */
+function CasoDaTarefa({ tarefaId, podeEditar, dentroDoCaso, aoAbrir }: { tarefaId: string; podeEditar: boolean; dentroDoCaso?: boolean; aoAbrir: (id: string, nome: string) => void }) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const { perfil } = useSessao()
+  const q = useQuery({ queryKey: ['vinculo', perfil?.escritorioId, tarefaId], queryFn: () => api.tarefaVinculo(tarefaId) })
+  const [trocando, setTrocando] = useState(false)
+  const vincular = useMutation({
+    mutationFn: (caso: string | null) => api.vincularTarefaCaso(tarefaId, caso),
+    onSuccess: (_x, caso) => {
+      for (const k of CHAVES) qc.invalidateQueries({ queryKey: [k] })
+      setTrocando(false); toast(caso ? 'Tarefa ligada ao caso.' : 'Tarefa solta do caso.')
+    },
+    onError: (e) => toast(`Não foi possível trocar o caso: ${(e as Error).message}`, 'danger'),
+  })
+  const v = q.data
+  if (!v) return null
+  const caso = v.caso
+  const outras = v.opcoes.filter((c) => c.id !== caso?.id)
+  if (trocando) {
+    return (
+      <div className="tarefa-caso" role="group" aria-label="Trocar o caso da tarefa">
+        <label htmlFor="dt-caso" className="sr-only">Caso</label>
+        <select id="dt-caso" className="hv-input" defaultValue={caso?.id ?? ''} disabled={vincular.isPending}
+          onChange={(e) => vincular.mutate(e.target.value || null)}>
+          {!caso && <option value="">Escolha o caso…</option>}
+          {caso && <option value={caso.id}>{rotuloCaso(caso)}</option>}
+          {outras.map((c) => <option key={c.id} value={c.id}>{rotuloCaso(c)}</option>)}
+          {caso && <option value="">Nenhum (tarefa solta do cliente)</option>}
+        </select>
+        <Button size="sm" variant="ghost" onClick={() => setTrocando(false)}>Cancelar</Button>
+      </div>
+    )
+  }
+  if (!caso) {
+    return (
+      <div className="tarefa-caso" data-vazio="">
+        <span>Sem caso: tarefa solta{outras.length ? ' do cliente' : ''}.</span>
+        {podeEditar && outras.length > 0 && <Button size="sm" variant="secondary" onClick={() => setTrocando(true)}>Ligar a um caso</Button>}
+      </div>
+    )
+  }
+  return (
+    <div className="tarefa-caso">
+      <span>Caso: <strong>{rotuloCaso(caso)}</strong></span>
+      {!dentroDoCaso && <Button size="sm" variant="secondary" onClick={() => aoAbrir(caso.id, caso.cliente)}>Abrir a ficha</Button>}
+      {podeEditar && <Button size="sm" variant="ghost" onClick={() => setTrocando(true)}>Trocar</Button>}
+    </div>
   )
 }
