@@ -17,6 +17,7 @@ import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
+import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
 import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
 import { digitosCnj, type ProcessoCompleto } from './processos'
@@ -42,6 +43,9 @@ import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
+/** Horário de acesso da demonstração: começa desligado, como no servidor. */
+const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
+
 const EQUIPE_DEMO: MembroAcesso[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', papel: 'master', fundador: false, ativo: true, preset: 'personalizado', permissoes: {}, ultimoAcesso: '2026-11-27T08:10:00Z' },
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
@@ -1185,6 +1189,21 @@ export function criarApiDemo(): Api {
       if (m.fundador) throw new Error('O acesso de fundador só é alterado pela administração do HiAdv.')
       if (!ativo && m.papel === 'master' && !EQUIPE_DEMO.some((x) => x !== m && x.papel === 'master' && x.ativo)) throw new Error('O escritório precisa de pelo menos um ADM ativo.')
       m.ativo = ativo
+    },
+    async meuHorario() {
+      const ver = papelDemo()
+      const m = EQUIPE_DEMO.find((x) => x.papel === ver)
+      const sujeito = (ver === 'colaborador' || ver === 'parceiro') && !(m && HORARIO_DEMO.livres.includes(m.email))
+      return { sujeito, expediente: { ...HORARIO_DEMO.expediente, dias: [...HORARIO_DEMO.expediente.dias] } }
+    },
+    async expedienteVer() { return JSON.parse(JSON.stringify(HORARIO_DEMO)) as HorarioEscritorio },
+    async expedienteSalvar(e) {
+      const problema = validarExpediente(e); if (problema) throw new Error(problema)
+      HORARIO_DEMO.expediente = { ...e, dias: [...new Set(e.dias)].sort() }
+    },
+    async acessoLivreHorario(email, livre) {
+      if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
+      HORARIO_DEMO.livres = livre ? [...new Set([...HORARIO_DEMO.livres, email])] : HORARIO_DEMO.livres.filter((x) => x !== email)
     },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },
