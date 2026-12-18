@@ -310,7 +310,7 @@ function RegrasDeAtencao() {
   const base = q.data!
   const alterado = JSON.stringify(atual) !== JSON.stringify(base)
   const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('')
-  const numero = (id: string, k: 'fatalAlertaDias' | 'paradoDias' | 'preparoDias', rotulo: string, titulo: string, dica: string, min: number, max: number, unidade: string) => (
+  const numero = (id: string, k: 'fatalAlertaDias' | 'prazoInternoDias' | 'paradoDias' | 'preparoDias', rotulo: string, titulo: string, dica: string, min: number, max: number, unidade: string) => (
     <div className="rg-linha">
       <div className="rg-texto"><label htmlFor={id} className="rg-titulo">{titulo}</label><span className="rg-dica">{dica}</span></div>
       <div className="rg-passo">
@@ -326,6 +326,7 @@ function RegrasDeAtencao() {
       <div className="rg-grupo">
         <h3 className="rg-grupo-t">Avisos no Seu dia</h3>
         {numero('rg-fatal', 'fatalAlertaDias', 'Avisar do prazo fatal com quantos dias úteis de antecedência', 'Prazo fatal', 'Antecedência do aviso', 0, 10, 'dias úteis')}
+        {numero('rg-interno', 'prazoInternoDias', 'Prazo interno: quantos dias úteis antes do fatal', 'Prazo interno', 'Tarefa de prazo nasce antes do fatal', 0, 10, 'dias úteis')}
         {numero('rg-parado', 'paradoDias', 'Caso parado: dias na mesma etapa', 'Caso parado', 'Tempo na mesma etapa', 2, 90, 'dias')}
         {numero('rg-preparo', 'preparoDias', 'Perícias e audiências: pedir preparação com quantos dias de antecedência', 'Perícia e audiência', 'Pedir preparação antes', 1, 30, 'dias')}
       </div>

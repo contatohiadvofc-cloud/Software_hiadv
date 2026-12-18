@@ -76,6 +76,9 @@ export type Cenario = {
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
   acessosEquipe?: Array<Record<string, unknown>>
+  /** Horário de acesso (hiadv65): o que a pessoa logada recebe e a configuração do escritório. undefined = sem o SQL. */
+  meuHorario?: Record<string, unknown> | null
+  expediente?: Record<string, unknown>
 }
 
 function b64url(o: object) {
@@ -335,6 +338,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_config_google') return json(r, { client_id: null, api_key: null, app_id: null, drive_ligado: false })
       if (nome === 'hiadv_minhas_permissoes') return json(r, c.permissoes === undefined ? null : { ativo: true, permissoes: c.permissoes })
       if (nome === 'hiadv_acessos_equipe') { registrar(); return json(r, c.acessosEquipe ?? []) }
+      if (nome === 'hiadv_meu_horario') return json(r, c.meuHorario ?? null)
+      if (nome === 'hiadv_expediente_ver') return json(r, c.expediente ?? { expediente: { ligado: false, dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00', fuso: 'America/Sao_Paulo' }, livres: [] })
+      if (nome === 'hiadv_expediente_salvar' || nome === 'hiadv_acesso_livre_horario') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_acesso_salvar' || nome === 'hiadv_acesso_convidar' || nome === 'hiadv_acesso_ativo') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_meus_recursos') return json(r, c.meusRecursos ?? null)
       if (nome === 'hiadv_central_escritorios') return json(r, c.central ?? [])

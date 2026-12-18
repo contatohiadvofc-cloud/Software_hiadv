@@ -30,6 +30,7 @@ import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
+import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -301,6 +302,12 @@ export interface Api {
   acessoSalvar(email: string, a: AjusteMembro, escritorioId?: string): Promise<void>
   /** Desativar não apaga nada: a pessoa só deixa de entrar. */
   acessoAtivo(email: string, ativo: boolean, escritorioId?: string): Promise<void>
+  /** Horário de acesso (SQL hiadv65). null = servidor ainda sem o SQL: ninguém fica travado. */
+  meuHorario(): Promise<MeuHorario | null>
+  /** ADM: o horário do escritório e quem pode entrar fora dele. */
+  expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
+  expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
+  acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
   centralEscritorio(id: string): Promise<DetalheCentral>

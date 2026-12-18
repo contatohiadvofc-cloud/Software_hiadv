@@ -13,7 +13,7 @@ export const IR_PARA: Record<string, { rota: string; nome: string }> = {
 }
 
 const GERAIS: [string[], string][] = [
-  [['Ctrl', 'K'], 'Buscar cliente, caso, processo ou CPF'],
+  [['Ctrl', 'K'], 'Buscar em tudo: clientes, processos, tarefas, telas'],
   [['/'], 'Buscar (atalho rápido)'],
   [['F'], 'Modo foco, na tela Seu dia'],
   [['?'], 'Mostrar esta lista'],

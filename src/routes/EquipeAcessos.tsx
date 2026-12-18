@@ -16,6 +16,7 @@ import {
   type MembroAcesso, type PresetId,
 } from '../data/permissoes'
 import { NOMES_VER_COMO, definirPapelDemo, emDemo, papelDemo, type PapelDemo } from '../lib/verComo'
+import { HorarioAcesso, useHorarioEscritorio } from './HorarioAcesso'
 import './acessos.css'
 
 type PapelEditavel = AjusteMembro['papel']
@@ -95,9 +96,19 @@ function EditarMembro({ membro, membros, escritorioId, aoFechar }: { membro: Mem
   const [preset, setPreset] = useState<PresetId>(membro.preset)
   const [matriz, setMatriz] = useState<Matriz>(membro.permissoes)
   const [erro, setErro] = useState<string | null>(null)
+  const horario = useHorarioEscritorio(escritorioId)
+  const livreAntes = !!horario.data?.livres.includes(membro.email)
+  const [livre, setLivre] = useState<boolean | null>(null)
+  const livreAgora = livre ?? livreAntes
   const salvar = useMutation({
-    mutationFn: () => api.acessoSalvar(membro.email, { papel, preset: papel === 'master' ? 'personalizado' : presetDaMatriz(papel, matriz), permissoes: papel === 'master' ? {} : limitarMatriz(papel, matriz) }, escritorioId),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['acessos-equipe'] }); qc.invalidateQueries({ queryKey: ['minhas-permissoes'] }); toast(`Acesso de ${membro.nome} salvo.`); aoFechar() },
+    mutationFn: async () => {
+      await api.acessoSalvar(membro.email, { papel, preset: papel === 'master' ? 'personalizado' : presetDaMatriz(papel, matriz), permissoes: papel === 'master' ? {} : limitarMatriz(papel, matriz) }, escritorioId)
+      if (horario.isSuccess && livreAgora !== livreAntes) await api.acessoLivreHorario(membro.email, livreAgora, escritorioId)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['acessos-equipe'] }); qc.invalidateQueries({ queryKey: ['minhas-permissoes'] }); qc.invalidateQueries({ queryKey: ['horario-escritorio'] })
+      toast(`Acesso de ${membro.nome} salvo.`); aoFechar()
+    },
     onError: (e) => setErro(e instanceof Error ? e.message : 'Não foi possível salvar.'),
   })
   function enviar(e: FormEvent) {
@@ -121,6 +132,12 @@ function EditarMembro({ membro, membros, escritorioId, aoFechar }: { membro: Mem
           <EscolhaPreset papel={papel} valor={presetDaMatriz(papel, matriz) === preset ? preset : 'personalizado'} aoMudar={escolherPreset} />
           <p className="ac-aviso" role="note">{resumoSensivel(limitarMatriz(papel, matriz))}</p>
           <MatrizPermissoes papel={papel} matriz={matriz} aoMudar={(m) => { setMatriz(m); setPreset(presetDaMatriz(papel, m)) }} />
+          {horario.isSuccess && (
+            <label className="ac-chave">
+              <input type="checkbox" role="switch" checked={livreAgora} onChange={(e) => setLivre(e.target.checked)} />
+              <span>Pode entrar fora do horário de acesso</span>
+            </label>
+          )}
         </>}
         {erro && <p className="ac-erro" role="alert">{erro}</p>}
         <div className="ac-botoes">
@@ -202,6 +219,7 @@ export function EquipeAcessos({ escritorioId }: { escritorioId?: string }) {
   const alvo = escritorioId ?? acesso?.escritorioId ?? null
   const pode = podeGerirEscritorio(acesso, alvo)
   const q = useQuery({ queryKey: ['acessos-equipe', alvo], queryFn: () => api.acessosEquipe(escritorioId), enabled: pode })
+  const horario = useHorarioEscritorio(escritorioId, pode)
   const [editando, setEditando] = useState<MembroAcesso | null>(null)
   const [convidando, setConvidando] = useState(false)
   const [desativar, setDesativar] = useState<MembroAcesso | null>(null)
@@ -231,6 +249,7 @@ export function EquipeAcessos({ escritorioId }: { escritorioId?: string }) {
         <p className="muted">Fundadores e ADM têm acesso total. A equipe vê só o que for liberado aqui; por padrão, nada sensível.</p>
         <Button onClick={() => setConvidando(true)}>Convidar pessoa</Button>
       </div>
+      <HorarioAcesso escritorioId={escritorioId} />
       {q.isLoading && <Carregando texto="Carregando a equipe…" />}
       {q.isError && <ErrorState onRetry={() => q.refetch()} message="Não foi possível carregar a equipe." />}
       {q.isSuccess && membros.length === 0 && <Empty title="Ninguém na equipe ainda." />}
@@ -249,6 +268,7 @@ export function EquipeAcessos({ escritorioId }: { escritorioId?: string }) {
                   <Badge tone={m.fundador ? 'info' : m.papel === 'master' ? 'success' : 'neutral'}>{m.fundador ? 'Fundador' : NOMES_PAPEL[m.papel]}</Badge>
                   {!m.fundador && m.papel !== 'master' && <Badge>{PRESETS[m.preset]?.nome ?? 'Personalizado'}</Badge>}
                   <Badge tone={m.ativo ? 'success' : 'warning'}>{m.ativo ? 'Ativo' : 'Desativado'}</Badge>
+                  {horario.data?.expediente.ligado && m.papel !== 'master' && !m.fundador && horario.data.livres.includes(m.email) && <Badge tone="info">Fora do horário liberado</Badge>}
                 </div>
                 <div className="ac-botoes">
                   {travado ? <small className="muted">Gerido pela administração do HiAdv</small> : <>
