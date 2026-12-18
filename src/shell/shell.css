@@ -2010,5 +2010,18 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .ficha-cliente-link { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); text-decoration: none; padding: 4px 10px; border-radius: var(--r-sm); }
 .ficha-cliente-link:hover { background: var(--accent-soft); }
 
+/* ficha do processo: capa em grupos com caixinhas e abas presas ao cartão de baixo */
+.proc-capa { display: flex; flex-direction: column; gap: var(--s-5); padding-top: var(--s-1); }
+.proc-capa .ficha-grupo + .ficha-grupo { margin-top: 0; }
+@media (min-width: 900px) { .proc-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.proc-captura { margin: 0; padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--ink-2); }
+.proc-captura[data-ok]::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--success); vertical-align: 1px; }
+div.proc-captura { border-radius: 0; }
+@media (min-width: 721px) { .proc-captura { padding-left: var(--s-5); padding-right: var(--s-5); } }
+.hv-pasta { display: flex; flex-direction: column; }
+.hv-pasta > .hv-abas { margin-bottom: 0; padding-left: var(--s-2); }
+.hv-pasta > [role="tabpanel"] > .hv-panel:first-child { border-top-left-radius: 0; border-top-right-radius: 0; }
+.hv-pasta > [role="tabpanel"] .hv-hint { padding: var(--s-3) var(--s-4); margin: 0; }
+
 /* A barra lateral rola (overflow): o contorno de foco fica por dentro para não ser cortado. */
 .lateral a:focus-visible, .lateral button:focus-visible { outline-offset: -2px; }
