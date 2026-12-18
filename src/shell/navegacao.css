@@ -184,3 +184,74 @@
   .man-indice a { display: inline-flex; align-items: center; min-height: 44px; }
   .sp-cliente { display: inline-block; line-height: 44px; max-width: 100%; }
 }
+
+/* ---------- abas internas (computador): várias telas abertas lado a lado, na faixa marinho acima do topo ---------- */
+.abas { --abas-fundo: #07122b; display: flex; align-items: flex-end; gap: 4px; padding: 6px var(--s-6) 0; background: var(--abas-fundo); min-width: 0; }
+[data-theme='dark'] .abas { --abas-fundo: #040b1c; }
+.abas-lista { display: flex; align-items: flex-end; gap: 2px; list-style: none; margin: 0; padding: 0; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+.abas-lista::-webkit-scrollbar { display: none; }
+.aba { position: relative; display: flex; align-items: center; flex: 0 1 200px; min-width: 92px; max-width: 220px; height: 36px; border-radius: 10px 10px 0 0; color: #c5d1ea; }
+.aba:hover { background: #12254a; color: #ffffff; }
+.aba[data-ativa] { background: var(--sprint); color: #ffffff; box-shadow: inset 0 2px 0 var(--check); }
+.aba + .aba:not([data-ativa])::before { content: ''; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 1px; background: rgb(255 255 255 / .16); }
+.aba[data-ativa] + .aba::before, .aba:hover + .aba::before, .aba:hover::before { display: none; }
+.aba-abrir { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 0; background: none; color: inherit; font: 500 var(--fs-sm)/1 var(--font); cursor: pointer; text-align: left; border-radius: inherit; }
+.aba[data-ativa] .aba-abrir { font-weight: 600; }
+.aba-abrir svg { flex: none; opacity: .85; }
+.aba-titulo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aba-abrir:focus-visible, .aba-fechar:focus-visible, .abas-nova:focus-visible { outline: 2px solid var(--check); outline-offset: -2px; }
+.aba-fechar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .75; cursor: pointer; }
+.aba-fechar:hover { background: #203a6b; opacity: 1; }
+.abas-nova { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 2px; border: 0; border-radius: 50%; background: none; color: #c5d1ea; cursor: pointer; }
+.abas-nova:hover:not(:disabled) { background: #12254a; color: #ffffff; }
+.abas-nova:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 768px) { .abas { display: none; } }
+@media print { .abas { display: none; } }
+
+/* ---------- ficha do caso no painel ao lado: o resto do sistema encolhe e continua usável ---------- */
+@media (min-width: 769px) {
+  .app { padding-right: var(--painel-lado, 0px); }
+  .ficha-lado {
+    position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; overflow-y: auto;
+    background: var(--surface); color: var(--ink); border-left: 1px solid var(--line); box-shadow: var(--shadow-pop);
+  }
+  .ficha-lado:focus { outline: none; }
+  .ficha-lado-cabeca { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .ficha-lado-cabeca h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ficha-lado-divisor {
+    position: fixed; z-index: 31; top: 0; bottom: 0; width: 10px; margin-left: -5px; padding: 0; border: 0; background: transparent;
+    cursor: col-resize; touch-action: none;
+  }
+  .ficha-lado-divisor::after { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .15s; }
+  .ficha-lado-divisor:hover::after, .ficha-lado-divisor:focus-visible::after, body[data-arrastando] .ficha-lado-divisor::after { background: var(--accent); }
+  .ficha-lado-divisor:focus-visible { outline: none; }
+  body[data-arrastando] { cursor: col-resize; user-select: none; }
+}
+@media (max-width: 768px) { .ficha-modos { display: none; } }
+.ficha-modos { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2); flex: none; }
+.ficha-modo { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.ficha-modo:hover { color: var(--ink); background: var(--surface); }
+.ficha-modo[aria-pressed='true'] { background: var(--check); color: var(--check-ink); }
+.ficha-modo:focus-visible { outline: none; box-shadow: var(--focus); }
+.ficha-pagina-modo { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); }
+.ficha-pagina-corpo { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); border: 1px solid var(--card-line); }
+
+/* ---------- divisória do menu da esquerda (largura ajustável) ---------- */
+.lateral-divisor { display: none; }
+@media (min-width: 769px) {
+  .lateral-divisor {
+    display: block; position: fixed; z-index: 12; top: 0; bottom: 0; left: calc(var(--sidebar-w) - 5px); width: 10px; padding: 0; border: 0;
+    background: transparent; cursor: col-resize; touch-action: none;
+  }
+  .lateral-divisor::after { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .15s; }
+  .lateral-divisor:hover::after, .lateral-divisor:focus-visible::after { background: var(--accent); }
+  .lateral-divisor:focus-visible { outline: none; }
+  .lateral-item, .lateral-rotulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* ---------- copiar link de um item ---------- */
+.com-link { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.copiar-link { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.copiar-link:hover { background: var(--surface-2); color: var(--ink); }
+.copiar-link:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (pointer: coarse) { .copiar-link { width: 44px; height: 44px; } }
