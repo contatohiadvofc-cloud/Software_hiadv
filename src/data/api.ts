@@ -235,8 +235,8 @@ export interface Api {
   importarClientes(itens: NovoCliente[], simular: boolean): Promise<ResultadoImportacao>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
-  /** Só o gestor: quem recebe as conversas novas do WhatsApp e da captação. */
-  distribuicao(): Promise<Distribuicao>
+  /** Só o gestor: quem recebe as conversas novas do WhatsApp e da captação. null = servidor sem o hiadv68. */
+  distribuicao(): Promise<Distribuicao | null>
   /** Só o gestor. Devolve a configuração salva. */
   salvarDistribuicao(d: Distribuicao): Promise<Distribuicao>
   /** Inclui (id null) ou edita. Devolve o id. */

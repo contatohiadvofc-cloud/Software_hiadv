@@ -834,7 +834,9 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }))
     },
     async distribuicao() {
-      return lerDistribuicao(okOuErro(verificar(await sb.rpc('distribuicao_obter'))))
+      const r = await sb.rpc('distribuicao_obter')
+      if (r.error && /PGRST202|does not exist|Could not find the function/i.test(`${r.error.code} ${r.error.message}`)) return null
+      return lerDistribuicao(okOuErro(verificar(r)))
     },
     async salvarDistribuicao(x) {
       return lerDistribuicao(okOuErro(verificar(await sb.rpc('distribuicao_salvar', { p: paraSalvar(x) }))))

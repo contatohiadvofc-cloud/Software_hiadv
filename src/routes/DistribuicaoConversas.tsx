@@ -53,7 +53,8 @@ export function DistribuicaoConversas() {
   if (!carregado) return <Carregando painel texto="Carregando…" />
   if (!liberado) return <Empty title="A distribuição das conversas faz parte do plano Pleno, com o WhatsApp vinculado." />
   if (q.isLoading) return <Carregando painel texto="Carregando…" />
-  if (q.isError || !q.data) return <ErrorState onRetry={() => q.refetch()} />
+  if (q.isError) return <ErrorState onRetry={() => q.refetch()} />
+  if (!q.data) return <Empty title="A distribuição das conversas ainda não foi ativada no servidor.">Enquanto isso, cada conversa nova vai para quem tem menos atendimentos abertos.</Empty>
   const base = q.data
   const atual = d ?? base
   const alterado = !!d && JSON.stringify(d) !== JSON.stringify(base)
