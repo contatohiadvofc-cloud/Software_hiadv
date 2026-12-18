@@ -4,6 +4,7 @@ import { useApi, useSessao } from '../lib/contexto'
 import { dataTela } from '../data/publicacoes'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
+import { CampoData } from '../design/components/CampoData'
 
 /** Feriados da comarca: estaduais, municipais e suspensões do fórum que entram na contagem de prazo do escritório. */
 export function FeriadosLocais() {
@@ -44,7 +45,7 @@ export function FeriadosLocais() {
       )}
       {gestor ? (
         <form className="fl-form" onSubmit={enviar} noValidate>
-          <label>Data<input className="hv-input" type="date" value={dia} onChange={(e) => { setDia(e.target.value); setErro(null) }} /></label>
+          <div className="fl-campo"><label htmlFor="fl-dia">Data</label><CampoData id="fl-dia" valor={dia} aoMudar={(v) => { setDia(v); setErro(null) }} /></div>
           <label>Nome<input className="hv-input" maxLength={120} placeholder="Aniversário da cidade, Corpus Christi no fórum…" value={nome} onChange={(e) => { setNome(e.target.value); setErro(null) }} /></label>
           <Button type="submit" disabled={salvar.isPending}>Adicionar feriado</Button>
           {erro && <p className="hv-error" role="alert">{erro}</p>}

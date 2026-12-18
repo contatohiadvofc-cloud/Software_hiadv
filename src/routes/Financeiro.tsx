@@ -19,6 +19,7 @@ import { useToast } from '../design/components/Toast'
 import { EscolherCliente } from './EscolherCliente'
 import { usePermissoes } from '../lib/acessos'
 import { useRecursos } from '../data/consultas'
+import { CampoData } from '../design/components/CampoData'
 
 function useInvalidarFinanceiro() {
   const qc = useQueryClient()
@@ -62,7 +63,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
           <div className="ficha-campos">
             <Field label="Valor fixo (R$)" inputMode="decimal" value={h.valorFixo} placeholder="3.000,00" onChange={(e) => setH({ ...h, valorFixo: e.target.value })} />
             <Field label="Parcelas" inputMode="numeric" maxLength={2} value={h.parcelas} onChange={(e) => setH({ ...h, parcelas: e.target.value.replace(/\D/g, '') })} />
-            <Field label="Primeiro vencimento" type="date" value={h.primeiroVencimento} onChange={(e) => setH({ ...h, primeiroVencimento: e.target.value })} />
+            <div className="hv-field"><label htmlFor="hon-venc">Primeiro vencimento</label><CampoData id="hon-venc" valor={h.primeiroVencimento} aoMudar={(v) => setH({ ...h, primeiroVencimento: v })} /></div>
           </div>
         )}
         {h.tipo !== 'fixo' && <Field label="Êxito (% do que o cliente receber)" inputMode="decimal" maxLength={6} value={h.percentualExito} onChange={(e) => setH({ ...h, percentualExito: e.target.value })} />}
@@ -103,7 +104,7 @@ function NovoLancamentoDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar:
         <Field label="Descrição" maxLength={120} value={l.titulo} placeholder={l.sentido === 'saida' ? 'Ex.: Conta de luz de novembro' : 'Ex.: Consulta avulsa'} onChange={(e) => setL({ ...l, titulo: e.target.value })} />
         <div className="ficha-campos">
           <Field label="Valor (R$)" inputMode="decimal" value={l.valor} onChange={(e) => setL({ ...l, valor: e.target.value })} />
-          <Field label={l.pago ? 'Data do pagamento' : 'Vencimento'} type="date" value={l.vencimento} onChange={(e) => setL({ ...l, vencimento: e.target.value })} />
+          <div className="hv-field"><label htmlFor="lanc-venc">{l.pago ? 'Data do pagamento' : 'Vencimento'}</label><CampoData id="lanc-venc" valor={l.vencimento} aoMudar={(v) => setL({ ...l, vencimento: v })} /></div>
           <Field label="Etiqueta (opcional)" maxLength={40} value={l.etiqueta} placeholder={l.sentido === 'saida' ? 'Despesas' : 'Honorários'} onChange={(e) => setL({ ...l, etiqueta: e.target.value })} />
         </div>
         {l.sentido === 'entrada' && <EscolherCliente valor={cli} aoEscolher={setCli} opcional />}
