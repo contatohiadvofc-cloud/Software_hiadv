@@ -3,6 +3,7 @@ import { FichaCaso } from './FichaCaso'
 import { useMemo, useState } from 'react'
 import './trabalho.css'
 import { Link, useParams } from '@tanstack/react-router'
+import { BotaoCopiarLink } from '../shell/Abas'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { Carregando } from '../design/components/Carregando'
@@ -96,7 +97,7 @@ export function Processo() {
       {cliente && <p className="migalha"><Link to="/clientes/$id" params={{ id: cliente.id }}>{nomeLimpo(cliente.nome)}</Link></p>}
       <div className="pagina-cabeca">
         <div>
-          <h1 className="processo-numero num">{numero}</h1>
+          <div className="com-link"><h1 className="processo-numero num">{numero}</h1><BotaoCopiarLink caminho={`/processos/${id}`} oQue="do processo" /></div>
           <div className="catalogo-linha">
             {p.numeroCnj && <Copiar texto={numero} rotulo="número do processo" />}
             <Badge tone={p.ativo && !p.concluido ? 'info' : 'neutral'}>{p.concluido ? 'Concluído' : situacaoProcesso(p.ativo)}</Badge>

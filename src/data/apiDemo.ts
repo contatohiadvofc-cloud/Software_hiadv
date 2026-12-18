@@ -41,6 +41,7 @@ import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, ty
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
 import { EXPEDIENTE_PADRAO, escolher, validarDistribuicao, type Distribuicao } from './distribuicao'
+import { casa } from './buscaGeral'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 const EQUIPE_DEMO: MembroAcesso[] = [
@@ -405,9 +406,11 @@ export function criarApiDemo(): Api {
         { tipo: 'cliente', titulo: 'Rita Moura', trecho: 'Previdenciário · auxílio-acidente', clienteId: 'c1', processoId: null },
         { tipo: 'processo', titulo: 'Bruno Teixeira x Metalúrgica Alfa', trecho: 'Trabalhista · TRT da 12ª Região', clienteId: 'c2', processoId: 'p2' },
         { tipo: 'cliente', titulo: 'José Lima', trecho: 'Previdenciário judicial', clienteId: 'c3', processoId: null },
+        { tipo: 'caso', titulo: 'Auxílio-acidente · Rita Moura', trecho: 'Análise do INSS', clienteId: 'c1', processoId: null },
+        { tipo: 'publicacao', titulo: 'Intimação · José Lima', trecho: '…intimada para se manifestar sobre o laudo pericial no prazo de 15 dias…', clienteId: 'c3', processoId: null },
+        { tipo: 'documento', titulo: 'Laudo médico particular.pdf', trecho: 'José Lima', clienteId: 'c3', processoId: null },
       ]
-      const t = q.toLowerCase()
-      return base.filter((b) => (b.titulo + ' ' + b.trecho).toLowerCase().includes(t))
+      return base.filter((b) => casa(`${b.titulo} ${b.trecho}`, q))
     },
     async itensDoDia(): Promise<ItemDia[]> {
       if (atual === 'demo-tb') {
