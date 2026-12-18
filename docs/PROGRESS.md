@@ -273,3 +273,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
+
+## Caso, linha do tempo e tipos de tarefa · hiadv51 (18/12/2026)
+
+- [x] Tudo do caso ligado a ele: `caso_id` em tarefas, perícias, audiências e honorários. Gatilhos e o preenchimento do que já existe só ligam quando há certeza (id do caso na chave, requerimento do INSS, processo com um caso só e, para agenda e honorários, cliente com um caso só). As tarefas soltas do cliente continuam existindo, sem caso.
+- [x] Ficha do caso: "Próximos compromissos" (prazos, tarefas abertas, perícias, audiências e parcelas a vencer, com os atrasados primeiro) e "Linha do tempo" (o mais recente primeiro, por mês, com filtros), lidos de `caso_linha_do_tempo`. Sem a função no banco, a ficha mostra o histórico de antes.
+- [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
+- [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
+- [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.

@@ -29,7 +29,7 @@ import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
-import type { CasoVinculo, Pessoa, Tarefa } from './tarefas'
+import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import type { Compromisso } from './agenda'
@@ -269,9 +269,17 @@ function tarefasDemo() {
     { id: 't8', titulo: 'Pedir exames atualizados · Rita Moura', detalhe: 'Levar para a perícia: raio-x do punho e laudo do ortopedista.', prazo: dia(1), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
     { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
   ]
-  for (const t of TAREFAS) t.casoId ??= CASO_DA_TAREFA[t.id] ?? null
+  for (const t of TAREFAS) { t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null }
   return TAREFAS
 }
+
+const TIPOS_TAREFA: TipoTarefa[] = [
+  ['Conferir', 1, false, null], ['Manifestação', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.'], ['Contestação', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.'],
+  ['Recurso', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.'], ['Pedir documentos', 2, false, 'Documentos a pedir ao cliente:'], ['Protocolar', 1, false, null],
+  ['Diligência', 3, false, 'Onde, o quê e com quem:'], ['Preparar perícia', 5, false, 'Quesitos, documentos médicos e orientação ao cliente.'], ['Preparar audiência', 5, false, 'Testemunhas, documentos e orientação ao cliente.'],
+  ['Ligar para o cliente', 1, false, null], ['Cálculo', 3, false, null],
+].map(([nome, dias, processual, modelo], i) => ({ id: `tt${i + 1}`, nome: nome as string, prazoDias: dias as number | null, responsavel: null, modelo: modelo as string | null, processual: processual as boolean, ativo: true, ordem: (i + 1) * 10 }))
+const TIPO_DA_TAREFA: Record<string, string> = { t1: 'tt5', t2: 'tt3', t3: 'tt2', t4: 'tt1', t5: 'tt4', t6: 'tt11', tp1: 'tt2', t8: 'tt5', t9: 'tt1' }
 
 /** Vínculo tarefa → caso no modo demonstração (hiadv51). t7 é tarefa solta do cliente, sem caso. */
 const CASO_DA_TAREFA: Record<string, string> = { t1: 'k2', t2: 'k1', t3: 'k8', t4: 'k7', t5: 'k4', t6: 'k5', tp1: 'k6', t8: 'k6', t9: 'k6' }
@@ -434,7 +442,7 @@ export function criarApiDemo(): Api {
         .forEach((h, n) => ev.push({ id: `h:${n}`, tipo: 'caso', quando: h.em, evento: h.evento, de: h.de, para: h.para, detalhe: h.detalhe, quem: h.quem }))
       for (const t of tarefasDemo().filter((x) => x.casoId === casoId && x.status !== 'arquivada')) {
         ev.push({ id: `t:${t.id}`, tarefa_id: t.id, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, detalhe: t.detalhe, quem: t.responsavel, situacao: t.status, prazo: t.prazo,
-          criada_em: haDias(CRIADA_HA[t.id] ?? 0, 11), concluida_em: t.status === 'feita' ? haDias(Math.max(0, (CRIADA_HA[t.id] ?? 1) - 3), 16) : null, conferido_por: t.conferidoPor ?? null, conferido_em: t.conferidoEm ?? null })
+          criada_em: haDias(CRIADA_HA[t.id] ?? 0, 11), concluida_em: t.status === 'feita' ? haDias(Math.max(0, (CRIADA_HA[t.id] ?? 1) - 3), 16) : null, conferido_por: t.conferidoPor ?? null, conferido_em: t.conferidoEm ?? null, tipo_id: t.tipoId ?? null, tipo_nome: TIPOS_TAREFA.find((x) => x.id === t.tipoId)?.nome ?? null })
       }
       for (const p of PUBLICACOES.filter((x) => proc && x.processoId === proc)) ev.push({ id: `m:${p.id}`, tipo: p.publicacao ? 'publicacao' : 'andamento', quando: p.quando, titulo: p.titulo, detalhe: p.texto, processo_id: p.processoId, fonte: p.publicacao ? 'DJEN' : 'Tribunal' })
       if (casoId === 'k6') {
@@ -454,6 +462,21 @@ export function criarApiDemo(): Api {
       const atual = t.casoId ? CASOS.find((k) => k.id === t.casoId) : undefined
       const cli = atual ? CLIENTE_DO_CASO[atual.id] : CLIENTES.find((c) => (t.detalhe ?? '').includes(c.nome) || t.titulo.includes(c.nome))?.id
       return { caso: atual ? ler(atual) : null, opcoes: CASOS.filter((k) => !CASOS_ARQUIVADOS.has(k.id) && cli && CLIENTE_DO_CASO[k.id] === cli).map(ler) }
+    },
+    async tarefaTipos() { return TIPOS_TAREFA.map((t) => ({ ...t })) },
+    async salvarTarefaTipo(t) {
+      const nome = t.nome.trim()
+      if (nome.length < 2) throw new Error('Dê um nome de 2 a 60 letras ao tipo.')
+      if (TIPOS_TAREFA.some((x) => x.id !== t.id && x.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe um tipo com esse nome.')
+      const dados = { nome, prazoDias: t.prazoDias.trim() ? Number(t.prazoDias) : null, responsavel: t.responsavel || null, modelo: t.modelo.trim() || null, processual: t.processual }
+      const x = t.id ? TIPOS_TAREFA.find((y) => y.id === t.id) : undefined
+      if (x) Object.assign(x, dados, { ativo: t.ativo ?? x.ativo })
+      else TIPOS_TAREFA.push({ id: `tt${Date.now()}`, ...dados, ativo: true, ordem: TIPOS_TAREFA.length * 10 + 10 })
+    },
+    async definirTipoTarefa(tarefaId, tipoId) {
+      const t = tarefasDemo().find((x) => x.id === tarefaId)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      t.tipoId = tipoId
     },
     async vincularTarefaCaso(tarefaId, casoId) {
       const t = tarefasDemo().find((x) => x.id === tarefaId)
@@ -583,7 +606,7 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null }
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
     },

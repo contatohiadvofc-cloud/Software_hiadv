@@ -10,7 +10,9 @@ import { CampoData } from '../design/components/CampoData'
 import { Filtros } from '../design/components/Padrao'
 import { useToast } from '../design/components/Toast'
 import { dataDoItem, filtrarLinha, filtrosComItens, montarLinha, porMes, ROTULO_TIPO, type FiltroLinha, type ItemLinha } from '../data/linhaDoTempo'
-import { nomeDe, validarTarefaCampo, type Tarefa } from '../data/tarefas'
+import { aplicarTipo, nomeDe, validarTarefaCampo, type Tarefa } from '../data/tarefas'
+import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
+import { nomeLimpo } from '../data/clientes'
 import type { Ficha } from '../data/ficha'
 import { DetalheTarefa } from './DetalheTarefa'
 
@@ -98,6 +100,7 @@ function Item({ i, quem, futuro, aoAbrirTarefa }: { i: ItemLinha; quem: (e: stri
     <>
       <span className="linha-meta">
         <span className="linha-tipo">{i.rotulo}</span>
+        {i.tipoNome && i.tipoNome !== i.rotulo && <span className="linha-fonte">{i.tipoNome}</span>}
         <span className="num">{dataDoItem(i, futuro)}</span>
         {i.atrasado && <span className="hv-badge" data-tone="danger">Atrasado</span>}
         {i.fonte && i.fonte !== 'Manual' && <span className="linha-fonte">{i.fonte}</span>}
@@ -120,13 +123,14 @@ function NovaTarefaCaso({ aberta, aoFechar, f, processoId }: { aberta: boolean; 
   const toast = useToast()
   const { perfil } = useSessao()
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil && aberta, staleTime: 10 * 60_000 })
-  const [r, setR] = useState({ titulo: '', prazo: '', responsavel: perfil?.email ?? '', detalhe: '' })
+  const tipos = useTiposTarefa().data ?? null
+  const [r, setR] = useState({ titulo: '', prazo: '', responsavel: perfil?.email ?? '', detalhe: '', tipoId: null as string | null })
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo' | null; mensagem: string } | null>(null)
   const criar = useMutation({
     mutationFn: () => api.criarTarefa({ ...r, titulo: r.titulo.trim(), processoId, casoId: f.id }),
     onSuccess: () => {
       for (const k of ['linha', 'tarefas', 'seu-dia', 'atencao', 'cliente']) qc.invalidateQueries({ queryKey: [k] })
-      toast('Tarefa criada neste caso.'); setR({ titulo: '', prazo: '', responsavel: perfil?.email ?? '', detalhe: '' }); aoFechar()
+      toast('Tarefa criada neste caso.'); setR({ titulo: '', prazo: '', responsavel: perfil?.email ?? '', detalhe: '', tipoId: null }); aoFechar()
     },
     onError: (e) => setErro({ campo: null, mensagem: (e as Error).message }),
   })
@@ -139,7 +143,8 @@ function NovaTarefaCaso({ aberta, aoFechar, f, processoId }: { aberta: boolean; 
   return (
     <Dialog open={aberta} onOpenChange={(v) => !v && aoFechar()} title="Nova tarefa neste caso">
       <form className="hv-dialog-body catalogo-pilha" noValidate onSubmit={enviar}>
-        <p className="muted">Fica ligada ao caso de {f.cliente}{f.produto ? ` (${f.produto})` : ''} e aparece na linha do tempo.</p>
+        <p className="muted">Fica ligada ao caso de {nomeLimpo(f.cliente)}{f.produto ? ` (${f.produto})` : ''} e aparece na linha do tempo.</p>
+        <CampoTipoTarefa id="ntc-tipo" valor={r.tipoId} aoEscolher={(t) => { setR({ ...aplicarTipo(r, t, tipos?.find((x) => x.id === r.tipoId) ?? null, nomeLimpo(f.cliente)), tipoId: t?.id ?? null }); setErro(null) }} />
         <div className="hv-field">
           <label htmlFor="ntc-titulo">O que precisa ser feito</label>
           <input id="ntc-titulo" className="hv-input" value={r.titulo} maxLength={200} aria-invalid={erro?.campo === 'titulo' || undefined}

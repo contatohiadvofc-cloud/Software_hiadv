@@ -32,6 +32,25 @@ test('ficha mostra campos da área, checklist e histórico', async ({ page }) =>
   await expect(f.getByText('Entrou em “pendente”')).toBeVisible()
 })
 
+test('linha do tempo: próximos compromissos em cima e o mais recente primeiro (hiadv51)', async ({ page }) => {
+  const amanha = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const linhaDoTempo = { caso: 'k1', processo: 'p1', eventos: [
+    { id: 't:1', tarefa_id: 'ta1', tipo: 'prazo', titulo: 'Réplica · Bruno Teixeira', situacao: 'aberta', prazo: amanha, criada_em: '2026-11-10T12:00:00Z', tipo_nome: 'Manifestação' },
+    { id: 'm:1', tipo: 'publicacao', quando: '2026-11-12T12:00:00Z', titulo: 'Intimação', detalhe: 'Fica a parte intimada.', processo_id: 'p1', fonte: 'DJEN' },
+    { id: 'h:1', tipo: 'caso', quando: '2026-11-01T12:00:00Z', evento: 'status', de: null, para: 'pendente', quem: 'Ana' },
+  ] }
+  await simularSupabase(page, { etapas, casos, detalhe, camposArea, linhaDoTempo })
+  const f = await abrirFicha(page)
+  const proximos = f.getByRole('list', { name: 'Próximos compromissos' })
+  await expect(proximos.getByText('Réplica · Bruno Teixeira')).toBeVisible()
+  await expect(proximos.getByText('Prazo fatal')).toBeVisible()
+  const itens = f.locator('.linha-tempo .linha-titulo')
+  await expect(itens.first()).toHaveText('Intimação')
+  await expect(itens.last()).toHaveText('Entrou em “pendente”')
+  await f.getByRole('button', { name: 'Publicações' }).click()
+  await expect(itens).toHaveCount(1)
+})
+
 test('clicar em qualquer parte do cartão abre o caso; "Mover para" não abre', async ({ page }) => {
   await simularSupabase(page, { etapas, casos, detalhe, camposArea })
   await entrar(page)

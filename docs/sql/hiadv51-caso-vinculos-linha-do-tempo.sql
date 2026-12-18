@@ -1,4 +1,4 @@
--- HiAdv 51 (18/12/2026): tudo o que é de um caso fica ligado a ele, e a ficha mostra a linha do tempo.
+-- HiAdv 51 (18/12/2026): tudo o que é de um caso fica ligado a ele, a ficha mostra a linha do tempo, e as tarefas ganham tipos padronizados.
 -- Rodar primeiro no projeto de TESTE. Não apaga nada; só acrescenta colunas, gatilhos e funções de leitura.
 --
 -- 1) caso_id em tarefas, perícias, audiências e honorários (nullable; apagar o caso só solta o vínculo).
@@ -12,6 +12,8 @@
 -- 3) tarefa_vinculo e tarefa_vincular_caso: ver e trocar o caso de uma tarefa (fica no histórico do caso).
 -- 4) caso_linha_do_tempo: uma leitura só com tudo do caso, do próprio escritório, respeitando as permissões
 --    (tarefas, agenda, publicações e financeiro). Tarefas soltas do cliente (sem caso) ficam de fora.
+-- 5) Tipos de tarefa do escritório (padronização): nome, prazo sugerido, responsável padrão, texto modelo.
+--    Cada escritório começa com uma lista padrão, editável. tarefas.tipo_id aponta para o tipo (o antigo tarefas.tipo fica como está).
 -- Colunas que podem não existir em todos os bancos são lidas por to_jsonb(...) ->> 'coluna' (não quebra).
 
 begin;
@@ -189,7 +191,7 @@ begin
              'prazo', coalesce(t.prazo_fatal, t.prazo), 'prazo_interno', case when t.prazo_fatal is not null then t.prazo end,
              'criada_em', t.criado_em,
              'concluida_em', coalesce(to_jsonb(t) ->> 'concluida_em', to_jsonb(t) ->> 'concluido_em', case when t.status = 'feita' then to_jsonb(t) ->> 'atualizado_em' end),
-             'origem', t.origem)), '[]'::jsonb)
+             'origem', t.origem, 'tipo_id', t.tipo_id, 'tipo_nome', (select tt.nome from public.tarefa_tipos tt where tt.id = t.tipo_id))), '[]'::jsonb)
       into x from (select * from public.tarefas where caso_id = c.id and arquivado_em is null order by criado_em desc limit 400) t;
     ev := ev || x;
   end if;
@@ -239,7 +241,106 @@ revoke all on function public.hiadv_caso_unico_processo(uuid, uuid), public.hiad
   public.tarefa_vinculo(uuid), public.tarefa_vincular_caso(uuid, uuid), public.caso_linha_do_tempo(uuid) from public, anon;
 grant execute on function public.tarefa_vinculo(uuid), public.tarefa_vincular_caso(uuid, uuid), public.caso_linha_do_tempo(uuid) to authenticated;
 
--- 5) Preenchimento do que já existe (só onde há certeza) ---------------------------------------------
+
+-- 5) Tipos de tarefa ---------------------------------------------------------------------------------
+create table if not exists public.tarefa_tipos (
+  id uuid primary key default gen_random_uuid(),
+  escritorio_id uuid not null,
+  nome text not null check (char_length(btrim(nome)) between 2 and 60),
+  prazo_dias int check (prazo_dias is null or prazo_dias between 0 and 365),
+  responsavel text,
+  modelo text check (modelo is null or char_length(modelo) <= 2000),
+  processual boolean not null default false,
+  ativo boolean not null default true,
+  ordem int not null default 100,
+  criado_em timestamptz not null default now()
+);
+create unique index if not exists tarefa_tipos_nome_uq on public.tarefa_tipos (escritorio_id, lower(btrim(nome)));
+alter table public.tarefa_tipos enable row level security;
+drop policy if exists tarefa_tipos_ler on public.tarefa_tipos;
+create policy tarefa_tipos_ler on public.tarefa_tipos for select to authenticated using (escritorio_id = public.meu_escritorio());
+revoke insert, update, delete on public.tarefa_tipos from anon, authenticated;
+
+alter table public.tarefas add column if not exists tipo_id uuid references public.tarefa_tipos(id) on delete set null;
+create index if not exists tarefas_tipo_idx on public.tarefas (tipo_id) where tipo_id is not null;
+
+-- Lista do escritório; na primeira vez, cria a lista padrão.
+create or replace function public.tarefa_tipos_lista() returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare esc uuid := public.meu_escritorio();
+begin
+  if not public.is_equipe() or esc is null then raise exception 'Sem acesso.'; end if;
+  if not exists (select 1 from public.tarefa_tipos where escritorio_id = esc) then
+    insert into public.tarefa_tipos (escritorio_id, nome, prazo_dias, processual, modelo, ordem) values
+      (esc, 'Conferir', 1, false, null, 10),
+      (esc, 'Manifestação', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.', 20),
+      (esc, 'Contestação', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.', 30),
+      (esc, 'Recurso', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.', 40),
+      (esc, 'Pedir documentos', 2, false, 'Documentos a pedir ao cliente:', 50),
+      (esc, 'Protocolar', 1, false, null, 60),
+      (esc, 'Diligência', 3, false, 'Onde, o quê e com quem:', 70),
+      (esc, 'Preparar perícia', 5, false, 'Quesitos, documentos médicos e orientação ao cliente.', 80),
+      (esc, 'Preparar audiência', 5, false, 'Testemunhas, documentos e orientação ao cliente.', 90),
+      (esc, 'Ligar para o cliente', 1, false, null, 100),
+      (esc, 'Cálculo', 3, false, null, 110)
+    on conflict do nothing;
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'nome', t.nome, 'prazo_dias', t.prazo_dias, 'responsavel', t.responsavel,
+            'modelo', t.modelo, 'processual', t.processual, 'ativo', t.ativo, 'ordem', t.ordem) order by t.ordem, lower(t.nome))
+    from public.tarefa_tipos t where t.escritorio_id = esc), '[]'::jsonb);
+end $$;
+
+-- Cria (sem id) ou altera um tipo. Só quem edita as configurações do escritório.
+create or replace function public.tarefa_tipo_salvar(p jsonb) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare esc uuid := public.meu_escritorio(); v_id uuid := nullif(p ->> 'id', '')::uuid; v_nome text := btrim(coalesce(p ->> 'nome', ''));
+  v_dias int := nullif(p ->> 'prazo_dias', '')::int; v_resp text := nullif(lower(btrim(coalesce(p ->> 'responsavel', ''))), '');
+begin
+  if not public.is_equipe() or not public.hiadv_pode('configuracoes', 'editar') then
+    return jsonb_build_object('ok', false, 'erro', 'Só quem edita as configurações do escritório mexe nos tipos de tarefa.');
+  end if;
+  if char_length(v_nome) not between 2 and 60 then return jsonb_build_object('ok', false, 'erro', 'Dê um nome de 2 a 60 letras ao tipo.'); end if;
+  if v_dias is not null and v_dias not between 0 and 365 then return jsonb_build_object('ok', false, 'erro', 'O prazo sugerido vai de 0 a 365 dias.'); end if;
+  if v_resp is not null and not exists (select 1 from public.equipe e where e.email = v_resp and e.escritorio_id = esc) then
+    return jsonb_build_object('ok', false, 'erro', 'O responsável padrão precisa ser da equipe.');
+  end if;
+  if exists (select 1 from public.tarefa_tipos where escritorio_id = esc and lower(btrim(nome)) = lower(v_nome) and id is distinct from v_id) then
+    return jsonb_build_object('ok', false, 'erro', 'Já existe um tipo com esse nome.');
+  end if;
+  if v_id is null then
+    insert into public.tarefa_tipos (escritorio_id, nome, prazo_dias, responsavel, modelo, processual, ordem)
+    values (esc, v_nome, v_dias, v_resp, nullif(left(p ->> 'modelo', 2000), ''), coalesce((p ->> 'processual')::boolean, false),
+            coalesce((select max(ordem) + 10 from public.tarefa_tipos where escritorio_id = esc), 10))
+    returning id into v_id;
+  else
+    update public.tarefa_tipos set nome = v_nome, prazo_dias = v_dias, responsavel = v_resp, modelo = nullif(left(p ->> 'modelo', 2000), ''),
+           processual = coalesce((p ->> 'processual')::boolean, processual), ativo = coalesce((p ->> 'ativo')::boolean, ativo)
+     where id = v_id and escritorio_id = esc;
+    if not found then return jsonb_build_object('ok', false, 'erro', 'Tipo não encontrado.'); end if;
+  end if;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- Define (ou tira, com null) o tipo de uma tarefa.
+create or replace function public.tarefa_definir_tipo(p_tarefa uuid, p_tipo uuid) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare esc uuid := public.meu_escritorio();
+begin
+  if not public.is_equipe() or not public.hiadv_pode('tarefas', 'editar') then
+    return jsonb_build_object('ok', false, 'erro', 'Sem acesso para editar tarefas. Peça ao administrador do escritório.');
+  end if;
+  if p_tipo is not null and not exists (select 1 from public.tarefa_tipos where id = p_tipo and escritorio_id = esc) then
+    return jsonb_build_object('ok', false, 'erro', 'Tipo de tarefa não encontrado.');
+  end if;
+  update public.tarefas set tipo_id = p_tipo where id = p_tarefa and escritorio_id = esc;
+  if not found then return jsonb_build_object('ok', false, 'erro', 'Tarefa não encontrada.'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.tarefa_tipos_lista(), public.tarefa_tipo_salvar(jsonb), public.tarefa_definir_tipo(uuid, uuid) from public, anon;
+grant execute on function public.tarefa_tipos_lista(), public.tarefa_tipo_salvar(jsonb), public.tarefa_definir_tipo(uuid, uuid) to authenticated;
+
+-- 6) Preenchimento do que já existe (só onde há certeza) ---------------------------------------------
 update public.tarefas t set caso_id = public.hiadv_caso_da_tarefa(t.chave, t.processo_id, t.escritorio_id)
  where t.caso_id is null and t.arquivado_em is null;
 

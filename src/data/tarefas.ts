@@ -12,12 +12,14 @@ export type Tarefa = {
   clienteId?: string | null
   /** Caso a que a tarefa pertence (hiadv51). */
   casoId?: string | null
+  /** Tipo padronizado do escritório (hiadv51, tarefa_tipos). */
+  tipoId?: string | null
   /** Conferência do prazo fatal: quem conferiu (e-mail) e quando (ISO). */
   conferidoPor?: string | null
   conferidoEm?: string | null
 }
 export type EdicaoTarefa = { titulo: string; detalhe: string; prazo: string; responsavel: string }
-export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean; /** liga a tarefa a este caso (hiadv51) */ casoId?: string | null }
+export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean; /** liga a tarefa a este caso (hiadv51) */ casoId?: string | null; /** tipo padronizado (hiadv51) */ tipoId?: string | null }
 export type GruposTarefas = { atrasadas: Tarefa[]; hoje: Tarefa[]; semana: Tarefa[]; depois: Tarefa[]; semData: Tarefa[] }
 
 function somaDias(dia: string, n: number): string {
@@ -97,4 +99,50 @@ export type VinculoTarefa = { caso: CasoVinculo | null; opcoes: CasoVinculo[] }
 /** "CELSO DALMEDICO · Auxílio-acidente" */
 export function rotuloCaso(c: CasoVinculo): string {
   return [c.cliente, c.produto ?? c.area].filter(Boolean).join(' · ')
+}
+
+/** Tipo de tarefa cadastrado pelo escritório (hiadv51). prazoDias = prazo sugerido em dias corridos a partir de hoje. */
+export type TipoTarefa = { id: string; nome: string; prazoDias: number | null; responsavel: string | null; modelo: string | null; processual: boolean; ativo: boolean; ordem: number }
+export type EdicaoTipoTarefa = { id?: string; nome: string; prazoDias: string; responsavel: string; modelo: string; processual: boolean; ativo?: boolean }
+
+/** Sábado e domingo vão para a segunda. */
+function diaUtil(dia: string): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay()
+  return dow === 6 ? somaDias(dia, 2) : dow === 0 ? somaDias(dia, 1) : dia
+}
+
+/** "Conferir · LUCIA TERESINHA FERRARI" (sem cliente, só o tipo). */
+export function tituloDoTipo(tipo: Pick<TipoTarefa, 'nome'>, cliente?: string | null): string {
+  return cliente?.trim() ? `${tipo.nome} · ${cliente.trim()}` : tipo.nome
+}
+
+/**
+ * Escolher o tipo preenche o que ainda está vazio (ou o que o tipo anterior tinha preenchido):
+ * título, prazo sugerido (fim de semana vai para segunda), responsável padrão e o texto modelo no detalhe.
+ * Prazo processual não ganha data sugerida: vem da calculadora ou da intimação.
+ */
+export function aplicarTipo<T extends { titulo: string; prazo: string; responsavel: string; detalhe: string }>(
+  atual: T, tipo: TipoTarefa | null, anterior: TipoTarefa | null, cliente: string | null = null, hoje: string = diaSP(new Date()),
+): T {
+  const antes = anterior ? { titulo: tituloDoTipo(anterior, cliente), prazo: anterior.prazoDias != null && !anterior.processual ? diaUtil(somaDias(hoje, anterior.prazoDias)) : '', detalhe: anterior.modelo ?? '' } : null
+  const livre = (campo: 'titulo' | 'prazo' | 'detalhe') => !atual[campo].trim() || (antes !== null && atual[campo] === antes[campo])
+  if (!tipo) {
+    return { ...atual, titulo: antes && livre('titulo') ? '' : atual.titulo, detalhe: antes && livre('detalhe') ? '' : atual.detalhe, prazo: antes && livre('prazo') ? '' : atual.prazo }
+  }
+  const n = { ...atual }
+  if (livre('titulo')) n.titulo = tituloDoTipo(tipo, cliente)
+  if (livre('prazo')) n.prazo = tipo.prazoDias != null && !tipo.processual ? diaUtil(somaDias(hoje, tipo.prazoDias)) : (antes ? '' : atual.prazo)
+  if (tipo.responsavel) n.responsavel = tipo.responsavel
+  if (livre('detalhe')) n.detalhe = tipo.modelo ?? ''
+  return n
+}
+
+export function validarTipoTarefa(t: EdicaoTipoTarefa, existentes: TipoTarefa[]): string | null {
+  const nome = t.nome.trim()
+  if (nome.length < 2 || nome.length > 60) return 'Dê um nome de 2 a 60 letras ao tipo.'
+  if (existentes.some((x) => x.id !== t.id && x.nome.trim().toLowerCase() === nome.toLowerCase())) return 'Já existe um tipo com esse nome.'
+  if (t.prazoDias.trim() && (!/^\d{1,3}$/.test(t.prazoDias.trim()) || Number(t.prazoDias) > 365)) return 'O prazo sugerido vai de 0 a 365 dias.'
+  if (t.modelo.length > 2000) return 'O texto modelo passou de 2000 caracteres.'
+  return null
 }

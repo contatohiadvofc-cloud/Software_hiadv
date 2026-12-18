@@ -22,10 +22,12 @@ export type ItemLinha = {
   processoId: string | null
   fonte: string | null
   valor: number | null
+  /** Tipo padronizado da tarefa ("Conferir", "Manifestação"…). */
+  tipoNome: string | null
 }
 
 /** Dados da tarefa que a linha do tempo devolve (para abrir a janela da tarefa sem outra leitura). */
-export type TarefaDaLinha = { id: string; titulo: string; detalhe: string | null; prazo: string | null; fatal: boolean; responsavel: string | null; conferidoPor: string | null; conferidoEm: string | null }
+export type TarefaDaLinha = { id: string; tipoId: string | null; titulo: string; detalhe: string | null; prazo: string | null; fatal: boolean; responsavel: string | null; conferidoPor: string | null; conferidoEm: string | null }
 
 export type LinhaDoTempo = {
   /** Compromissos que ainda vão acontecer ou estão pendentes: atrasados primeiro, depois por data, sem data no fim. */
@@ -61,6 +63,7 @@ function item(b: Bruto, extra: Partial<ItemLinha> & Pick<ItemLinha, 'id' | 'tipo
   return {
     quando: null, diaInteiro: false, detalhe: txt(b.detalhe), quem: txt(b.quem), atrasado: false,
     tarefaId: txt(b.tarefa_id), processoId: txt(b.processo_id), fonte: txt(b.fonte), valor: typeof b.valor === 'number' ? b.valor : b.valor != null && !Number.isNaN(Number(b.valor)) ? Number(b.valor) : null,
+    tipoNome: txt(b.tipo_nome),
     ...extra,
   }
 }
@@ -97,14 +100,14 @@ export function montarLinha(brutos: Bruto[] | null, historico: EventoHistorico[]
       const titulo = String(b.titulo ?? 'Tarefa')
       const prazo = txt(b.prazo)
       const tid = txt(b.tarefa_id) ?? id
-      tarefas[tid] = { id: tid, titulo, detalhe: txt(b.detalhe), prazo, fatal: tipo === 'prazo', responsavel: txt(b.quem), conferidoPor: txt(b.conferido_por), conferidoEm: txt(b.conferido_em) }
+      tarefas[tid] = { id: tid, tipoId: txt(b.tipo_id), titulo, detalhe: txt(b.detalhe), prazo, fatal: tipo === 'prazo', responsavel: txt(b.quem), conferidoPor: txt(b.conferido_por), conferidoEm: txt(b.conferido_em) }
       const criada = txt(b.criada_em)
       if (criada) passado.push(item(b, { id: `${id}:c`, tipo, quando: criada, titulo, rotulo: tipo === 'prazo' ? 'Prazo cadastrado' : 'Tarefa criada', tarefaId: tid }))
       if (b.situacao === 'feita') {
         const fim = txt(b.concluida_em)
         if (fim) passado.push(item(b, { id: `${id}:f`, tipo, quando: fim, titulo, rotulo: tipo === 'prazo' ? 'Prazo cumprido' : 'Tarefa concluída', tarefaId: tid }))
       } else if (b.situacao === 'aberta' || b.situacao == null) {
-        proximos.push(item(b, { id, tipo, quando: prazo, diaInteiro: ehDia(prazo), titulo, rotulo: tipo === 'prazo' ? 'Prazo fatal' : prazo ? 'Tarefa' : 'Tarefa sem data', atrasado: !!prazo && prazo < hoje, tarefaId: tid }))
+        proximos.push(item(b, { id, tipo, quando: prazo, diaInteiro: ehDia(prazo), titulo, rotulo: tipo === 'prazo' ? 'Prazo fatal' : txt(b.tipo_nome) ?? (prazo ? 'Tarefa' : 'Tarefa sem data'), atrasado: !!prazo && prazo < hoje, tarefaId: tid }))
       }
     } else if (tipo === 'publicacao' || tipo === 'andamento') {
       passado.push(item(b, { id, tipo, quando: txt(b.quando), titulo: String(b.titulo ?? ROTULO_TIPO[tipo]), rotulo: ROTULO_TIPO[tipo] }))

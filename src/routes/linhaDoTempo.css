@@ -36,3 +36,15 @@
 .tarefa-caso strong { font-weight: 700; }
 .tarefa-caso[data-vazio] { background: var(--surface-2); color: var(--ink-2); }
 .tarefa-caso .hv-input { width: auto; min-height: 36px; flex: 1 1 220px; }
+
+/* Tipos de tarefa (Configurações e filtro das Tarefas) */
+.tarefas-tipo { width: auto; min-height: 40px; max-width: 220px; }
+.tipos-tarefa { display: flex; flex-direction: column; gap: var(--s-3); }
+.tipos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.tipos-lista li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-2); align-items: center; padding: var(--s-2) var(--s-3); border-radius: 12px; background: var(--surface-2); }
+.tipos-lista li[data-inativo] { opacity: .7; }
+.tipos-nome { font-weight: 600; }
+.tipos-lista .muted { grid-column: 1; font-size: var(--fs-sm); }
+.tipos-acoes { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
+.tipos-check { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--ink-2); }
+@media (max-width: 520px) { .tipos-lista li { grid-template-columns: 1fr; } .tipos-acoes { grid-column: 1; grid-row: auto; } .tarefas-tipo { max-width: none; width: 100%; } }

@@ -6,7 +6,7 @@ import type { ItemDia } from './seuDia'
 import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
-import type { EdicaoTarefa, NovaTarefa, Pessoa, Tarefa, VinculoTarefa } from './tarefas'
+import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso } from './agenda'
 import type { Relatorio } from './relatorios'
@@ -122,6 +122,12 @@ export interface Api {
   linhaDoTempo(casoId: string): Promise<{ eventos: Record<string, unknown>[] | null; processoId: string | null }>
   /** Caso da tarefa e os casos possíveis (mesmo cliente ou processo); null quando a função ainda não foi ativada no servidor. */
   tarefaVinculo(tarefaId: string): Promise<VinculoTarefa | null>
+  /** Tipos de tarefa do escritório (na primeira vez, cria a lista padrão); null quando a função ainda não foi ativada no servidor. */
+  tarefaTipos(): Promise<TipoTarefa[] | null>
+  /** Cria (sem id) ou altera um tipo de tarefa. */
+  salvarTarefaTipo(t: EdicaoTipoTarefa): Promise<void>
+  /** Define o tipo da tarefa (null tira). */
+  definirTipoTarefa(tarefaId: string, tipoId: string | null): Promise<void>
   /** Liga a tarefa ao caso (null solta). Fica no histórico do caso. */
   vincularTarefaCaso(tarefaId: string, casoId: string | null): Promise<void>
   /** Processo na íntegra: capa, todos os andamentos, tarefas e casos ligados (só do próprio escritório). */

@@ -6,7 +6,8 @@ import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { CampoData } from '../design/components/CampoData'
 import { useToast } from '../design/components/Toast'
-import { prazoAdiado, rotuloCaso, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
+import { aplicarTipo, prazoAdiado, rotuloCaso, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
+import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { dataBR } from '../data/datas'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
 import './linhaDoTempo.css'
@@ -33,17 +34,22 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
   const [r, setR] = useState({ titulo: '', detalhe: '', prazo: '', responsavel: '' })
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo' | null; mensagem: string } | null>(null)
   const [confirmar, setConfirmar] = useState(false)
+  const [tipoId, setTipoId] = useState<string | null>(null)
+  const tipos = useTiposTarefa().data ?? null
   const [fichaAberta, setFichaAberta] = useState<{ id: string; nome: string } | null>(null)
   const titulo = useRef<HTMLInputElement>(null)
   const prazo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (tarefa) { setR({ titulo: tarefa.titulo, detalhe: tarefa.detalhe ?? '', prazo: tarefa.prazo ?? '', responsavel: tarefa.responsavel ?? '' }); setErro(null); setConfirmar(false) }
+    if (tarefa) { setR({ titulo: tarefa.titulo, detalhe: tarefa.detalhe ?? '', prazo: tarefa.prazo ?? '', responsavel: tarefa.responsavel ?? '' }); setTipoId(tarefa.tipoId ?? null); setErro(null); setConfirmar(false) }
   }, [tarefa])
 
   const atualizar = () => { for (const k of CHAVES) qc.invalidateQueries({ queryKey: [k] }) }
   const salvar = useMutation({
-    mutationFn: (d: typeof r) => api.editarTarefa(tarefa!.id, d),
+    mutationFn: async (d: typeof r) => {
+      if (tipoId !== (tarefa!.tipoId ?? null)) await api.definirTipoTarefa(tarefa!.id, tipoId)
+      await api.editarTarefa(tarefa!.id, d)
+    },
     onSuccess: (_x, d) => { atualizar(); toast(d.prazo !== (tarefa?.prazo ?? '') && d.titulo === tarefa?.titulo && d.responsavel === (tarefa?.responsavel ?? '') ? `Prazo mudado para ${dataBR(d.prazo) || 'sem data'}.` : 'Tarefa salva.'); aoFechar() },
     onError: (e) => setErro({ campo: null, mensagem: (e as Error).message }),
   })
@@ -85,6 +91,10 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
           {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: <span className="num">{dataBR(tarefa.prazo)}</span>. O prazo fatal não muda por aqui.</p>}
           {tarefa.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe} />}
           <CasoDaTarefa tarefaId={tarefa.id} podeEditar={podeEditar} dentroDoCaso={dentroDoCaso} aoAbrir={(id, nome) => { aoFechar(); setFichaAberta({ id, nome }) }} />
+          <CampoTipoTarefa id="dt-tipo" valor={tipoId} desabilitado={!podeEditar} aoEscolher={(t) => {
+            const n = aplicarTipo(r, t, tipos?.find((x) => x.id === tipoId) ?? null)
+            setR(tarefa.fatal ? { ...n, prazo: r.prazo } : n); setTipoId(t?.id ?? null)
+          }} />
           <div className="hv-field">
             <label htmlFor="dt-titulo">O que precisa ser feito</label>
             <input ref={titulo} id="dt-titulo" className="hv-input" value={r.titulo} maxLength={200} disabled={!podeEditar}
