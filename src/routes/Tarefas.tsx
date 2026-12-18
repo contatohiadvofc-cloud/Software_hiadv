@@ -1,5 +1,5 @@
 import { Carregando } from '../design/components/Carregando'
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -95,11 +95,13 @@ export function Tarefas() {
   const qc = useQueryClient()
   const toast = useToast()
   const gestor = perfil?.papel === 'master' || !!perfil?.code
-  const [quem, setQuem] = useState<string>('minhas')
+  // vindo do buscador geral: ?t=<id> abre a tarefa (olhando a lista de todos) e ?nova=sim abre "Nova tarefa"
+  const [vindo] = useState(() => { const p = new URLSearchParams(location.search); return { t: p.get('t')?.replace(/^"|"$/g, '') ?? null, nova: p.get('nova') === 'sim' } })
+  const [quem, setQuem] = useState<string>(() => (vindo.t ? 'todas' : 'minhas'))
   const [grupo, setGrupo] = useState<string | null>(null)
-  const [novaAberta, setNovaAberta] = useState(false)
+  const [novaAberta, setNovaAberta] = useState(vindo.nova)
   const [prazoAberto, setPrazoAberto] = useState(false)
-  const [nova, setNova] = useState<NovaTarefa>(VAZIA)
+  const [nova, setNova] = useState<NovaTarefa>(() => (vindo.nova ? { ...VAZIA, responsavel: perfil?.email ?? '' } : VAZIA))
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo'; mensagem: string } | null>(null)
   const [busca, setBusca] = useState('')
   const [tipoFiltro, setTipoFiltro] = useState('')
@@ -117,6 +119,13 @@ export function Tarefas() {
   const chave = ['tarefas', perfil?.escritorioId, pessoa]
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const q = useQuery({ queryKey: chave, queryFn: () => api.tarefas(pessoa), enabled: !!perfil })
+  const [abriuVindo, setAbriuVindo] = useState(false)
+  useEffect(() => {
+    if (!vindo.t || abriuVindo || !q.data) return
+    setAbriuVindo(true)
+    const t = q.data.find((x) => x.id === vindo.t)
+    if (t) setAberta(t)
+  }, [vindo.t, abriuVindo, q.data])
   const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca).filter((t) => !tipoFiltro || (tipoFiltro === 'sem' ? !t.tipoId : t.tipoId === tipoFiltro)), [q.data, busca, tipoFiltro])
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
@@ -247,7 +256,7 @@ export function Tarefas() {
 
       <DetalheTarefa tarefa={aberta} equipe={pessoas} aoFechar={() => setAberta(null)} />
       <PrazoDialog aberto={prazoAberto} aoFechar={() => setPrazoAberto(false)} />
-      <Dialog open={novaAberta} onOpenChange={setNovaAberta} title="Nova tarefa">
+      <Dialog open={novaAberta && podeCriar} onOpenChange={setNovaAberta} title="Nova tarefa">
         <form className="hv-dialog-body catalogo-pilha" onSubmit={enviar} noValidate>
           <CampoTipoTarefa id="nt-tipo" valor={nova.tipoId ?? null} aoEscolher={(t) => { setNova({ ...aplicarTipo(nova, t, tipos?.find((x) => x.id === nova.tipoId) ?? null), tipoId: t?.id ?? null }); setErro(null) }} />
           <div className="hv-field">
