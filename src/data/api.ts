@@ -16,7 +16,7 @@ import type { ProcessoCompleto } from './processos'
 import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { Roteiro } from './chatbot'
-import type { EtapaLead, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
+import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -234,6 +234,8 @@ export interface Api {
   importarClientes(itens: NovoCliente[], simular: boolean): Promise<ResultadoImportacao>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
+  /** Conversão e tempo em cada etapa, dos atendimentos criados nos últimos `dias`. */
+  funilIndicadores(dias: number): Promise<IndicadoresFunil>
   /** Inclui (id null) ou edita. Devolve o id. */
   salvarLead(id: string | null, l: NovoLead): Promise<string>
   /** Conversa recebida pelo WhatsApp vinculado (mais antigas primeiro). */

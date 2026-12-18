@@ -34,7 +34,7 @@ import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './cli
 import { cpfValido } from './cadastro'
 import { nomeTipo, validarCompromisso, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
-import { validarLead, type Lead } from './atendimentos'
+import { calcularIndicadoresFunil, validarLead, type EtapaLead, type Lead, type PassagemEtapa } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
@@ -54,6 +54,28 @@ const LEADS: Lead[] = [
   { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString() },
   { id: 'ld3', nome: 'Sérgio Batista', telefone: null, origem: 'Site', area: 'judicial', assunto: 'Auxílio-doença negado.', etapa: 'proposta', motivoPerda: null, responsavel: null, proximoContato: null, clienteId: null, criadoEm: new Date(Date.now() - 9 * 864e5).toISOString() },
 ]
+const diasAtras = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
+/** Atendimentos encerrados há mais tempo, só para os indicadores do funil (não aparecem no quadro). */
+const LEADS_ANTIGOS: Pick<Lead, 'id' | 'etapa' | 'criadoEm'>[] = []
+const HIST_LEADS: PassagemEtapa[] = [
+  { leadId: 'ld1', etapa: 'novo', entrouEm: LEADS[0].criadoEm },
+  { leadId: 'ld2', etapa: 'novo', entrouEm: diasAtras(5) }, { leadId: 'ld2', etapa: 'conversa', entrouEm: diasAtras(4) },
+  { leadId: 'ld3', etapa: 'novo', entrouEm: diasAtras(9) }, { leadId: 'ld3', etapa: 'conversa', entrouEm: diasAtras(8) }, { leadId: 'ld3', etapa: 'proposta', entrouEm: diasAtras(5) },
+]
+// caminhos fictícios: [dias atrás da criação, etapas com o dia de cada passagem]
+const CAMINHOS: [number, [EtapaLead, number][]][] = [
+  [80, [['novo', 80], ['conversa', 79], ['proposta', 76], ['contratou', 72]]], [70, [['novo', 70], ['conversa', 68], ['perdido', 60]]],
+  [62, [['novo', 62], ['conversa', 61], ['proposta', 58], ['contratou', 55]]], [55, [['novo', 55], ['perdido', 52]]],
+  [48, [['novo', 48], ['conversa', 47], ['proposta', 43], ['perdido', 36]]], [40, [['novo', 40], ['conversa', 40], ['proposta', 37], ['contratou', 33]]],
+  [33, [['novo', 33], ['conversa', 31], ['perdido', 29]]], [26, [['novo', 26], ['conversa', 25], ['proposta', 22], ['contratou', 20]]],
+  [20, [['novo', 20], ['conversa', 18], ['proposta', 15], ['contratou', 11]]], [14, [['novo', 14], ['perdido', 12]]],
+]
+CAMINHOS.forEach(([criado, passos], i) => {
+  const id = `lda${i}`
+  LEADS_ANTIGOS.push({ id, etapa: passos[passos.length - 1][0], criadoEm: diasAtras(criado) })
+  for (const [etapa, d] of passos) HIST_LEADS.push({ leadId: id, etapa, entrouEm: diasAtras(d) })
+})
+const registrarEtapa = (leadId: string, etapa: EtapaLead) => HIST_LEADS.push({ leadId, etapa, entrouEm: new Date().toISOString() })
 const HORAS: (RegistroHoras & { cliente: string })[] = [
   { id: 'hr1', email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', descricao: 'Reunião inicial e análise do CNIS', dia: hojeDemo(), minutos: 75, minha: true, cliente: 'c1' },
 ]
@@ -1005,6 +1027,7 @@ export function criarApiDemo(): Api {
       return { simulado: simular, novos, existentes, erros, linhas }
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async funilIndicadores(dias) { return calcularIndicadoresFunil([...LEADS, ...LEADS_ANTIGOS], HIST_LEADS, new Date(), dias) },
     async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
     async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
     async importarLeads(linhas) {
@@ -1015,7 +1038,9 @@ export function criarApiDemo(): Api {
         if (tel && LEADS.some((x) => ['novo', 'conversa', 'proposta'].includes(x.etapa) && (x.telefone ?? '').replace(/\D/g, '').replace(/^55/, '') === tel)) { duplicados++; return }
         const m = validarLead({ ...l, area: '', responsavel: '', proximoContato: '' })
         if (m) { erros.push({ linha: i + 2, erro: m }); return }
-        LEADS.unshift({ id: `ld${Date.now()}${i}`, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
+        const idNovo = `ld${Date.now()}${i}`
+        registrarEtapa(idNovo, 'novo')
+        LEADS.unshift({ id: idNovo, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
           responsavel: 'ana@silvaprado.exemplo.br', proximoContato: null, etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
         importados++
       })
@@ -1027,18 +1052,21 @@ export function criarApiDemo(): Api {
         assunto: l.assunto.trim() || null, responsavel: l.responsavel || null, proximoContato: l.proximoContato || null }
       if (id) { const x = LEADS.find((y) => y.id === id); if (!x) throw new Error('Atendimento não encontrado.'); Object.assign(x, dados); return id }
       const novoId = `ld${Date.now()}`
+      registrarEtapa(novoId, 'novo')
       LEADS.unshift({ id: novoId, ...dados, responsavel: dados.responsavel ?? 'ana@silvaprado.exemplo.br', etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
       return novoId
     },
     async etapaLead(id, etapa, motivo) {
       const x = LEADS.find((y) => y.id === id); if (!x || x.etapa === 'contratou') throw new Error('Atendimento não encontrado ou já contratado.')
       if (etapa === 'perdido' && (motivo ?? '').trim().length < 2) throw new Error('Diga o motivo.')
+      if (x.etapa !== etapa) registrarEtapa(x.id, etapa)
       x.etapa = etapa; x.motivoPerda = etapa === 'perdido' ? motivo!.trim() : null
     },
     async converterLead(id, area, produto) {
       const x = LEADS.find((y) => y.id === id); if (!x) throw new Error('Atendimento não encontrado.')
       const cli = await this.criarCliente({ nome: x.nome, telefone: x.telefone ?? undefined })
       const caso = await this.criarCaso({ cliente: cli.id, area, produto, relato: x.assunto ?? '', responsavel: x.responsavel })
+      registrarEtapa(x.id, 'contratou')
       x.etapa = 'contratou'; x.clienteId = cli.id
       return { cliente: cli.id, caso }
     },
