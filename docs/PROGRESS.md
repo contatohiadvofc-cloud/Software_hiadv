@@ -415,3 +415,7 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Ícones dos números do Seu dia neutros (só o atraso em vermelho); selo e aviso de sucesso em verde.
 - [x] Publicações: o texto não repete o resumo "O que pede".
 - [x] Detector do Impeccable em `src`: 0 achados no sistema (restam 3 no site de vendas, `src/site`).
+
+## Filtros em seletor segmentado (18/12/2026)
+
+- [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
