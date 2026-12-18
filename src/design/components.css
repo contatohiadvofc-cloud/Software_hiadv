@@ -90,7 +90,7 @@
 .hv-dialog-head { display: flex; justify-content: space-between; align-items: center; padding: var(--s-4); border-bottom: 1px solid var(--line); }
 .hv-dialog-body { padding: var(--s-4); }
 .hv-dialog[data-variant='painel'] {
-  left: auto; right: 0; top: 0; bottom: 0; transform: none; width: min(560px, 100vw); max-height: none; height: 100dvh;
+  left: auto; right: 0; top: 0; bottom: 0; transform: none; width: min(720px, 100vw); max-height: none; height: 100dvh;
   border-radius: 0; border-width: 0 0 0 1px;
 }
 .hv-dialog[data-variant='painel'] .hv-dialog-head { position: sticky; top: 0; background: var(--surface); z-index: 1; }
