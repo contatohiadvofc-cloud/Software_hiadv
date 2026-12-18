@@ -32,7 +32,7 @@ import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
-import type { Compromisso } from './agenda'
+import { nomeTipo, validarCompromisso, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
 import { validarLead, type Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
@@ -60,6 +60,7 @@ const HORAS: (RegistroHoras & { cliente: string })[] = [
 const PORTAIS = new Map<string, { cliente: string; expira: string; acessos: number }>()
 let contatoDemo = { cidade: 'Capinzal' as string | null, whatsapp: '49999990000' as string | null }
 let agendaDemo = false
+const COMPROMISSOS_DEMO: Compromisso[] = []
 const ADESOES: Adesao[] = []
 const VAGAS: Vaga[] = [{ id: 'vg1', slug: 'assistente-de-triagem-documental', escritorioSlug: 'silva-prado-advocacia', status: 'aberta', total: 3, novos: 1, criadoEm: '2026-11-20T10:00:00Z',
   funcao: 'triagem', titulo: 'Assistente de triagem documental', regime: 'CLT', modalidade: 'Remoto', jornada: 'Seg. a sex., 8h às 17h', cidade: '', salario: 2300, salarioObs: '+ bonificação por meta',
@@ -679,7 +680,13 @@ export function criarApiDemo(): Api {
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
         { ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' },
+        ...COMPROMISSOS_DEMO,
       ]
+    },
+    async criarCompromisso(c) {
+      const m = validarCompromisso(c)
+      if (m) throw new Error(m)
+      COMPROMISSOS_DEMO.push({ id: `${c.origem === 'pericia' ? 'p' : 'a'}n${Date.now()}`, tipo: c.origem, titulo: `${c.origem === 'pericia' ? 'Perícia' : 'Audiência'} ${nomeTipo(c.tipo, '').toLowerCase()}`.trim(), cliente: '', clienteId: null, dia: c.dia, hora: c.hora, local: [c.modo === 'virtual' && c.origem === 'audiencia' ? 'Virtual' : null, c.local.trim()].filter(Boolean).join(' · '), quem: 'Ana' })
     },
     async salvarRelato(id, relato) {
       if (relato.length > 20000) throw new Error('O relato passa de 20 mil caracteres.')

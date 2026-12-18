@@ -36,3 +36,20 @@ describe('calendário da agenda', () => {
     expect(m.get('2026-12-19')!.length).toBe(1)
   })
 })
+
+describe('novo compromisso pela agenda', () => {
+  it('hora de Brasília vira UTC', async () => {
+    const { isoDeBrasilia } = await import('../../src/data/agenda')
+    expect(isoDeBrasilia('2026-12-22', '09:30')).toBe('2026-12-22T12:30:00.000Z')
+    expect(isoDeBrasilia('2026-12-22', '25:00')).toBeNull()
+    expect(isoDeBrasilia('22/12/2026', '09:30')).toBeNull()
+  })
+  it('pede caso, tipo e hora', async () => {
+    const { validarCompromisso } = await import('../../src/data/agenda')
+    const base = { origem: 'pericia' as const, casoId: 'k1', tipo: 'medica', dia: '2026-12-22', hora: '09:30', local: '', modo: 'presencial' as const, responsavel: '' }
+    expect(validarCompromisso(base)).toBeNull()
+    expect(validarCompromisso({ ...base, casoId: '' })).toBe('Escolha o caso.')
+    expect(validarCompromisso({ ...base, origem: 'audiencia', tipo: '' })).toBe('Escolha o tipo da audiência.')
+    expect(validarCompromisso({ ...base, hora: '' })).toBe('Confira a data e a hora.')
+  })
+})
