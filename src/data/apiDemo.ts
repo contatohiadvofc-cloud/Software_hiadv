@@ -24,6 +24,7 @@ import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLan
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
+import { feriadoNacional } from './feriados'
 import { lerValor as lerValorCausa, type ProcessoCarteira } from './carteira'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -400,20 +401,9 @@ function dia(n: number): string {
 
 /** Na prévia, o que não conta no prazo: fim de semana, feriados nacionais, Carnaval e o recesso forense
  *  de 20/12 a 20/01 (CPC, art. 220). O servidor de verdade usa a tabela de feriados do escritório. */
-const FERIADOS_FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
-/** Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi, contados a partir da Páscoa. */
-function feriadosMoveis(ano: number): string[] {
-  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451)
-  const mes = Math.floor((h + l - 7 * m + 114) / 31), diaP = ((h + l - 7 * m + 114) % 31) + 1
-  const pascoa = Date.UTC(ano, mes - 1, diaP, 12)
-  return [-48, -47, -2, 60].map((n) => new Date(pascoa + n * 86400000).toISOString().slice(0, 10))
-}
 function naoContaDemo(d: Date): boolean {
   const iso = d.toISOString().slice(0, 10), md = iso.slice(5)
-  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || FERIADOS_FIXOS.includes(md) || md >= '12-20' || md <= '01-20' ||
-    feriadosMoveis(d.getUTCFullYear()).includes(iso)
+  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || md >= '12-20' || md <= '01-20' || feriadoNacional(iso) !== null
 }
 /** Prazo fatal da prévia daqui a `n` dias, empurrado para o próximo dia que conta. */
 function fatalDemo(n: number): string {
@@ -880,7 +870,7 @@ export function criarApiDemo(): Api {
     },
     async agenda(): Promise<Compromisso[]> {
       const x = (id: string, tipo: Compromisso['tipo'], titulo: string, cid: string, n: number, hora: string, local: string, quem: string): Compromisso =>
-        ({ id, tipo, titulo, cliente: CLIENTES.find((c) => c.id === cid)!.nome, clienteId: cid, dia: dia(n), hora, local, quem })
+        ({ id, tipo, titulo, cliente: CLIENTES.find((c) => c.id === cid)!.nome, clienteId: cid, dia: dia(n), hora, local, quem, responsavel: EQUIPE.find((e) => e.nome.startsWith(quem))?.email })
       return [
         x('p1', 'pericia', 'Perícia médica', 'c1', 0, '09:30', 'Central de Perícias · Joaçaba', 'Ana'),
         x('a1', 'audiencia', 'Audiência inicial', 'c5', 0, '14:00', 'Virtual · 1ª Vara do Trabalho', 'Rafael'),
@@ -889,6 +879,8 @@ export function criarApiDemo(): Api {
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
         ...marcosDoPrazo({ ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' }, prazoInterno(dia(9), 2, '0000-01-01')),
+        { ...x('p0', 'pericia', 'Perícia médica', 'c2', -5, '10:00', 'Central de Perícias · Joaçaba', 'Rafael'), feito: true },
+        { ...x('t-pz0', 'prazo', 'Prazo: contrarrazões', 'c5', -3, '', '1ª Vara do Trabalho', 'Ana'), cliente: '', feito: true, marco: 'fatal' as const },
         ...COMPROMISSOS_DEMO,
       ]
     },

@@ -424,3 +424,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Sem o script no banco, a tela avisa e nada quebra.
 - [ ] Rodar o hiadv77 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 - [x] Testes: tests/unit/carteira.test.ts e tests/e2e/carteira-processos.spec.ts.
+
+## Agenda: pessoa, tipos marcáveis, feriados e concluídos (18/12/2026)
+
+- [x] Tipos marcáveis (Prazos, Perícias, Audiências): cada um liga e desliga; pelo menos um fica marcado.
+- [x] Filtro por pessoa ("Só os meus" e cada responsável que aparece na agenda); some quando só há uma pessoa.
+- [x] "Mostrar concluídos": prazos de tarefas feitas passam a vir (apagados), junto com perícias e audiências realizadas; desmarcar esconde tudo o que já foi feito.
+- [x] Feriados nacionais (fixos, Carnaval, Sexta-feira Santa, Corpus Christi) e os do escritório aparecem no calendário (número em vermelho, nome no computador e no título do dia); recesso forense de 20/12 a 20/01 com fundo mais escuro. A contagem de prazo continua no servidor. Lógica única em `src/data/feriados.ts`, usada também pela prévia.
+- [x] Sem SQL novo. Testes: tests/unit/agenda-filtros.test.ts e agenda.spec.ts.

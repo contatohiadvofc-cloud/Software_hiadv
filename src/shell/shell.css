@@ -356,6 +356,17 @@ li.hv-row.cliente-caso { cursor: default; }
 .ag-pontos { display: flex; gap: 3px; }
 .ag-pontos .hv-dot { width: 6px; height: 6px; }
 .ag-chips { display: none; }
+/* feriado: número em vermelho e nome no computador; recesso forense: fundo levemente mais escuro */
+.ag-dia[data-recesso] { background: var(--surface-2); }
+.ag-dia[data-feriado] .ag-num { color: var(--danger); font-weight: 700; }
+.ag-dia[data-hoje][data-feriado] .ag-num { color: var(--check-ink); }
+.ag-feriado { display: none; }
+.ag-marca { font-weight: 500; color: var(--ink-3); }
+.ag-col-topo .ag-marca { margin-left: auto; font-size: var(--fs-xs); }
+.ag-col[data-feriado] .ag-col-topo b { color: var(--danger); }
+.ag-filtros { align-items: center; }
+.ag-filtros .alternar { margin: 0; align-self: center; display: inline-flex; align-items: center; gap: var(--s-2); }
+.ag-pessoa { width: auto; }
 
 .ag-semana { display: flex; flex-direction: column; padding: var(--s-2) 0 var(--s-2); }
 .ag-col { padding: var(--s-2) var(--s-4); border-top: 1px solid var(--line); }
@@ -379,6 +390,7 @@ li.hv-row.cliente-caso { cursor: default; }
   .ag-dia { min-height: 108px; align-items: stretch; padding: 6px; border-radius: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .ag-dia:nth-of-type(7n) { border-right: 0; }
   .ag-num { align-self: flex-end; }
+  .ag-feriado { display: block; font-size: var(--fs-xs); color: var(--danger); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ag-pontos { display: none; }
   .ag-chips { display: grid; gap: 2px; min-width: 0; }
   .ag-chip { font-size: var(--fs-xs); line-height: 1.35; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--cor) 14%, transparent); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
