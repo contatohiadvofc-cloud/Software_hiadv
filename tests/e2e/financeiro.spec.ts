@@ -90,3 +90,41 @@ test('financeiro sem violações sérias de acessibilidade', async ({ page }) =>
   const r = await new AxeBuilder({ page }).include('main').analyze()
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
+
+test('Asaas do escritório: gera boleto/Pix com confirmação e mostra o boleto em aberto com o link no lembrete', async ({ page }) => {
+  const estado = await simularSupabase(page, { lancamentos, clientes, finCobrancas: { ligado: true, ambiente: 'sandbox', itens: [] } })
+  await abrir(page, '/financeiro')
+  const atraso = page.getByRole('region', { name: /Em atraso/ })
+  await atraso.getByRole('button', { name: 'Gerar boleto/Pix: Parcela 1/3 · Bruno Teixeira' }).click()
+  const d = page.getByRole('dialog', { name: 'Gerar boleto e Pix no Asaas' })
+  await expect(d.getByText('Asaas sandbox (teste, não cobra de verdade)')).toBeVisible()
+  const [a, m, dd] = hoje.split('-')
+  await expect(d.getByText(`${dd}/${m}/${a}`)).toBeVisible() // parcela vencida: o boleto sai com vencimento hoje
+  await expect(d.getByText('O Asaas não avisa o cliente.', { exact: false })).toBeVisible()
+  await d.getByRole('button', { name: 'Gerar boleto/Pix' }).click()
+  await expect(d).toBeHidden()
+  await expect(page.getByText('Boleto e Pix gerados no Asaas.')).toBeVisible()
+  expect(estado.rpcs.find((x) => x.nome === 'fn:conectores')?.corpo).toEqual({ acao: 'asaas_cobrar', lancamento: 'a', confirmo: true })
+})
+
+test('Asaas do escritório: boleto em aberto leva o link ao lembrete e pode ser cancelado', async ({ page }) => {
+  const cob = { id: 'cob1', lancamento: 'a', ambiente: 'producao', status: 'emitida', valor: 800, vencimento: hoje, link_fatura: 'https://www.asaas.com/i/abc123', linha_digitavel: '0019', pix_copia: '000201pix', erro: null }
+  const estado = await simularSupabase(page, { lancamentos, clientes, finCobrancas: { ligado: true, ambiente: 'producao', itens: [cob] } })
+  await abrir(page, '/financeiro')
+  const atraso = page.getByRole('region', { name: /Em atraso/ })
+  await expect(atraso.getByText('Boleto em aberto')).toBeVisible()
+  await expect(atraso.getByRole('link', { name: 'Abrir boleto' })).toHaveAttribute('href', 'https://www.asaas.com/i/abc123')
+  await expect(atraso.getByRole('link', { name: 'Lembrete no WhatsApp' })).toHaveAttribute('href', /Boleto%20e%20Pix%3A%20https%3A%2F%2Fwww\.asaas\.com%2Fi%2Fabc123/)
+  await expect(atraso.getByRole('button', { name: 'Gerar boleto/Pix: Parcela 1/3 · Bruno Teixeira' })).toHaveCount(0)
+  await atraso.getByRole('button', { name: 'Cancelar boleto: Parcela 1/3 · Bruno Teixeira' }).click()
+  const d = page.getByRole('dialog', { name: 'Cancelar o boleto?' })
+  await d.getByRole('button', { name: 'Cancelar boleto' }).click()
+  await expect(d).toBeHidden()
+  expect(estado.rpcs.find((x) => x.nome === 'fn:conectores')?.corpo).toEqual({ acao: 'asaas_cancelar', cobranca: 'cob1', confirmo: true })
+})
+
+test('Asaas desligado: sem botão de boleto', async ({ page }) => {
+  await simularSupabase(page, { lancamentos, clientes })
+  await abrir(page, '/financeiro')
+  await expect(page.getByRole('button', { name: /^Gerar boleto\/Pix/ })).toHaveCount(0)
+})

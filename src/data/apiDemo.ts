@@ -17,7 +17,7 @@ import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
-import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
+import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
 import { digitosCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
@@ -179,6 +179,8 @@ const LANCAMENTOS: Lancamento[] = [
   { id: 'l3', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 3/6 · Rita Moura', descricao: null, valor: 500, vencimento: `${mesAtual()}-28`, pagoEm: null, clienteId: 'c1', cliente: 'Rita Moura', telefone: '49999110001', honorarioId: 'h1' },
   { id: 'l4', sentido: 'saida', etiqueta: 'Despesas', titulo: 'Internet do escritório', descricao: null, valor: 120, vencimento: `${mesAtual()}-10`, pagoEm: `${mesAtual()}-10`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
 ]
+/** Boletos da demonstração: nada sai do aparelho; o link aponta para a página do Asaas sandbox só como exemplo. */
+const COBRANCAS_DEMO: CobrancaParcela[] = []
 const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { clienteId: string })[] = [
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
@@ -813,6 +815,29 @@ export function criarApiDemo(): Api {
     async finBaixar(id, pagoEm) {
       const l = LANCAMENTOS.find((x) => x.id === id); if (!l) throw new Error('Lançamento não encontrado.')
       l.pagoEm = pagoEm
+    },
+    async finCobrancas() {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      const amb = asaas?.config.ambiente === 'producao' ? 'producao' : asaas ? 'sandbox' : null
+      return { ligado: !!asaas?.ativo, ambiente: amb, itens: COBRANCAS_DEMO.map((c) => ({ ...c })) }
+    },
+    async finAsaasCobrar(lancamentoId) {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      if (!asaas?.ativo) return { ok: false, mensagem: 'Ligue o Asaas do escritório em Integrações.' }
+      const l = LANCAMENTOS.find((x) => x.id === lancamentoId); if (!l) return { ok: false, mensagem: 'Parcela não encontrada.' }
+      const atual = [...COBRANCAS_DEMO].reverse().find((c) => c.lancamentoId === l.id)
+      const motivo = motivoSemBoleto(l, atual); if (motivo) return { ok: false, mensagem: motivo }
+      const n = COBRANCAS_DEMO.length + 1
+      COBRANCAS_DEMO.push({ id: `cob${n}`, lancamentoId: l.id, ambiente: asaas.config.ambiente === 'producao' ? 'producao' : 'sandbox', status: 'emitida', valor: l.valor,
+        vencimento: vencimentoBoleto(l.vencimento, new Date().toISOString().slice(0, 10)), linkFatura: `https://sandbox.asaas.com/i/demo${n}`,
+        linhaDigitavel: '00190.00009 01234.567890 12345.678901 1 99990000050000', pixCopia: '00020126580014br.gov.bcb.pix0136demonstracao-hiadv5204000053039865802BR6304ABCD', erro: null })
+      return { ok: true, mensagem: 'Na demonstração nada sai do aparelho: boleto de exemplo gerado.' }
+    },
+    async finAsaasCancelar(cobrancaId) {
+      const c = COBRANCAS_DEMO.find((x) => x.id === cobrancaId)
+      if (!c || !['emitida', 'vencida'].includes(c.status)) return { ok: false, mensagem: 'Só boleto em aberto pode ser cancelado.' }
+      c.status = 'cancelada'
+      return { ok: true, mensagem: 'Boleto cancelado.' }
     },
     async honorarioCriar(h) {
       const erro = validarHonorario(h); if (erro) throw new Error(erro)

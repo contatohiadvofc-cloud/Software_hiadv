@@ -41,7 +41,7 @@ export type Conector = {
   implementacao?: Implementacao
 }
 
-export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp' | 'captacao' | 'protocolo'
+export type IdConector = 'ia_openai' | 'ia_compat' | 'ia_anthropic' | 'ia_gemini' | 'djen_oab' | 'escavador' | 'judit' | 'email_intimacoes' | 'webhook_intimacoes' | 'csv_intimacoes' | 'whatsapp' | 'captacao' | 'protocolo' | 'asaas'
 export type CampoCredencial = {
   id: string
   rotulo: string
@@ -243,11 +243,21 @@ const TODOS_CONECTORES: Conector[] = [
     responsavel: 'É uma cópia: a data que vale é a do HiAdv e a do processo.',
   },
   {
-    id: 'asaas', nome: 'Asaas', categoria: 'financeiro', estado: 'disponivel', servico: 'asaas', leituraPendente: true, site: 'https://www.asaas.com',
-    resumo: 'Boleto e Pix das parcelas de honorários, com baixa automática.',
-    servicos: ['Cobrança das parcelas por boleto ou Pix', 'Baixa automática no Financeiro', 'Nota fiscal de serviço em nome do cliente'],
-    comoConectar: ['Abra a conta no Asaas e gere a chave de API.', 'Cadastre a chave aqui e ligue a integração.'],
-    responsavel: 'Os valores circulam na conta do escritório no Asaas.',
+    id: 'asaas', conector: 'asaas', nome: 'Asaas', categoria: 'financeiro', estado: 'disponivel', implementacao: 'nao_testado_conta_real', site: 'https://www.asaas.com',
+    resumo: 'Boleto e Pix das parcelas de honorários na conta Asaas do escritório, com baixa automática no Financeiro.',
+    servicos: ['Botão "Gerar boleto/Pix" em cada parcela em aberto, com confirmação antes', 'Link da fatura, linha digitável e Pix copia e cola na parcela', 'Pagamento confirmado pelo Asaas dá baixa sozinho no Financeiro', 'O lembrete do WhatsApp leva o link; a equipe revisa e envia', 'Boleto em aberto pode ser cancelado pelo HiAdv'],
+    comoConectar: [
+      'No Asaas, em Integrações > Chaves de API, gere a chave (começa com $aact_). Comece pelo sandbox para testar.',
+      'Aqui, cole a chave, escreva o ambiente (sandbox ou producao), salve e teste.',
+      'Gere o endereço. No Asaas, em Integrações > Webhooks, crie o webhook de cobranças com esse endereço e, no token de autenticação, o código que vem depois de "w=".',
+      'Volte aqui e ligue. O CPF ou CNPJ do cliente precisa estar no cadastro.',
+    ],
+    campos: [
+      { id: 'chave', rotulo: 'Chave da API do Asaas', tipo: 'segredo', obrigatorio: true, padrao: '^\\$aact_', dica: 'Começa com $aact_.' },
+      { id: 'ambiente', rotulo: 'Ambiente', tipo: 'config', obrigatorio: true, padrao: '^(sandbox|producao)$', dica: 'sandbox (teste) ou producao.' },
+    ],
+    teste: 'Consulta o saldo da conta (não cria cobrança).',
+    responsavel: 'Os valores e as tarifas ficam na conta Asaas do escritório. O Asaas não avisa o cliente sozinho: o link vai pelo lembrete que a equipe envia.',
   },
 ]
 

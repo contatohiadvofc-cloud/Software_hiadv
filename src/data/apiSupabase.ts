@@ -23,7 +23,7 @@ import type { Matriz, PresetId } from './permissoes'
 import { configCompleta } from '../lib/drive'
 import { nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
-import { lerValor } from './financeiro'
+import { lerValor, type CobrancaParcela, type SituacaoCobranca } from './financeiro'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { Lead } from './atendimentos'
@@ -150,6 +150,10 @@ export function criarApiSupabase(url: string, chave: string): Api {
       r = await fetch(`${url}/functions/v1/conectores`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
     } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
     return (await r.json().catch(() => null)) ?? { ok: false, erro: 'O servidor não respondeu.' }
+  }
+  const respostaAcao = (r: unknown) => {
+    const d = (r ?? {}) as { ok?: boolean; mensagem?: string; erro?: string }
+    return { ok: d.ok === true, mensagem: d.mensagem ?? d.erro ?? (d.ok ? 'Feito.' : 'Não deu certo.') }
   }
   type RespEquipe = { ok: boolean; motivo?: string; restam?: number | null; erro?: string }
   async function funcaoEquipe(corpo: Record<string, unknown>): Promise<RespEquipe> {
@@ -691,6 +695,22 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async finBaixar(id, pagoEm) {
       okOuErro(verificar(await sb.rpc('hiadv_fin_baixar', { p_id: id, p_pago_em: pagoEm })))
     },
+    async finCobrancas(de, ate) {
+      const r = await sb.rpc('hiadv_fin_cobrancas', { p_de: de, p_ate: ate })
+      // Banco ainda sem o hiadv50: o Financeiro segue sem o botão do boleto.
+      if (r.error && /hiadv_fin_cobrancas|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return { ligado: false, ambiente: null, itens: [] }
+      const d = (verificar(r) ?? {}) as { ligado?: boolean; ambiente?: string | null; itens?: Record<string, unknown>[] }
+      const amb = (v: unknown) => (v === 'producao' ? 'producao' : 'sandbox') as CobrancaParcela['ambiente']
+      return {
+        ligado: d.ligado === true, ambiente: d.ambiente === 'producao' || d.ambiente === 'sandbox' ? d.ambiente : null,
+        itens: (d.itens ?? []).map((c) => ({
+          id: String(c.id), lancamentoId: String(c.lancamento), ambiente: amb(c.ambiente), status: c.status as SituacaoCobranca, valor: Number(c.valor), vencimento: String(c.vencimento),
+          linkFatura: (c.link_fatura as string) ?? null, linhaDigitavel: (c.linha_digitavel as string) ?? null, pixCopia: (c.pix_copia as string) ?? null, erro: (c.erro as string) ?? null,
+        })),
+      }
+    },
+    async finAsaasCobrar(lancamentoId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_cobrar', lancamento: lancamentoId, confirmo: true })) },
+    async finAsaasCancelar(cobrancaId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_cancelar', cobranca: cobrancaId, confirmo: true })) },
     async honorarioCriar(h) {
       okOuErro(verificar(await sb.rpc('hiadv_honorario_criar', { p: {
         cliente: h.cliente, caso: h.caso, tipo: h.tipo, descricao: h.descricao.trim() || null,

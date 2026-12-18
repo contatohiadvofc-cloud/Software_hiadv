@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { lerValor, limitesDoMes, mensagemCobranca, mesVizinho, moeda, nomeDoMes, previaParcelas, resumoDoMes, totaisPorCliente, validarHonorario, validarLancamento,
-  type Lancamento, type NovoHonorario, type NovoLancamento, type TipoHonorario } from '../data/financeiro'
+import { cobrancaViva, lerValor, limitesDoMes, mensagemCobranca, mesVizinho, moeda, motivoSemBoleto, nomeDoMes, previaParcelas, resumoDoMes, totaisPorCliente, validarHonorario, validarLancamento,
+  vencimentoBoleto, SITUACAO_COBRANCA, type CobrancaParcela, type Lancamento, type NovoHonorario, type NovoLancamento, type TipoHonorario } from '../data/financeiro'
+import { copiarTexto } from '../data/processos'
 import { dataTela } from '../data/publicacoes'
 import { linkWhatsapp } from '../data/clientes'
 import { diaSP } from '../data/seuDia'
@@ -22,7 +23,7 @@ import { useRecursos } from '../data/consultas'
 
 function useInvalidarFinanceiro() {
   const qc = useQueryClient()
-  return () => { qc.invalidateQueries({ queryKey: ['financeiro'] }); qc.invalidateQueries({ queryKey: ['honorarios'] }) }
+  return () => { qc.invalidateQueries({ queryKey: ['financeiro'] }); qc.invalidateQueries({ queryKey: ['honorarios'] }); qc.invalidateQueries({ queryKey: ['fin-cobrancas'] }) }
 }
 
 export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boolean; aoFechar: () => void; cliente?: { id: string; nome: string } }) {
@@ -118,23 +119,70 @@ function NovoLancamentoDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar:
   )
 }
 
-function Linha({ l, hoje, escritorio, aoBaixar }: { l: Lancamento; hoje: string; escritorio: string; aoBaixar: (l: Lancamento, pago: boolean) => void }) {
+type Boleto = { ligado: boolean; podeEditar: boolean; aoGerar: (l: Lancamento) => void; aoCancelar: (l: Lancamento, c: CobrancaParcela) => void }
+
+function Linha({ l, hoje, escritorio, aoBaixar, cob, boleto }: { l: Lancamento; hoje: string; escritorio: string; aoBaixar: (l: Lancamento, pago: boolean) => void; cob?: CobrancaParcela; boleto?: Boleto }) {
+  const toast = useToast()
   const atrasado = !l.pagoEm && l.sentido === 'entrada' && l.vencimento < hoje
-  const wa = atrasado ? linkWhatsapp(l.telefone) : null
+  const viva = cobrancaViva(cob)
+  const aberto = viva && (viva.status === 'emitida' || viva.status === 'vencida') ? viva : null
+  const wa = (atrasado || (aberto && !l.pagoEm)) ? linkWhatsapp(l.telefone) : null
+  const podeGerar = !!boleto?.ligado && boleto.podeEditar && motivoSemBoleto(l, cob) === null
   return (
     <li className="fin-linha" data-sentido={l.sentido} data-atrasado={atrasado ? 'true' : undefined}>
       <div className="fin-texto">
         <span className="fin-titulo">{l.clienteId ? <Link to="/clientes/$id" params={{ id: l.clienteId }}>{l.titulo}</Link> : l.titulo}</span>
         <span className="fin-sub num">{l.etiqueta} · {l.pagoEm ? `${l.sentido === 'entrada' ? 'recebido' : 'pago'} em ${dataTela(l.pagoEm)}` : `${atrasado ? 'venceu' : 'vence'} em ${dataTela(l.vencimento)}`}</span>
+        {cob && cob.status !== 'cancelada' && <span className="fin-sub" data-boleto={cob.status}>{SITUACAO_COBRANCA[cob.status]}{cob.ambiente === 'sandbox' ? ' (teste)' : ''}{cob.status === 'erro' && cob.erro ? `: ${cob.erro}` : ''}</span>}
       </div>
       <span className="fin-valor">{l.sentido === 'saida' ? '− ' : ''}{moeda(l.valor)}</span>
       <div className="fin-acoes">
-        {wa && <a className="hv-btn" data-variant="ghost" data-size="sm" href={`${wa}?text=${encodeURIComponent(mensagemCobranca(l, escritorio))}`} target="_blank" rel="noreferrer">Lembrete no WhatsApp</a>}
+        {wa && <a className="hv-btn" data-variant="ghost" data-size="sm" href={`${wa}?text=${encodeURIComponent(mensagemCobranca(l, escritorio, aberto?.linkFatura))}`} target="_blank" rel="noreferrer">Lembrete no WhatsApp</a>}
+        {aberto?.linkFatura && <a className="hv-btn" data-variant="ghost" data-size="sm" href={aberto.linkFatura} target="_blank" rel="noreferrer">Abrir boleto</a>}
+        {aberto?.pixCopia && <Button size="sm" variant="ghost" onClick={async () => toast(await copiarTexto(aberto.pixCopia!) ? 'Pix copia e cola copiado.' : 'Não deu para copiar.')}>Copiar Pix</Button>}
+        {aberto && boleto?.podeEditar && !l.pagoEm && <Button size="sm" variant="ghost" aria-label={`Cancelar boleto: ${l.titulo}`} onClick={() => boleto.aoCancelar(l, aberto)}>Cancelar boleto</Button>}
+        {podeGerar && <Button size="sm" variant="secondary" aria-label={`Gerar boleto/Pix: ${l.titulo}`} onClick={() => boleto!.aoGerar(l)}>Gerar boleto/Pix</Button>}
         {l.pagoEm
           ? <Button size="sm" variant="ghost" aria-label={`Desfazer baixa: ${l.titulo}`} onClick={() => aoBaixar(l, false)}>Desfazer</Button>
           : <Button size="sm" variant="secondary" aria-label={`${l.sentido === 'entrada' ? 'Recebido' : 'Pago'}: ${l.titulo}`} onClick={() => aoBaixar(l, true)}>{l.sentido === 'entrada' ? 'Recebido' : 'Pago'}</Button>}
       </div>
     </li>
+  )
+}
+
+/** Confirmação antes de falar com o Asaas: gerar ou cancelar o boleto da parcela. */
+function ConfirmarBoleto({ pedido, ambiente, hoje, aoFechar }: { pedido: { tipo: 'gerar' | 'cancelar'; l: Lancamento; c?: CobrancaParcela } | null; ambiente: 'sandbox' | 'producao' | null; hoje: string; aoFechar: () => void }) {
+  const api = useApi()
+  const toast = useToast()
+  const invalidar = useInvalidarFinanceiro()
+  const [erro, setErro] = useState<string | null>(null)
+  useEffect(() => { setErro(null) }, [pedido])
+  const rodar = useMutation({
+    mutationFn: () => pedido!.tipo === 'gerar' ? api.finAsaasCobrar(pedido!.l.id) : api.finAsaasCancelar(pedido!.c!.id),
+    onSuccess: (r) => { invalidar(); if (r.ok) { toast(r.mensagem); aoFechar() } else setErro(r.mensagem) },
+    onError: (e) => setErro((e as Error).message),
+  })
+  const l = pedido?.l
+  const teste = ambiente !== 'producao'
+  return (
+    <Dialog open={!!pedido} onOpenChange={(o) => { if (!o) aoFechar() }} title={pedido?.tipo === 'cancelar' ? 'Cancelar o boleto?' : 'Gerar boleto e Pix no Asaas'}>
+      {l && (
+        <div className="hv-dialog-body">
+          <dl className="fin-confirma num">
+            <dt>Cliente</dt><dd>{l.cliente ?? '—'}</dd>
+            <dt>Valor</dt><dd>{moeda(l.valor)}</dd>
+            <dt>Vencimento no boleto</dt><dd>{dataTela(pedido?.c?.vencimento ?? vencimentoBoleto(l.vencimento, hoje))}</dd>
+            <dt>Conta</dt><dd>{teste ? 'Asaas sandbox (teste, não cobra de verdade)' : 'Asaas do escritório (produção)'}</dd>
+          </dl>
+          <p className="hv-hint">{pedido?.tipo === 'cancelar' ? 'O boleto e o Pix deixam de valer no Asaas.' : 'O Asaas não avisa o cliente. Você envia o link pelo lembrete do WhatsApp.'}</p>
+          {erro && <p className="hv-error" role="alert">{erro}</p>}
+          <div className="catalogo-linha">
+            <Button variant={pedido?.tipo === 'cancelar' ? 'danger' : 'primary'} loading={rodar.isPending} onClick={() => rodar.mutate()}>{pedido?.tipo === 'cancelar' ? 'Cancelar boleto' : 'Gerar boleto/Pix'}</Button>
+            <Button variant="ghost" onClick={aoFechar}>Voltar</Button>
+          </div>
+        </div>
+      )}
+    </Dialog>
   )
 }
 
@@ -152,6 +200,13 @@ export function Financeiro() {
   const [dialogo, setDialogo] = useState<'contrato' | 'lancamento' | null>(null)
   const { de, ate } = limitesDoMes(mes)
   const q = useQuery({ queryKey: ['financeiro', perfil?.escritorioId, mes], queryFn: () => api.finLista(de, ate), enabled: !!perfil && gestor })
+  const cobs = useQuery({ queryKey: ['fin-cobrancas', perfil?.escritorioId, mes], queryFn: () => api.finCobrancas(de, ate), enabled: !!perfil && gestor })
+  const porLancamento = useMemo(() => new Map((cobs.data?.itens ?? []).map((c) => [c.lancamentoId, c])), [cobs.data])
+  const [pedidoBoleto, setPedidoBoleto] = useState<{ tipo: 'gerar' | 'cancelar'; l: Lancamento; c?: CobrancaParcela } | null>(null)
+  const boleto: Boleto = {
+    ligado: cobs.data?.ligado === true, podeEditar: permissoes.pode('financeiro', 'editar'),
+    aoGerar: (l) => setPedidoBoleto({ tipo: 'gerar', l }), aoCancelar: (l, c) => setPedidoBoleto({ tipo: 'cancelar', l, c }),
+  }
   const r = useMemo(() => resumoDoMes(q.data ?? [], mes, hoje), [q.data, mes, hoje])
   const doMes = (q.data ?? []).filter((l) => l.vencimento >= de && l.vencimento <= ate)
   const porCliente = useMemo(() => totaisPorCliente(q.data ?? [], hoje), [q.data, hoje])
@@ -192,7 +247,7 @@ export function Financeiro() {
           <Indicadores rotulo={`Resumo de ${nomeDoMes(mes)}`} itens={cartoes.map(([rot, v, tom]) => ({ id: rot, rotulo: rot, valor: moeda(v), tom: tom && v > 0 ? 'risco' as const : undefined }))} />
           {r.atrasados.length > 0 && (
             <Panel title={`Em atraso (${r.atrasados.length})`} labelId="fin-atraso">
-              <ul className="fin-lista">{r.atrasados.map((l) => <Linha key={l.id} l={l} hoje={hoje} escritorio={escritorio} aoBaixar={aoBaixar} />)}</ul>
+              <ul className="fin-lista">{r.atrasados.map((l) => <Linha key={l.id} l={l} hoje={hoje} escritorio={escritorio} aoBaixar={aoBaixar} cob={porLancamento.get(l.id)} boleto={boleto} />)}</ul>
               <p className="hv-hint hv-panel-body">O lembrete abre o WhatsApp com uma mensagem cordial pronta. Você revisa e envia.</p>
             </Panel>
           )}
@@ -212,7 +267,7 @@ export function Financeiro() {
           <Panel title="Lançamentos do mês" labelId="fin-mes-lista">
             {doMes.length === 0
               ? <Empty title="Nada lançado neste mês.">Lance um contrato de honorários ou uma entrada ou saída.</Empty>
-              : <ul className="fin-lista">{doMes.map((l) => <Linha key={l.id} l={l} hoje={hoje} escritorio={escritorio} aoBaixar={aoBaixar} />)}</ul>}
+              : <ul className="fin-lista">{doMes.map((l) => <Linha key={l.id} l={l} hoje={hoje} escritorio={escritorio} aoBaixar={aoBaixar} cob={porLancamento.get(l.id)} boleto={boleto} />)}</ul>}
           </Panel>
         </>
       )}
@@ -220,6 +275,7 @@ export function Financeiro() {
 
       <NovoHonorarioDialog aberto={dialogo === 'contrato'} aoFechar={() => setDialogo(null)} />
       <NovoLancamentoDialog aberto={dialogo === 'lancamento'} aoFechar={() => setDialogo(null)} />
+      <ConfirmarBoleto pedido={pedidoBoleto} ambiente={cobs.data?.ambiente ?? null} hoje={hoje} aoFechar={() => setPedidoBoleto(null)} />
     </div>
   )
 }

@@ -11,7 +11,7 @@ import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso } from './agenda'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
-import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
+import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
 import type { ProcessoCompleto } from './processos'
 import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
@@ -97,6 +97,12 @@ export interface Api {
   finLancar(l: NovoLancamento): Promise<void>
   /** Marca como pago na data (ou desfaz com null). */
   finBaixar(id: string, pagoEm: string | null): Promise<void>
+  /** Boletos do Asaas do escritório (hiadv50) das parcelas do período e das atrasadas; diz também se o Asaas está ligado. */
+  finCobrancas(de: string, ate: string): Promise<CobrancasFin>
+  /** Gera boleto + Pix da parcela no Asaas do escritório (depois da confirmação na tela). */
+  finAsaasCobrar(lancamentoId: string): Promise<{ ok: boolean; mensagem: string }>
+  /** Cancela no Asaas o boleto em aberto da parcela. */
+  finAsaasCancelar(cobrancaId: string): Promise<{ ok: boolean; mensagem: string }>
   honorarioCriar(h: NovoHonorario): Promise<void>
   /** Lança o êxito sobre o valor recebido pelo cliente; devolve o valor do honorário. */
   honorarioExito(id: string, valorRecebido: number): Promise<number>

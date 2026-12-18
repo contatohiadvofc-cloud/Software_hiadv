@@ -8,11 +8,15 @@
 //   POST {agendado:true} + x-hiadv-agenda     agendador: captura de todos os escritórios com conector ativo
 //   POST ?w=<token> (webhook/e-mail)          sem login: o token identifica o escritório (só o hash fica no banco)
 //   GET/POST ?w=<token> (WhatsApp da Meta)     verificação do webhook (hub.challenge) e mensagens recebidas, com assinatura conferida
+//   POST ?w=<token> (aviso do Asaas)          pagamento das parcelas; o cabeçalho asaas-access-token precisa ser o mesmo token
+//   POST {acao:'asaas_cobrar', lancamento}    quem pode editar o Financeiro: boleto + Pix da parcela no Asaas do escritório
+//   POST {acao:'asaas_cancelar', cobranca}    quem pode editar o Financeiro: cancela no Asaas o boleto em aberto
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
   normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, envioWhatsapp, idEnviado, passoChatbot, type EstadoBot, type RoteiroBot, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
   type ItemPublicacao, type ProvedorIA, type ResultadoTeste, REGRAS_REDATORA, mensagemRedatora, assinarCorpo, numeroProtocolo, urlBaseSegura, ordenarJuntada, preferenciasProtocolo,
+  baseAsaas, corpoClienteEscritorio, corpoCobrancaEscritorio, erroAsaasEscritorio, lerEventoAsaas, lerPagamento, testarAsaas, tokenAsaasConfere, type PagadorEscritorio,
 } from './nucleo.ts'
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!
@@ -57,6 +61,52 @@ async function enviarWhatsapp(sb: ReturnType<typeof adm>, esc: string, c: Cred, 
   const id = idEnviado(await r.json().catch(() => null))
   await sb.rpc('conector_whatsapp_registrar_saida', { p_escritorio: esc, p_lead: lead, p_texto: texto, p_wa_id: id ?? '', p_autor: autor })
   return true
+}
+
+async function asaas(ambiente: string, chave: string, caminho: string, metodo: 'GET' | 'POST' | 'DELETE' = 'GET', corpo?: unknown) {
+  const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 20000)
+  const r = await fetch(`${baseAsaas(ambiente)}${caminho}`, { method: metodo, signal: ctrl.signal, headers: { access_token: chave, 'Content-Type': 'application/json', 'User-Agent': 'HiAdv' }, body: corpo ? JSON.stringify(corpo) : undefined }).catch(() => null)
+  clearTimeout(tm)
+  if (!r) return { ok: false, status: 0, dados: null as unknown }
+  return { ok: r.ok, status: r.status, dados: await r.json().catch(() => null) as unknown }
+}
+
+/** Boleto + Pix da parcela no Asaas do escritório. A cobrança já foi travada pelo banco ("emitindo"), com permissão e plano conferidos. */
+async function emitirAsaas(sb: ReturnType<typeof adm>, cobranca: string) {
+  const ctx = await sb.rpc('conector_asaas_contexto', { p_cobranca: cobranca })
+  const d = ctx.data as { cobranca: string; escritorio: string; ambiente: string; status: string; valor: number; vencimento: string; titulo: string; escritorio_nome: string; pagador: PagadorEscritorio } | null
+  if (ctx.error || !d?.cobranca || d.status !== 'emitindo') return { ok: false, erro: 'Cobrança não encontrada.' }
+  const falhar = async (erro: string) => { await sb.rpc('conector_asaas_gravar', { p_cobranca: cobranca, p_ok: false, p_dados: {}, p_erro: erro }); return { ok: false, erro } }
+  const c = await credencial(sb, d.escritorio, 'asaas')
+  const chave = c?.segredo.chave ?? ''
+  if (!chave) return falhar('Cadastre a chave do Asaas em Integrações.')
+  if ((c?.config.ambiente ?? '') !== d.ambiente) return falhar('O ambiente do Asaas mudou. Gere o boleto de novo.')
+  const extra: Record<string, string> = {}
+  let cliente = d.pagador.asaas_cliente ?? ''
+  if (!/^cus_[A-Za-z0-9]{6,60}$/.test(cliente)) {
+    let corpoCli
+    try { corpoCli = corpoClienteEscritorio(d.pagador) } catch (e) { return falhar((e as Error).message) }
+    const r = await asaas(d.ambiente, chave, '/customers', 'POST', corpoCli)
+    const id = (r.dados as { id?: string } | null)?.id
+    if (!r.ok || !id) return falhar(erroAsaasEscritorio(r.dados, r.status))
+    cliente = id; extra.asaas_cliente = id
+  }
+  let corpoPg
+  try { corpoPg = corpoCobrancaEscritorio({ cobranca, valor: Number(d.valor), vencimento: String(d.vencimento), titulo: d.titulo, escritorio_nome: d.escritorio_nome }, cliente) } catch (e) { return falhar((e as Error).message) }
+  const p = await asaas(d.ambiente, chave, '/payments', 'POST', corpoPg)
+  const pg = lerPagamento(p.dados)
+  if (!p.ok || !pg) {
+    if (extra.asaas_cliente) await sb.rpc('conector_asaas_gravar', { p_cobranca: cobranca, p_ok: false, p_dados: extra, p_erro: erroAsaasEscritorio(p.dados, p.status) })
+    else await falhar(erroAsaasEscritorio(p.dados, p.status))
+    return { ok: false, erro: erroAsaasEscritorio(p.dados, p.status) }
+  }
+  const linha = await asaas(d.ambiente, chave, `/payments/${pg.asaas_id}/identificationField`)
+  const pix = await asaas(d.ambiente, chave, `/payments/${pg.asaas_id}/pixQrCode`)
+  const dados = { ...extra, ...pg,
+    linha_digitavel: String((linha.dados as { identificationField?: string } | null)?.identificationField ?? '').slice(0, 80) || null,
+    pix_copia: String((pix.dados as { payload?: string } | null)?.payload ?? '').slice(0, 600) || null }
+  await sb.rpc('conector_asaas_gravar', { p_cobranca: cobranca, p_ok: true, p_dados: dados, p_erro: null })
+  return { ok: true, mensagem: 'Boleto e Pix gerados no Asaas.', link_fatura: pg.link_fatura }
 }
 
 /** Chatbot de primeiro atendimento: só para contato novo, com o roteiro ligado e o token cadastrado. */
@@ -125,6 +175,7 @@ async function testar(conector: string, c: Cred): Promise<ResultadoTeste> {
   if (conector === 'djen_oab') return testarDjen(fetch, c.config.oab ?? '')
   if (conector === 'escavador') return testarEscavador(fetch, c.segredo.chave ?? '', c.config.oab ?? '')
   if (conector === 'judit') return testarJudit(fetch, c.segredo.chave ?? '')
+  if (conector === 'asaas') return testarAsaas(fetch, c.segredo.chave ?? '', c.config.ambiente)
   if (conector === 'whatsapp') return { ok: true, mensagem: 'Credencial guardada. Para testar, envie uma mensagem para o número do escritório e veja o atendimento chegar.' }
   if (conector === 'webhook_intimacoes' || conector === 'email_intimacoes') return { ok: true, mensagem: 'Endereço gerado. O teste é enviar uma publicação de exemplo para ele.' }
   return { ok: false, mensagem: 'Este conector não tem teste automático.' }
@@ -188,6 +239,14 @@ Deno.serve(async (req) => {
       for (const item of recebidos) await rodarChatbot(sb, a.escritorio, c, item).catch(() => null)
       await sb.rpc('conector_registrar_captura', { p_escritorio: a.escritorio, p_conector: 'whatsapp', p_ok: !g.error, p_msg: g.error ? 'falhou ao gravar' : 'recebido', p_qtd: itens.length })
       return resp({ ok: !g.error, recebidas: itens.length })
+    }
+    if (a.conector === 'asaas') {
+      // O Asaas manda o token de autenticação do webhook no cabeçalho: cadastre lá o mesmo código que vem depois de "w=".
+      if (!tokenAsaasConfere(w, req.headers.get('asaas-access-token'))) return resp({ ok: false }, 401)
+      const ev = lerEventoAsaas(await req.json().catch(() => null))
+      if (!ev) return resp({ ok: true, ignorado: true })
+      const g = await sb.rpc('conector_asaas_evento', { p_escritorio: a.escritorio, p_asaas_id: ev.asaas_id, p_evento: ev.evento, p_data: ev.data })
+      return resp({ ok: !g.error }, g.error ? 500 : 200)
     }
     if (a.conector === 'captacao') {
       const tipo = req.headers.get('content-type') ?? ''
@@ -265,6 +324,28 @@ Deno.serve(async (req) => {
     if (!c?.segredo.token) return resp({ ok: false, erro: 'Cadastre o token de acesso do WhatsApp em Integrações.' })
     const ok = await enviarWhatsapp(sb, pd.escritorio, c, lead, pd.telefone ?? '', texto, pd.autor ?? 'equipe')
     return resp(ok ? { ok: true } : { ok: false, erro: 'A Meta não aceitou o envio. Confira o token e tente de novo.' })
+  }
+
+  // Boleto + Pix da parcela: o banco confere permissão (Financeiro, editar), plano, Asaas ligado, parcela em aberto e CPF/CNPJ.
+  if (acao === 'asaas_cobrar') {
+    if (corpo.confirmo !== true) return resp({ ok: false, erro: 'Confirme a emissão.' })
+    const p = await usr.rpc('hiadv_fin_asaas_preparar', { p_lancamento: String(corpo.lancamento ?? '') })
+    const pd = p.data as { ok: boolean; erro?: string; cobranca?: string } | null
+    if (p.error || !pd?.ok || !pd.cobranca) return resp({ ok: false, erro: pd?.erro ?? p.error?.message ?? 'Sem acesso.' })
+    return resp(await emitirAsaas(sb, pd.cobranca))
+  }
+  if (acao === 'asaas_cancelar') {
+    if (corpo.confirmo !== true) return resp({ ok: false, erro: 'Confirme o cancelamento.' })
+    const p = await usr.rpc('hiadv_fin_asaas_cancelar_preparar', { p_cobranca: String(corpo.cobranca ?? '') })
+    const pd = p.data as { ok: boolean; erro?: string; escritorio?: string; asaas_id?: string; ambiente?: string } | null
+    if (p.error || !pd?.ok || !pd.escritorio || !pd.asaas_id) return resp({ ok: false, erro: pd?.erro ?? p.error?.message ?? 'Sem acesso.' })
+    const c = await credencial(sb, pd.escritorio, 'asaas')
+    if (!c?.segredo.chave) return resp({ ok: false, erro: 'Cadastre a chave do Asaas em Integrações.' })
+    const r = await asaas(pd.ambiente ?? 'sandbox', c.segredo.chave, `/payments/${pd.asaas_id}`, 'DELETE')
+    if (!r.ok) return resp({ ok: false, erro: erroAsaasEscritorio(r.dados, r.status) })
+    const quem = await usr.auth.getUser().then((u) => u.data.user?.email ?? null, () => null)
+    await sb.rpc('conector_asaas_cancelado', { p_escritorio: pd.escritorio, p_asaas_id: pd.asaas_id, p_quem: quem })
+    return resp({ ok: true, mensagem: 'Boleto cancelado no Asaas.' })
   }
 
   // "Gerar peça agora": o banco confere permissão, plano, Redatora ligada, modelo, IA e dados completos.

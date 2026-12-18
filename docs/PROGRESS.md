@@ -273,3 +273,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
+
+## Asaas do escritório para cobrar honorários (18/12/2026)
+
+- Decisão do Felipe (18/12): o escritório cobra as parcelas de honorários pela própria conta Asaas, liberado a partir do Júnior (recurso `financeiro`). É diferente da função `cobranca`, que é a conta do HiAdv cobrando a mensalidade.
+- [x] SQL `hiadv50-asaas-honorarios.sql` (depende do hiadv45): conector `asaas` (chave `$aact_` no cofre, ambiente sandbox ou producao, endereço do aviso), tabelas `fin_cobrancas_asaas` (uma cobrança viva por parcela) e `cliente_asaas`, RPCs `hiadv_fin_cobrancas`, `hiadv_fin_asaas_preparar` e `hiadv_fin_asaas_cancelar_preparar`, e as do servidor (`conector_asaas_contexto`, `_gravar`, `_evento`, `_cancelado`, só service_role). Conferência: `select * from hiadv50_conferir();`. Testado em um Postgres local com tabelas de mentira (salvar chave, ambiente, webhook, preparar, duplicidade, CPF ausente, gravar, pago, vencido, outro escritório, permissão).
+- [x] Função `conectores`: testar (consulta o saldo), `asaas_cobrar` (cliente + cobrança UNDEFINED, linha digitável e Pix), `asaas_cancelar` (DELETE no Asaas) e o aviso `?w=` com o cabeçalho `asaas-access-token` igual ao token. O Asaas não avisa o cliente sozinho (`notificationDisabled`).
+- [x] Telas: cartão Asaas em Integrações → Financeiro; no Financeiro, "Gerar boleto/Pix" com confirmação (cliente, valor, vencimento no boleto, conta), "Abrir boleto", "Copiar Pix", "Cancelar boleto" e o lembrete do WhatsApp com o link. Pago pelo Asaas dá baixa sozinho; a baixa manual prevalece.
+- [ ] Aplicar o hiadv50 no TESTE e publicar a função `conectores` (com autorização), cadastrar uma conta sandbox do Asaas e testar uma emissão e um pagamento simulado.
+- [ ] Produção só com autorização dos gestores.

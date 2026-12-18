@@ -659,3 +659,81 @@ export function preferenciasProtocolo(cfg: Record<string, string>): { audiencia_
   const sim = (v: string | undefined, padrao: boolean) => v == null || v === '' ? padrao : /^(sim|s|true|1)$/i.test(v.trim())
   return { audiencia_conciliacao: sim(cfg.conciliacao, false), juizo_100_digital: sim(cfg.juizo_digital, true), tramitacao_agil: sim(cfg.tramitacao_agil, false) }
 }
+
+// ---------------------------------------------------------------- Asaas do escritório (boleto + Pix das parcelas de honorários)
+// Mesmos endereços e leitura de resposta da cobrança do HiAdv (supabase/functions/cobranca/nucleo.ts). Ficam repetidos aqui
+// porque cada função é publicada sozinha.
+export const baseAsaas = (ambiente: string | null | undefined) => ambiente === 'producao' ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3'
+
+export function lerPagamento(d: unknown): { asaas_id: string; link_fatura: string | null; link_boleto: string | null } | null {
+  const o = (d ?? {}) as Record<string, unknown>
+  const id = typeof o.id === 'string' && /^pay_[A-Za-z0-9]{6,60}$/.test(o.id) ? o.id : null
+  if (!id) return null
+  const url = (v: unknown) => typeof v === 'string' && /^https:\/\//.test(v) ? v : null
+  return { asaas_id: id, link_fatura: url(o.invoiceUrl), link_boleto: url(o.bankSlipUrl) }
+}
+
+export type PagadorEscritorio = { id: string; nome: string; documento: string; email?: string | null; telefone?: string | null; asaas_cliente?: string | null }
+export type ParcelaAsaas = { cobranca: string; valor: number; vencimento: string; titulo: string; escritorio_nome: string }
+
+export const EVENTOS_ASAAS_ESCRITORIO = new Set(['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED_IN_CASH', 'PAYMENT_OVERDUE', 'PAYMENT_DELETED', 'PAYMENT_REFUNDED'])
+
+/** Cliente do escritório no Asaas. O Asaas não avisa o cliente sozinho: quem envia o link é a equipe, depois de revisar. */
+export function corpoClienteEscritorio(p: PagadorEscritorio) {
+  const doc = digitos(p.documento)
+  if (!/^(\d{11}|\d{14})$/.test(doc)) throw new Error('Cadastre o CPF ou CNPJ do cliente para gerar o boleto.')
+  const fone = digitos(p.telefone ?? '').replace(/^55(?=\d{10,11}$)/, '')
+  const email = (p.email ?? '').trim()
+  return {
+    name: p.nome.trim().slice(0, 120) || 'Cliente', cpfCnpj: doc,
+    ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { email } : {}),
+    ...(fone.length >= 10 && fone.length <= 11 ? { mobilePhone: fone } : {}),
+    externalReference: p.id, notificationDisabled: true,
+  }
+}
+
+/** Cobrança da parcela: boleto com Pix (UNDEFINED deixa o cliente escolher na fatura). Sem multa e juros automáticos: o contrato é do escritório. */
+export function corpoCobrancaEscritorio(p: ParcelaAsaas, cliente: string) {
+  if (!/^cus_[A-Za-z0-9]{6,60}$/.test(cliente)) throw new Error('Cliente do Asaas inválido.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.vencimento)) throw new Error('Vencimento inválido.')
+  if (!(p.valor >= 5)) throw new Error('O Asaas só emite a partir de R$ 5,00.')
+  return {
+    customer: cliente, billingType: 'UNDEFINED', value: Math.round(p.valor * 100) / 100, dueDate: p.vencimento,
+    description: `${p.titulo} · ${p.escritorio_nome}`.slice(0, 500), externalReference: p.cobranca,
+  }
+}
+
+/** Erro do Asaas em linguagem simples, apontando para Integrações (e não para a Central do HiAdv). */
+export function erroAsaasEscritorio(d: unknown, status: number): string {
+  if (status === 401) return 'O Asaas recusou a chave. Confira a chave e o ambiente (sandbox ou produção) em Integrações.'
+  if (status === 0) return 'O Asaas não respondeu. Tente de novo em instantes.'
+  const e = ((d ?? {}) as { errors?: { description?: string }[] }).errors?.[0]?.description
+  return (e ? `Asaas: ${e}` : `O Asaas respondeu ${status}.`).slice(0, 300)
+}
+
+/** Aviso de pagamento do Asaas: evento, id da cobrança e dia do pagamento (quando houver). */
+export function lerEventoAsaas(d: unknown): { evento: string; asaas_id: string; data: string | null } | null {
+  const o = (d ?? {}) as { event?: unknown; payment?: { id?: unknown; paymentDate?: unknown; clientPaymentDate?: unknown } }
+  const evento = String(o.event ?? ''), id = String(o.payment?.id ?? '')
+  if (!EVENTOS_ASAAS_ESCRITORIO.has(evento) || !/^pay_[A-Za-z0-9]{6,60}$/.test(id)) return null
+  const dia = [o.payment?.paymentDate, o.payment?.clientPaymentDate].map((v) => String(v ?? '')).find((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)) ?? null
+  return { evento, asaas_id: id, data: dia }
+}
+
+/** Compara o token do aviso sem vazar tempo (o Asaas manda no cabeçalho asaas-access-token). */
+export function tokenAsaasConfere(esperado: string, recebido: string | null): boolean {
+  if (!esperado || !recebido || esperado.length !== recebido.length) return false
+  let d = 0
+  for (let i = 0; i < esperado.length; i++) d |= esperado.charCodeAt(i) ^ recebido.charCodeAt(i)
+  return d === 0
+}
+
+/** Teste da chave sem criar nada: consulta o saldo da conta. */
+export async function testarAsaas(busca: Busca, chave: string, ambiente: string | null | undefined): Promise<ResultadoTeste> {
+  if (!/^\$aact_/.test(chave)) return { ok: false, mensagem: 'A chave da API do Asaas começa com $aact_.' }
+  const r = await busca(`${baseAsaas(ambiente)}/finance/balance`, { headers: { access_token: chave, 'User-Agent': 'HiAdv' } }).catch(() => null)
+  if (!r) return { ok: false, mensagem: 'O Asaas não respondeu.' }
+  if (r.status === 401) return { ok: false, mensagem: `O Asaas recusou a chave no ambiente ${ambiente === 'producao' ? 'de produção' : 'sandbox'}.` }
+  if (!r.ok) return { ok: false, mensagem: `O Asaas respondeu ${r.status}.` }
+  return { ok: true, mensagem: `Chave aceita pelo Asaas (${ambiente === 'producao' ? 'produção' : 'sandbox'}).` }
+}

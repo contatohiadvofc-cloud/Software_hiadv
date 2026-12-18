@@ -6,7 +6,9 @@ test('busca ignora acento e categoria filtra', () => {
   expect(filtrarConectores(CONECTORES, '', 'documentos').map((c) => c.id)).toContain('protocolo')
   // Só aparece o que funciona: ferramentas que só guardariam a chave ficam fora, e categoria vazia some.
   expect(CONECTORES.some((c) => c.leituraPendente)).toBe(false)
-  expect(CATEGORIAS.map((c) => c.id)).not.toContain('financeiro')
+  // Financeiro voltou com o Asaas do próprio escritório (hiadv50), que lê e envia de verdade.
+  expect(filtrarConectores(CONECTORES, '', 'financeiro').map((c) => c.id)).toEqual(['asaas'])
+  expect(CATEGORIAS.map((c) => c.id)).toContain('financeiro')
   expect(filtrarConectores(CONECTORES, 'xyz', 'todas')).toEqual([])
 })
 
