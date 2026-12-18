@@ -23,7 +23,9 @@ h2 { font-size: var(--fs-lg); }
 p { margin: 0; text-wrap: pretty; }
 a { color: var(--accent-text); }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
+/* Foco: contorno sólido de 2 px (contraste de pelo menos 3:1 em qualquer fundo, WCAG 1.4.11). É `outline`, e não sombra,
+   para nenhum estado (item ativo, aba escolhida) apagar o foco e para aparecer no modo de alto contraste. */
+:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .muted { color: var(--ink-2); }
 
@@ -47,7 +49,6 @@ input, textarea, [contenteditable='true'], [data-selecionavel='sim'], .processo-
 button:disabled, [aria-disabled='true'] { cursor: not-allowed; }
 /* Foco visível só para teclado; o toque nunca desenha contorno. */
 :focus:not(:focus-visible) { outline: none; }
-button:focus, a:focus { outline: none; }
 /* Feedback de toque: escurece e encolhe levemente em vez de realçar. */
 .hv-btn:active:not(:disabled), button:active:not(:disabled):not(.hv-input) { transition-duration: 40ms; }
 .hv-btn:active:not(:disabled) { transform: scale(0.97); filter: brightness(0.92); }

@@ -31,7 +31,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
           <span className="tarefa-check-bola"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg></span>
         </button>
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
-      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
+      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)}>
         <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
         {t.fatal && <span className="sub num tarefa-datas">{datasDoPrazo(t)}</span>}
         {t.detalhe && <span className="sub">{t.detalhe}</span>}

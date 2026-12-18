@@ -171,12 +171,12 @@ function MiniCalendario({ hoje, comItens, escolhido, aoEscolher }: { hoje: strin
           <button type="button" className="sd-cal-seta" aria-label="Próximo mês" onClick={() => andar(1)}>›</button>
         </span>
       </div>
-      <div className="sd-cal-grade" role="grid" aria-label={titulo}>
-        {SEMANA.map((s, i) => <span key={i} className="sd-cal-sem" role="columnheader" aria-label={SEMANA_LONGA[i]}>{s}</span>)}
+      <div className="sd-cal-grade" role="group" aria-label={`Dias de ${titulo}`}>
+        {SEMANA.map((s, i) => <span key={i} className="sd-cal-sem" aria-hidden="true" title={SEMANA_LONGA[i]}>{s}</span>)}
         {dias.map((d) => (
-          <button key={d.iso} type="button" role="gridcell" className="sd-cal-dia num" data-fora={!d.doMes || undefined} data-hoje={d.iso === hoje || undefined}
-            data-tem={comItens.has(d.iso) || undefined} aria-selected={escolhido === d.iso}
-            aria-label={`${d.dia}${comItens.has(d.iso) ? ', tem compromisso' : ''}`} onClick={() => aoEscolher(escolhido === d.iso ? null : d.iso)}>
+          <button key={d.iso} type="button" className="sd-cal-dia num" data-fora={!d.doMes || undefined} data-hoje={d.iso === hoje || undefined}
+            data-tem={comItens.has(d.iso) || undefined} aria-pressed={escolhido === d.iso}
+            aria-label={`${new Date(`${d.iso}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}${comItens.has(d.iso) ? ', tem compromisso' : ''}`} onClick={() => aoEscolher(escolhido === d.iso ? null : d.iso)}>
             {d.dia}
           </button>
         ))}

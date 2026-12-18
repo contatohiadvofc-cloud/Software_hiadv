@@ -358,3 +358,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Cantos discretos nos tokens (6/8/12 px), botões, filtros e abas sem pílula, selos com 4 px; pílula só em contadores, avatares, interruptores e barras.
 - [x] Item ativo do menu lateral discreto (fundo um tom acima do marinho, ícone em Azul Claro); ícones das telas vazias e dos contadores do Seu dia sem o quadrado colorido; faixas coloridas laterais trocadas por fundo ou borda inteira; `text-wrap: pretty` nos parágrafos.
 - [x] Conferido com o detector do Impeccable (github.com/pbakaus/impeccable): nas telas da prévia, de 9 achados para 1 (a Inter, mantida por escolha do Felipe).
+
+## Acessibilidade e teclado, lote 2 da crítica (18/12/2026)
+
+- [x] Contorno de foco sólido de 2 px (`--focus-cor`), em Azul Real no claro, azul claro no escuro e Azul Claro sobre o marinho do menu, topo e barra inferior; o foco não some mais no item ativo.
+- [x] Campos com borda mais escura (`--line-campo`, contraste 3:1) e fundo de janela um pouco mais claro.
+- [x] Calendário do Seu dia sem ARIA de grade incompleta: botões com `aria-pressed` e data por extenso.
+- [x] Ao fechar uma janela ou a ficha ao lado, o foco volta para quem a abriu.
+- [x] Filtros de Conversas fora da lista, rótulos dos campos vazios da ficha com o nome do campo, horário das conversas legível.
+- [x] Teste novo `tests/e2e/foco.spec.ts` (contorno, volta do foco e axe no calendário).
