@@ -270,6 +270,9 @@ export function Financeiro() {
   const cobs = useQuery({ queryKey: ['fin-cobrancas', perfil?.escritorioId, mes], queryFn: () => api.finCobrancas(de, ate), enabled: !!perfil && gestor })
   const porLancamento = useMemo(() => new Map((cobs.data?.itens ?? []).map((c) => [c.lancamentoId, c])), [cobs.data])
   const [aba, setAba] = useState<'lancamentos' | 'dre'>('lancamentos')
+  // Banco sem o hiadv70 (categorias null): a aba do DRE não aparece.
+  const cats = useQuery({ queryKey: ['fin-categorias', perfil?.escritorioId], queryFn: () => api.finCategorias(), enabled: !!perfil && gestor })
+  const temDre = Array.isArray(cats.data)
   const notas = useQuery({ queryKey: ['fin-notas', perfil?.escritorioId, mes], queryFn: () => api.finNotas(de, ate), enabled: !!perfil && gestor })
   const notaPor = useMemo(() => new Map((notas.data?.itens ?? []).map((n) => [n.lancamentoId, n])), [notas.data])
   const fech = useQuery({ queryKey: ['fin-fechamentos', perfil?.escritorioId, mes.slice(0, 4)], queryFn: () => api.finFechamentos(`${mes.slice(0, 4)}-01-01`, `${mes.slice(0, 4)}-12-31`), enabled: !!perfil && gestor })
@@ -320,14 +323,16 @@ export function Financeiro() {
         <Button size="sm" variant="ghost" aria-label="Próximo mês" onClick={() => setMes(mesVizinho(mes, 1))}>›</Button>
         {mesFechado(fechados, mes) && <span className="fin-selo">Fechado</span>}
       </div>
-      <div className="segmentos fin-abas" role="group" aria-label="Visão do Financeiro">
-        <button type="button" aria-pressed={aba === 'lancamentos'} onClick={() => setAba('lancamentos')}>Lançamentos</button>
-        <button type="button" aria-pressed={aba === 'dre'} onClick={() => setAba('dre')}>DRE e fechamento</button>
-      </div>
-      {aba === 'dre' && <FinanceiroContabil mes={mes} hoje={hoje} />}
+      {temDre && (
+        <div className="segmentos fin-abas" role="group" aria-label="Visão do Financeiro">
+          <button type="button" aria-pressed={aba === 'lancamentos'} onClick={() => setAba('lancamentos')}>Lançamentos</button>
+          <button type="button" aria-pressed={aba === 'dre'} onClick={() => setAba('dre')}>DRE e fechamento</button>
+        </div>
+      )}
+      {temDre && aba === 'dre' && <FinanceiroContabil mes={mes} hoje={hoje} />}
 
-      {aba === 'lancamentos' && q.isError && <Panel><ErrorState onRetry={() => q.refetch()} /></Panel>}
-      {aba === 'lancamentos' && q.isSuccess && (
+      {(aba === 'lancamentos' || !temDre) && q.isError && <Panel><ErrorState onRetry={() => q.refetch()} /></Panel>}
+      {(aba === 'lancamentos' || !temDre) && q.isSuccess && (
         <>
           <Indicadores rotulo={`Resumo de ${nomeDoMes(mes)}`} itens={cartoes.map(([rot, v, tom]) => ({ id: rot, rotulo: rot, valor: moeda(v), tom: tom && v > 0 ? 'risco' as const : undefined }))} />
           {r.atrasados.length > 0 && (
@@ -356,7 +361,7 @@ export function Financeiro() {
           </Panel>
         </>
       )}
-      {aba === 'lancamentos' && q.isLoading && <Carregando texto="Carregando…" />}
+      {(aba === 'lancamentos' || !temDre) && q.isLoading && <Carregando texto="Carregando…" />}
 
       <NovoHonorarioDialog aberto={dialogo === 'contrato'} aoFechar={() => setDialogo(null)} />
       <NovoLancamentoDialog aberto={dialogo === 'lancamento'} aoFechar={() => setDialogo(null)} />

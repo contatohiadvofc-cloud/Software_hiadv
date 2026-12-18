@@ -242,3 +242,12 @@ test('DRE e fechamento sem violações sérias de acessibilidade', async ({ page
   const r = await new AxeBuilder({ page }).include('main').analyze()
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
+
+test('banco sem o hiadv70: sem a aba do DRE e com a etiqueta livre', async ({ page }) => {
+  await simularSupabase(page, { lancamentos, finCategorias: 'sem-funcao' })
+  await abrir(page, '/financeiro')
+  await expect(page.locator('.hv-kpi').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'DRE e fechamento' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Nova entrada ou saída' }).click()
+  await expect(page.getByRole('dialog', { name: 'Nova entrada ou saída' }).getByLabel('Etiqueta (opcional)')).toBeVisible()
+})

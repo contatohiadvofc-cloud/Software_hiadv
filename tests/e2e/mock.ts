@@ -12,7 +12,7 @@ export type Cenario = {
   /** Resposta de hiadv_fin_cobrancas (Asaas do escritório). Sem ela, o banco responde vazio. */
   finCobrancas?: Record<string, unknown>
   /** hiadv70: categorias, DRE, meses fechados, notas e exportação. Sem eles, o banco responde vazio. */
-  finCategorias?: Array<Record<string, unknown>>
+  finCategorias?: Array<Record<string, unknown>> | 'sem-funcao'
   finDre?: Array<Record<string, unknown>>
   finFechamentos?: Array<Record<string, unknown>>
   finNotas?: Record<string, unknown>
@@ -269,7 +269,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_cliente_dados_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_lista') { registrar(); return json(r, c.lancamentos ?? []) }
       if (nome === 'hiadv_fin_cobrancas') { registrar(); return json(r, c.finCobrancas ?? null) }
-      if (nome === 'hiadv_fin_categorias') return json(r, c.finCategorias ?? [])
+      if (nome === 'hiadv_fin_categorias') return c.finCategorias === 'sem-funcao' ? json(r, { code: 'PGRST202', message: 'Could not find the function public.hiadv_fin_categorias' }, 404) : json(r, c.finCategorias ?? [])
       if (nome === 'hiadv_fin_dre') { registrar(); return json(r, c.finDre ?? []) }
       if (nome === 'hiadv_fin_fechamentos') return json(r, c.finFechamentos ?? [])
       if (nome === 'hiadv_fin_notas') return json(r, c.finNotas ?? null)
