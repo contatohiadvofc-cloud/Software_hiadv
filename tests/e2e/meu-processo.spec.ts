@@ -107,6 +107,7 @@ test('Meu Processo (demonstração): cliente envia o documento pedido por foto',
 
 test('Documentos pedidos (prévia): equipe pede, confere e pede de novo com motivo', async ({ page }) => {
   await page.goto('/experimentar')
+  await page.waitForURL(/seu-dia/) // espera o app terminar de abrir antes de trocar de tela
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await ir(page, '/clientes/c1')
   await page.getByRole('tab', { name: 'Documentos' }).click()
