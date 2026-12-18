@@ -79,6 +79,26 @@ export function erroDaMeta(d: unknown, status: number): string {
 
 export const CONVERSAPP_API = 'https://api.wts.chat'
 
+/** O escritório informa o número ("+55 49 3555-6767") ou o id do canal. Com letras, já é o id. */
+export const ehIdDeCanal = (canal: string) => /[A-Za-z]/.test(canal) && /^[A-Za-z0-9-]{8,64}$/.test(canal)
+
+/** Lista os canais (números) da conta do Conversapp, para achar o id pelo número. */
+export function listaCanaisConversapp(chave: string): { url: string; init: RequestInit } {
+  if (!chave) throw new Error('Sem chave do Conversapp.')
+  return { url: `${CONVERSAPP_API}/chat/v1/channel`, init: { method: 'GET', headers: { Accept: 'application/json', Authorization: `Bearer ${chave}` } } }
+}
+
+/** Id do canal cujo número bate com o informado (compara os últimos 10 dígitos, com ou sem 55 e o 9). */
+export function canalDoNumero(d: unknown, numero: string): string | null {
+  const alvo = numero.replace(/\D/g, '')
+  if (alvo.length < 10) return null
+  const fim = (t: string) => t.replace(/\D/g, '').slice(-8)
+  const lista = (Array.isArray(d) ? d : ((d as { items?: unknown[] } | null)?.items ?? [])) as { id?: unknown; identity?: { humanId?: unknown; platform?: unknown } }[]
+  const achado = lista.find((c) => typeof c?.id === 'string' && typeof c.identity?.humanId === 'string' && fim(c.identity.humanId) === fim(alvo)
+    && (!c.identity.platform || /whats/i.test(String(c.identity.platform))))
+  return (achado?.id as string) ?? null
+}
+
 /** Lista uma página dos modelos do canal (para achar o id do modelo pelo nome). */
 export function listaModelosConversapp(chave: string, canal: string, pagina: number): { url: string; init: RequestInit } {
   if (!chave) throw new Error('Sem chave do Conversapp.')

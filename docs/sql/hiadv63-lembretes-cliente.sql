@@ -29,7 +29,7 @@ create table if not exists public.escritorio_lembretes (
   alterado_em   timestamptz
 );
 alter table public.escritorio_lembretes add column if not exists provedor text not null default 'meta';
-alter table public.escritorio_lembretes add column if not exists conversapp_canal text;      -- id do canal (número) no Conversapp
+alter table public.escritorio_lembretes add column if not exists conversapp_canal text;      -- número do WhatsApp no Conversapp ou o id do canal
 alter table public.escritorio_lembretes add column if not exists conversapp_segredo_id uuid; -- vault.secrets.id da chave da API
 alter table public.escritorio_lembretes add column if not exists conversapp_final text;      -- 4 últimos caracteres, para conferência
 do $$ begin
@@ -118,7 +118,7 @@ begin
   if mo !~ '^[a-z0-9_]+$' or length(mo) > 512 then return json_build_object('ok', false, 'erro', 'Use o nome do modelo exatamente como está na Meta (letras minúsculas, números e _).'); end if;
   if idi !~ '^[a-z]{2}(_[A-Z]{2})?$' then return json_build_object('ok', false, 'erro', 'Idioma inválido. Use pt_BR.'); end if;
   if pv not in ('meta', 'conversapp') then return json_build_object('ok', false, 'erro', 'Escolha por onde enviar.'); end if;
-  if ca is not null and ca !~ '^[A-Za-z0-9-]{8,64}$' then return json_build_object('ok', false, 'erro', 'O canal do Conversapp é o código do número (letras, números e traços).'); end if;
+  if ca is not null and ca !~ '^[A-Za-z0-9+() -]{8,64}$' then return json_build_object('ok', false, 'erro', 'Informe o número do WhatsApp do escritório no Conversapp, como (49) 3555-6767.'); end if;
   if liga and not coalesce(p_confirmo, false) then return json_build_object('ok', false, 'erro', 'Confirme que o modelo já foi aprovado pela Meta.'); end if;
   if liga and pv = 'meta' and not exists (select 1 from public.escritorio_conectores c where c.escritorio_id = esc and c.conector = 'whatsapp' and c.ativo) then
     return json_build_object('ok', false, 'erro', 'Ligue o WhatsApp do escritório em Integrações antes.');

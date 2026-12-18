@@ -7,7 +7,7 @@ import { Carregando } from '../design/components/Carregando'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { useToast } from '../design/components/Toast'
-import { MODELO_PADRAO, TEXTO_MODELO, validarChaveConversapp, validarLembretes, type Provedor } from '../data/lembretes'
+import { MODELO_PADRAO, TEXTO_MODELO, mascaraCanal, validarChaveConversapp, validarLembretes, type Provedor } from '../data/lembretes'
 
 /**
  * Configurações › Lembretes ao cliente. O Meu Processo lembra sozinho (7 dias, véspera e no dia).
@@ -26,11 +26,15 @@ export function LembretesCliente() {
   const [chave, setChave] = useState('')
   const [confirmo, setConfirmo] = useState(false)
   const [verTexto, setVerTexto] = useState(false)
-  useEffect(() => { if (q.data) { setModelo(q.data.modelo); setProvedor(q.data.provedor); setCanal(q.data.conversappCanal ?? '') } }, [q.data])
+  useEffect(() => { if (q.data) { setModelo(q.data.modelo); setProvedor(q.data.provedor); setCanal(mascaraCanal(q.data.conversappCanal ?? '')) } }, [q.data])
   const atualizar = () => qc.invalidateQueries({ queryKey: ['lembretes-config'] })
   const salvar = useMutation({
-    mutationFn: (whatsapp: boolean) => api.salvarLembretesConfig({ whatsapp, modelo, idioma: q.data?.idioma ?? 'pt_BR', confirmo, provedor, canal }),
-    onSuccess: (_, whatsapp) => { toast(whatsapp ? 'Lembretes pelo WhatsApp ligados.' : 'Lembretes pelo WhatsApp desligados.'); setConfirmo(false); atualizar() },
+    mutationFn: async (whatsapp: boolean) => {
+      // chave colada e ainda não guardada: guarda antes de ligar
+      if (whatsapp && provedor === 'conversapp' && chave.trim()) await api.salvarChaveConversapp(chave)
+      await api.salvarLembretesConfig({ whatsapp, modelo, idioma: q.data?.idioma ?? 'pt_BR', confirmo, provedor, canal })
+    },
+    onSuccess: (_, whatsapp) => { toast(whatsapp ? 'Lembretes pelo WhatsApp ligados.' : 'Lembretes pelo WhatsApp desligados.'); setConfirmo(false); setChave(''); atualizar() },
     onError: (e) => toast((e as Error).message),
   })
   const guardarChave = useMutation({
@@ -43,9 +47,10 @@ export function LembretesCliente() {
   const c = q.data
   const meuProcesso = <p className="cfg-linha"><span className="cfg-estado" data-ok="sim">Meu Processo: lembrete 7 dias antes, na véspera e no dia</span></p>
   if (!c) return <div className="hv-panel-body lembretes-cfg">{meuProcesso}<Empty title="Lembretes pelo WhatsApp ainda não ativados no servidor." /></div>
-  const erro = validarLembretes({ whatsapp: true, modelo, idioma: c.idioma, confirmo, provedor, canal })
-    ?? (provedor === 'conversapp' && !c.conversappFinal ? 'Guarde a chave da API do Conversapp.' : null)
+  const erro = (provedor === 'conversapp' && !c.conversappFinal && !chave.trim() ? 'Cole a chave da API do Conversapp.' : null)
+    ?? (provedor === 'conversapp' && chave.trim() ? validarChaveConversapp(chave) : null)
     ?? (provedor === 'meta' && !c.whatsappConectado ? 'Ligue o WhatsApp em Integrações.' : null)
+    ?? validarLembretes({ whatsapp: true, modelo, idioma: c.idioma, confirmo, provedor, canal })
   const via = c.provedor === 'conversapp' ? 'pelo Conversapp' : 'direto pela Meta'
   return (
     <div className="hv-panel-body lembretes-cfg">
@@ -74,8 +79,9 @@ export function LembretesCliente() {
                 </div>
               </div>
               <div className="hv-field">
-                <label htmlFor="lem-canal">Canal (número) no Conversapp</label>
-                <input id="lem-canal" className="hv-input" value={canal} autoCapitalize="none" spellCheck={false} placeholder="código do número, ex.: bdfc75a9-…" onChange={(e) => setCanal(e.target.value)} />
+                <label htmlFor="lem-canal">Número do WhatsApp no Conversapp</label>
+                <input id="lem-canal" className="hv-input" value={canal} inputMode="tel" autoCapitalize="none" spellCheck={false} placeholder="(49) 3555-6767" aria-describedby="lem-canal-dica" onChange={(e) => setCanal(mascaraCanal(e.target.value))} />
+                <p className="muted" id="lem-canal-dica">O número que atende os clientes no Conversapp, com DDD. Pode colar do jeito que estiver, até com +55.</p>
               </div>
             </>
           ) : !c.whatsappConectado && <p className="muted">Ligue antes o WhatsApp do escritório. <Link to="/integracoes">Abrir Integrações</Link></p>}
@@ -86,7 +92,8 @@ export function LembretesCliente() {
             <input id="lem-modelo" className="hv-input" value={modelo} autoCapitalize="none" spellCheck={false} onChange={(e) => setModelo(e.target.value)} />
           </div>
           <label className="alternar hv-check"><input type="checkbox" checked={confirmo} onChange={(e) => setConfirmo(e.target.checked)} /> O modelo já está aprovado pela Meta</label>
-          <Button disabled={!!erro} loading={salvar.isPending} onClick={() => salvar.mutate(true)}>Ligar o WhatsApp</Button>
+          <Button disabled={!!erro} loading={salvar.isPending} onClick={() => salvar.mutate(true)} aria-describedby={erro ? 'lem-falta' : undefined}>Ligar o WhatsApp</Button>
+          {erro && <p className="muted" id="lem-falta" role="status">Falta: {erro}</p>}
         </>
       )}
     </div>

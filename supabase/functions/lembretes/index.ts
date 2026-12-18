@@ -7,7 +7,7 @@
 //   conversapp  API do Conversapp (WTS Chat) com a chave salva em Configurações (cofre)
 // As credenciais são lidas só aqui, com service_role do ambiente. Esta função não mexe na "conectores".
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { envioConversapp, envioModelo, erroDaMeta, erroDoConversapp, lerModelosConversapp, listaModelosConversapp, type Pendente } from './nucleo.ts'
+import { canalDoNumero, ehIdDeCanal, envioConversapp, envioModelo, erroDaMeta, erroDoConversapp, lerModelosConversapp, listaCanaisConversapp, listaModelosConversapp, type Pendente } from './nucleo.ts'
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -29,7 +29,13 @@ async function credMeta(sb: Sb, esc: string): Promise<{ phone: string; token: st
 async function credConversapp(sb: Sb, esc: string): Promise<{ chave: string; canal: string } | null> {
   const r = await sb.rpc('lembretes_conversapp_credencial', { p_escritorio: esc })
   const d = r.data as { chave?: string; canal?: string } | null
-  return !r.error && d?.chave && d.canal ? { chave: d.chave, canal: d.canal } : null
+  if (r.error || !d?.chave || !d.canal) return null
+  if (ehIdDeCanal(d.canal)) return { chave: d.chave, canal: d.canal }
+  // informado o número: acha o id do canal na conta do Conversapp
+  const ch = listaCanaisConversapp(d.chave)
+  const lr = await fetch(ch.url, ch.init)
+  const id = lr.ok ? canalDoNumero(await lr.json().catch(() => null), d.canal) : null
+  return id ? { chave: d.chave, canal: id } : null
 }
 
 async function idModeloConversapp(chave: string, canal: string, nome: string): Promise<string | null> {
@@ -58,7 +64,7 @@ async function enviarConversapp(sb: Sb, p: Pendente, cache: Map<string, unknown>
   const k = `cv:${p.escritorio_id}`
   if (!cache.has(k)) cache.set(k, await credConversapp(sb, p.escritorio_id).catch(() => null))
   const c = cache.get(k) as Awaited<ReturnType<typeof credConversapp>>
-  if (!c) return { ok: false, wa: null, erro: 'Conversapp sem chave ou sem canal.' }
+  if (!c) return { ok: false, wa: null, erro: 'Conversapp: chave recusada ou número não encontrado na conta.' }
   const km = `cvm:${p.escritorio_id}:${p.modelo}`
   if (!cache.has(km)) cache.set(km, await idModeloConversapp(c.chave, c.canal, p.modelo).catch(() => null))
   const modeloId = cache.get(km) as string | null

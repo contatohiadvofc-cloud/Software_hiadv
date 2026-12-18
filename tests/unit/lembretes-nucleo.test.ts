@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { envioConversapp, envioModelo, erroDaMeta, erroDoConversapp, lerModelosConversapp, listaModelosConversapp, limparParametro, MODELO_LEMBRETE, PARAMETROS, telefoneComDdi, type Pendente } from '../../supabase/functions/lembretes/nucleo'
+import { canalDoNumero, ehIdDeCanal, envioConversapp, envioModelo, erroDaMeta, erroDoConversapp, lerModelosConversapp, listaModelosConversapp, limparParametro, MODELO_LEMBRETE, PARAMETROS, telefoneComDdi, type Pendente } from '../../supabase/functions/lembretes/nucleo'
 import { TEXTO_MODELO } from '../../src/data/lembretes'
 
 // Dados fictícios. Nenhum teste chama a internet.
@@ -61,6 +61,14 @@ describe('lembretes pelo Conversapp (WTS Chat)', () => {
     expect(corpo.body.text).toBeUndefined()
     expect(Object.keys(corpo.body.parameters)).toEqual([...PARAMETROS])
     expect(corpo.body.parameters.local).toBe('Agência do INSS de Joaçaba, Rua Getúlio Vargas, 100')
+  })
+  test('o escritório informa o número: acha o id do canal na conta', () => {
+    expect(ehIdDeCanal(canal)).toBe(true)
+    expect(ehIdDeCanal('+5549988170000')).toBe(false)
+    const canais = [{ id: 'c-insta', identity: { humanId: 'lanhi', platform: 'Instagram' } }, { id: 'c-whats', identity: { humanId: '(49) 98817-0000', platform: 'WhatsApp' } }]
+    expect(canalDoNumero(canais, '+55 49 98817-0000')).toBe('c-whats')
+    expect(canalDoNumero({ items: canais }, '4998817-0000')).toBe('c-whats')
+    expect(canalDoNumero(canais, '(49) 3555-6767')).toBeNull()
   })
   test('recusa sem modelo, canal inválido ou sem chave; erro curto', () => {
     expect(() => envioConversapp('chave-ficticia-123456', canal, '', p)).toThrow(/Modelo/)
