@@ -61,9 +61,9 @@
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   /* sombra leve, só para o que flutua (menus, diálogos, avisos) */
   --shadow-pop: 0 6px 18px -10px rgb(11 27 51 / 0.18);
-  /* cartões: no claro, sem borda e com sombra quase invisível; no escuro, borda fina */
-  --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04), 0 4px 14px -8px rgb(11 27 51 / 0.12);
-  --card-line: transparent;
+  /* cartões chapados: borda fina e sombra mínima, sem efeito de flutuar */
+  --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04);
+  --card-line: var(--line);
   --focus-cor: #1d4ed8; /* Azul Real: 6,7:1 no branco */
   --focus: 0 0 0 2px var(--focus-cor);
   --sidebar-w: 248px;
