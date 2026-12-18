@@ -117,3 +117,9 @@ export function alvoDeAtencao(a: ItemAtencao, rotulo: string): AlvoDia {
     quem: a.responsavel ?? '', tipoRotulo: rotulo, clienteId: a.clienteId, casoId: a.casoId,
   }
 }
+
+/** Número do menu ao lado de Tarefas: prazos e tarefas atrasados ou de hoje (perícias e audiências ficam na Agenda). */
+export function contarTarefasParaHoje(itens: ItemDia[], agora: Date = new Date()): number {
+  const hoje = diaSP(agora)
+  return itens.filter((it) => (it.tipo === 'tarefa' || it.tipo === 'prazo') && !!it.dia && it.dia <= hoje).length
+}

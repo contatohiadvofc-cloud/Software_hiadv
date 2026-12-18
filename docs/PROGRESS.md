@@ -301,3 +301,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
 - [x] Tabela "Quanto custa cada pessoa da equipe" depois dos planos, com o HiAdv e dois sistemas sem nome (Sistema A e B), preços públicos conferidos em 18/12/2026. No celular, a tabela vira lista.
 - [x] Testes: a mensagem aparece, o preço por pessoa bate com `PLANOS` e o site não cita concorrente pelo nome.
+
+## Botão "+ Criar" no topo e números no menu (18/12/2026)
+
+- [x] "+ Criar" no topo de todas as telas (src/shell/BotaoCriar.tsx): tarefa ou diligência, prazo fatal, perícia, audiência, honorário e cliente, conforme o que a pessoa pode criar. Reaproveita o formulário do "+ Novo em" da Agenda (NovoNoDia, agora com tipo inicial e título) e o Novo cliente. No celular vira só o "+".
+- [x] Menu lateral com números ao lado de Tarefas (prazos e tarefas atrasados ou de hoje) e de Publicações (sem tarefa nos últimos 7 dias), com as mesmas consultas do Seu dia.
+- [x] Testes: tests/unit/botao-criar.test.ts e tests/e2e/botao-criar.spec.ts (computador, celular e iPhone).
