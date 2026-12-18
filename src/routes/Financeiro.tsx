@@ -26,7 +26,8 @@ function useInvalidarFinanceiro() {
   return () => { qc.invalidateQueries({ queryKey: ['financeiro'] }); qc.invalidateQueries({ queryKey: ['honorarios'] }) }
 }
 
-export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boolean; aoFechar: () => void; cliente?: { id: string; nome: string } }) {
+/** `caso` e `vencimento` vêm prontos quando o contrato é lançado pela Agenda. */
+export function NovoHonorarioDialog({ aberto, aoFechar, cliente, caso, vencimento }: { aberto: boolean; aoFechar: () => void; cliente?: { id: string; nome: string }; caso?: string | null; vencimento?: string }) {
   const api = useApi()
   const toast = useToast()
   const invalidar = useInvalidarFinanceiro()
@@ -36,7 +37,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
   const tipoInicial: TipoHonorario = comExito ? 'misto' : 'fixo'
   const [h, setH] = useState<Omit<NovoHonorario, 'cliente'>>({ caso: null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' })
   const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setCli(cliente ?? null); setErro(null); setH({ caso: null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' }) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aberto) { setCli(cliente ?? null); setErro(null); setH({ caso: caso ?? null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: vencimento ?? hoje, percentualExito: '30' }) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
   const criar = useMutation({
     mutationFn: () => api.honorarioCriar({ ...h, cliente: cli!.id }),
     onSuccess: () => { toast('Contrato de honorários lançado.'); invalidar(); aoFechar() },
@@ -54,7 +55,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title="Novo contrato de honorários">
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
-        <EscolherCliente valor={cli} aoEscolher={setCli} />
+        {caso && cliente ? <p className="cad-escolhido"><span>Cliente: <strong>{cliente.nome}</strong></span></p> : <EscolherCliente valor={cli} aoEscolher={setCli} />}
         <div className="segmentos" role="group" aria-label="Tipo de honorário">
           {tipos.map(([t, nome]) => <button key={t} type="button" aria-pressed={h.tipo === t} onClick={() => setH({ ...h, tipo: t })}>{nome}</button>)}
         </div>

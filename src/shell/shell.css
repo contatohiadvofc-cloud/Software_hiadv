@@ -330,6 +330,14 @@ li.hv-row.cliente-caso { cursor: default; }
 .agenda-vazio { padding: var(--s-3) var(--s-4); margin: 0; }
 
 /* calendário: navegação, mês e semana (celular primeiro) */
+.ag-dia-cabeca { display: flex; align-items: center; gap: var(--s-2); background: var(--surface-2); }
+.ag-dia-cabeca .hv-group-title { flex: 1; margin: 0; }
+.ag-dia-cabeca .hv-btn { margin-right: var(--s-3); white-space: nowrap; }
+.ag-col-cabeca { display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); margin-bottom: var(--s-2); }
+.ag-col-cabeca .ag-col-topo { margin: 0; }
+.ag-novo { all: unset; box-sizing: border-box; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-size: 18px; line-height: 1; color: var(--accent-text); cursor: pointer; }
+.ag-novo:hover { background: var(--accent-soft); }
+.ag-novo:focus-visible { box-shadow: var(--focus); }
 .ag-nav { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); padding: var(--s-3) var(--s-3) 0; }
 .ag-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: var(--s-2) var(--s-3) var(--s-3); }
 .ag-sem { font-size: var(--fs-xs); color: var(--ink-3); font-weight: 600; text-align: center; padding-bottom: var(--s-1); }

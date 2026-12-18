@@ -27,6 +27,7 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
 - [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
+- [ ] Novo no dia (18/12, PR aberto): na Agenda, "+ Novo em dd/mm" (mês) e "+" em cada dia (semana) abrem tarefa/diligência, prazo fatal, perícia, audiência ou honorário com a data do dia e a busca do caso (cliente e depois o caso; um caso só já vem escolhido). Perícia e audiência usam `docs/sql/hiadv56-agenda-criar-compromisso.sql` (AGUARDA teste); tarefa e prazo dependem do hiadv51 (#7) para o vínculo com o caso.
 - [x] Ficha: dados do benefício nas áreas previdenciárias (caso_beneficio_salvar) e checklist marcável com data (caso_gate).
 - [x] caso_beneficio_salvar aplicado no oficial (OK do Felipe em 21/11).
 - [x] Relato do cliente na ficha; Biblioteca (modelos, jurisprudência, referências, teses, com arquivo); Configurações do escritório (Integrações Claude/ZapSign/Drive com chave no cofre; Agentes com etapas e modelo).
@@ -282,3 +283,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Fase 2 pronta para o banco de teste: `docs/sql/hiadv54-busca-geral.sql` cria `hiadv_busca_tudo(p_q)` (teor das publicações e intimações, documentos enviados pelo cliente e casos pelo benefício, NB ou campo da ficha), com escritório, módulo liberado e escopo "só os meus". Testado num Postgres local com dados fictícios (isolamento entre escritórios, escopo, módulo negado, entrada vazia ou com % e _). O app já chama a função e, enquanto ela não existir, segue só com a fase 1.
 - [ ] Aplicar o hiadv54 no lanhi-teste e depois na produção, com o ok dos gestores.
 - [ ] Publicar, com o "pode publicar" do Felipe.
+
+## Caso, linha do tempo e tipos de tarefa · hiadv51 (18/12/2026)
+
+- [x] Tudo do caso ligado a ele: `caso_id` em tarefas, perícias, audiências e honorários. Gatilhos e o preenchimento do que já existe só ligam quando há certeza (id do caso na chave, requerimento do INSS, processo com um caso só e, para agenda e honorários, cliente com um caso só). As tarefas soltas do cliente continuam existindo, sem caso.
+- [x] Ficha do caso: "Próximos compromissos" (prazos, tarefas abertas, perícias, audiências e parcelas a vencer, com os atrasados primeiro) e "Linha do tempo" (o mais recente primeiro, por mês, com filtros), lidos de `caso_linha_do_tempo`. Sem a função no banco, a ficha mostra o histórico de antes.
+- [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
+- [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
+- [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
