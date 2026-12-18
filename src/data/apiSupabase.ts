@@ -1,6 +1,6 @@
 import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
 import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
-import { juntarDetalhe } from './publicacoes'
+import { juntarDetalhe, type Decisao } from './publicacoes'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
@@ -784,6 +784,13 @@ export function criarApiSupabase(url: string, chave: string): Api {
         processoId: String(x.processo_id), numeroCnj: (x.numero_cnj as string) ?? null, clienteId: (x.cliente_id as string) ?? null, cliente: (x.cliente as string) ?? null,
         tarefa: x.tarefa_id ? { id: String(x.tarefa_id), prazo: (x.tarefa_prazo as string) ?? null, feita: x.tarefa_status !== 'aberta' } : null,
       }))
+    },
+    async decisoesPublicacoes(dias) {
+      const d = verificar(await sb.rpc('hiadv_publicacoes_decisoes', { p_dias: dias })) as Record<string, unknown>[] | null
+      return (d ?? []).map((x) => ({ id: Number(x.id), decisao: x.decisao as Decisao, motivo: (x.motivo as string) ?? null, porEmail: String(x.decidido_por ?? ''), porNome: String(x.decidido_por_nome ?? x.decidido_por ?? ''), em: String(x.decidido_em) }))
+    },
+    async decidirPublicacao(id, decisao, motivo) {
+      okOuErro(verificar(await sb.rpc('hiadv_publicacao_decidir', { p_id: id, p_decisao: decisao, p_motivo: motivo ?? null })))
     },
     async oabs() {
       const d = (verificar(await sb.rpc('hiadv_oabs')) ?? {}) as { oabs?: string[]; da_equipe?: { nome: string; oab: string }[] }

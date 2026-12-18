@@ -14,6 +14,7 @@ import { VigiaHorario } from './VigiaHorario'
 import { BottomBar } from './BottomBar'
 import { CommandSearch } from './CommandSearch'
 import { MenuConta } from './MenuConta'
+import { BotaoCriar } from './BotaoCriar'
 import { BotaoTema } from './BotaoTema'
 import { Kbd } from '../design/components/Kbd'
 import { useRecursos } from '../data/consultas'
@@ -109,6 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="topo-busca-curta" aria-hidden="true">Buscar</span>
             <span aria-hidden="true"><Kbd>Ctrl K</Kbd></span>
           </button>
+          <BotaoCriar />
           <BotaoTema />
           <MenuConta />
         </header>
