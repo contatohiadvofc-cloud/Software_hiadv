@@ -2,6 +2,9 @@
 // Confere plano, chave e limite (hiadv_ia_preparar), chama a IA e registra o uso (hiadv_ia_registrar).
 // v2: acrescenta as orientações aprovadas pelos gestores do PRÓPRIO escritório (ia_orientacoes_para).
 // As orientações só mudam o jeito de escrever; nunca passam por cima das REGRAS abaixo.
+// v2.1: formato "blocos" no resumo de intimação. A IA devolve DADOS no formato ESQUEMA_TRIAGEM (structured outputs):
+// o que aconteceu, o que importa, próximo passo e tarefas sugeridas. Nada vira tarefa aqui; a tela mostra o
+// rascunho, confere de novo cada campo (src/data/triagemPublicacao.ts) e só cria as tarefas com o "Confirmar".
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -24,7 +27,39 @@ type PedidoIA = {
   instrucao?: string
   caso?: Record<string, string | null | undefined>
   arquivos?: { nome: string; texto: string }[]
+  formato?: 'blocos'
+  tipos?: string[]
 }
+
+// Igual a src/data/triagemPublicacao.ts (INSTRUCAO_TRIAGEM e ESQUEMA_TRIAGEM): mantenha os dois iguais.
+const MAX_TAREFAS_SUGERIDAS = 5
+const INSTRUCAO_TRIAGEM = [
+  'Leia a publicação abaixo e preencha os campos pedidos, em português do Brasil, frases curtas e diretas.',
+  '"aconteceu": em até duas frases, o que o juízo decidiu, determinou ou intimou.',
+  '"importa": em até duas frases, por que isso importa para o cliente e para o processo (efeito, risco ou ônus).',
+  '"proximo": a providência que o advogado deve conferir e decidir.',
+  `"tarefas": de 0 a ${MAX_TAREFAS_SUGERIDAS} tarefas internas do escritório para cumprir a providência, na ordem em que devem ser feitas. Não repita a mesma tarefa.`,
+  '"tipo": exatamente um dos TIPOS DE TAREFA DO ESCRITÓRIO listados, ou null se nenhum servir.',
+  '"titulo": o que precisa ser feito, em até 80 caracteres, sem o nome do cliente.',
+  '"prazo_dias": o número de dias do prazo SOMENTE quando ele estiver escrito no texto da publicação; para uma tarefa interna de preparo, no máximo 5 dias; nos outros casos, null.',
+  '"fatal": true somente para o prazo processual escrito no texto da publicação.',
+  '"contagem": "uteis" para prazo processual em dias úteis; "corridos" quando o texto disser dias corridos.',
+  'Não calcule datas, não invente prazo, evento, documento ou fato que não esteja no texto.',
+].join('\n')
+const ESQUEMA_TRIAGEM = {
+  type: 'object', additionalProperties: false, required: ['aconteceu', 'importa', 'proximo', 'tarefas'],
+  properties: {
+    aconteceu: { type: 'string' }, importa: { type: 'string' }, proximo: { type: 'string' },
+    tarefas: { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['tipo', 'titulo', 'detalhe', 'prazo_dias', 'contagem', 'fatal'],
+      properties: {
+        tipo: { anyOf: [{ type: 'string' }, { type: 'null' }] }, titulo: { type: 'string' }, detalhe: { type: 'string' },
+        prazo_dias: { anyOf: [{ type: 'integer' }, { type: 'null' }] }, contagem: { type: 'string', enum: ['uteis', 'corridos'] }, fatal: { type: 'boolean' },
+      },
+    } },
+  },
+}
+const emBlocos = (p: PedidoIA) => p.acao === 'resumo_intimacao' && p.formato === 'blocos'
 
 const LIMITE_TEXTO = 60_000
 
@@ -54,7 +89,10 @@ function montarPedidoIA(p: PedidoIA): { sistema: string; mensagem: string } {
   const arquivos = (p.arquivos ?? []).filter((a) => a.texto?.trim())
   if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
   if (p.acao === 'minuta' && !instrucao) throw new Error('Diga qual peça você quer e o que ela precisa conter.')
-  const partes: string[] = [`TAREFA: ${TAREFA[p.acao]}`]
+  const blocos = emBlocos(p)
+  const partes: string[] = [`TAREFA: ${blocos ? INSTRUCAO_TRIAGEM : TAREFA[p.acao]}`]
+  const tipos = blocos ? (p.tipos ?? []).map((t) => String(t).replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 40) : []
+  if (tipos.length) partes.push('TIPOS DE TAREFA DO ESCRITÓRIO:\n' + tipos.map((t) => `- ${t}`).join('\n'))
   const caso = Object.entries(p.caso ?? {}).filter(([, v]) => v && String(v).trim())
   if (caso.length) partes.push('DADOS DO CASO NO HIADV:\n' + caso.map(([k, v]) => `- ${k}: ${String(v).trim()}`).join('\n'))
   if (instrucao) partes.push('INSTRUÇÃO DO ADVOGADO:\n' + cortar(instrucao, 4000))
@@ -109,13 +147,27 @@ Deno.serve(async (req) => {
     r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': String(chave.data), 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODELO, max_tokens: 4000, system: sistema, messages: [{ role: 'user', content: pedido.mensagem }] }),
+      body: JSON.stringify({
+        model: MODELO, max_tokens: 4000, system: sistema, messages: [{ role: 'user', content: pedido.mensagem }],
+        ...(emBlocos(p) ? { output_config: { format: { type: 'json_schema', schema: ESQUEMA_TRIAGEM } } } : {}),
+      }),
     });
   } catch { return resp({ ok: false, erro: 'A IA não respondeu. Tente de novo em instantes.' }); }
   if (r.status === 401) return resp({ ok: false, erro: 'A chave da Claude foi recusada. O Gestor precisa cadastrar uma chave válida.' });
   if (r.status === 429) return resp({ ok: false, erro: 'A conta da Claude do escritório atingiu o limite de uso. Tente mais tarde.' });
   if (!r.ok) return resp({ ok: false, erro: 'A IA não conseguiu responder agora. Tente de novo em instantes.' });
   const d = await r.json();
+  if (emBlocos(p)) {
+    await usr.rpc('hiadv_ia_registrar', { p_acao: p.acao, p_entrada: d.usage?.input_tokens ?? 0, p_saida: d.usage?.output_tokens ?? 0 });
+    if (d.stop_reason === 'refusal' || d.stop_reason === 'max_tokens') return resp({ ok: false, erro: 'A IA não conseguiu resumir esta publicação. Use o resumo em texto ou tente de novo.' });
+    const bruto = (d.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
+    let triagem: unknown;
+    try { triagem = JSON.parse(bruto); } catch { return resp({ ok: false, erro: 'A IA respondeu fora do formato. Tente de novo.' }); }
+    const t = triagem as { tarefas?: unknown[] } | null;
+    if (!t || typeof t !== 'object' || !Array.isArray(t.tarefas)) return resp({ ok: false, erro: 'A IA respondeu fora do formato. Tente de novo.' });
+    t.tarefas = t.tarefas.slice(0, MAX_TAREFAS_SUGERIDAS);
+    return resp({ ok: true, triagem: t });
+  }
   const texto = limparResposta((d.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('\n'));
   await usr.rpc('hiadv_ia_registrar', { p_acao: p.acao, p_entrada: d.usage?.input_tokens ?? 0, p_saida: d.usage?.output_tokens ?? 0 });
   return resp({ ok: true, texto });

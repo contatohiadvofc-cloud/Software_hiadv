@@ -27,6 +27,7 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
 - [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
+- [x] Lixeira e auditoria (18/12, publicado): Configurações > Lixeira e auditoria. Lixeira com clientes, casos e tarefas excluídos nos últimos 90 dias, quem excluiu, quanto falta e Restaurar (a equipe vê só o que excluiu; o gestor, tudo). Depois de 90 dias o item continua guardado e só o fundador vê e restaura (decisão do Felipe). Auditoria só do gestor, só leitura, com filtros por pessoa, tipo e período e "Ver mais antigos". SQL `docs/sql/hiadv64-lixeira-auditoria.sql` (AGUARDA teste); sem ele as telas avisam que falta ligar no servidor.
 - [x] Indicadores do funil (18/12, publicado): em Atendimentos, "Como o funil está indo" com % que seguiu adiante e tempo típico (mediana) em cada etapa, quem está parado nela e quantos viraram clientes, em 30/90 dias ou 12 meses. SQL `docs/sql/hiadv67-funil-indicadores.sql` (histórico lead_etapas por gatilho + hiadv_funil_indicadores), a aplicar no teste. Atendimentos de antes do script entram com data aproximada.
 - [ ] Prazo interno ao lado do fatal (18/12, PR aberto): cartões, lista, calendário de Tarefas, Agenda, tarefa, processo e Seu dia mostram "Interno dd/mm · Fatal dd/mm". A calculadora (publicações) sugere o interno N dias úteis antes do fatal, pulando os feriados da contagem (N nas Regras de atenção, padrão 2) e deixa mudar; na tarefa, o campo de data do prazo fatal passa a ser o do interno. N fica em `docs/sql/hiadv60-prazo-interno.sql` (AGUARDA teste); sem ele vale 2.
 - [ ] Novo no dia (18/12, PR aberto): na Agenda, "+ Novo em dd/mm" (mês) e "+" em cada dia (semana) abrem tarefa/diligência, prazo fatal, perícia, audiência ou honorário com a data do dia e a busca do caso (cliente e depois o caso; um caso só já vem escolhido). Perícia e audiência usam `docs/sql/hiadv56-agenda-criar-compromisso.sql` (AGUARDA teste); tarefa e prazo dependem do hiadv51 (#7) para o vínculo com o caso.
@@ -312,3 +313,88 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
 - [x] Tabela "Quanto custa cada pessoa da equipe" depois dos planos, com o HiAdv e dois sistemas sem nome (Sistema A e B), preços públicos conferidos em 18/12/2026. No celular, a tabela vira lista.
 - [x] Testes: a mensagem aparece, o preço por pessoa bate com `PLANOS` e o site não cita concorrente pelo nome.
+
+
+## Asaas do escritório para cobrar honorários (18/12/2026)
+
+- Decisão do Felipe (18/12): o escritório cobra as parcelas de honorários pela própria conta Asaas, liberado a partir do Júnior (recurso `financeiro`). É diferente da função `cobranca`, que é a conta do HiAdv cobrando a mensalidade.
+- [x] SQL `hiadv50-asaas-honorarios.sql` (depende do hiadv45): conector `asaas` (chave `$aact_` no cofre, ambiente sandbox ou producao, endereço do aviso), tabelas `fin_cobrancas_asaas` (uma cobrança viva por parcela) e `cliente_asaas`, RPCs `hiadv_fin_cobrancas`, `hiadv_fin_asaas_preparar` e `hiadv_fin_asaas_cancelar_preparar`, e as do servidor (`conector_asaas_contexto`, `_gravar`, `_evento`, `_cancelado`, só service_role). Conferência: `select * from hiadv50_conferir();`. Testado em um Postgres local com tabelas de mentira (salvar chave, ambiente, webhook, preparar, duplicidade, CPF ausente, gravar, pago, vencido, outro escritório, permissão).
+- [x] Função `conectores`: testar (consulta o saldo), `asaas_cobrar` (cliente + cobrança UNDEFINED, linha digitável e Pix), `asaas_cancelar` (DELETE no Asaas) e o aviso `?w=` com o cabeçalho `asaas-access-token` igual ao token. O Asaas não avisa o cliente sozinho (`notificationDisabled`).
+- [x] Telas: cartão Asaas em Integrações → Financeiro; no Financeiro, "Gerar boleto/Pix" com confirmação (cliente, valor, vencimento no boleto, conta), "Abrir boleto", "Copiar Pix", "Cancelar boleto" e o lembrete do WhatsApp com o link. Pago pelo Asaas dá baixa sozinho; a baixa manual prevalece.
+- [ ] Aplicar o hiadv50 no TESTE e publicar a função `conectores` (com autorização), cadastrar uma conta sandbox do Asaas e testar uma emissão e um pagamento simulado.
+- [ ] Produção só com autorização dos gestores.
+
+## DRE, fechamento mensal, planilha do contador e NFS-e (18/12/2026)
+
+- Plano aprovado pelo Felipe (18/12). Tudo a partir do Júnior (recurso `financeiro`), em cima do PR do Asaas do escritório (hiadv50).
+- [x] SQL `hiadv70-financeiro-dre-fechamento-nfse.sql`: `fin_categorias` (lista sugerida no primeiro uso; a etiqueta do lançamento casa pelo nome; renomear leva os lançamentos junto), `hiadv_fin_dre` (regime de caixa, por mês e categoria), `fin_fechamentos` + gatilho `hiadv70_trava_mes` (nada recebido ou pago em mês fechado entra, muda ou sai; o servidor passa e fica na auditoria), `hiadv_fin_fechar`/`_fechar_previa`/`_reabrir` (só ADM, com motivo), `hiadv_fin_exportar` (exige `exportar`, registra na auditoria), `fin_notas` e as RPCs da nota (`hiadv_fin_notas`, `_nota_preparar`, `_nota_cancelar_preparar` e as do servidor `conector_nota_*`). Campos da nota no conector asaas: serviço municipal (ID ou código), nome, ISS, descrição padrão e NBS. Conferência: `select * from hiadv70_conferir();`. Testado num Postgres 16 local com tabelas de mentira (categorias, DRE, fechar, trava em valor/baixa retroativa/apagar/inserir, outro escritório, renomear, servidor, reabrir, exportar com e sem permissão, nota: sem serviço, sem CPF, saída, descrição curta, duplicidade, gravar, avisos fora de ordem, link não https, cancelar, outro escritório, sem plano).
+- [x] Função `conectores`: `asaas_nota` (POST /invoices ligada à cobrança paga no Asaas ou ao cliente) e `asaas_nota_cancelar` (POST /invoices/{id}/cancel); o aviso `?w=` do Asaas agora lê também os eventos `INVOICE_*`.
+- [x] Telas: aba "DRE e fechamento" no Financeiro (DRE do mês ou do ano, resultado por mês, Fechar o mês com conferência, Reabrir com motivo, Planilha do contador em CSV para Excel, Categorias), categoria em lista no "Nova entrada ou saída", selo "Fechado", "Emitir nota" com confirmação e descrição, número e PDF da nota na parcela, "Cancelar nota".
+- Testes: 14 de lógica novos (DRE, CSV, categorias, nota, corpo e aviso do Asaas) e 8 de tela novos em 3 tamanhos.
+- [ ] Aplicar o hiadv50 e o hiadv70 no TESTE, publicar a função `conectores` (com autorização) e emitir uma nota no sandbox do Asaas.
+- [ ] Produção só com autorização dos gestores.
+
+## Lembretes de perícia e audiência ao cliente · hiadv63 (18/12/2026)
+
+- [x] Meu Processo: lembrete no topo 7 dias antes (a semana toda), na véspera e no dia, com hora, local, "O que levar", "Como chegar" e "Avisar a equipe". Calculado a partir dos compromissos que o cliente já vê, sem SQL novo (`src/mp/lembrete.ts`).
+- [x] Agenda do celular (.ics) com três alarmes: 7 dias antes, na véspera e 3 horas antes.
+- [x] WhatsApp opcional, só pela API oficial e só com o modelo aprovado pela Meta (categoria Utilidade, parâmetros nomeados): o Gestor liga em Configurações › Escritório › Lembretes ao cliente (confirmação do modelo aprovado + auditoria), e o próprio cliente aceita no Meu Processo (auditoria). Texto sem CID, laudo, CPF ou número do processo.
+- [x] Função `lembretes` (nova, separada da `conectores`): o agendador chama de hora em hora; manda das 8h às 20h de Brasília; um registro por compromisso, data e marco, sem repetir; remarcou, vale a data nova; falha não reenvia sozinha e aparece no contador.
+- Testes: 674 de lógica (10 novos) e e2e do lembrete e das Configurações. SQL conferido em Postgres 16 local com tabelas de mentira (`hiadv63_conferir()` todo true; rodar duas vezes não quebra).
+- [ ] Rodar o `docs/sql/hiadv63-lembretes-cliente.sql` no Supabase de teste e conferir com `select * from hiadv63_conferir()`.
+- [ ] Publicar a função `lembretes` no teste e criar o agendador (bloco comentado no fim do SQL).
+- [x] Envio pelo Conversapp (WTS Chat, `api.wts.chat`), para o escritório que já atende por lá: chave da API no cofre (só o final aparece), canal do número e o mesmo modelo aprovado (`templateId` + parâmetros). A Lanhi usa o Conversapp; escolha em Configurações › Lembretes ao cliente.
+- [ ] Cadastrar o modelo `lembrete_compromisso` (no Conversapp ou na Meta) e esperar a aprovação antes de ligar.
+- [ ] Ao ligar na Lanhi, desligar no Make os cenários "LNH - Perícias lembrete VÉSPERA (09h)" e "DO DIA (06h)", para o cliente não receber dois lembretes.
+## Resumo da publicação com IA e tarefas sugeridas (18/12/2026)
+
+- [x] "Resumir com IA" em Publicações abre o resumo em três blocos (o que aconteceu, o que importa, próximo passo), escrito pela IA do escritório (função `ia`, formato "blocos", com a chave da Claude do escritório e as orientações aprovadas do "Resumo de intimação"). A resposta vem em JSON pelo structured outputs da API e é conferida de novo na tela (`src/data/triagemPublicacao.ts`).
+- [x] Tarefas sugeridas (até 5) como rascunho: tipo do escritório, título, prazo e responsável editáveis, caixinha para tirar a que não servir, aviso "A IA pode errar" e só nascem no "Confirmar". O prazo sai da calculadora do HiAdv (`hiadv_prazo`), nunca da IA; só vira prazo fatal quando o número de dias está escrito na publicação. "Resumo em texto" continua disponível (assistente antigo). Se a publicação já virou tarefa aberta, a janela avisa e o prazo fatal sugerido vem desmarcado.
+- [x] Sem SQL novo. Sem a função `ia` nova publicada no Supabase, a janela avisa e oferece o resumo em texto.
+- [ ] Publicar a função `ia` no Supabase de teste, conferir com uma publicação real e só depois na produção, com o ok dos gestores.
+
+## Cantos retos, sem cara de IA (18/12/2026)
+
+- [x] Cantos discretos nos tokens (6/8/12 px), botões, filtros e abas sem pílula, selos com 4 px; pílula só em contadores, avatares, interruptores e barras.
+- [x] Item ativo do menu lateral discreto (fundo um tom acima do marinho, ícone em Azul Claro); ícones das telas vazias e dos contadores do Seu dia sem o quadrado colorido; faixas coloridas laterais trocadas por fundo ou borda inteira; `text-wrap: pretty` nos parágrafos.
+- [x] Conferido com o detector do Impeccable (github.com/pbakaus/impeccable): nas telas da prévia, de 9 achados para 1 (a Inter, mantida por escolha do Felipe).
+
+## Nova logo "Hi ligado" (18/12/2026)
+
+- [x] Escolhida por Felipe entre 4 caminhos: o h e o i num traço só, em branco, com o pingo em Azul Claro, no quadrado Azul Real; "hiadv" em Inter 800 ao lado.
+- [x] Componente `Marca` (menu, login, adesão, página não encontrada, catálogo) e a tela estática do login em `app.html`; no menu Marinho o quadrado fica Azul Real.
+- [x] Ícones do app, maskable, Apple, favicon (16/32/48 no .ico), imagem de compartilhamento e ícone da extensão gerados por `node scripts/marca.mjs`; extensão reempacotada com `scripts/extensao.py`.
+- [x] Site: marca do topo com o mesmo desenho (o traço continua se desenhando ao abrir).
+- [x] Testes: tsc, lint, Vitest 792/792 e Playwright 739 passando. Os testes de acessibilidade do site (site e seo) agora medem com movimento reduzido: o axe pegava o meio do esmaecimento de entrada (.surge e legendas) e acusava contraste à toa.
+
+## Botão "+ Criar" no topo e números no menu (18/12/2026)
+
+- [x] "+ Criar" no topo de todas as telas (src/shell/BotaoCriar.tsx): tarefa ou diligência, prazo fatal, perícia, audiência, honorário e cliente, conforme o que a pessoa pode criar. Reaproveita o formulário do "+ Novo em" da Agenda (NovoNoDia, agora com tipo inicial e título) e o Novo cliente. No celular vira só o "+".
+- [x] Menu lateral com números ao lado de Tarefas (prazos e tarefas atrasados ou de hoje) e de Publicações (sem tarefa nos últimos 7 dias), com as mesmas consultas do Seu dia.
+- [x] Testes: tests/unit/botao-criar.test.ts e tests/e2e/botao-criar.spec.ts (computador, celular e iPhone).
+
+## Publicações em fila de triagem (18/12/2026)
+
+- [x] `docs/sql/hiadv76-publicacoes-triagem.sql`: tabela `publicacao_decisoes` (sem acesso direto) e as funções `hiadv_publicacoes_decisoes(dias)` e `hiadv_publicacao_decidir(id, decisao, motivo)`, com auditoria de cada decisão e de cada "desfazer". A função `hiadv_publicacoes` não muda.
+- [x] Tela: filtro A triar / Decididas / Todas, decisão em cada publicação (Cumprir, Recorrer, Não recorrer, Apenas ciência, Descartar com motivo), selo com quem decidiu e quando, Desfazer, prazo grifado no texto e "Triar em sequência" (uma por vez, Pular, e Cumprir/Recorrer abrem a calculadora e a fila continua depois).
+- [x] Sem o script no banco, a tela continua a lista simples de antes.
+- [ ] Rodar o hiadv76 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+- [x] Testes: tests/unit/publicacoes-fila.test.ts e tests/e2e/publicacoes-fila.spec.ts; nucleo-prazo.spec.ts passou a usar "Cumprir".
+- [x] Número de Publicações no menu passa a contar as "a triar" quando o hiadv76 está no banco (sem ele, continua contando as sem tarefa).
+
+## Lote 1 da crítica: prazos e confiança (18/12/2026)
+
+- [x] Prazos da prévia contam como a lei: sem fim de semana, feriados nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e recesso forense de 20/12 a 20/01 (CPC, art. 220). O prazo de 15 dias da Rita Moura não cai mais em 01/01. A calculadora da prévia usa a mesma regra.
+- [x] Seu dia: prazo fatal com data passada aparece como "Prazo vencido", em vermelho; fundo de alerta só em prazo (caso parado ficou sem).
+- [x] Ficha do caso: em "Protocolado" sem número, aparece "Falta o número do protocolo." e o botão "Registrar protocolo".
+- [x] Tarefas: o subtítulo diz de quem são os números ("4 abertas, só as suas").
+- [x] Já existiam e ficaram: concluir tarefa tem "Desfazer"; arquivar caso pede confirmação e tem "Desfazer".
+
+## Acessibilidade e teclado, lote 2 da crítica (18/12/2026)
+
+- [x] Contorno de foco sólido de 2 px (`--focus-cor`), em Azul Real no claro, azul claro no escuro e Azul Claro sobre o marinho do menu, topo e barra inferior; o foco não some mais no item ativo.
+- [x] Campos com borda mais escura (`--line-campo`, contraste 3:1) e fundo de janela um pouco mais claro.
+- [x] Calendário do Seu dia sem ARIA de grade incompleta: botões com `aria-pressed` e data por extenso.
+- [x] Ao fechar uma janela ou a ficha ao lado, o foco volta para quem a abriu.
+- [x] Filtros de Conversas fora da lista, rótulos dos campos vazios da ficha com o nome do campo, horário das conversas legível.
+- [x] Teste novo `tests/e2e/foco.spec.ts` (contorno, volta do foco e axe no calendário).

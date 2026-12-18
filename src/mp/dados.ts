@@ -101,7 +101,14 @@ export type MpApi = {
   enviar(texto: string): Promise<void>
   /** Envia as fotos/PDF de um documento pedido pelo escritório. */
   enviarDocumento(pendencia: string, arquivos: Blob[]): Promise<void>
+  /** Lembretes pelo WhatsApp: null = escritório ainda sem essa função no servidor. */
+  lembretes(): Promise<MpLembretesWhats | null>
+  /** O próprio cliente aceita ou recusa os lembretes pelo WhatsApp. */
+  aceitarLembretes(whatsapp: boolean): Promise<void>
 }
+
+/** disponivel = o escritório ligou os lembretes pelo WhatsApp (modelo aprovado pela Meta). */
+export type MpLembretesWhats = { disponivel: boolean; temTelefone: boolean; whatsapp: boolean }
 
 type Envio = (form: FormData) => Promise<{ ok?: boolean; erro?: string }>
 
@@ -155,6 +162,16 @@ export function criarMpApi(rpc: Rpc, token: string, envio?: Envio): MpApi {
       arquivos.forEach((a, i) => f.append('arquivo', a, a instanceof File ? a.name : `pagina-${i + 1}.jpg`))
       const r = await envio(f)
       if (!r?.ok) throw new Error(r?.erro ?? 'Não deu para enviar agora. Tente de novo.')
+    },
+    async lembretes() {
+      let r: { ok?: boolean; disponivel?: unknown; temTelefone?: unknown; whatsapp?: unknown }
+      try { r = (await rpc('mp_lembretes', { p_token: token })) as typeof r } catch { return null }
+      if (!r?.ok) return null
+      return { disponivel: r.disponivel === true, temTelefone: r.temTelefone === true, whatsapp: r.whatsapp === true }
+    },
+    async aceitarLembretes(whatsapp) {
+      const r = (await rpc('mp_lembretes_aceitar', { p_token: token, p_whatsapp: whatsapp })) as { ok?: boolean; erro?: string }
+      if (!r?.ok) throw new Error(r?.erro ?? 'Não deu para salvar agora. Tente de novo.')
     },
   }
 }

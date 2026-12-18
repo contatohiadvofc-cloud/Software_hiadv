@@ -11,11 +11,14 @@ async function entrarDemo(page: Page) {
 }
 
 test('intimação → prazo fatal → tarefa → conferência → Seu dia → concluir com desfazer', async ({ page }, info) => {
+  // data fixa fora do recesso forense (20/12 a 20/01): ali o prazo de 5 dias cairia depois dos próximos 7 dias do Seu dia
+  await page.clock.setFixedTime(new Date('2026-06-10T12:00:00-03:00'))
   await entrarDemo(page)
   // navega por dentro do app: os dados do demo vivem na memória da página
   await page.evaluate(() => { history.pushState({}, '', '/publicacoes'); dispatchEvent(new PopStateEvent('popstate')) })
   const item = page.locator('.pub-item', { hasText: 'Designo audiência de conciliação' })
-  await item.getByRole('button', { name: 'Calcular prazo e criar tarefa' }).click()
+  // fila de triagem: "Cumprir" registra a decisão e abre a calculadora
+  await item.getByRole('button', { name: 'Cumprir' }).click()
   const d = page.getByRole('dialog', { name: 'Calcular prazo' })
   await d.getByLabel('Prazo (dias)').fill('5')
   await d.getByRole('button', { name: 'Calcular' }).click()
@@ -25,7 +28,10 @@ test('intimação → prazo fatal → tarefa → conferência → Seu dia → co
   await d.getByRole('button', { name: /Criar tarefa com prazo em/ }).click()
   // com prazo interno (N dias úteis antes, Regras de atenção) ou só o fatal, quando não sobra dia útil antes dele
   await expect(page.getByText(/Tarefa criada( com prazo fatal em|: interno .* fatal )/)).toBeVisible()
+  // decidida, sai de "A triar" e aparece em "Decididas"
+  await page.getByRole('button', { name: 'Decididas' }).click()
   await expect(item.getByRole('link', { name: /Virou tarefa/ })).toBeVisible()
+  await expect(item.locator('.pub-decidida')).toContainText('Cumprir')
   await page.screenshot({ path: info.outputPath('publicacoes.png') })
 
   // Seu dia: aparece como prazo e abre o detalhe com a conferência

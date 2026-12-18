@@ -1,0 +1,33 @@
+/* Lixeira e Auditoria (hiadv64), em Configurações. Mobile-first, sem rolagem lateral. */
+.lx, .au { display: flex; flex-direction: column; gap: var(--s-3); }
+.lx-intro { margin: 0; }
+.lx-filtros { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.lx-chip { border: 1px solid var(--line); background: transparent; color: var(--ink-2); border-radius: var(--r-sm); padding: 6px 14px; font: inherit; font-size: .85rem; cursor: pointer; min-height: 36px; }
+.lx-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.lx-antigos { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; color: var(--ink-2); margin-left: auto; }
+.lx-lista, .au-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lx-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-3); align-items: start; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.lx-item:first-child { border-top: 0; }
+.lx-item[data-fora] { opacity: .8; }
+.lx-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.lx-quem { font-size: .82rem; color: var(--ink-3); }
+.lx-acao { grid-column: 1 / -1; display: flex; gap: var(--s-2); align-items: center; justify-content: space-between; }
+.lx-resta { font-size: .82rem; color: var(--ink-2); }
+.lx-resta[data-fim] { color: var(--ink-3); }
+.lx-sub { font-size: .9rem; margin: var(--s-3) 0 0; color: var(--ink-2); }
+.lx-vazia { margin: 0; color: var(--ink-2); }
+@media (min-width: 720px) {
+  .lx-item { grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; }
+  .lx-acao { grid-column: auto; justify-content: flex-end; }
+}
+
+.au-filtros { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); align-items: end; }
+.au-filtros > label, .au-campo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; min-width: 0; }
+.au-item { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.au-item:first-child { border-top: 0; }
+.au-quando { font-size: .8rem; color: var(--ink-3); }
+.au-texto { overflow-wrap: anywhere; }
+@media (min-width: 720px) {
+  .au-filtros { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+  .au-item { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--s-3); align-items: baseline; }
+}

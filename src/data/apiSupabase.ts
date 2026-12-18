@@ -1,5 +1,6 @@
 import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
-import { juntarDetalhe } from './publicacoes'
+import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
+import { juntarDetalhe, type Decisao } from './publicacoes'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
@@ -25,11 +26,13 @@ import { EXPEDIENTE_PADRAO, FUSO_PADRAO, type DiaSemana, type Expediente } from 
 import { configCompleta } from '../lib/drive'
 import { isoDeBrasilia, marcosDoPrazo, nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
-import { lerValor } from './financeiro'
+import { lerValor, type CobrancaParcela, type SituacaoCobranca } from './financeiro'
+import { SEM_NOTAS, type GrupoDre, type SentidoFin, type SituacaoNota } from './financeiroContabil'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { IndicadoresFunil, Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
+import type { ItemLixeira, RegistroAuditoria, TipoLixeira } from './lixeira'
 import type { Portal } from './portal'
 import type { GrupoAtualizacoes, MensagemCliente } from './suporte'
 import type { Adesao, Indicacao, PlanoId } from './adesao'
@@ -119,6 +122,7 @@ function rpc29<T>(r: { data: T; error: PostgrestError | null; status?: number })
 }
 
 /** Função ou coluna nova (SQL hiadv28) ainda não aplicada no banco: a tela cai no caminho antigo. */
+const SEM_LIXEIRA = 'A Lixeira e a Auditoria ainda não estão ligadas neste servidor (script hiadv64).'
 const faltaNoBanco = (e: PostgrestError | null) => !!e && (e.code === '42703' || e.code === 'PGRST202' || e.code === '42883' || /does not exist|Could not find the function|schema cache/i.test(e.message))
 const lerClienteRpc = (c: Record<string, unknown>): ClienteResumo => ({
   id: String(c.id), nome: String(c.nome ?? ''), telefone: (c.telefone as string) ?? null, origem: (c.origem as string) ?? null, desde: (c.criado_em as string) ?? null,
@@ -168,6 +172,10 @@ export function criarApiSupabase(url: string, chave: string): Api {
       r = await fetch(`${url}/functions/v1/conectores`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
     } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
     return (await r.json().catch(() => null)) ?? { ok: false, erro: 'O servidor não respondeu.' }
+  }
+  const respostaAcao = (r: unknown) => {
+    const d = (r ?? {}) as { ok?: boolean; mensagem?: string; erro?: string }
+    return { ok: d.ok === true, mensagem: d.mensagem ?? d.erro ?? (d.ok ? 'Feito.' : 'Não deu certo.') }
   }
   type RespEquipe = { ok: boolean; motivo?: string; restam?: number | null; erro?: string }
   async function funcaoEquipe(corpo: Record<string, unknown>): Promise<RespEquipe> {
@@ -347,6 +355,29 @@ export function criarApiSupabase(url: string, chave: string): Api {
         modelo: (t.modelo as string) ?? null, processual: t.processual === true, ativo: t.ativo !== false, ordem: Number(t.ordem ?? 0),
       }))
     },
+    async lembretesConfig() {
+      const r = await sb.rpc('lembretes_config')
+      if (faltaNoBanco(r.error)) return null
+      const d = (verificar(r) ?? {}) as Record<string, unknown>
+      return {
+        whatsapp: d.whatsapp === true, modelo: String(d.modelo ?? MODELO_PADRAO), idioma: String(d.idioma ?? 'pt_BR'),
+        alteradoPor: (d.alteradoPor as string) ?? null, alteradoEm: (d.alteradoEm as string) ?? null, whatsappConectado: d.whatsappConectado === true,
+        clientesAceitaram: Number(d.clientesAceitaram ?? 0), enviados30d: Number(d.enviados30d ?? 0), falhas30d: Number(d.falhas30d ?? 0),
+        provedor: d.provedor === 'conversapp' ? 'conversapp' : 'meta', conversappCanal: (d.conversappCanal as string) ?? null, conversappFinal: (d.conversappFinal as string) ?? null,
+      }
+    },
+    async salvarLembretesConfig(e) {
+      const msg = validarLembretes(e); if (msg) throw new Error(msg)
+      const r = await sb.rpc('lembretes_config_salvar', { p_whatsapp: e.whatsapp, p_modelo: e.modelo.trim().toLowerCase(), p_idioma: e.idioma.trim(), p_confirmo: e.confirmo, p_provedor: e.provedor, p_canal: e.canal.trim() || null })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async salvarChaveConversapp(chave) {
+      const msg = validarChaveConversapp(chave); if (msg) throw new Error(msg)
+      const r = await sb.rpc('lembretes_conversapp_chave', { p_chave: chave.trim() })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
     async salvarTarefaTipo(t) {
       const r = await sb.rpc('tarefa_tipo_salvar', { p: { id: t.id ?? null, nome: t.nome.trim(), prazo_dias: t.prazoDias.trim() || null, responsavel: t.responsavel || null, modelo: t.modelo.trim() || null, processual: t.processual, ativo: t.ativo ?? true } })
       if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
@@ -490,6 +521,32 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async excluirTarefa(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_tarefa_arquivar', { p_id: id, p_desfazer: desfazer })))
+    },
+    async lixeira(antigos = false) {
+      const r = await sb.rpc('hiadv_lixeira', { p_antigos: antigos })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      return ((verificar(r) as Record<string, unknown>[] | null) ?? []).map((i): ItemLixeira => ({
+        tipo: String(i.tipo) as TipoLixeira, id: String(i.id), titulo: String(i.titulo ?? ''), detalhe: (i.detalhe as string) || null,
+        quem: (i.quem as string) ?? null, em: String(i.em),
+      }))
+    },
+    async lixeiraRestaurar(tipo, id) {
+      const r = await sb.rpc('hiadv_lixeira_restaurar', { p_tipo: tipo, p_id: id })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      okOuErro(verificar(r))
+    },
+    async auditoria(f) {
+      const r = await sb.rpc('hiadv_auditoria', { p_quem: f.quem || null, p_tipo: f.tipo || null, p_de: f.de || null, p_ate: f.ate || null, p_antes: f.antes || null, p_limite: 50 })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      const v = okOuErro(verificar(r))
+      return {
+        itens: ((v.itens as Record<string, unknown>[] | null) ?? []).map((a): RegistroAuditoria => ({
+          em: String(a.em), quem: String(a.quem ?? ''), nome: String(a.nome ?? a.quem ?? ''), tipo: String(a.tipo ?? ''), acao: String(a.acao ?? ''),
+          alvo: (a.alvo as string) ?? null, alvoNome: (a.alvo_nome as string) ?? null,
+        })),
+        pessoas: ((v.pessoas as string[] | null) ?? []).map(String).sort(),
+        tipos: ((v.tipos as string[] | null) ?? []).map(String).sort(),
+      }
     },
     async cliente(id): Promise<ClienteFicha> {
       const [c, cs, ps, ts] = await Promise.all([
@@ -728,6 +785,13 @@ export function criarApiSupabase(url: string, chave: string): Api {
         tarefa: x.tarefa_id ? { id: String(x.tarefa_id), prazo: (x.tarefa_prazo as string) ?? null, feita: x.tarefa_status !== 'aberta' } : null,
       }))
     },
+    async decisoesPublicacoes(dias) {
+      const d = verificar(await sb.rpc('hiadv_publicacoes_decisoes', { p_dias: dias })) as Record<string, unknown>[] | null
+      return (d ?? []).map((x) => ({ id: Number(x.id), decisao: x.decisao as Decisao, motivo: (x.motivo as string) ?? null, porEmail: String(x.decidido_por ?? ''), porNome: String(x.decidido_por_nome ?? x.decidido_por ?? ''), em: String(x.decidido_em) }))
+    },
+    async decidirPublicacao(id, decisao, motivo) {
+      okOuErro(verificar(await sb.rpc('hiadv_publicacao_decidir', { p_id: id, p_decisao: decisao, p_motivo: motivo ?? null })))
+    },
     async oabs() {
       const d = (verificar(await sb.rpc('hiadv_oabs')) ?? {}) as { oabs?: string[]; da_equipe?: { nome: string; oab: string }[] }
       return { oabs: d.oabs ?? [], daEquipe: d.da_equipe ?? [] }
@@ -799,6 +863,70 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async finBaixar(id, pagoEm) {
       okOuErro(verificar(await sb.rpc('hiadv_fin_baixar', { p_id: id, p_pago_em: pagoEm })))
     },
+    async finCobrancas(de, ate) {
+      const r = await sb.rpc('hiadv_fin_cobrancas', { p_de: de, p_ate: ate })
+      // Banco ainda sem o hiadv50: o Financeiro segue sem o botão do boleto.
+      if (r.error && /hiadv_fin_cobrancas|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return { ligado: false, ambiente: null, itens: [] }
+      const d = (verificar(r) ?? {}) as { ligado?: boolean; ambiente?: string | null; itens?: Record<string, unknown>[] }
+      const amb = (v: unknown) => (v === 'producao' ? 'producao' : 'sandbox') as CobrancaParcela['ambiente']
+      return {
+        ligado: d.ligado === true, ambiente: d.ambiente === 'producao' || d.ambiente === 'sandbox' ? d.ambiente : null,
+        itens: (d.itens ?? []).map((c) => ({
+          id: String(c.id), lancamentoId: String(c.lancamento), ambiente: amb(c.ambiente), status: c.status as SituacaoCobranca, valor: Number(c.valor), vencimento: String(c.vencimento),
+          linkFatura: (c.link_fatura as string) ?? null, linhaDigitavel: (c.linha_digitavel as string) ?? null, pixCopia: (c.pix_copia as string) ?? null, erro: (c.erro as string) ?? null,
+        })),
+      }
+    },
+    async finAsaasCobrar(lancamentoId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_cobrar', lancamento: lancamentoId, confirmo: true })) },
+    async finAsaasCancelar(cobrancaId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_cancelar', cobranca: cobrancaId, confirmo: true })) },
+    async finCategorias() {
+      const r = await sb.rpc('hiadv_fin_categorias')
+      // Banco ainda sem o hiadv70: o formulário segue com a etiqueta livre.
+      if (r.error && /hiadv_fin_categorias|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return null
+      const d = (verificar(r) ?? []) as Record<string, unknown>[]
+      return d.map((c) => ({ id: String(c.id), nome: String(c.nome), sentido: c.sentido as SentidoFin, grupo: c.grupo as GrupoDre, ativo: c.ativo !== false }))
+    },
+    async finCategoriaSalvar(c) {
+      okOuErro(verificar(await sb.rpc('hiadv_fin_categoria_salvar', { p: { id: c.id ?? null, nome: c.nome.trim(), sentido: c.sentido ?? null, grupo: c.grupo ?? null, ativo: c.ativo ?? null } })))
+    },
+    async finDre(de, ate) {
+      const d = (verificar(await sb.rpc('hiadv_fin_dre', { p_de: de, p_ate: ate })) ?? []) as Record<string, unknown>[]
+      return d.map((x) => ({ mes: String(x.mes), sentido: x.sentido as SentidoFin, categoria: String(x.categoria), grupo: x.grupo as GrupoDre, total: Number(x.total), qtd: Number(x.qtd) }))
+    },
+    async finFechamentos(de, ate) {
+      const r = await sb.rpc('hiadv_fin_fechamentos', { p_de: de, p_ate: ate })
+      if (r.error && /hiadv_fin_fechamentos|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []
+      const d = (verificar(r) ?? []) as Record<string, unknown>[]
+      return d.map((f) => ({ mes: String(f.mes), fechadoPor: String(f.fechado_por ?? ''), fechadoEm: String(f.fechado_em ?? ''), recebido: Number(f.recebido), pago: Number(f.pago), pendentes: Number(f.pendentes) }))
+    },
+    async finFecharPrevia(mes) {
+      const d = (verificar(await sb.rpc('hiadv_fin_fechar_previa', { p_mes: `${mes}-01` })) ?? {}) as Record<string, unknown>
+      return { recebido: Number(d.recebido ?? 0), pago: Number(d.pago ?? 0), pendentes: Number(d.pendentes ?? 0), fechado: d.fechado === true, pode: d.pode === true }
+    },
+    async finFechar(mes) { okOuErro(verificar(await sb.rpc('hiadv_fin_fechar', { p_mes: `${mes}-01` }))) },
+    async finReabrir(mes, motivo) { okOuErro(verificar(await sb.rpc('hiadv_fin_reabrir', { p_mes: `${mes}-01`, p_motivo: motivo.trim() }))) },
+    async finExportar(de, ate) {
+      const d = (verificar(await sb.rpc('hiadv_fin_exportar', { p_de: de, p_ate: ate })) ?? []) as Record<string, unknown>[]
+      return d.map((x) => ({
+        data: String(x.data), vencimento: String(x.vencimento ?? ''), sentido: x.sentido as SentidoFin, categoria: String(x.categoria ?? ''), grupo: x.grupo as GrupoDre,
+        descricao: String(x.descricao ?? ''), cliente: (x.cliente as string) ?? null, documento: (x.documento as string) ?? null, valor: Number(x.valor), forma: String(x.forma ?? ''), nota: (x.nota as string) ?? null,
+      }))
+    },
+    async finNotas(de, ate) {
+      const r = await sb.rpc('hiadv_fin_notas', { p_de: de, p_ate: ate })
+      if (r.error && /hiadv_fin_notas|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return SEM_NOTAS
+      const d = (verificar(r) ?? {}) as { ligado?: boolean; servico?: string | null; descricao?: string | null; iss?: string | null; ambiente?: string | null; itens?: Record<string, unknown>[] }
+      return {
+        ligado: d.ligado === true, servico: d.servico ?? null, descricao: d.descricao ?? null, iss: d.iss ?? null,
+        ambiente: d.ambiente === 'producao' || d.ambiente === 'sandbox' ? d.ambiente : null,
+        itens: (d.itens ?? []).map((n) => ({
+          id: String(n.id), lancamentoId: String(n.lancamento), ambiente: n.ambiente === 'producao' ? 'producao' as const : 'sandbox' as const, status: n.status as SituacaoNota,
+          valor: Number(n.valor), descricao: String(n.descricao ?? ''), numero: (n.numero as string) ?? null, linkPdf: (n.link_pdf as string) ?? null, linkXml: (n.link_xml as string) ?? null, erro: (n.erro as string) ?? null,
+        })),
+      }
+    },
+    async finAsaasNota(lancamentoId, descricao) { return respostaAcao(await funcaoConectores({ acao: 'asaas_nota', lancamento: lancamentoId, descricao, confirmo: true })) },
+    async finAsaasNotaCancelar(notaId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_nota_cancelar', nota: notaId, confirmo: true })) },
     async honorarioCriar(h) {
       okOuErro(verificar(await sb.rpc('hiadv_honorario_criar', { p: {
         cliente: h.cliente, caso: h.caso, tipo: h.tipo, descricao: h.descricao.trim() || null,
@@ -1184,6 +1312,19 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const d = (await r.json().catch(() => null)) as { ok?: boolean; texto?: string; erro?: string } | null
       if (!d?.ok) throw new Error(d?.erro ?? 'A IA não conseguiu responder agora.')
       return String(d.texto ?? '')
+    },
+    async iaTriagem(p) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/ia`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...p, formato: 'blocos' }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; triagem?: unknown; erro?: string } | null
+      if (!d?.ok) throw new Error(d?.erro ?? 'A IA não conseguiu responder agora.')
+      // função ia ainda sem o formato em blocos: devolve texto, e a tela avisa
+      if (d.triagem === undefined) throw new Error('A IA do servidor ainda não tem o resumo em blocos. Use "Resumo em texto".')
+      return d.triagem
     },
     async exportarTabela(tabela, pagina) {
       const d = verificar(await sb.rpc('hiadv_exportar', { p_tabela: tabela, p_pagina: pagina })) as { linhas?: Record<string, unknown>[]; tamanho?: number } | null

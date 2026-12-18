@@ -7,8 +7,18 @@ export type Cenario = {
   papel?: string
   areas?: Array<{ area: string; nome: string; ordem: number }> | 'sem-funcao'
   publicacoes?: Array<Record<string, unknown> & { publicacao: boolean }>
+  /** Decisões da fila de triagem (hiadv76); sem a chave, a RPC responde como se o script não tivesse rodado. */
+  decisoesPub?: Array<Record<string, unknown>>
   oabs?: string[]
   lancamentos?: Array<Record<string, unknown>>
+  /** Resposta de hiadv_fin_cobrancas (Asaas do escritório). Sem ela, o banco responde vazio. */
+  finCobrancas?: Record<string, unknown>
+  /** hiadv70: categorias, DRE, meses fechados, notas e exportação. Sem eles, o banco responde vazio. */
+  finCategorias?: Array<Record<string, unknown>> | 'sem-funcao'
+  finDre?: Array<Record<string, unknown>>
+  finFechamentos?: Array<Record<string, unknown>>
+  finNotas?: Record<string, unknown>
+  finExportar?: Array<Record<string, unknown>>
   documento?: Record<string, unknown>
   relatorio?: Record<string, unknown>
   honorarios?: Array<Record<string, unknown>>
@@ -31,6 +41,9 @@ export type Cenario = {
   clientes?: Array<Record<string, unknown>>
   /** Resposta do RPC hiadv_clientes_buscar (hiadv28); sem ela o RPC "não existe". */
   clientesBusca?: Array<Record<string, unknown>>
+  /** hiadv64: itens de hiadv_lixeira e resposta de hiadv_auditoria; sem lixeira as RPCs "não existem". */
+  lixeira?: Array<Record<string, unknown>>
+  auditoria?: Record<string, unknown>
   casosArquivados?: Array<Record<string, unknown>>
   casosCliente?: Array<Record<string, unknown>>
   processos?: Array<Record<string, unknown>>
@@ -120,6 +133,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
     if (p.endsWith('/functions/v1/conectores')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
+      if (b.acao === 'asaas_cobrar') return json(r, { ok: true, mensagem: 'Boleto e Pix gerados no Asaas.' })
+      if (b.acao === 'asaas_cancelar') return json(r, { ok: true, mensagem: 'Boleto cancelado no Asaas.' })
+      if (b.acao === 'asaas_nota') return json(r, { ok: true, mensagem: 'Nota agendada no Asaas. O número chega quando a prefeitura autorizar.' })
+      if (b.acao === 'asaas_nota_cancelar') return json(r, { ok: true, mensagem: 'Cancelamento pedido. A prefeitura confirma em seguida.' })
       return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
     }
     if (p.endsWith('/functions/v1/cobranca')) {
@@ -263,11 +280,26 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_documento_dados') { registrar(); return json(r, c.documento ?? { cliente: { nome: 'Bruno Teixeira', cpf: '52998224725' }, caso: null, escritorio: { nome: 'Silva & Prado', cidade: 'Joinville/SC', oabs: [] }, advogado: { nome: 'Ana Prado', oab: 'OAB/SC 00.101' } }) }
       if (nome === 'hiadv_cliente_dados_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_lista') { registrar(); return json(r, c.lancamentos ?? []) }
+      if (nome === 'hiadv_fin_cobrancas') { registrar(); return json(r, c.finCobrancas ?? null) }
+      if (nome === 'hiadv_fin_categorias') return c.finCategorias === 'sem-funcao' ? json(r, { code: 'PGRST202', message: 'Could not find the function public.hiadv_fin_categorias' }, 404) : json(r, c.finCategorias ?? [])
+      if (nome === 'hiadv_fin_dre') { registrar(); return json(r, c.finDre ?? []) }
+      if (nome === 'hiadv_fin_fechamentos') return json(r, c.finFechamentos ?? [])
+      if (nome === 'hiadv_fin_notas') return json(r, c.finNotas ?? null)
+      if (nome === 'hiadv_fin_exportar') { registrar(); return json(r, c.finExportar ?? []) }
+      if (nome === 'hiadv_fin_fechar_previa') { registrar(); return json(r, { recebido: 1500, pago: 920, pendentes: 1, fechado: false, pode: true }) }
+      if (nome === 'hiadv_fin_fechar' || nome === 'hiadv_fin_reabrir' || nome === 'hiadv_fin_categoria_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_baixar' || nome === 'hiadv_fin_lancar' || nome === 'hiadv_honorario_criar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'hiadv_honorario_exito') { const b = registrar() as { p_valor_recebido: number }; return json(r, { ok: true, valor: Math.round(b.p_valor_recebido * 30) / 100 }) }
       if (nome === 'hiadv_honorarios_cliente') { registrar(); return json(r, c.honorarios ?? []) }
       if (nome === 'hiadv_processo') { registrar(); return c.processo ? json(r, c.processo) : r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Processo não encontrado.' }) }) }
       if (nome === 'hiadv_publicacoes') { const b = registrar() as { p_so_publicacoes: boolean }; return json(r, (c.publicacoes ?? []).filter((x) => !b.p_so_publicacoes || x.publicacao)) }
+      if (nome === 'hiadv_publicacoes_decisoes') { registrar(); return c.decisoesPub ? json(r, c.decisoesPub) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'function not found' }) }) }
+      if (nome === 'hiadv_publicacao_decidir') {
+        const b = registrar() as { p_id: number; p_decisao: string | null; p_motivo: string | null }
+        c.decisoesPub = (c.decisoesPub ?? []).filter((d) => d.id !== b.p_id)
+        if (b.p_decisao) c.decisoesPub.push({ id: b.p_id, decisao: b.p_decisao, motivo: b.p_motivo, decidido_por: 'ana@silvaprado.exemplo.br', decidido_por_nome: 'Ana Prado', decidido_em: new Date().toISOString() })
+        return json(r, { ok: true })
+      }
       if (nome === 'hiadv_oabs') return json(r, { oabs: c.oabs ?? [], da_equipe: [] })
       if (nome === 'hiadv_oabs_salvar') { const b = registrar() as { p_oabs: string[] }; c.oabs = b.p_oabs; return json(r, { ok: true, oabs: b.p_oabs }) }
       if (nome === 'hiadv_prazo') { registrar(); return json(r, { ok: true, publicacao: '2026-11-23', fim: '2026-12-15', cobertura_ate: '2028-01-20', pulados: [{ dia: '2026-12-08', nome: 'Dia da Justiça' }] }) }
@@ -370,6 +402,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
       if (nome === 'tarefa_definir_tipo' || nome === 'tarefa_vincular_caso' || nome === 'tarefa_tipo_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
+      if (nome === 'hiadv_lixeira' || nome === 'hiadv_lixeira_restaurar' || nome === 'hiadv_auditoria') {
+        if (!c.lixeira) return json(r, { code: 'PGRST202', message: `Could not find the function public.${nome}` }, 404)
+        const corpo = registrar()
+        if (nome === 'hiadv_lixeira') return json(r, c.lixeira)
+        if (nome === 'hiadv_lixeira_restaurar') { c.lixeira = c.lixeira.filter((i) => !(i.tipo === corpo.p_tipo && i.id === corpo.p_id)); return json(r, { ok: true }) }
+        return json(r, c.auditoria ?? { ok: true, itens: [], pessoas: [], tipos: [] })
+      }
       if (nome === 'caso_campos_salvar') {
         const corpo = req.postDataJSON() as Record<string, unknown>
         if (c.recusarCampos) return json(r, { ok: false, erro: c.recusarCampos })
