@@ -346,3 +346,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Envio pelo Conversapp (WTS Chat, `api.wts.chat`), para o escritório que já atende por lá: chave da API no cofre (só o final aparece), canal do número e o mesmo modelo aprovado (`templateId` + parâmetros). A Lanhi usa o Conversapp; escolha em Configurações › Lembretes ao cliente.
 - [ ] Cadastrar o modelo `lembrete_compromisso` (no Conversapp ou na Meta) e esperar a aprovação antes de ligar.
 - [ ] Ao ligar na Lanhi, desligar no Make os cenários "LNH - Perícias lembrete VÉSPERA (09h)" e "DO DIA (06h)", para o cliente não receber dois lembretes.
+## Resumo da publicação com IA e tarefas sugeridas (18/12/2026)
+
+- [x] "Resumir com IA" em Publicações abre o resumo em três blocos (o que aconteceu, o que importa, próximo passo), escrito pela IA do escritório (função `ia`, formato "blocos", com a chave da Claude do escritório e as orientações aprovadas do "Resumo de intimação"). A resposta vem em JSON pelo structured outputs da API e é conferida de novo na tela (`src/data/triagemPublicacao.ts`).
+- [x] Tarefas sugeridas (até 5) como rascunho: tipo do escritório, título, prazo e responsável editáveis, caixinha para tirar a que não servir, aviso "A IA pode errar" e só nascem no "Confirmar". O prazo sai da calculadora do HiAdv (`hiadv_prazo`), nunca da IA; só vira prazo fatal quando o número de dias está escrito na publicação. "Resumo em texto" continua disponível (assistente antigo). Se a publicação já virou tarefa aberta, a janela avisa e o prazo fatal sugerido vem desmarcado.
+- [x] Sem SQL novo. Sem a função `ia` nova publicada no Supabase, a janela avisa e oferece o resumo em texto.
+- [ ] Publicar a função `ia` no Supabase de teste, conferir com uma publicação real e só depois na produção, com o ok dos gestores.

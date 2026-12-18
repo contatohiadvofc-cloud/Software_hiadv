@@ -22,7 +22,7 @@ import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, t
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
 import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
-import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
+import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -717,7 +717,7 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null, clienteId: PROCESSOS_DEMO.find((x) => x.id === n.processoId)?.clienteId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
     },
@@ -1556,6 +1556,32 @@ export function criarApiDemo(): Api {
       const { mensagem } = montarPedidoIA(p)
       await new Promise((r) => setTimeout(r, 400))
       return `Rascunho de demonstração (${p.acao}). Na versão real, este texto é escrito pela IA com a chave da Claude do escritório e chega aqui para você revisar.\n\nO pedido enviado teria ${mensagem.length} caracteres.`
+    },
+    async iaTriagem(p) {
+      montarPedidoIA({ ...p, formato: 'blocos' })
+      await new Promise((r) => setTimeout(r, 500))
+      // demonstração: na versão real quem escreve é a IA do escritório; aqui sai de regras simples sobre o texto
+      const t = p.texto ?? ''
+      const dias = prazoNoTexto(t)
+      const tipo = (nome: string) => (p.tipos ?? []).find((x) => x.toLowerCase().includes(nome)) ?? null
+      if (/laudo/i.test(t)) {
+        return {
+          aconteceu: `O juízo intimou a parte autora para se manifestar sobre o laudo pericial${dias ? `, no prazo de ${dias} dias` : ''}.`,
+          importa: 'É a chance de apontar o que o perito deixou de responder e pedir esclarecimentos antes da sentença.',
+          proximo: 'Ler o laudo, comparar com os exames do cliente e decidir entre concordar, impugnar ou pedir quesitos complementares.',
+          tarefas: [
+            { tipo: tipo('conferir'), titulo: 'Ler o laudo e comparar com os exames do cliente', detalhe: 'Conferir respostas aos quesitos, data de início da incapacidade e sequelas descritas.', prazo_dias: 2, contagem: 'uteis', fatal: false },
+            { tipo: tipo('manifesta'), titulo: 'Manifestação sobre o laudo pericial', detalhe: 'Concordar, impugnar ou pedir esclarecimentos ao perito.', prazo_dias: dias, contagem: 'uteis', fatal: dias != null },
+            { tipo: tipo('ligar'), titulo: 'Avisar o cliente sobre o laudo', detalhe: 'Explicar o resultado da perícia e o próximo passo.', prazo_dias: 3, contagem: 'uteis', fatal: false },
+          ],
+        }
+      }
+      return {
+        aconteceu: resumoDaPublicacao(t) || 'Publicação sem pedido claro ao escritório.',
+        importa: 'Demonstração: na versão real, a IA do escritório explica aqui o efeito para o cliente e o processo.',
+        proximo: dias ? `Conferir o prazo de ${dias} dias e preparar a resposta.` : 'Conferir se a publicação pede alguma providência.',
+        tarefas: dias ? [{ tipo: tipo('prazo'), titulo: 'Cumprir o que a publicação pede', detalhe: '', prazo_dias: dias, contagem: 'uteis', fatal: true }] : [],
+      }
     },
     async iaUsoMes() { return { usados: 3, limite: 300 } },
     async exportarTabela(tabela, pagina) {
