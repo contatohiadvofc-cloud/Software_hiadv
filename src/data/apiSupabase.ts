@@ -1,4 +1,5 @@
 import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
+import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
 import { juntarDetalhe } from './publicacoes'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
@@ -353,6 +354,29 @@ export function criarApiSupabase(url: string, chave: string): Api {
         id: String(t.id), nome: String(t.nome ?? ''), prazoDias: t.prazo_dias == null ? null : Number(t.prazo_dias), responsavel: (t.responsavel as string) ?? null,
         modelo: (t.modelo as string) ?? null, processual: t.processual === true, ativo: t.ativo !== false, ordem: Number(t.ordem ?? 0),
       }))
+    },
+    async lembretesConfig() {
+      const r = await sb.rpc('lembretes_config')
+      if (faltaNoBanco(r.error)) return null
+      const d = (verificar(r) ?? {}) as Record<string, unknown>
+      return {
+        whatsapp: d.whatsapp === true, modelo: String(d.modelo ?? MODELO_PADRAO), idioma: String(d.idioma ?? 'pt_BR'),
+        alteradoPor: (d.alteradoPor as string) ?? null, alteradoEm: (d.alteradoEm as string) ?? null, whatsappConectado: d.whatsappConectado === true,
+        clientesAceitaram: Number(d.clientesAceitaram ?? 0), enviados30d: Number(d.enviados30d ?? 0), falhas30d: Number(d.falhas30d ?? 0),
+        provedor: d.provedor === 'conversapp' ? 'conversapp' : 'meta', conversappCanal: (d.conversappCanal as string) ?? null, conversappFinal: (d.conversappFinal as string) ?? null,
+      }
+    },
+    async salvarLembretesConfig(e) {
+      const msg = validarLembretes(e); if (msg) throw new Error(msg)
+      const r = await sb.rpc('lembretes_config_salvar', { p_whatsapp: e.whatsapp, p_modelo: e.modelo.trim().toLowerCase(), p_idioma: e.idioma.trim(), p_confirmo: e.confirmo, p_provedor: e.provedor, p_canal: e.canal.trim() || null })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async salvarChaveConversapp(chave) {
+      const msg = validarChaveConversapp(chave); if (msg) throw new Error(msg)
+      const r = await sb.rpc('lembretes_conversapp_chave', { p_chave: chave.trim() })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
     },
     async salvarTarefaTipo(t) {
       const r = await sb.rpc('tarefa_tipo_salvar', { p: { id: t.id ?? null, nome: t.nome.trim(), prazo_dias: t.prazoDias.trim() || null, responsavel: t.responsavel || null, modelo: t.modelo.trim() || null, processual: t.processual, ativo: t.ativo ?? true } })

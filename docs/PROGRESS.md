@@ -333,3 +333,16 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 14 de lógica novos (DRE, CSV, categorias, nota, corpo e aviso do Asaas) e 8 de tela novos em 3 tamanhos.
 - [ ] Aplicar o hiadv50 e o hiadv70 no TESTE, publicar a função `conectores` (com autorização) e emitir uma nota no sandbox do Asaas.
 - [ ] Produção só com autorização dos gestores.
+
+## Lembretes de perícia e audiência ao cliente · hiadv63 (18/12/2026)
+
+- [x] Meu Processo: lembrete no topo 7 dias antes (a semana toda), na véspera e no dia, com hora, local, "O que levar", "Como chegar" e "Avisar a equipe". Calculado a partir dos compromissos que o cliente já vê, sem SQL novo (`src/mp/lembrete.ts`).
+- [x] Agenda do celular (.ics) com três alarmes: 7 dias antes, na véspera e 3 horas antes.
+- [x] WhatsApp opcional, só pela API oficial e só com o modelo aprovado pela Meta (categoria Utilidade, parâmetros nomeados): o Gestor liga em Configurações › Escritório › Lembretes ao cliente (confirmação do modelo aprovado + auditoria), e o próprio cliente aceita no Meu Processo (auditoria). Texto sem CID, laudo, CPF ou número do processo.
+- [x] Função `lembretes` (nova, separada da `conectores`): o agendador chama de hora em hora; manda das 8h às 20h de Brasília; um registro por compromisso, data e marco, sem repetir; remarcou, vale a data nova; falha não reenvia sozinha e aparece no contador.
+- Testes: 674 de lógica (10 novos) e e2e do lembrete e das Configurações. SQL conferido em Postgres 16 local com tabelas de mentira (`hiadv63_conferir()` todo true; rodar duas vezes não quebra).
+- [ ] Rodar o `docs/sql/hiadv63-lembretes-cliente.sql` no Supabase de teste e conferir com `select * from hiadv63_conferir()`.
+- [ ] Publicar a função `lembretes` no teste e criar o agendador (bloco comentado no fim do SQL).
+- [x] Envio pelo Conversapp (WTS Chat, `api.wts.chat`), para o escritório que já atende por lá: chave da API no cofre (só o final aparece), canal do número e o mesmo modelo aprovado (`templateId` + parâmetros). A Lanhi usa o Conversapp; escolha em Configurações › Lembretes ao cliente.
+- [ ] Cadastrar o modelo `lembrete_compromisso` (no Conversapp ou na Meta) e esperar a aprovação antes de ligar.
+- [ ] Ao ligar na Lanhi, desligar no Make os cenários "LNH - Perícias lembrete VÉSPERA (09h)" e "DO DIA (06h)", para o cliente não receber dois lembretes.

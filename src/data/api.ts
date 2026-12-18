@@ -19,6 +19,7 @@ import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoe
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
+import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
 import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
@@ -157,6 +158,12 @@ export interface Api {
   tarefaTipos(): Promise<TipoTarefa[] | null>
   /** Cria (sem id) ou altera um tipo de tarefa. */
   salvarTarefaTipo(t: EdicaoTipoTarefa): Promise<void>
+  /** Lembretes de perícia e audiência ao cliente (hiadv63); null quando a função ainda não foi ativada no servidor. */
+  lembretesConfig(): Promise<ConfigLembretes | null>
+  /** Liga ou desliga os lembretes pelo WhatsApp (só o Gestor; ligar exige a confirmação do modelo aprovado). */
+  salvarLembretesConfig(e: EdicaoLembretes): Promise<void>
+  /** Guarda a chave da API do Conversapp no cofre (vazia apaga). */
+  salvarChaveConversapp(chave: string): Promise<void>
   /** Define o tipo da tarefa (null tira). */
   definirTipoTarefa(tarefaId: string, tipoId: string | null): Promise<void>
   /** Liga a tarefa ao caso (null solta). Fica no histórico do caso. */
