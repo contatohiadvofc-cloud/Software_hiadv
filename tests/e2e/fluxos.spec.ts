@@ -90,7 +90,7 @@ test('buscador geral: agrupa clientes, processos, tarefas e telas, filtra e abre
     tarefas: [{ id: 't9', titulo: 'Réplica da Rita', detalhe: 'Rita Moura x INSS', prazo_fatal: '2026-12-21', status: 'aberta', responsavel: 'outra@exemplo.br' }],
   })
   await entrar(page)
-  await page.getByRole('button', { name: 'Buscar em tudo' }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   const campo = page.getByRole('combobox')
   await campo.fill('rita')
   await expect(page.getByRole('group', { name: 'Clientes' }).getByRole('option')).toHaveCount(1)
@@ -101,7 +101,7 @@ test('buscador geral: agrupa clientes, processos, tarefas e telas, filtra e abre
   await page.getByRole('option', { name: /Rita Moura x INSS/ }).click()
   await expect(page).toHaveURL(/\/processos\/p1$/)
   // sem termo, o que foi aberto por último aparece primeiro
-  await page.getByRole('button', { name: 'Buscar em tudo' }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   await expect(page.getByRole('group', { name: 'Abertos por último' }).getByRole('option', { name: /Rita Moura x INSS/ })).toBeVisible()
   // telas: "tare" acha a tela e o atalho Nova tarefa
   await page.getByRole('combobox').fill('nova tarefa')
@@ -113,7 +113,7 @@ test('buscador geral: agrupa clientes, processos, tarefas e telas, filtra e abre
 test('buscador geral: tarefa de outra pessoa abre o detalhe na tela de tarefas', async ({ page }) => {
   await simularSupabase(page, { tarefas: [{ id: 't9', titulo: 'Réplica da Rita', detalhe: 'Rita Moura x INSS', prazo_fatal: '2026-12-21', status: 'aberta', responsavel: 'outra@exemplo.br' }] })
   await entrar(page)
-  await page.getByRole('button', { name: 'Buscar em tudo' }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   await page.getByRole('combobox').fill('replica')
   await page.getByRole('option', { name: /Réplica da Rita/ }).click()
   await expect(page).toHaveURL(/\/tarefas/)
@@ -124,7 +124,7 @@ test('celular estreito: a busca fica visível acima da barra inferior', async ({
   await page.setViewportSize({ width: 360, height: 400 })
   await simularSupabase(page, { busca: [{ tipo: 'cliente', titulo: 'Rita Moura', trecho: '' }] })
   await entrar(page)
-  await page.getByRole('button', { name: 'Buscar em tudo' }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   const campo = page.getByRole('combobox')
   await campo.fill('rita')
   await expect(page.getByRole('option')).toBeVisible()

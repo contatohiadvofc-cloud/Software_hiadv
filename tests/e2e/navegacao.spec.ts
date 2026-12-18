@@ -8,14 +8,14 @@ test('Voltar do aparelho fecha só a janela aberta e fica na tela', async ({ pag
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   // busca
-  await page.getByRole('button', { name: 'Buscar em tudo' }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page).toHaveURL(/\/seu-dia$/)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   // fechar pelo X/Cancelar não deixa entrada sobrando: Voltar depois sai do Seu dia normalmente
-  await page.getByRole('button', { name: 'Buscar em tudo' }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page).toHaveURL(/\/seu-dia$/)
