@@ -32,6 +32,9 @@ function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicaca
   const teor = teorDaPublicacao(p.texto)
   const resumo = p.publicacao ? resumoDaPublicacao(p.texto) : ''
   const longo = teor.length > 220
+  // o resumo já repete o começo do teor: mostra o texto só quando acrescenta algo
+  const limpo = (t: string) => t.replace(/\s+/g, ' ').replace(/…$/, '').trim()
+  const repete = !!resumo && limpo(teor).startsWith(limpo(resumo).slice(0, 80)) && limpo(teor).length <= limpo(resumo).length + 20
   return (
     <li className="pub-item" data-tipo={p.publicacao ? 'publicacao' : 'andamento'}>
       <div className="pub-cabeca">
@@ -43,7 +46,7 @@ function Item({ p, aoPrazo, aoResumir }: { p: Publicacao; aoPrazo: (p: Publicaca
         {p.numeroCnj && <span className="pub-cnj"><Link to="/processos/$id" params={{ id: p.processoId }} aria-label={`Abrir o processo ${cnjTela(p.numeroCnj)}`}>{cnjTela(p.numeroCnj)}</Link><Copiar texto={cnjTela(p.numeroCnj)} rotulo="número do processo" /></span>}
       </p>
       {resumo && <p className="pub-resumo"><strong>O que pede:</strong> {resumo}</p>}
-      {teor && (
+      {teor && !repete && (
         <p className="pub-texto">{longo && !aberto ? `${teor.slice(0, 220).trimEnd()}…` : teor}
           {longo && <button type="button" className="pub-mais" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : 'Ler tudo'}</button>}
         </p>

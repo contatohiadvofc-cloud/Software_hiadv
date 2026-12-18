@@ -366,3 +366,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Ícones do app, maskable, Apple, favicon (16/32/48 no .ico), imagem de compartilhamento e ícone da extensão gerados por `node scripts/marca.mjs`; extensão reempacotada com `scripts/extensao.py`.
 - [x] Site: marca do topo com o mesmo desenho (o traço continua se desenhando ao abrir).
 - [x] Testes: tsc, lint, Vitest 792/792 e Playwright 739 passando. Os testes de acessibilidade do site (site e seo) agora medem com movimento reduzido: o axe pegava o meio do esmaecimento de entrada (.surge e legendas) e acusava contraste à toa.
+## Sem cara de IA, lote 4 da crítica (18/12/2026)
+
+- [x] Faixas coloridas num lado só retiradas: no alto das abas (navegador e telas), dos cartões e avisos, da borda do app e na lateral de avisos, observações e cuidados. Ficam só as barras de citação das conversas.
+- [x] Cantos de "pasta" (um canto reto) viraram cantos iguais; abas do topo com canto de 6 px, sem a linha azul em cima.
+- [x] Degradês dos títulos da ficha e do quadro retirados; cartões sem o efeito de "subir" ao passar o mouse.
+- [x] Cartões chapados: borda fina e sombra mínima; campos da ficha sem cartão dentro do cartão.
+- [x] Ícones dos números do Seu dia neutros (só o atraso em vermelho); selo e aviso de sucesso em verde.
+- [x] Publicações: o texto não repete o resumo "O que pede".
+- [x] Detector do Impeccable em `src`: 0 achados no sistema (restam 3 no site de vendas, `src/site`).
