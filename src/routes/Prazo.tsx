@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { dataTela, resumirPulados, validarPrazo, type Contagem, type Justica, type PedidoPrazo, type ResultadoPrazo } from '../data/publicacoes'
 import { diaSP } from '../data/seuDia'
+import { prazoInterno } from '../data/ficha'
+import { validarInterno } from '../data/tarefas'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
@@ -17,12 +19,15 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
   const toast = useToast()
   const { perfil } = useSessao()
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil && aberto, staleTime: 10 * 60_000 })
+  const regras = useQuery({ queryKey: ['regras-atencao', perfil?.escritorioId], queryFn: () => api.regrasAtencao(), enabled: !!perfil && aberto, staleTime: 10 * 60_000 })
+  const diasInterno = regras.data?.prazoInternoDias ?? 2
   const [p, setP] = useState<PedidoPrazo>({ inicio: '', dias: 15, contagem: 'uteis', justica: 'federal', disponibilizacao: true })
   const [diasTexto, setDiasTexto] = useState('15')
   const [res, setRes] = useState<ResultadoPrazo | null>(null)
   const [titulo, setTitulo] = useState('')
   const [resp, setResp] = useState('')
   const [fatal, setFatal] = useState(true)
+  const [interno, setInterno] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
@@ -35,12 +40,19 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
 
   const calcular = useMutation({
     mutationFn: (x: PedidoPrazo) => api.calcularPrazo(x),
-    onSuccess: setRes, onError: (e) => setErro((e as Error).message),
+    // prazo interno sugerido: N dias úteis antes do fatal (Regras de atenção), pulando os feriados da contagem, sem passar de hoje
+    onSuccess: (r) => {
+      setRes(r)
+      const i = prazoInterno(r.fim, diasInterno, diaSP(new Date()), r.pulados.map((x) => x.dia))
+      setInterno(i > r.fim ? r.fim : i) // prazo que já passou: fica só o fatal
+    }, onError: (e) => setErro((e as Error).message),
   })
   const criar = useMutation({
-    mutationFn: () => api.criarTarefa({ titulo: titulo.trim(), responsavel: resp, prazo: res!.fim, fatal, detalhe: inicial?.detalhe ?? '', processoId: inicial?.processoId ?? null }),
+    mutationFn: () => api.criarTarefa({ titulo: titulo.trim(), responsavel: resp, prazo: res!.fim, fatal, interno: fatal && interno && interno < res!.fim ? interno : null, detalhe: inicial?.detalhe ?? '', processoId: inicial?.processoId ?? null }),
     onSuccess: (r) => {
-      toast(r && r.juntada ? `Juntada à tarefa que já tinha o mesmo prazo fatal (${dataTela(res!.fim)}).` : `Tarefa criada com prazo${fatal ? ' fatal' : ''} em ${dataTela(res!.fim)}.`)
+      toast(r && r.juntada ? `Juntada à tarefa que já tinha o mesmo prazo fatal (${dataTela(res!.fim)}).`
+        : fatal && interno && interno < res!.fim ? `Tarefa criada: interno ${dataTela(interno)}, fatal ${dataTela(res!.fim)}.`
+        : `Tarefa criada com prazo${fatal ? ' fatal' : ''} em ${dataTela(res!.fim)}.`)
       qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }); qc.invalidateQueries({ queryKey: ['publicacoes'] })
       aoFechar()
     },
@@ -122,7 +134,14 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
               <input type="checkbox" checked={fatal} onChange={(e) => setFatal(e.target.checked)} />
               <span>Prazo fatal (destacado em Tarefas e no Seu dia)</span>
             </label>
-            <Button disabled={titulo.trim().length < 2} loading={criar.isPending} onClick={() => criar.mutate()}>Criar tarefa com prazo em {dataTela(res.fim)}</Button>
+            {fatal && (
+              <div className="hv-field">
+                <label htmlFor="pz-interno">Prazo interno</label>
+                <CampoData id="pz-interno" valor={interno} aoMudar={setInterno} invalido={!!validarInterno(interno, res.fim)} descritoPor="pz-interno-dica" />
+                <small id="pz-interno-dica" className={validarInterno(interno, res.fim) ? 'hv-error' : 'muted'}>{validarInterno(interno, res.fim) ?? `${diasInterno} ${diasInterno === 1 ? 'dia útil' : 'dias úteis'} antes do fatal (Regras de atenção). Dá para mudar.`}</small>
+              </div>
+            )}
+            <Button disabled={titulo.trim().length < 2 || (fatal && !!validarInterno(interno, res.fim))} loading={criar.isPending} onClick={() => criar.mutate()}>Criar tarefa com prazo em {dataTela(res.fim)}</Button>
           </fieldset>
         )}
         {erro && <p className="hv-error" role="alert">{erro}</p>}

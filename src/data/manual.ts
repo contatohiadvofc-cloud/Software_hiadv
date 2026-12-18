@@ -110,7 +110,7 @@ export const MANUAL: ParteManual[] = [
     id: 'financeiro', titulo: 'Financeiro', grupo: 'Gestão', rota: '/financeiro',
     quem: 'Gestor',
     paraQue: 'Contratos de honorários com parcelas, entradas e saídas do mês, atrasos com lembrete cordial pronto para o WhatsApp.',
-    passos: ['Lance o contrato de honorários; as parcelas são criadas sozinhas.', 'Dê baixa quando receber; dá para desfazer.', 'Em atraso, toque no lembrete: a mensagem abre pronta e você revisa antes de enviar.'],
+    passos: ['Lance o contrato de honorários; as parcelas são criadas sozinhas.', 'Dê baixa quando receber; dá para desfazer.', 'Em atraso, toque no lembrete: a mensagem abre pronta e você revisa antes de enviar.', 'Na aba DRE e fechamento, veja o resultado do mês ou do ano, feche o mês que terminou e baixe a planilha do contador.', 'Com o Asaas ligado, a parcela recebida ganha "Emitir nota": você confere o serviço e confirma.'],
     marcadores: [
       { n: 1, alvo: '.fin-mes', texto: 'Mês que você está vendo.' },
       { n: 2, alvo: '.hv-kpis', texto: 'Recebido, a receber, em atraso, despesas e resultado.' },

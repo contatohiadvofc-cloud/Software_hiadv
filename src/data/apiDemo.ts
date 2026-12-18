@@ -17,12 +17,15 @@ import { RECURSOS_POR_PLANO } from './planos'
 import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
-import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
+import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
+import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
+import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type Publicacao } from './publicacoes'
-import { digitosCnj, type ProcessoCompleto } from './processos'
+import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
 import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './cadastro'
+import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
 import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
@@ -32,9 +35,9 @@ import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
-import { nomeTipo, validarCompromisso, type Compromisso } from './agenda'
+import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
-import { validarLead, type Lead } from './atendimentos'
+import { calcularIndicadoresFunil, validarLead, type EtapaLead, type Lead, type PassagemEtapa } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
@@ -43,6 +46,9 @@ import { validarNovo, type DetalheCentral, type EscritorioCentral } from './cent
 import { casa } from './buscaGeral'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
+/** Horário de acesso da demonstração: começa desligado, como no servidor. */
+const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
+
 const EQUIPE_DEMO: MembroAcesso[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', papel: 'master', fundador: false, ativo: true, preset: 'personalizado', permissoes: {}, ultimoAcesso: '2026-11-27T08:10:00Z' },
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
@@ -55,6 +61,28 @@ const LEADS: Lead[] = [
   { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString() },
   { id: 'ld3', nome: 'Sérgio Batista', telefone: null, origem: 'Site', area: 'judicial', assunto: 'Auxílio-doença negado.', etapa: 'proposta', motivoPerda: null, responsavel: null, proximoContato: null, clienteId: null, criadoEm: new Date(Date.now() - 9 * 864e5).toISOString() },
 ]
+const diasAtras = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
+/** Atendimentos encerrados há mais tempo, só para os indicadores do funil (não aparecem no quadro). */
+const LEADS_ANTIGOS: Pick<Lead, 'id' | 'etapa' | 'criadoEm'>[] = []
+const HIST_LEADS: PassagemEtapa[] = [
+  { leadId: 'ld1', etapa: 'novo', entrouEm: LEADS[0].criadoEm },
+  { leadId: 'ld2', etapa: 'novo', entrouEm: diasAtras(5) }, { leadId: 'ld2', etapa: 'conversa', entrouEm: diasAtras(4) },
+  { leadId: 'ld3', etapa: 'novo', entrouEm: diasAtras(9) }, { leadId: 'ld3', etapa: 'conversa', entrouEm: diasAtras(8) }, { leadId: 'ld3', etapa: 'proposta', entrouEm: diasAtras(5) },
+]
+// caminhos fictícios: [dias atrás da criação, etapas com o dia de cada passagem]
+const CAMINHOS: [number, [EtapaLead, number][]][] = [
+  [80, [['novo', 80], ['conversa', 79], ['proposta', 76], ['contratou', 72]]], [70, [['novo', 70], ['conversa', 68], ['perdido', 60]]],
+  [62, [['novo', 62], ['conversa', 61], ['proposta', 58], ['contratou', 55]]], [55, [['novo', 55], ['perdido', 52]]],
+  [48, [['novo', 48], ['conversa', 47], ['proposta', 43], ['perdido', 36]]], [40, [['novo', 40], ['conversa', 40], ['proposta', 37], ['contratou', 33]]],
+  [33, [['novo', 33], ['conversa', 31], ['perdido', 29]]], [26, [['novo', 26], ['conversa', 25], ['proposta', 22], ['contratou', 20]]],
+  [20, [['novo', 20], ['conversa', 18], ['proposta', 15], ['contratou', 11]]], [14, [['novo', 14], ['perdido', 12]]],
+]
+CAMINHOS.forEach(([criado, passos], i) => {
+  const id = `lda${i}`
+  LEADS_ANTIGOS.push({ id, etapa: passos[passos.length - 1][0], criadoEm: diasAtras(criado) })
+  for (const [etapa, d] of passos) HIST_LEADS.push({ leadId: id, etapa, entrouEm: diasAtras(d) })
+})
+const registrarEtapa = (leadId: string, etapa: EtapaLead) => HIST_LEADS.push({ leadId, etapa, entrouEm: new Date().toISOString() })
 const HORAS: (RegistroHoras & { cliente: string })[] = [
   { id: 'hr1', email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', descricao: 'Reunião inicial e análise do CNIS', dia: hojeDemo(), minutos: 75, minha: true, cliente: 'c1' },
 ]
@@ -167,6 +195,7 @@ const CHECK = ['Procuração assinada', 'Documento com foto', 'CTPS digital', 'H
 
 const CLIENTE_DO_CASO: Record<string, string> = { k1: 'c2', k2: 'c4', k3: 'c5', k4: 'c6', k5: 'c7', k6: 'c1', k7: 'c8', k8: 'c3' }
 const CPFS: Record<string, string> = { c1: '52998224725' }
+const LOTES: Array<LoteMigracao & { ids: { clientes: string[]; casos: string[]; tarefas: string[] } }> = []
 const CODIGOS: Record<string, string> = { c1: '02739', c2: '02811' }
 const EMAILS: Record<string, string> = {}
 const ARQUIVADOS = new Set<string>()
@@ -181,6 +210,25 @@ const LANCAMENTOS: Lancamento[] = [
   { id: 'l3', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 3/6 · Rita Moura', descricao: null, valor: 500, vencimento: `${mesAtual()}-28`, pagoEm: null, clienteId: 'c1', cliente: 'Rita Moura', telefone: '49999110001', honorarioId: 'h1' },
   { id: 'l4', sentido: 'saida', etiqueta: 'Despesas', titulo: 'Internet do escritório', descricao: null, valor: 120, vencimento: `${mesAtual()}-10`, pagoEm: `${mesAtual()}-10`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
 ]
+const mesPassado = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7) }
+LANCAMENTOS.push(
+  { id: 'l5', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 1/6 · Rita Moura', descricao: null, valor: 500, vencimento: `${mesPassado()}-05`, pagoEm: `${mesPassado()}-05`, clienteId: 'c1', cliente: 'Rita Moura', telefone: '49999110001', honorarioId: 'h1' },
+  { id: 'l6', sentido: 'entrada', etiqueta: 'Sucumbência', titulo: 'Sucumbência · José Lima', descricao: null, valor: 1850, vencimento: `${mesPassado()}-18`, pagoEm: `${mesPassado()}-18`, clienteId: 'c3', cliente: 'José Lima', telefone: null, honorarioId: null },
+  { id: 'l7', sentido: 'saida', etiqueta: 'Aluguel e condomínio', titulo: 'Aluguel da sala', descricao: null, valor: 900, vencimento: `${mesPassado()}-10`, pagoEm: `${mesPassado()}-10`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
+  { id: 'l8', sentido: 'saida', etiqueta: 'Impostos e taxas', titulo: 'DAS do Simples', descricao: null, valor: 142.3, vencimento: `${mesPassado()}-20`, pagoEm: `${mesPassado()}-20`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
+)
+const CATEGORIAS_DEMO: CategoriaFin[] = ([
+  ['Honorários', 'entrada', 'receita'], ['Honorários de êxito', 'entrada', 'receita'], ['Sucumbência', 'entrada', 'receita'], ['Reembolso de custas', 'entrada', 'receita'], ['Outras receitas', 'entrada', 'receita'],
+  ['Impostos e taxas', 'saida', 'imposto'], ['Aluguel e condomínio', 'saida', 'despesa'], ['Pessoal e pró-labore', 'saida', 'despesa'], ['Sistemas e assinaturas', 'saida', 'despesa'],
+  ['Custas e diligências', 'saida', 'despesa'], ['Anuidade da OAB', 'saida', 'despesa'], ['Marketing', 'saida', 'despesa'], ['Outras despesas', 'saida', 'despesa'],
+] as const).map(([nome, sentido, grupo], i) => ({ id: `cat${i + 1}`, nome, sentido, grupo, ativo: true }))
+const FECHAMENTOS_DEMO: FechamentoMes[] = []
+const NOTAS_DEMO: NotaParcela[] = []
+const categoriaDe = (l: Lancamento) => CATEGORIAS_DEMO.find((c) => c.sentido === l.sentido && c.nome.toLowerCase() === l.etiqueta.trim().toLowerCase())
+const grupoDe = (l: Lancamento): GrupoDre => categoriaDe(l)?.grupo ?? (l.sentido === 'entrada' ? 'receita' : 'despesa')
+const travado = (d: string | null) => !!d && FECHAMENTOS_DEMO.some((f) => f.mes === d.slice(0, 7))
+/** Boletos da demonstração: nada sai do aparelho; o link aponta para a página do Asaas sandbox só como exemplo. */
+const COBRANCAS_DEMO: CobrancaParcela[] = []
 const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { clienteId: string })[] = [
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
@@ -272,7 +320,11 @@ function tarefasDemo() {
     { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
     { id: 't10', titulo: 'Decisão: analisar e avisar a cliente · Rita Moura', detalhe: 'Lançada antes de ligar ao caso: abra e use "Ligar a um caso".', prazo: dia(3), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
   ]
-  for (const t of TAREFAS) { t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null }
+  for (const t of TAREFAS) {
+    t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null
+    // prazos fatais da demonstração com o prazo interno padrão (2 dias úteis antes); t3 fica só com o fatal
+    if (t.fatal && t.prazo && t.interno === undefined) t.interno = t.id === 't3' ? null : prazoInterno(t.prazo, 2, '0000-01-01')
+  }
   return TAREFAS
 }
 
@@ -409,7 +461,7 @@ export function criarApiDemo(): Api {
       return [
         // tarefas e prazos vêm da lista viva: criar, concluir e desfazer aparecem aqui na hora
         ...tarefasDemo().filter((t) => t.status === 'aberta').map((t): ItemDia => ({
-          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: SUB_DEMO[t.id] ?? t.detalhe ?? '', dia: t.prazo, hora: null,
+          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: [t.interno ? `Interno ${t.interno.slice(8, 10)}/${t.interno.slice(5, 7)}` : '', SUB_DEMO[t.id] ?? t.detalhe ?? ''].filter(Boolean).join(' · '), dia: t.prazo, hora: null,
           quem: t.responsavel ? (EQUIPE.find((p) => p.email === t.responsavel)?.nome.split(' ')[0] ?? '') : 'Equipe',
         })),
         { id: 'd3', tipo: 'pericia', titulo: 'Perícia médica', sub: 'Previdenciário · Rita Moura · auxílio-acidente', dia: dia(0), hora: '09:30', quem: 'Ana' },
@@ -430,7 +482,7 @@ export function criarApiDemo(): Api {
       const cli = CLIENTES.find((c) => c.id === p.clienteId)
       const andamentos = PUBLICACOES.filter((x) => x.processoId === id).sort((a, b) => b.quando.localeCompare(a.quando))
         .map((x) => ({ id: x.id, quando: x.quando, publicacao: x.publicacao, titulo: x.titulo, texto: x.texto, grau: 'G1', fonte: (x.publicacao ? 'DJEN' : 'Tribunal') as 'DJEN' | 'Tribunal', tarefa: x.tarefa ? { id: x.tarefa.id, prazo: x.tarefa.prazo, status: x.tarefa.feita ? 'feita' : 'aberta' } : null }))
-      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
+      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? t.interno ?? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
       const casos = CASOS.filter((k) => k.numeroCnj && digitosCnj(k.numeroCnj) === p.numeroCnj).map((k) => ({ id: k.id, produto: k.produto ?? null, status: k.status }))
       return {
         processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
@@ -570,7 +622,7 @@ export function criarApiDemo(): Api {
       const erro = validarExigencia(e, hoje)
       if (erro) throw new Error(erro)
       const interno = prazoInterno(e.prazoFatal, e.folga, hoje)
-      tarefasDemo().push({ id: `t${Date.now()}`, titulo: `Cumprir exigência: ${c.cliente}`, detalhe: e.descricao.trim(), prazo: interno, fatal: true, responsavel: e.responsavel || 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
+      tarefasDemo().push({ id: `t${Date.now()}`, titulo: `Cumprir exigência: ${c.cliente}`, detalhe: e.descricao.trim(), prazo: e.prazoFatal, interno: interno < e.prazoFatal ? interno : null, fatal: true, responsavel: e.responsavel || 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
       const h = (HIST[id] ??= [])
       h.unshift({ evento: 'exigencia', de: null, para: e.prazoFatal, detalhe: e.descricao.trim(), quem: 'Ana Prado', em: new Date().toISOString() })
       const etapas = ETAPAS[AREA_DO_CASO[id]] ?? []
@@ -611,7 +663,7 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null, clienteId: PROCESSOS_DEMO.find((x) => x.id === n.processoId)?.clienteId ?? null }
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null, clienteId: PROCESSOS_DEMO.find((x) => x.id === n.processoId)?.clienteId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
     },
@@ -657,7 +709,10 @@ export function criarApiDemo(): Api {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
       if (d.titulo.trim().length < 2) throw new Error('Escreva o que precisa ser feito.')
-      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.prazo = d.prazo || null; t.responsavel = d.responsavel || null
+      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.responsavel = d.responsavel || null
+      // prazo fatal: a data editada é a do prazo interno; o fatal fica
+      if (t.fatal && t.prazo) { if (d.prazo && d.prazo > t.prazo) throw new Error('O prazo interno não pode passar da data do prazo fatal.'); t.interno = d.prazo && d.prazo < t.prazo ? d.prazo : null }
+      else t.prazo = d.prazo || null
     },
     async clientes(termo) {
       const t = termo.trim().toLowerCase()
@@ -682,7 +737,7 @@ export function criarApiDemo(): Api {
         x('p2', 'pericia', 'Perícia médica', 'c3', 3, '13:15', 'JEF · sala 2', 'Ana'),
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
-        { ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' },
+        ...marcosDoPrazo({ ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' }, prazoInterno(dia(9), 2, '0000-01-01')),
         ...COMPROMISSOS_DEMO,
       ]
     },
@@ -894,13 +949,114 @@ export function criarApiDemo(): Api {
     },
     async finLancar(l) {
       const erro = validarLancamento(l); if (erro) throw new Error(erro)
+      if (l.pago && travado(l.vencimento)) throw new Error(`O mês de ${l.vencimento.slice(5, 7)}/${l.vencimento.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
       const cli = CLIENTES.find((c) => c.id === l.cliente)
       LANCAMENTOS.push({ id: `l${Date.now()}`, sentido: l.sentido, etiqueta: l.etiqueta.trim() || (l.sentido === 'entrada' ? 'Honorários' : 'Despesas'), titulo: l.titulo.trim(), descricao: null,
         valor: lerValor(l.valor)!, vencimento: l.vencimento, pagoEm: l.pago ? l.vencimento : null, clienteId: cli?.id ?? null, cliente: cli?.nome ?? null, telefone: cli?.telefone ?? null, honorarioId: null })
     },
     async finBaixar(id, pagoEm) {
       const l = LANCAMENTOS.find((x) => x.id === id); if (!l) throw new Error('Lançamento não encontrado.')
+      const dia = travado(l.pagoEm) ? l.pagoEm : travado(pagoEm) ? pagoEm : null
+      if (dia) throw new Error(`O mês de ${dia.slice(5, 7)}/${dia.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
       l.pagoEm = pagoEm
+    },
+    async finCobrancas() {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      const amb = asaas?.config.ambiente === 'producao' ? 'producao' : asaas ? 'sandbox' : null
+      return { ligado: !!asaas?.ativo, ambiente: amb, itens: COBRANCAS_DEMO.map((c) => ({ ...c })) }
+    },
+    async finAsaasCobrar(lancamentoId) {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      if (!asaas?.ativo) return { ok: false, mensagem: 'Ligue o Asaas do escritório em Integrações.' }
+      const l = LANCAMENTOS.find((x) => x.id === lancamentoId); if (!l) return { ok: false, mensagem: 'Parcela não encontrada.' }
+      const atual = [...COBRANCAS_DEMO].reverse().find((c) => c.lancamentoId === l.id)
+      const motivo = motivoSemBoleto(l, atual); if (motivo) return { ok: false, mensagem: motivo }
+      const n = COBRANCAS_DEMO.length + 1
+      COBRANCAS_DEMO.push({ id: `cob${n}`, lancamentoId: l.id, ambiente: asaas.config.ambiente === 'producao' ? 'producao' : 'sandbox', status: 'emitida', valor: l.valor,
+        vencimento: vencimentoBoleto(l.vencimento, new Date().toISOString().slice(0, 10)), linkFatura: `https://sandbox.asaas.com/i/demo${n}`,
+        linhaDigitavel: '00190.00009 01234.567890 12345.678901 1 99990000050000', pixCopia: '00020126580014br.gov.bcb.pix0136demonstracao-hiadv5204000053039865802BR6304ABCD', erro: null })
+      return { ok: true, mensagem: 'Na demonstração nada sai do aparelho: boleto de exemplo gerado.' }
+    },
+    async finAsaasCancelar(cobrancaId) {
+      const c = COBRANCAS_DEMO.find((x) => x.id === cobrancaId)
+      if (!c || !['emitida', 'vencida'].includes(c.status)) return { ok: false, mensagem: 'Só boleto em aberto pode ser cancelado.' }
+      c.status = 'cancelada'
+      return { ok: true, mensagem: 'Boleto cancelado.' }
+    },
+    async finCategorias() { return CATEGORIAS_DEMO.map((c) => ({ ...c })) },
+    async finCategoriaSalvar(c) {
+      const e = validarCategoria(c.nome); if (e) throw new Error(e)
+      const nome = c.nome.trim()
+      if (!c.id) {
+        const sentido = c.sentido ?? 'saida'
+        if (CATEGORIAS_DEMO.some((x) => x.sentido === sentido && x.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe uma categoria com esse nome.')
+        CATEGORIAS_DEMO.push({ id: `cat${Date.now()}`, nome, sentido, grupo: sentido === 'entrada' ? 'receita' : c.grupo === 'imposto' ? 'imposto' : 'despesa', ativo: true })
+        return
+      }
+      const x = CATEGORIAS_DEMO.find((k) => k.id === c.id); if (!x) throw new Error('Categoria não encontrada.')
+      if (x.nome !== nome) for (const l of LANCAMENTOS) if (l.sentido === x.sentido && l.etiqueta.trim().toLowerCase() === x.nome.toLowerCase()) l.etiqueta = nome
+      x.nome = nome; if (x.sentido === 'saida' && (c.grupo === 'imposto' || c.grupo === 'despesa')) x.grupo = c.grupo
+      if (typeof c.ativo === 'boolean') x.ativo = c.ativo
+    },
+    async finDre(de, ate) {
+      const m = new Map<string, { mes: string; sentido: Lancamento['sentido']; categoria: string; grupo: GrupoDre; total: number; qtd: number }>()
+      for (const l of LANCAMENTOS) {
+        if (!l.pagoEm || l.pagoEm < de || l.pagoEm > ate) continue
+        const categoria = categoriaDe(l)?.nome ?? (l.etiqueta.trim() || 'Sem categoria')
+        const k = `${l.pagoEm.slice(0, 7)}|${l.sentido}|${categoria}`
+        const x = m.get(k) ?? { mes: l.pagoEm.slice(0, 7), sentido: l.sentido, categoria, grupo: grupoDe(l), total: 0, qtd: 0 }
+        x.total = Math.round((x.total + l.valor) * 100) / 100; x.qtd++; m.set(k, x)
+      }
+      return [...m.values()]
+    },
+    async finFechamentos(de, ate) { return FECHAMENTOS_DEMO.filter((f) => f.mes >= de.slice(0, 7) && f.mes <= ate.slice(0, 7)).map((f) => ({ ...f })) },
+    async finFecharPrevia(mes) {
+      const doMes = (d: string | null) => !!d && d.slice(0, 7) === mes
+      const soma = (s: Lancamento['sentido']) => Math.round(LANCAMENTOS.filter((l) => l.sentido === s && doMes(l.pagoEm)).reduce((t, l) => t + l.valor, 0) * 100) / 100
+      return { recebido: soma('entrada'), pago: soma('saida'), pendentes: LANCAMENTOS.filter((l) => !l.pagoEm && doMes(l.vencimento)).length, fechado: travado(`${mes}-01`), pode: mes < new Date().toISOString().slice(0, 7) }
+    },
+    async finFechar(mes) {
+      const p = await this.finFecharPrevia(mes)
+      if (!p.pode) throw new Error('Só dá para fechar um mês que já terminou.')
+      if (p.fechado) throw new Error('Este mês já está fechado.')
+      FECHAMENTOS_DEMO.push({ mes, fechadoPor: 'voce@demo', fechadoEm: new Date().toISOString(), recebido: p.recebido, pago: p.pago, pendentes: p.pendentes })
+    },
+    async finReabrir(mes, motivo) {
+      if (motivo.trim().length < 5) throw new Error('Escreva o motivo (pelo menos 5 letras).')
+      const i = FECHAMENTOS_DEMO.findIndex((f) => f.mes === mes); if (i < 0) throw new Error('Este mês não está fechado.')
+      FECHAMENTOS_DEMO.splice(i, 1)
+    },
+    async finExportar(de, ate) {
+      return LANCAMENTOS.filter((l) => l.pagoEm && l.pagoEm >= de && l.pagoEm <= ate).sort((a, b) => a.pagoEm!.localeCompare(b.pagoEm!)).map((l) => ({
+        data: l.pagoEm!, vencimento: l.vencimento, sentido: l.sentido, categoria: categoriaDe(l)?.nome ?? (l.etiqueta.trim() || 'Sem categoria'), grupo: grupoDe(l),
+        descricao: l.titulo, cliente: l.cliente, documento: l.clienteId ? CPFS[l.clienteId] ?? null : null, valor: l.valor,
+        forma: COBRANCAS_DEMO.some((c) => c.lancamentoId === l.id && c.status === 'paga') ? 'Asaas' : 'Baixa manual',
+        nota: NOTAS_DEMO.find((n) => n.lancamentoId === l.id && n.status === 'emitida')?.numero ?? null,
+      }))
+    },
+    async finNotas() {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      const cfg = (asaas?.config ?? {}) as Record<string, string>
+      const ligado = !!asaas?.ativo && !!cfg.nfse_servico_nome && !!(cfg.nfse_servico_id || cfg.nfse_servico_codigo)
+      return { ligado, servico: cfg.nfse_servico_nome ?? null, descricao: cfg.nfse_descricao ?? null, iss: cfg.nfse_iss ?? null, ambiente: asaas ? (cfg.ambiente === 'producao' ? 'producao' : 'sandbox') : null, itens: NOTAS_DEMO.map((n) => ({ ...n })) }
+    },
+    async finAsaasNota(lancamentoId, descricao) {
+      const notas = await this.finNotas('', '')
+      if (!notas.ligado) return { ok: false, mensagem: 'Preencha o serviço municipal da nota no Asaas, em Integrações.' }
+      const l = LANCAMENTOS.find((x) => x.id === lancamentoId); if (!l) return { ok: false, mensagem: 'Parcela não encontrada.' }
+      const atual = [...NOTAS_DEMO].reverse().find((n) => n.lancamentoId === l.id)
+      const motivo = motivoSemNota(l, atual); if (motivo) return { ok: false, mensagem: motivo }
+      if (!l.clienteId || !CPFS[l.clienteId]) return { ok: false, mensagem: 'Cadastre o CPF ou CNPJ do cliente para emitir a nota.' }
+      if (descricao.trim().length < 5) return { ok: false, mensagem: 'Descreva o serviço (5 a 1000 letras).' }
+      const n = NOTAS_DEMO.length + 1
+      NOTAS_DEMO.push({ id: `nf${n}`, lancamentoId: l.id, ambiente: notas.ambiente ?? 'sandbox', status: 'emitida', valor: l.valor, descricao: descricao.trim(), numero: String(1000 + n), linkPdf: null, linkXml: null, erro: null })
+      return { ok: true, mensagem: 'Na demonstração nada sai do aparelho: nota de exemplo emitida.' }
+    },
+    async finAsaasNotaCancelar(notaId) {
+      const n = NOTAS_DEMO.find((x) => x.id === notaId)
+      if (!n || !notaCancelavel(n)) return { ok: false, mensagem: 'Esta nota não pode ser cancelada agora.' }
+      n.status = 'cancelada'
+      return { ok: true, mensagem: 'Nota cancelada.' }
     },
     async honorarioCriar(h) {
       const erro = validarHonorario(h); if (erro) throw new Error(erro)
@@ -1007,7 +1163,87 @@ export function criarApiDemo(): Api {
       if (!simular) for (const [i, l] of linhas.entries()) if (l.resultado === 'novo') await this.criarCliente(itens[i])
       return { simulado: simular, novos, existentes, erros, linhas }
     },
+    async migracaoImportar(tipo, itens, simular) {
+      if (itens.length > 1000) throw new Error('Importe em partes de até 1.000 linhas.')
+      const vistos = new Set<string>(); let novos = 0, existentes = 0, erros = 0
+      const criados: { clientes: string[]; casos: string[]; tarefas: string[] } = { clientes: [], casos: [], tarefas: [] }
+      const acharCliente = (it: ItemMigracao): { id?: string; erro?: string } => {
+        const cpf = soDigitos(it.cpf)
+        const porCpf = cpf ? CLIENTES.find((x) => CPFS[x.id] === cpf.padStart(11, '0')) : undefined
+        if (porCpf) return { id: porCpf.id }
+        const porCod = it.codigo ? CLIENTES.find((x) => CODIGOS[x.id] === it.codigo.trim()) : undefined
+        if (porCod) return { id: porCod.id }
+        const n = normalMig(it.nome ?? '')
+        const porNome = n ? CLIENTES.filter((x) => normalMig(x.nome) === n) : []
+        if (porNome.length === 1) return { id: porNome[0].id }
+        if (porNome.length > 1) return { erro: `Há ${porNome.length} clientes com este nome. Use o CPF ou o código da pasta.` }
+        return { erro: 'Cliente não encontrado. Importe os clientes primeiro.' }
+      }
+      const linhas: LinhaMigracao[] = []
+      for (const it of itens) {
+        let resultado: LinhaMigracao['resultado'] = 'novo'; let motivo: string | null = null; let nome = it.nome ?? it.titulo ?? ''
+        if (it.erro) { resultado = 'erro'; motivo = it.erro }
+        else if (tipo === 'clientes') {
+          const cpf = soDigitos(it.cpf).padStart(11, '0')
+          if (soDigitos(it.cpf) && vistos.has(cpf)) { resultado = 'erro'; motivo = 'CPF repetido na planilha.' }
+          else if (soDigitos(it.cpf) && CLIENTES.some((x) => CPFS[x.id] === cpf)) resultado = 'ja'
+          else if (!simular) criados.clientes.push((await this.criarCliente({ nome: it.nome ?? '', cpf: it.cpf, telefone: it.telefone, email: it.email, codigo: it.codigo })).id)
+          if (soDigitos(it.cpf)) vistos.add(cpf)
+        } else {
+          const proc = tipo === 'prazos' && it.processo ? CASOS.find((k) => k.numeroCnj && soDigitos(k.numeroCnj) === it.processo) : undefined
+          const cli = tipo === 'prazos' && it.processo ? (proc ? { id: CLIENTE_DO_CASO[proc.id] } : { erro: 'Processo não encontrado. Importe os casos com o número do processo primeiro.' }) : acharCliente(it)
+          if (cli.erro || !cli.id) { resultado = 'erro'; motivo = cli.erro ?? 'Cliente não encontrado.' }
+          else {
+            nome = CLIENTES.find((x) => x.id === cli.id)?.nome ?? nome
+            const chave = tipo === 'casos' ? `${cli.id}|${it.processo || `${it.area}|${it.produto ?? ''}`}` : `${proc?.id ?? cli.id}|${it.fatal}|${(it.titulo ?? '').toLowerCase()}`
+            if (vistos.has(chave)) { resultado = 'erro'; motivo = tipo === 'casos' ? 'Caso repetido na planilha.' : 'Prazo repetido na planilha.' }
+            else if (tipo === 'casos') {
+              const dono = it.processo ? CASOS.find((k) => k.numeroCnj && soDigitos(k.numeroCnj) === it.processo) : undefined
+              if (dono && CLIENTE_DO_CASO[dono.id] !== cli.id) { resultado = 'erro'; motivo = 'Este processo já é de outro cliente.' }
+              else if (dono) resultado = 'ja'
+              else if (!ETAPAS[it.area]?.length) { resultado = 'erro'; motivo = 'Essa área não está ativa no escritório.' }
+              else if (!simular) {
+                const id = await this.criarCaso({ cliente: cli.id, area: it.area, produto: it.produto || null, relato: it.relato ?? '', responsavel: it.responsavel || null })
+                const k = CASOS.find((x) => x.id === id); if (k && it.processo) k.numeroCnj = mascaraCnj(it.processo)
+                criados.casos.push(id)
+              }
+            } else {
+              const caso = proc ?? (() => { const ks = CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === cli.id && !CASOS_ARQUIVADOS.has(k.id)); return ks.length === 1 ? ks[0] : undefined })()
+              if (tarefasDemo().some((t) => t.status === 'aberta' && t.fatal && t.prazo === it.fatal && t.titulo.toLowerCase() === (it.titulo ?? '').toLowerCase() && caso && t.casoId === caso.id)) resultado = 'ja'
+              else {
+                if (it.fatal < diaSP(new Date())) motivo = 'Prazo fatal já passou: confira.'
+                if (!simular) {
+                  const id = `t${Date.now()}-${criados.tarefas.length}`
+                  tarefasDemo().push({ id, titulo: (it.titulo ?? '').trim(), detalhe: it.detalhe?.trim() || null, prazo: it.interno || it.fatal, fatal: true, responsavel: it.responsavel || null, status: 'aberta', casoId: caso?.id ?? null, tipoId: null })
+                  CRIADA_HA[id] = 0; criados.tarefas.push(id)
+                }
+              }
+            }
+            vistos.add(chave)
+          }
+        }
+        if (resultado === 'novo') novos++; else if (resultado === 'ja') existentes++; else erros++
+        linhas.push({ linha: Number(it.linha), nome, resultado, motivo })
+      }
+      let lote: string | null = null
+      if (!simular && novos > 0) {
+        lote = `lote-${LOTES.length + 1}`
+        LOTES.unshift({ id: lote, tipo, quem: 'ana@silvaprado.exemplo.br', criadoEm: new Date().toISOString(), criados: novos, desfeitoEm: null, podeDesfazer: true, ids: criados })
+      }
+      return { simulado: simular, novos, existentes, erros, linhas, lote }
+    },
+    async migracaoLotes() { return LOTES.map(({ ids: _ids, ...l }) => ({ ...l })) },
+    async migracaoDesfazer(lote) {
+      const l = LOTES.find((x) => x.id === lote)
+      if (!l) throw new Error('Importação não encontrada.')
+      if (!l.podeDesfazer) throw new Error('Esta importação já foi desfeita.')
+      for (const id of l.ids.tarefas) { const t = tarefasDemo().find((x) => x.id === id); if (t && t.status === 'aberta') t.status = 'arquivada' }
+      for (const id of l.ids.casos) CASOS_ARQUIVADOS.add(id)
+      for (const id of l.ids.clientes) ARQUIVADOS.add(id)
+      l.desfeitoEm = new Date().toISOString(); l.podeDesfazer = false
+    },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async funilIndicadores(dias) { return calcularIndicadoresFunil([...LEADS, ...LEADS_ANTIGOS], HIST_LEADS, new Date(), dias) },
     async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
     async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
     async importarLeads(linhas) {
@@ -1018,7 +1254,9 @@ export function criarApiDemo(): Api {
         if (tel && LEADS.some((x) => ['novo', 'conversa', 'proposta'].includes(x.etapa) && (x.telefone ?? '').replace(/\D/g, '').replace(/^55/, '') === tel)) { duplicados++; return }
         const m = validarLead({ ...l, area: '', responsavel: '', proximoContato: '' })
         if (m) { erros.push({ linha: i + 2, erro: m }); return }
-        LEADS.unshift({ id: `ld${Date.now()}${i}`, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
+        const idNovo = `ld${Date.now()}${i}`
+        registrarEtapa(idNovo, 'novo')
+        LEADS.unshift({ id: idNovo, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
           responsavel: 'ana@silvaprado.exemplo.br', proximoContato: null, etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
         importados++
       })
@@ -1030,18 +1268,21 @@ export function criarApiDemo(): Api {
         assunto: l.assunto.trim() || null, responsavel: l.responsavel || null, proximoContato: l.proximoContato || null }
       if (id) { const x = LEADS.find((y) => y.id === id); if (!x) throw new Error('Atendimento não encontrado.'); Object.assign(x, dados); return id }
       const novoId = `ld${Date.now()}`
+      registrarEtapa(novoId, 'novo')
       LEADS.unshift({ id: novoId, ...dados, responsavel: dados.responsavel ?? 'ana@silvaprado.exemplo.br', etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
       return novoId
     },
     async etapaLead(id, etapa, motivo) {
       const x = LEADS.find((y) => y.id === id); if (!x || x.etapa === 'contratou') throw new Error('Atendimento não encontrado ou já contratado.')
       if (etapa === 'perdido' && (motivo ?? '').trim().length < 2) throw new Error('Diga o motivo.')
+      if (x.etapa !== etapa) registrarEtapa(x.id, etapa)
       x.etapa = etapa; x.motivoPerda = etapa === 'perdido' ? motivo!.trim() : null
     },
     async converterLead(id, area, produto) {
       const x = LEADS.find((y) => y.id === id); if (!x) throw new Error('Atendimento não encontrado.')
       const cli = await this.criarCliente({ nome: x.nome, telefone: x.telefone ?? undefined })
       const caso = await this.criarCaso({ cliente: cli.id, area, produto, relato: x.assunto ?? '', responsavel: x.responsavel })
+      registrarEtapa(x.id, 'contratou')
       x.etapa = 'contratou'; x.clienteId = cli.id
       return { cliente: cli.id, caso }
     },
@@ -1188,6 +1429,21 @@ export function criarApiDemo(): Api {
       if (m.fundador) throw new Error('O acesso de fundador só é alterado pela administração do HiAdv.')
       if (!ativo && m.papel === 'master' && !EQUIPE_DEMO.some((x) => x !== m && x.papel === 'master' && x.ativo)) throw new Error('O escritório precisa de pelo menos um ADM ativo.')
       m.ativo = ativo
+    },
+    async meuHorario() {
+      const ver = papelDemo()
+      const m = EQUIPE_DEMO.find((x) => x.papel === ver)
+      const sujeito = (ver === 'colaborador' || ver === 'parceiro') && !(m && HORARIO_DEMO.livres.includes(m.email))
+      return { sujeito, expediente: { ...HORARIO_DEMO.expediente, dias: [...HORARIO_DEMO.expediente.dias] } }
+    },
+    async expedienteVer() { return JSON.parse(JSON.stringify(HORARIO_DEMO)) as HorarioEscritorio },
+    async expedienteSalvar(e) {
+      const problema = validarExpediente(e); if (problema) throw new Error(problema)
+      HORARIO_DEMO.expediente = { ...e, dias: [...new Set(e.dias)].sort() }
+    },
+    async acessoLivreHorario(email, livre) {
+      if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
+      HORARIO_DEMO.livres = livre ? [...new Set([...HORARIO_DEMO.livres, email])] : HORARIO_DEMO.livres.filter((x) => x !== email)
     },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },

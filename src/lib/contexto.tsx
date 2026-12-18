@@ -2,6 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useQueryClient } from '@tanstack/react-query'
 import type { Api, Perfil } from '../data/api'
 import { marcarLiberado } from './desbloqueio'
+import { estaLiberado, mensagemFora } from '../data/horario'
+
+/** Login fora do horário de acesso do escritório (hiadv65). A mensagem já diz quando volta. */
+export class ForaDoHorario extends Error {}
 
 const ApiCtx = createContext<Api | null>(null)
 
@@ -39,6 +43,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   const esteveDentro = useRef(false)
 
   const carregarPerfil = useCallback(async () => {
+    // Antes do perfil: fora do horário o servidor nem reconhece a pessoa no escritório.
+    const h = await api.meuHorario().catch(() => null)
+    const agora = new Date()
+    if (h?.expediente && !estaLiberado(h, agora)) {
+      await api.sair().catch(() => {})
+      throw new ForaDoHorario(mensagemFora(h.expediente, agora))
+    }
     const p = await api.perfil()
     esteveDentro.current = true
     setPerfil(p)
@@ -49,7 +60,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     let vivo = true
     api.temSessao().then((ok) => {
       if (!vivo) return
-      if (ok) carregarPerfil().catch(() => vivo && setEstado('fora'))
+      if (ok) carregarPerfil().catch((x) => { if (!vivo) return; if (x instanceof ForaDoHorario) setAviso(x.message); setEstado('fora') })
       else setEstado('fora')
     })
     const parar = api.aoMudarSessao((logado) => {
@@ -64,7 +75,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       setAviso(null)
       await api.entrar(email, senha)
       marcarLiberado() // acabou de digitar a senha: não pede o desbloqueio de novo nesta abertura
-      await carregarPerfil()
+      try { await carregarPerfil() } catch (x) { if (x instanceof ForaDoHorario) setAviso(x.message); throw x }
     },
     async criarSenha(email, mestra, nova) {
       setAviso(null)

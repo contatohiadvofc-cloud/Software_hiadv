@@ -13,6 +13,8 @@ export type Compromisso = {
   quem: string
   /** já aconteceu (perícia ou audiência realizada): aparece apagado no calendário */
   feito?: boolean
+  /** prazo de tarefa: o dia é o do prazo interno ou o do fatal */
+  marco?: 'interno' | 'fatal'
 }
 export type DiaAgenda = { dia: string; rotulo: string; itens: Compromisso[] }
 
@@ -75,6 +77,23 @@ export function semanaDe(dia: string): string[] {
 }
 
 export { somaDias }
+
+const curta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+
+/** Prazo fatal com prazo interno vira dois itens: um no dia do interno e outro no do fatal, cada um citando o outro. */
+export function marcosDoPrazo(fatal: Compromisso, interno: string | null): Compromisso[] {
+  if (!interno || interno >= fatal.dia) return [{ ...fatal, marco: 'fatal' }]
+  const junto = (x: string) => [x, fatal.local].filter(Boolean).join(' · ')
+  return [
+    { ...fatal, id: `${fatal.id}#interno`, dia: interno, marco: 'interno', local: junto(`Fatal ${curta(fatal.dia)}`) },
+    { ...fatal, marco: 'fatal', local: junto(`Interno ${curta(interno)}`) },
+  ]
+}
+
+/** Id da tarefa (ou do compromisso) por trás do item, sem o prefixo e sem o "#interno". */
+export function refDoCompromisso(id: string): string {
+  return id.replace(/^[pat]:/, '').replace(/#interno$/, '')
+}
 
 /** Compromissos por dia, cada dia em ordem: o que vale o dia todo (prazo) primeiro, depois por horário. */
 export function porDia(lista: Compromisso[]): Map<string, Compromisso[]> {
