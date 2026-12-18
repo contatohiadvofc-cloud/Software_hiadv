@@ -87,3 +87,23 @@ describe('colar o link do Meu Processo', () => {
     expect(codigoMeuProcesso(`https://x.com/mp/${c}ff`)).toBeNull()
   })
 })
+
+describe('site de vendas: mensagem sem custo e preço por pessoa', () => {
+  it('diz que a mensagem com o cliente pelo Meu Processo não tem custo', () => {
+    expect(html).toContain('id="sem-custo"')
+    expect(html).toContain('Mensagem com o cliente sem custo')
+    expect(html).toContain('<b>Mensagem sem custo</b>')
+  })
+  it('o preço por pessoa do HiAdv bate com a mensalidade e os acessos de cada plano', () => {
+    const acessos: Record<string, number> = { pro: 2, premium: 9, senior: 20 }
+    const tabela = norm(html.slice(html.indexOf('id="compara"'), html.indexOf('</table>', html.indexOf('id="compara"'))))
+    for (const p of PLANOS.filter((x) => !x.emBreve)) {
+      expect(tabela).toContain(norm(preco(p.preco)))
+      expect(tabela).toContain(norm(preco(Math.round((p.preco / acessos[p.id]) * 100) / 100)))
+      expect(tabela).toContain(`com ${acessos[p.id]} acessos`)
+    }
+  })
+  it('não cita concorrente pelo nome', () => {
+    for (const r of [/juridiq/i, /eterno/i, /jurichat/i, /advbox/i, /astrea/i, /projuris/i]) expect(html).not.toMatch(r)
+  })
+})

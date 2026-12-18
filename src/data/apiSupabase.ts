@@ -28,7 +28,7 @@ import { lerValor, type CobrancaParcela, type SituacaoCobranca } from './finance
 import { SEM_NOTAS, type GrupoDre, type SentidoFin, type SituacaoNota } from './financeiroContabil'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
-import type { Lead } from './atendimentos'
+import type { IndicadoresFunil, Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import type { Portal } from './portal'
 import type { GrupoAtualizacoes, MensagemCliente } from './suporte'
@@ -933,6 +933,16 @@ export function criarApiSupabase(url: string, chave: string): Api {
         assunto: (x.assunto as string) ?? null, etapa: x.etapa as Lead['etapa'], motivoPerda: (x.motivo_perda as string) ?? null, responsavel: (x.responsavel as string) ?? null,
         proximoContato: (x.proximo_contato as string) ?? null, clienteId: (x.cliente_id as string) ?? null, criadoEm: String(x.criado_em),
       }))
+    },
+    async funilIndicadores(dias) {
+      const r = okOuErro(verificar(await sb.rpc('hiadv_funil_indicadores', { p_dias: dias }))) as Record<string, unknown>
+      const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+      const g = (r.geral ?? {}) as Record<string, unknown>
+      return {
+        dias: Number(r.dias), desde: (r.desde as string) ?? null,
+        etapas: ((r.etapas as Record<string, unknown>[]) ?? []).map((e) => ({ etapa: e.etapa as IndicadoresFunil['etapas'][number]['etapa'], passaram: Number(e.passaram), avancaram: Number(e.avancaram), perderam: Number(e.perderam), aqui: Number(e.aqui), medianaDias: num(e.mediana_dias) })),
+        geral: { entraram: Number(g.entraram ?? 0), contratou: Number(g.contratou ?? 0), perdido: Number(g.perdido ?? 0), medianaDiasCliente: num(g.mediana_dias_cliente) },
+      }
     },
     async leadMensagens(id) {
       const r = await sb.rpc('hiadv_lead_mensagens', { p_lead: id })

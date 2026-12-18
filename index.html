@@ -206,6 +206,21 @@ p{max-width:66ch}
 .face ul{margin:0;padding-inline-start:18px;font-size:15px;display:grid;gap:6px}
 .face .btn{margin-top:auto}
 .virar{background:none;border:0;color:inherit;font:600 15px var(--sans);text-decoration:underline;cursor:pointer;min-height:44px;text-align:start;padding:0}
+.sem-custo{border-inline-start:3px solid var(--bordo2);padding:4px 0 4px 16px;margin:0 0 24px;max-width:56ch}
+.sem-custo p{margin:0;color:var(--suave);font-size:16px}
+.sem-custo .sc-titulo{color:var(--tinta);font-weight:700;font-size:18px;margin-bottom:4px}
+.compara{margin-top:40px;max-width:1120px}
+.compara h3{font-size:24px;margin:0 0 6px}
+.compara table{width:100%;border-collapse:collapse;margin:16px 0 10px;font-size:15px}
+.compara th,.compara td{text-align:start;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--linha)}
+.compara thead th{font-size:14px;color:var(--suave);font-weight:600}
+.compara thead th:nth-child(2){color:var(--bordo2)}
+.compara tbody th{font-weight:600}
+.compara td b{display:block;font-size:20px;font-weight:700}
+.compara td:nth-child(2){background:var(--bg)}
+.compara td:nth-child(2) b{color:var(--bordo2)}
+.compara small{display:block;color:var(--suave);font-size:13px;margin-top:2px}
+@media(max-width:600px){.compara thead{display:none}.compara tbody tr{display:block;padding:12px 0;border-bottom:1px solid var(--linha)}.compara tbody th,.compara td{display:block;border:0;padding:4px 0}.compara td:nth-child(2){background:none}.compara td::before{content:attr(data-l);display:block;font-size:12px;color:var(--suave)}.compara td b{font-size:18px;display:inline;margin-inline-end:6px}}
 .seg ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;list-style:none;padding:0;margin:24px 0 0}
 .seg li{background:var(--bg2);border-radius:12px;padding:16px}
 details{border-top:1px solid var(--linha);padding:14px 0}
@@ -494,6 +509,7 @@ footer.rodape{background:var(--nav);color:#c5d1ea}footer.rodape a,footer.rodape 
       <li class="surge"><b>Preço à vista</b>A partir de R$ 99,90 por mês, sem fidelidade no mensal.</li>
       <li class="surge"><b>Teste com os seus dados</b>90 dias com tudo liberado, e a equipe importa a sua planilha de clientes sem custo.</li>
       <li class="surge"><b>Instala pelo navegador</b>Android, iPhone e computador, como um aplicativo comum. <a href="#apps">Baixar os apps</a></li>
+      <li class="surge"><b>Mensagem sem custo</b>O cliente recebe os avisos e conversa com o escritório pelo Meu Processo, sem cobrança por mensagem.</li>
       <li class="surge"><b>Decisão do advogado</b>Nada vai ao cliente sem alguém da equipe conferir.</li>
       <li class="surge"><b>Em uso todos os dias</b>Mais de 200 processos já acompanhados no HiAdv.</li>
     </ul></div>
@@ -707,6 +723,10 @@ footer.rodape{background:var(--nav);color:#c5d1ea}footer.rodape a,footer.rodape 
       <div>
         <h2 class="revela">O cliente acompanha sem precisar perguntar</h2>
         <p class="lead surge">Toque em “Avisar audiência” no celular do escritório e veja o aviso chegar no Meu Processo do cliente. Na vida real, alguém da equipe confere antes de enviar.</p>
+        <div class="sem-custo surge" id="sem-custo">
+          <p class="sc-titulo">Mensagem com o cliente sem custo</p>
+          <p>Avisos e conversas pelo Meu Processo não são cobrados por mensagem, em nenhum plano. No WhatsApp oficial, a Meta cobra por mensagem que o escritório inicia.</p>
+        </div>
         <button class="btn btn-linha" id="reiniciarCel" type="button">Recomeçar</button>
       </div>
       <div class="cels">
@@ -743,6 +763,20 @@ footer.rodape{background:var(--nav);color:#c5d1ea}footer.rodape a,footer.rodape 
       </div>
       <p class="nota">Toque em “Ver o que inclui” para virar a ficha. A IA própria do escritório pode ser conectada a partir do Pleno. O Pacote Sara, a assistente que executa as ações pedidas pela equipe, é contratado à parte no Sênior, por R$ 139,99 a mais por mês, com implantação. A migração da sua planilha de clientes é gratuita. Não sabe qual escolher? <a href="/aderir" data-aderir>Responda o questionário de 1 minuto</a>.</p>
       <div class="planos planos-3" id="planosGrade"><noscript><p>Júnior: R$ 99,90 por mês. Pleno: R$ 184,50 por mês. Sênior: R$ 328,79 por mês.</p></noscript></div>
+      <div class="compara surge" id="compara">
+        <h3 id="t-compara">Quanto custa cada pessoa da equipe</h3>
+        <p class="nota">Mensalidade dividida pelo número de acessos do plano, comparada com dois sistemas jurídicos brasileiros que mostram o preço no próprio site.</p>
+        <table aria-labelledby="t-compara">
+          <thead><tr><th scope="col">Faixa</th><th scope="col">HiAdv</th><th scope="col">Sistema A</th><th scope="col">Sistema B</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Entrada</th><td data-l="HiAdv"><b class="num">R$ 49,95</b> por pessoa<small>Júnior, R$ 99,90 com 2 acessos</small></td><td data-l="Sistema A"><b class="num">R$ 64,90</b> por pessoa<small>R$ 64,90 com 1 usuário</small></td><td data-l="Sistema B"><b class="num">R$ 249,00</b> por pessoa<small>R$ 249,00 com 1 usuário</small></td></tr>
+            <tr><th scope="row">Equipe</th><td data-l="HiAdv"><b class="num">R$ 20,50</b> por pessoa<small>Pleno, R$ 184,50 com 9 acessos</small></td><td data-l="Sistema A"><b class="num">R$ 124,95</b> por pessoa<small>R$ 249,90 com 2 usuários</small></td><td data-l="Sistema B"><b class="num">R$ 499,00</b> por pessoa<small>R$ 499,00 com 1 usuário</small></td></tr>
+            <tr><th scope="row">Completo</th><td data-l="HiAdv"><b class="num">R$ 16,44</b> por pessoa<small>Sênior, R$ 328,79 com 20 acessos</small></td><td data-l="Sistema A"><b class="num">R$ 76,98</b> por pessoa<small>R$ 384,90 com 5 usuários</small></td><td data-l="Sistema B"><b class="num">R$ 699,00</b> por pessoa<small>R$ 699,00 com 1 usuário</small></td></tr>
+            <tr><th scope="row">Teste grátis</th><td data-l="HiAdv"><b>90 dias</b><small>com tudo do Sênior, menos o Pacote Sara</small></td><td data-l="Sistema A"><b>7 dias</b></td><td data-l="Sistema B"><b>Não informado</b></td></tr>
+          </tbody>
+        </table>
+        <p class="nota">Preços mensais, sem desconto anual, conferidos em 18/12/2026 nos sites de cada sistema. Os outros sistemas podem mudar os valores a qualquer momento, e cada um inclui recursos diferentes: compare também o que cada plano oferece.</p>
+      </div>
     </div>
   </section>
 
