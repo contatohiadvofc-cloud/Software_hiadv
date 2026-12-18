@@ -29,11 +29,11 @@ import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
-import type { Pessoa, Tarefa } from './tarefas'
+import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { citadosNovos, comUsuarios, validarUsuario, type Mencao } from './mencoes'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
-import type { Compromisso } from './agenda'
+import { nomeTipo, validarCompromisso, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
 import { validarLead, type Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
@@ -61,6 +61,7 @@ const HORAS: (RegistroHoras & { cliente: string })[] = [
 const PORTAIS = new Map<string, { cliente: string; expira: string; acessos: number }>()
 let contatoDemo = { cidade: 'Capinzal' as string | null, whatsapp: '49999990000' as string | null }
 let agendaDemo = false
+const COMPROMISSOS_DEMO: Compromisso[] = []
 const ADESOES: Adesao[] = []
 const VAGAS: Vaga[] = [{ id: 'vg1', slug: 'assistente-de-triagem-documental', escritorioSlug: 'silva-prado-advocacia', status: 'aberta', total: 3, novos: 1, criadoEm: '2026-11-20T10:00:00Z',
   funcao: 'triagem', titulo: 'Assistente de triagem documental', regime: 'CLT', modalidade: 'Remoto', jornada: 'Seg. a sex., 8h às 17h', cidade: '', salario: 2300, salarioObs: '+ bonificação por meta',
@@ -271,9 +272,28 @@ function tarefasDemo() {
     { id: 't5', titulo: 'Recurso ordinário', detalhe: 'Diego Alves x Comércio Beta', prazo: dia(4), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
     { id: 't6', titulo: 'Calcular verbas rescisórias', detalhe: 'Lúcia Farias', prazo: dia(12), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
     { id: 't7', titulo: 'Organizar pasta do cliente', detalhe: 'Marcos Dias', prazo: null, fatal: false, responsavel: null, status: 'aberta' },
+    { id: 'tp1', titulo: 'Manifestação sobre o laudo · Rita Moura', detalhe: 'Intimação: manifestar-se sobre o laudo pericial juntado no evento 32 (15 dias).', prazo: dia(14), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta' },
+    { id: 't8', titulo: 'Pedir exames atualizados · Rita Moura', detalhe: 'Levar para a perícia: raio-x do punho e laudo do ortopedista.', prazo: dia(1), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
+    { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
+    { id: 't10', titulo: 'Decisão: analisar e avisar a cliente · Rita Moura', detalhe: 'Lançada antes de ligar ao caso: abra e use "Ligar a um caso".', prazo: dia(3), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
   ]
+  for (const t of TAREFAS) { t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null }
   return TAREFAS
 }
+
+const TIPOS_TAREFA: TipoTarefa[] = [
+  ['Conferir', 1, false, null], ['Manifestação', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.'], ['Contestação', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.'],
+  ['Recurso', null, true, 'Prazo processual: confira a contagem na calculadora de prazos.'], ['Pedir documentos', 2, false, 'Documentos a pedir ao cliente:'], ['Protocolar', 1, false, null],
+  ['Diligência', 3, false, 'Onde, o quê e com quem:'], ['Preparar perícia', 5, false, 'Quesitos, documentos médicos e orientação ao cliente.'], ['Preparar audiência', 5, false, 'Testemunhas, documentos e orientação ao cliente.'],
+  ['Ligar para o cliente', 1, false, null], ['Cálculo', 3, false, null],
+].map(([nome, dias, processual, modelo], i) => ({ id: `tt${i + 1}`, nome: nome as string, prazoDias: dias as number | null, responsavel: null, modelo: modelo as string | null, processual: processual as boolean, ativo: true, ordem: (i + 1) * 10 }))
+const TIPO_DA_TAREFA: Record<string, string> = { t1: 'tt5', t2: 'tt3', t3: 'tt2', t4: 'tt1', t5: 'tt4', t6: 'tt11', tp1: 'tt2', t8: 'tt5', t9: 'tt1' }
+
+/** Vínculo tarefa → caso no modo demonstração (hiadv51). t7 é tarefa solta do cliente, sem caso. */
+const CASO_DA_TAREFA: Record<string, string> = { t1: 'k2', t2: 'k1', t3: 'k8', t4: 'k7', t5: 'k4', t6: 'k5', tp1: 'k6', t8: 'k6', t9: 'k6' }
+/** Quando cada tarefa demo foi criada (dias atrás) e concluída. */
+const CRIADA_HA: Record<string, number> = { t1: 6, t2: 9, t3: 5, t4: 2, t5: 3, t6: 1, t7: 10, tp1: 0, t8: 4, t9: 15, t10: 20 }
+const PROCESSO_DO_CASO: Record<string, string> = { k6: 'p1', k1: 'p2', k8: 'p3' }
 
 const SUB_DEMO: Record<string, string> = {
   t1: 'Trabalhista · Carla Mendes', t2: 'Trabalhista · Bruno Teixeira x Metalúrgica Alfa', t3: 'Previdenciário · José Lima', t4: 'Previdenciário · Paula Nunes',
@@ -420,13 +440,68 @@ export function criarApiDemo(): Api {
         cliente: cli ? { id: cli.id, nome: cli.nome } : null, andamentos, tarefas, casos,
       }
     },
+    async linhaDoTempo(casoId) {
+      const c = CASOS.find((x) => x.id === casoId)
+      if (!c) throw new Error('Caso não encontrado.')
+      const proc = PROCESSO_DO_CASO[casoId] ?? null
+      const cli = CLIENTE_DO_CASO[casoId]
+      const ev: Record<string, unknown>[] = []
+      ;[...(HIST[casoId] ?? []), { evento: 'status', de: null, para: c.status, detalhe: null, quem: 'Ana Prado', em: new Date(Date.now() - c.dias * 86400000).toISOString() }]
+        .forEach((h, n) => ev.push({ id: `h:${n}`, tipo: 'caso', quando: h.em, evento: h.evento, de: h.de, para: h.para, detalhe: h.detalhe, quem: h.quem }))
+      for (const t of tarefasDemo().filter((x) => x.casoId === casoId && x.status !== 'arquivada')) {
+        ev.push({ id: `t:${t.id}`, tarefa_id: t.id, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, detalhe: t.detalhe, quem: t.responsavel, situacao: t.status, prazo: t.prazo,
+          criada_em: haDias(CRIADA_HA[t.id] ?? 0, 11), concluida_em: t.status === 'feita' ? haDias(Math.max(0, (CRIADA_HA[t.id] ?? 1) - 3), 16) : null, conferido_por: t.conferidoPor ?? null, conferido_em: t.conferidoEm ?? null, tipo_id: t.tipoId ?? null, tipo_nome: TIPOS_TAREFA.find((x) => x.id === t.tipoId)?.nome ?? null })
+      }
+      for (const p of PUBLICACOES.filter((x) => proc && x.processoId === proc)) ev.push({ id: `m:${p.id}`, tipo: p.publicacao ? 'publicacao' : 'andamento', quando: p.quando, titulo: p.titulo, detalhe: p.texto, processo_id: p.processoId, fonte: p.publicacao ? 'DJEN' : 'Tribunal' })
+      if (casoId === 'k6') {
+        ev.push({ id: 'p:d3', tipo: 'pericia', quando: new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10) + 'T12:30:00Z', titulo: 'Perícia médica', detalhe: 'Justiça Federal de Joaçaba, sala 2', quem: EQUIPE[0].email })
+        ev.push({ id: 'p:d0', tipo: 'pericia', quando: haDias(40, 13), titulo: 'Perícia administrativa (INSS)', detalhe: 'Agência de Capinzal', quem: EQUIPE[0].email })
+      }
+      if (casoId === 'k1') ev.push({ id: 'a:d4', tipo: 'audiencia', quando: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10) + 'T17:00:00Z', titulo: 'Audiência de conciliação', detalhe: 'Por videoconferência', quem: EQUIPE[1].email })
+      for (const h of HONORARIOS.filter((x) => x.clienteId === cli)) {
+        for (const l of LANCAMENTOS.filter((x) => x.honorarioId === h.id)) ev.push({ id: `f:${l.id}`, tipo: 'honorario', titulo: l.titulo, valor: l.valor, prazo: l.vencimento, pago_em: l.pagoEm, situacao: l.pagoEm ? 'paga' : 'aberta' })
+      }
+      return { eventos: ev, processoId: proc }
+    },
+    async tarefaVinculo(tarefaId) {
+      const t = tarefasDemo().find((x) => x.id === tarefaId)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      const ler = (k: (typeof CASOS)[number]): CasoVinculo => ({ id: k.id, produto: k.produto, status: k.status, area: AREA_DO_CASO[k.id], cliente: k.cliente })
+      const atual = t.casoId ? CASOS.find((k) => k.id === t.casoId) : undefined
+      const cli = atual ? CLIENTE_DO_CASO[atual.id] : CLIENTES.find((c) => (t.detalhe ?? '').includes(c.nome) || t.titulo.includes(c.nome))?.id
+      return { caso: atual ? ler(atual) : null, opcoes: CASOS.filter((k) => !CASOS_ARQUIVADOS.has(k.id) && cli && CLIENTE_DO_CASO[k.id] === cli).map(ler) }
+    },
+    async tarefaTipos() { return TIPOS_TAREFA.map((t) => ({ ...t })) },
+    async salvarTarefaTipo(t) {
+      const nome = t.nome.trim()
+      if (nome.length < 2) throw new Error('Dê um nome de 2 a 60 letras ao tipo.')
+      if (TIPOS_TAREFA.some((x) => x.id !== t.id && x.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe um tipo com esse nome.')
+      const dados = { nome, prazoDias: t.prazoDias.trim() ? Number(t.prazoDias) : null, responsavel: t.responsavel || null, modelo: t.modelo.trim() || null, processual: t.processual }
+      const x = t.id ? TIPOS_TAREFA.find((y) => y.id === t.id) : undefined
+      if (x) Object.assign(x, dados, { ativo: t.ativo ?? x.ativo })
+      else TIPOS_TAREFA.push({ id: `tt${Date.now()}`, ...dados, ativo: true, ordem: TIPOS_TAREFA.length * 10 + 10 })
+    },
+    async definirTipoTarefa(tarefaId, tipoId) {
+      const t = tarefasDemo().find((x) => x.id === tarefaId)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      t.tipoId = tipoId
+    },
+    async vincularTarefaCaso(tarefaId, casoId) {
+      const t = tarefasDemo().find((x) => x.id === tarefaId)
+      if (!t) throw new Error('Tarefa não encontrada.')
+      if (casoId && !CASOS.some((k) => k.id === casoId)) throw new Error('Caso não encontrado.')
+      const agora = new Date().toISOString()
+      if (t.casoId && t.casoId !== casoId) (HIST[t.casoId] ??= []).unshift({ evento: 'tarefa', de: 'desvinculada', para: null, detalhe: `Tarefa saiu deste caso: ${t.titulo}`, quem: 'Ana Prado', em: agora })
+      if (casoId && t.casoId !== casoId) (HIST[casoId] ??= []).unshift({ evento: 'tarefa', de: 'vinculada', para: null, detalhe: `Tarefa ligada a este caso: ${t.titulo}`, quem: 'Ana Prado', em: agora })
+      t.casoId = casoId
+    },
     async ficha(id): Promise<Ficha> {
       const c = CASOS.find((x) => x.id === id)
       if (!c) throw new Error('Caso não encontrado.')
       const area = AREA_DO_CASO[id]
       const n = c.gateTotal
       return {
-        id, area, cliente: c.cliente, status: c.status, produto: c.produto, numeroCnj: c.numeroCnj,
+        id, area, cliente: c.cliente, clienteId: CLIENTES.find((x) => x.nome === c.cliente)?.id ?? null, status: c.status, produto: c.produto, numeroCnj: c.numeroCnj,
         campos: { ...(CAMPOS[id] ?? {}) }, defs: DEFS[area] ?? [],
         relato: RELATOS[id] ?? null,
         beneficio: AREAS_PREVIDENCIARIAS.includes(area) ? Object.fromEntries(BENEFICIO_DEFS.map((b) => [b.chave, BENEF[id]?.[b.chave] ?? null])) : null,
@@ -547,9 +622,10 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      const id = pub?.tarefa?.id ?? `t${Date.now()}`
-      tarefasDemo().push({ id, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta' })
-      return { juntada: false, id }
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
+      tarefasDemo().push(nova)
+      CRIADA_HA[nova.id] = 0
+      return { juntada: false, id: nova.id }
     },
     async conferirPrazo(id, desfazer = false) {
       const t = tarefasDemo().find((x) => x.id === id)
@@ -619,7 +695,13 @@ export function criarApiDemo(): Api {
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
         { ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' },
+        ...COMPROMISSOS_DEMO,
       ]
+    },
+    async criarCompromisso(c) {
+      const m = validarCompromisso(c)
+      if (m) throw new Error(m)
+      COMPROMISSOS_DEMO.push({ id: `${c.origem === 'pericia' ? 'p' : 'a'}n${Date.now()}`, tipo: c.origem, titulo: `${c.origem === 'pericia' ? 'Perícia' : 'Audiência'} ${nomeTipo(c.tipo, '').toLowerCase()}`.trim(), cliente: '', clienteId: null, dia: c.dia, hora: c.hora, local: [c.modo === 'virtual' && c.origem === 'audiencia' ? 'Virtual' : null, c.local.trim()].filter(Boolean).join(' · '), quem: 'Ana' })
     },
     async salvarRelato(id, relato) {
       if (relato.length > 20000) throw new Error('O relato passa de 20 mil caracteres.')
@@ -916,7 +998,7 @@ export function criarApiDemo(): Api {
       const cli = CLIENTES.find((x) => x.id === c.cliente); if (!cli) throw new Error('Cliente não encontrado.')
       const etapas = ETAPAS[c.area]; if (!etapas?.length) throw new Error('Essa área não está ativa no escritório.')
       const id = `k${CASOS.length + 1}-${Date.now() % 100000}`
-      const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.nome ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
+      const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.doc ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
       CASOS.push({ id, cliente: cli.nome, status: etapas[0].status, dias: 0, produto: prod, numeroCnj: null, gateOk: 0, gateTotal: 5 })
       AREA_DO_CASO[id] = c.area; CLIENTE_DO_CASO[id] = cli.id
       if (c.relato.trim()) RELATOS[id] = c.relato.trim()

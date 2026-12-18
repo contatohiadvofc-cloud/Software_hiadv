@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparTarefas, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { agruparTarefas, aplicarTipo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { diaSP } from '../data/seuDia'
 import { diaSemanaBR, mesBR, semanasDoMes } from '../data/datas'
 import { CampoData } from '../design/components/CampoData'
@@ -103,6 +104,8 @@ export function Tarefas() {
   const [nova, setNova] = useState<NovaTarefa>(VAZIA)
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo'; mensagem: string } | null>(null)
   const [busca, setBusca] = useState('')
+  const [tipoFiltro, setTipoFiltro] = useState('')
+  const tipos = useTiposTarefa().data ?? null
   const [visao, setVisao] = useState<VisaoTarefas>('lista')
   const [aberta, setAberta] = useState<Tarefa | null>(null)
   const mencionaveis = usePessoasMencao()
@@ -119,7 +122,7 @@ export function Tarefas() {
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const q = useQuery({ queryKey: chave, queryFn: () => api.tarefas(pessoa), enabled: !!perfil })
   const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
-  const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca), [q.data, busca])
+  const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca).filter((t) => !tipoFiltro || (tipoFiltro === 'sem' ? !t.tipoId : t.tipoId === tipoFiltro)), [q.data, busca, tipoFiltro])
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
   const total = q.data?.length ?? 0
   // ?t=<id>: a menção da Caixa de entrada abre a tarefa direto (mesmo que seja de outra pessoa)
@@ -216,6 +219,16 @@ export function Tarefas() {
         <div className="hv-barra tarefas-barra">
           <label className="sr-only" htmlFor="t-busca">Buscar tarefa</label>
           <input id="t-busca" type="search" className="hv-input tarefas-busca" placeholder="Buscar por título, cliente ou detalhe" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {tipos && tipos.length > 0 && (
+            <>
+              <label className="sr-only" htmlFor="t-tipo">Tipo de tarefa</label>
+              <select id="t-tipo" className="hv-input tarefas-tipo" value={tipoFiltro} onChange={(e) => setTipoFiltro(e.target.value)}>
+                <option value="">Todos os tipos</option>
+                {tipos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                <option value="sem">Sem tipo</option>
+              </select>
+            </>
+          )}
           <Filtros rotulo="Forma de ver" valor={visao} aoMudar={setVisao} opcoes={[{ id: 'lista', rotulo: 'Lista' }, { id: 'quadro', rotulo: 'Quadro' }, { id: 'calendario', rotulo: 'Calendário' }]} />
         </div>
         {q.isLoading && <Carregando painel texto="Carregando…" />}
@@ -254,6 +267,7 @@ export function Tarefas() {
       <PrazoDialog aberto={prazoAberto} aoFechar={() => setPrazoAberto(false)} />
       <Dialog open={novaAberta} onOpenChange={setNovaAberta} title="Nova tarefa">
         <form className="hv-dialog-body catalogo-pilha" onSubmit={enviar} noValidate>
+          <CampoTipoTarefa id="nt-tipo" valor={nova.tipoId ?? null} aoEscolher={(t) => { setNova({ ...aplicarTipo(nova, t, tipos?.find((x) => x.id === nova.tipoId) ?? null), tipoId: t?.id ?? null }); setErro(null) }} />
           <div className="hv-field">
             <label htmlFor="nt-titulo">O que precisa ser feito</label>
             <input ref={refTituloFoco} id="nt-titulo" className="hv-input" value={nova.titulo} maxLength={200}
@@ -276,8 +290,8 @@ export function Tarefas() {
             </div>
           </div>
           <div className="hv-field">
-            <label htmlFor="nt-detalhe">Detalhe (opcional)</label>
-            <TextoComMencao id="nt-detalhe" className="hv-input textarea" rows={3} valor={nova.detalhe} aoMudar={(v) => setNova((x) => ({ ...x, detalhe: v }))} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="nt-detalhe-dica" />
+            <label htmlFor="nt-detalhe">Detalhe e anotações</label>
+            <TextoComMencao id="nt-detalhe" className="hv-input textarea" rows={4} maxLength={2000} valor={nova.detalhe} aoMudar={(v) => setNova((x) => ({ ...x, detalhe: v }))} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="nt-detalhe-dica" />
             <p id="nt-detalhe-dica" className="hv-hint">{DICA_MENCAO}</p>
           </div>
           <div className="catalogo-linha">

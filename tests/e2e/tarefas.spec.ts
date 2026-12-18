@@ -47,3 +47,24 @@ test('nova tarefa: confere o título e envia ao servidor', async ({ page }) => {
   await expect(page.getByText('Tarefa criada.')).toBeVisible()
   expect(est.tarefasCriadas[0]).toMatchObject({ p_titulo: 'Ligar para o perito', p_responsavel: 'ana@silvaprado.exemplo.br', p_prazo: hoje })
 })
+
+test('nova tarefa: o tipo vem primeiro, preenche o título e o modelo e é gravado (hiadv51)', async ({ page }) => {
+  const tiposTarefa = [
+    { id: 'tt1', nome: 'Conferir', prazo_dias: null, responsavel: null, modelo: 'Conferir o documento recebido.', processual: false, ativo: true, ordem: 10 },
+    { id: 'tt2', nome: 'Diligência', prazo_dias: null, responsavel: null, modelo: null, processual: false, ativo: false, ordem: 20 },
+  ]
+  const est = await simularSupabase(page, { tarefas, tiposTarefa })
+  await abrir(page)
+  await page.getByRole('button', { name: 'Nova tarefa' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Nova tarefa' })
+  const tipo = dlg.getByLabel('Tipo de tarefa')
+  await expect(tipo.locator('option')).toHaveText(['Sem tipo (escrever à mão)', 'Conferir']) // desativado não aparece
+  await tipo.selectOption('tt1')
+  await expect(dlg.getByLabel('O que precisa ser feito')).toHaveValue('Conferir')
+  await expect(dlg.getByLabel('Detalhe e anotações')).toHaveValue('Conferir o documento recebido.')
+  await dlg.getByLabel('O que precisa ser feito').fill('Conferir · LUCIA TERESINHA FERRARI')
+  await dlg.getByRole('button', { name: 'Criar tarefa' }).click()
+  await expect(page.getByText('Tarefa criada.')).toBeVisible()
+  expect(est.tarefasCriadas[0]).toMatchObject({ p_titulo: 'Conferir · LUCIA TERESINHA FERRARI', p_detalhe: 'Conferir o documento recebido.' })
+  expect(est.rpcs.find((x) => x.nome === 'tarefa_definir_tipo')?.corpo).toEqual({ p_tarefa: 'novo', p_tipo: 'tt1' })
+})

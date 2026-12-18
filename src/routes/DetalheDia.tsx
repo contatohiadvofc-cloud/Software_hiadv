@@ -12,6 +12,7 @@ import { dataBR, type AlvoDia } from '../data/seuDia'
 import { FichaCaso } from './FichaCaso'
 import { focarAoMontar } from '../lib/foco'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
+import { CampoData } from '../design/components/CampoData'
 
 /**
  * Detalhe de um item do "Seu dia" ou do "Precisa de atenção".
@@ -90,7 +91,7 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
               <form className="ficha-form" onSubmit={salvarEdicao} noValidate>
                 <div className="hv-field"><label htmlFor="td-titulo">Título</label><input id="td-titulo" className="hv-input" value={rasc.titulo} maxLength={200} ref={focarAoMontar} onChange={(e) => setRasc({ ...rasc, titulo: e.target.value })} /></div>
                 <div className="hv-field"><label htmlFor="td-detalhe">Detalhe</label><textarea id="td-detalhe" className="hv-input textarea" rows={4} maxLength={2000} value={rasc.detalhe} onChange={(e) => setRasc({ ...rasc, detalhe: e.target.value })} /></div>
-                <div className="hv-field"><label htmlFor="td-prazo">Prazo</label><input id="td-prazo" type="date" className="hv-input" value={rasc.prazo} onChange={(e) => setRasc({ ...rasc, prazo: e.target.value })} /></div>
+                <div className="hv-field"><label htmlFor="td-prazo">Prazo</label><CampoData id="td-prazo" valor={rasc.prazo} aoMudar={(v) => setRasc({ ...rasc, prazo: v })} /></div>
                 <div className="hv-field"><label htmlFor="td-resp">Responsável</label>
                   <select id="td-resp" className="hv-input" value={rasc.responsavel} onChange={(e) => setRasc({ ...rasc, responsavel: e.target.value })}>
                     <option value="">Sem responsável</option>

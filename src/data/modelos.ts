@@ -58,7 +58,7 @@ export function qualificacao(c: DadosCliente): string {
 /** Valores de todas as variáveis ('' = não informado). */
 export function mapaDeValores(d: DadosDocumento, hoje: string): Record<string, string> {
   const c = d.cliente, k = d.caso
-  const beneficio = k ? (PRODUTOS_PREV.find((p) => p.valor === k.produto)?.nome ?? (k.produto && k.produto !== k.area ? k.produto : '')) : ''
+  const beneficio = k ? (PRODUTOS_PREV.find((p) => p.valor === k.produto)?.doc ?? (k.produto && k.produto !== k.area ? k.produto : '')) : ''
   const cidadeEsc = d.escritorio.cidade ?? ''
   return {
     'cliente.nome': c.nome, 'cliente.cpf': cpfTela(c.cpf), 'cliente.rg': c.rg ?? '', 'cliente.nacionalidade': c.nacionalidade ?? '',

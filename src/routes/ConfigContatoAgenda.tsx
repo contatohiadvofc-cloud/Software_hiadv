@@ -5,6 +5,7 @@ import { telefoneTela } from '../data/clientes'
 import { Button } from '../design/components/Button'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
+import { mascaraTelefone } from '../data/mascaras'
 
 /** Dados de contato do escritório (só Gestor). O WhatsApp aparece no link de acompanhamento do cliente. */
 export function ContatoEscritorio() {
@@ -26,7 +27,7 @@ export function ContatoEscritorio() {
     <form className="hv-panel-body ficha-form" onSubmit={(e: FormEvent) => { e.preventDefault(); salvar.mutate() }} noValidate>
       <p className="cfg-dica">Aparece para o cliente no botão “Falar com o escritório”.</p>
       <div className="ficha-campos">
-        <Field label="WhatsApp do escritório" inputMode="tel" maxLength={20} placeholder="(49) 99999-0000" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+        <Field label="WhatsApp do escritório" inputMode="tel" maxLength={16} placeholder="(49) 99999-0000" value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} />
         <Field label="Cidade" maxLength={80} value={cidade} onChange={(e) => setCidade(e.target.value)} />
       </div>
       {erro && <p className="hv-error" role="alert">{erro}</p>}
