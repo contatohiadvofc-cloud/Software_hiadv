@@ -381,3 +381,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Rodar o hiadv76 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 - [x] Testes: tests/unit/publicacoes-fila.test.ts e tests/e2e/publicacoes-fila.spec.ts; nucleo-prazo.spec.ts passou a usar "Cumprir".
 - [x] Número de Publicações no menu passa a contar as "a triar" quando o hiadv76 está no banco (sem ele, continua contando as sem tarefa).
+
+## Lote 1 da crítica: prazos e confiança (18/12/2026)
+
+- [x] Prazos da prévia contam como a lei: sem fim de semana, feriados nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e recesso forense de 20/12 a 20/01 (CPC, art. 220). O prazo de 15 dias da Rita Moura não cai mais em 01/01. A calculadora da prévia usa a mesma regra.
+- [x] Seu dia: prazo fatal com data passada aparece como "Prazo vencido", em vermelho; fundo de alerta só em prazo (caso parado ficou sem).
+- [x] Ficha do caso: em "Protocolado" sem número, aparece "Falta o número do protocolo." e o botão "Registrar protocolo".
+- [x] Tarefas: o subtítulo diz de quem são os números ("4 abertas, só as suas").
+- [x] Já existiam e ficaram: concluir tarefa tem "Desfazer"; arquivar caso pede confirmação e tem "Desfazer".

@@ -11,6 +11,8 @@ async function entrarDemo(page: Page) {
 }
 
 test('intimação → prazo fatal → tarefa → conferência → Seu dia → concluir com desfazer', async ({ page }, info) => {
+  // data fixa fora do recesso forense (20/12 a 20/01): ali o prazo de 5 dias cairia depois dos próximos 7 dias do Seu dia
+  await page.clock.setFixedTime(new Date('2026-06-10T12:00:00-03:00'))
   await entrarDemo(page)
   // navega por dentro do app: os dados do demo vivem na memória da página
   await page.evaluate(() => { history.pushState({}, '', '/publicacoes'); dispatchEvent(new PopStateEvent('popstate')) })

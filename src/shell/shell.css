@@ -421,10 +421,13 @@ li.hv-row.cliente-caso { cursor: default; }
 .agente-selo { display: inline-block; margin-left: var(--s-2); padding: 1px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: var(--fs-xs); font-weight: 600; vertical-align: 2px; }
 .agente-selo-breve { background: var(--surface-2); color: var(--ink-2); }
 .ficha-protocolo { margin: 0 0 var(--s-3); }
+.ficha-falta { color: var(--warning); font-weight: 600; }
 
 /* ---------- Seu dia · Precisa de atenção ---------- */
 .atencao-item { grid-template-columns: 136px minmax(0, 1fr) auto; }
-.atencao-item[data-gravidade='alta'] { background: color-mix(in srgb, var(--danger-soft) 45%, transparent); }
+.atencao-item[data-tipo='prazo'][data-gravidade='alta'] { background: color-mix(in srgb, var(--danger-soft) 45%, transparent); } /* fundo de alerta só para prazo */
+.atencao-item[data-vencido] .tipo { color: var(--danger); font-weight: 600; }
+.atencao-item[data-vencido] .hv-dot[data-tipo] { background: var(--danger); }
 .atencao-item .hv-dot[data-tipo='prazo'] { background: var(--t-prazo); }
 .atencao-item .hv-dot[data-tipo='parado'] { background: var(--ink-3); }
 .atencao-item .hv-dot[data-tipo='preparo'] { background: var(--t-pericia); }
