@@ -64,3 +64,13 @@ describe('Resumo da publicação em três blocos', () => {
     expect(f).toContain("output_config: { format: { type: 'json_schema', schema: ESQUEMA_TRIAGEM } }")
   })
 })
+
+describe('Demonstração: tarefa criada da publicação aparece no processo', () => {
+  it('a tarefa confirmada entra em "Prazos e tarefas" do processo', async () => {
+    const { criarApiDemo } = await import('../../src/data/apiDemo')
+    const api = criarApiDemo()
+    await api.criarTarefa({ titulo: 'Manifestação sobre o laudo · Rita Moura', responsavel: '', prazo: '2027-01-11', fatal: true, detalhe: '', processoId: 'p1' })
+    const p = await api.processo('p1')
+    expect(p.tarefas.some((t) => t.titulo === 'Manifestação sobre o laudo · Rita Moura' && t.prazoFatal === '2027-01-11')).toBe(true)
+  })
+})
