@@ -457,6 +457,9 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async arquivarCaso(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_caso_arquivar', { p_id: id, p_desfazer: desfazer })))
     },
+    async fecharContratoCaso(id, data) {
+      okOuErro(verificar(await sb.rpc('hiadv_caso_contrato_fechar', { p_caso: id, p_data: data })))
+    },
     async excluirTarefa(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_tarefa_arquivar', { p_id: id, p_desfazer: desfazer })))
     },

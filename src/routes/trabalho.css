@@ -165,3 +165,12 @@ span.tarefa-check-44 { width: 44px; }
 .pecas-resumo dd { margin: 0; }
 .pecas-confirmo { display: flex; gap: 8px; align-items: flex-start; }
 .pecas-caso { margin-top: 8px; }
+
+/* hiadv69: Fechar contrato na ficha do caso */
+.ficha-contrato-selo { border: 0; cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 600; }
+.ficha-contrato-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); counter-reset: passo; }
+.ficha-contrato-passos > li { counter-increment: passo; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); }
+.ficha-contrato-passos > li > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.ficha-contrato-passos > li > div strong::before { content: counter(passo) '. '; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ficha-contrato-passos .muted { font-size: var(--fs-sm); }
+.ficha-contrato-passos .ficha-check-form { margin: 0; }

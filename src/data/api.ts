@@ -163,6 +163,8 @@ export interface Api {
   arquivarCliente(id: string, desfazer?: boolean): Promise<void>
   /** Arquiva o caso (sai do quadro; histórico fica guardado). desfazer = true traz de volta. */
   arquivarCaso(id: string, desfazer?: boolean): Promise<void>
+  /** hiadv69: registra a data em que o contrato do caso foi fechado (vai para o histórico). data null desfaz. */
+  fecharContratoCaso(id: string, data: string | null): Promise<void>
   /** Até 100 clientes, em ordem alfabética; termo filtra pelo nome. */
   clientes(termo: string): Promise<ClienteResumo[]>
   cliente(id: string): Promise<ClienteFicha>
