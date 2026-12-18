@@ -263,3 +263,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - [x] Pedido do Felipe: tocar em qualquer parte do cartão (Casos e Atendimentos) abre a ficha, não só no nome. Feito só com CSS: o botão do nome cobre o cartão; "Mover para" e WhatsApp continuam com a própria ação, e arrastar continua funcionando. Teste de tela em `tests/e2e/ficha.spec.ts`.
 - [x] Visual mais moderno (pedido do Felipe, referências: Rito, Juridiq e Advbox): fonte Inter Tight em todo o app (a Fraunces saiu dos títulos), cantos mais arredondados (10/14/22 px), bordas mais suaves, botões em pílula e sombra leve nos cartões (`--shadow-card`). No cartão do quadro, o benefício aparece com o nome legível em selo ("Auxílio-acidente", não "auxilio_acidente"), o número do processo quando houver, e o "Mover para" ficou compacto. Prazo e responsável no cartão dependem de mudar a consulta do quadro no banco: fica para depois. O Meu Processo e o site não mudaram.
+## Seu dia em três faixas e visual moderno (17/12/2026)
+
+- Referências: painel do Eterno Jurídico (contadores no topo, casos por área e contratos no centro, agenda à direita), ADVBOX e Juridiq (microcopy amigável) e RITO (Inter Tight, cantos redondos, pílulas, cartões sem borda). Só padrões; nada de marca, texto ou arte.
+- [x] Contadores no topo: Atrasados, Para hoje, Publicações (7 dias) e Exigências do INSS, cada um com ícone colorido; os dois primeiros filtram a agenda, os outros abrem a tela.
+- [x] Coluna da direita: mini-calendário (ponto nos dias com compromisso, clique filtra o dia) e "Sua agenda".
+- [x] "Como vai o escritório" (só Gestor): casos abertos por área com anel de %, novos casos, contratos fechados, conversão e recebido por mês, com filtro de período.
+- [x] Tokens: títulos e texto em Inter Tight, cantos 10/14/22 px, botões em pílula, cartões sem borda no claro (sombra `--shadow-card` bem leve) e com borda fina no escuro; cabeçalho de painel sem linha.
+- Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
+- [ ] Publicar, com o "pode publicar" do Felipe.
