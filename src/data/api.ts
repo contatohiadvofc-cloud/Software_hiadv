@@ -15,6 +15,7 @@ import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './fin
 import type { ProcessoCompleto } from './processos'
 import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
+import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
 import type { EtapaLead, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
@@ -232,6 +233,12 @@ export interface Api {
   criarCaso(c: NovoCaso): Promise<string>
   /** Só o gestor. Com simular = true nada é gravado. */
   importarClientes(itens: NovoCliente[], simular: boolean): Promise<ResultadoImportacao>
+  /** Migração assistida (hiadv71), só o gestor. Com simular = true nada é gravado; gravando, devolve o lote. */
+  migracaoImportar(tipo: TipoMigracao, itens: ItemMigracao[], simular: boolean): Promise<ResultadoMigracao>
+  /** Últimas importações do escritório; null quando a função ainda não foi ativada no servidor. */
+  migracaoLotes(): Promise<LoteMigracao[] | null>
+  /** Até 7 dias depois: arquiva só o que aquele lote criou. */
+  migracaoDesfazer(lote: string): Promise<void>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
   /** Inclui (id null) ou edita. Devolve o id. */

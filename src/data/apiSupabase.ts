@@ -7,6 +7,7 @@ import { contarPaginas, conferirAutos, lerAutos } from './autos'
 import { codigoExtensao, lerLinhaInss, lerPainelInss } from './inss'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
+import type { LoteMigracao } from './migracao'
 import { CredencialInvalida, PrimeiroAcesso, SessaoExpirada } from './api'
 import { mensagemLogin, normSenha } from './senha'
 import { lerEstadoConector } from './conectores'
@@ -819,6 +820,34 @@ export function criarApiSupabase(url: string, chave: string): Api {
         simulado: r.simulado === true, novos: Number(r.novos ?? 0), existentes: Number(r.existentes ?? 0), erros: Number(r.erros ?? 0),
         linhas: ((r.linhas as Record<string, unknown>[]) ?? []).map((l) => ({ linha: Number(l.linha), nome: String(l.nome ?? ''), resultado: l.resultado as 'novo' | 'ja' | 'erro', motivo: (l.motivo as string) ?? null })),
       }
+    },
+    async migracaoImportar(tipo, itens, simular) {
+      const r0 = await sb.rpc('hiadv_migracao_importar', { p_tipo: tipo, p_itens: itens, p_simular: simular })
+      // sem o hiadv71, clientes seguem pela importação antiga; casos e prazos precisam dele
+      if (faltaNoBanco(r0.error)) {
+        if (tipo !== 'clientes') throw new Error('A importação de casos e prazos ainda não foi ativada no servidor.')
+        const comErro = itens.filter((i) => i.erro)
+        const limpos = itens.filter((i) => !i.erro)
+        const r = limpos.length ? await this.importarClientes(limpos.map((i) => ({ nome: i.nome ?? '', cpf: i.cpf, telefone: i.telefone, email: i.email, codigo: i.codigo })), simular) : { simulado: simular, novos: 0, existentes: 0, erros: 0, linhas: [] }
+        const linhas = [...r.linhas.map((l) => ({ ...l, linha: Number(limpos[l.linha - 1]?.linha ?? l.linha) })), ...comErro.map((i) => ({ linha: Number(i.linha), nome: i.nome ?? '', resultado: 'erro' as const, motivo: i.erro }))].sort((a, b) => a.linha - b.linha)
+        return { simulado: simular, novos: r.novos, existentes: r.existentes, erros: r.erros + comErro.length, linhas, lote: null }
+      }
+      const r = okOuErro(verificar(r0))
+      return {
+        simulado: r.simulado === true, novos: Number(r.novos ?? 0), existentes: Number(r.existentes ?? 0), erros: Number(r.erros ?? 0), lote: (r.lote as string) ?? null,
+        linhas: ((r.linhas as Record<string, unknown>[]) ?? []).map((l) => ({ linha: Number(l.linha), nome: String(l.nome ?? ''), resultado: l.resultado as 'novo' | 'ja' | 'erro', motivo: (l.motivo as string) ?? null })),
+      }
+    },
+    async migracaoLotes() {
+      const r = await sb.rpc('hiadv_migracao_lotes')
+      if (faltaNoBanco(r.error)) return null
+      return ((verificar(r) as Record<string, unknown>[] | null) ?? []).map((l) => ({
+        id: String(l.id), tipo: l.tipo as LoteMigracao['tipo'], quem: String(l.quem ?? ''), criadoEm: String(l.criado_em), criados: Number(l.criados ?? 0),
+        desfeitoEm: (l.desfeito_em as string) ?? null, podeDesfazer: l.pode_desfazer === true,
+      }))
+    },
+    async migracaoDesfazer(lote) {
+      okOuErro(verificar(await sb.rpc('hiadv_migracao_desfazer', { p_lote: lote })))
     },
     async leads() {
       const d = (verificar(await sb.rpc('hiadv_leads')) ?? []) as Record<string, unknown>[]

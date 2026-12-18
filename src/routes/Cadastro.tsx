@@ -5,7 +5,8 @@ import { useApi, useSessao } from '../lib/contexto'
 import { useAreas } from '../data/consultas'
 import { areasParaLigar, nomeDaArea } from '../data/areas'
 import { useLigarArea } from './AreasDeAtuacao'
-import { PRODUTOS_PREV, areaPrevidenciaria, cpfValido, lerPlanilha, validarCliente, type NovoCliente, type ResultadoImportacao } from '../data/cadastro'
+import { PRODUTOS_PREV, areaPrevidenciaria, cpfValido, validarCliente, type NovoCliente } from '../data/cadastro'
+import { ImportadorPlanilha } from './Migracao'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { erroCampoCliente, mascaraCpf, mascaraTelefone, nomeLimpo, separarCodigoNome, type EdicaoCliente } from '../data/clientes'
@@ -224,77 +225,14 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
   )
 }
 
-/** Importação de clientes por planilha (só gestor): sempre mostra a simulação antes de gravar. */
+/** Importação de clientes por planilha (só gestor): sempre mostra a conferência antes de gravar. */
 export function ImportarClientesDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
-  const api = useApi()
-  const qc = useQueryClient()
-  const toast = useToast()
-  const { perfil } = useSessao()
-  const [texto, setTexto] = useState('')
-  const [sim, setSim] = useState<ResultadoImportacao | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setTexto(''); setSim(null); setErro(null) } }, [aberto])
-  const planilha = texto.trim() ? lerPlanilha(texto) : null
-
-  const simular = useMutation({
-    mutationFn: () => api.importarClientes(planilha!.clientes, true),
-    onSuccess: setSim, onError: (e) => setErro((e as Error).message),
-  })
-  const gravar = useMutation({
-    mutationFn: () => api.importarClientes(planilha!.clientes, false),
-    onSuccess: (r) => {
-      toast(`${r.novos} ${r.novos === 1 ? 'cliente importado' : 'clientes importados'}.`)
-      qc.invalidateQueries({ queryKey: ['clientes', perfil?.escritorioId] }); qc.invalidateQueries({ queryKey: ['duplicados'] })
-      aoFechar()
-    },
-    onError: (e) => setErro((e as Error).message),
-  })
-
-  async function lerArquivo(f: File | undefined) {
-    if (!f) return
-    if (f.size > 2_000_000) return setErro('Arquivo grande demais (até 2 MB).')
-    if (/\.xlsx?$/i.test(f.name)) return setErro('Salve a planilha como CSV (Arquivo › Salvar como › CSV) ou copie as células e cole aqui.')
-    setTexto(await f.text()); setSim(null); setErro(null)
-  }
-
-  const muitas = (planilha?.clientes.length ?? 0) > 1000
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title="Importar clientes">
       <div className="hv-dialog-body ficha-form">
-        <p className="hv-hint">Copie as células da planilha (com o cabeçalho: Nome, CPF, Telefone, E-mail) e cole abaixo, ou escolha um arquivo CSV. Primeiro mostramos o que vai acontecer; nada é gravado antes da sua confirmação. Cliente com CPF já cadastrado não é duplicado nem alterado.</p>
-        <div className="hv-field">
-          <label htmlFor="imp-arquivo">Arquivo CSV</label>
-          <input id="imp-arquivo" className="hv-input" type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(e) => lerArquivo(e.target.files?.[0])} />
-        </div>
-        <div className="hv-field">
-          <label htmlFor="imp-texto">Ou cole aqui</label>
-          <textarea id="imp-texto" className="hv-input textarea" rows={6} value={texto} onChange={(e) => { setTexto(e.target.value); setSim(null); setErro(null) }} />
-        </div>
-        {planilha && <p className="hv-hint" role="status">{planilha.clientes.length} {planilha.clientes.length === 1 ? 'linha encontrada' : 'linhas encontradas'}.{planilha.aviso && ` ${planilha.aviso}`}</p>}
-        {sim && (
-          <div className="imp-resumo" role="status">
-            <p><strong>{sim.novos}</strong> novos · <strong>{sim.existentes}</strong> já cadastrados · <strong>{sim.erros}</strong> com problema</p>
-            {sim.erros > 0 && (
-              <ul className="imp-erros">
-                {sim.linhas.filter((l) => l.resultado === 'erro').slice(0, 30).map((l) => <li key={l.linha}>Linha {l.linha}{l.nome ? ` (${l.nome})` : ''}: {l.motivo}</li>)}
-              </ul>
-            )}
-            {sim.erros > 0 && <p className="hv-hint">As linhas com problema ficam de fora. Corrija na planilha e importe de novo depois, se quiser.</p>}
-          </div>
-        )}
-        {erro && <p className="hv-error" role="alert">{erro}</p>}
-        <div className="catalogo-linha">
-          {!sim ? (
-            <Button disabled={!planilha?.clientes.length || muitas || simular.isPending} onClick={() => { setErro(null); simular.mutate() }}>
-              {simular.isPending ? 'Conferindo…' : 'Conferir antes de importar'}
-            </Button>
-          ) : (
-            <Button disabled={sim.novos === 0 || gravar.isPending} onClick={() => gravar.mutate()}>
-              {gravar.isPending ? 'Importando…' : `Importar ${sim.novos} ${sim.novos === 1 ? 'cliente' : 'clientes'}`}
-            </Button>
-          )}
-          <Button variant="ghost" onClick={aoFechar}>Cancelar</Button>
-        </div>
+        <p className="hv-hint">Escolha o arquivo do Excel ou CSV, ou cole as células. Nada é gravado antes da sua confirmação, e CPF já cadastrado não duplica. Casos e prazos entram por Configurações › Migração de dados.</p>
+        {aberto && <ImportadorPlanilha tipo="clientes" aoGravar={aoFechar} />}
+        <div className="catalogo-linha"><Button variant="ghost" onClick={aoFechar}>Cancelar</Button></div>
       </div>
     </Dialog>
   )
