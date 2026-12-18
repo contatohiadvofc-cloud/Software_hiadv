@@ -7,6 +7,7 @@ import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
+import type { EdicaoSequencia, Sequencia, TarefaPrevista } from './sequencias'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
 import type { Relatorio } from './relatorios'
@@ -126,6 +127,12 @@ export interface Api {
   tarefaTipos(): Promise<TipoTarefa[] | null>
   /** Cria (sem id) ou altera um tipo de tarefa. */
   salvarTarefaTipo(t: EdicaoTipoTarefa): Promise<void>
+  /** Workflows (sequências de tarefas) do escritório (hiadv62; na primeira vez, cria os modelos padrão); null quando a função ainda não foi ativada no servidor. */
+  tarefaSequencias(): Promise<Sequencia[] | null>
+  /** Cria (sem id) ou altera uma sequência. */
+  salvarSequencia(s: EdicaoSequencia): Promise<void>
+  /** Cria no caso as tarefas conferidas na prévia. Fica no histórico do caso. */
+  aplicarSequencia(casoId: string, sequenciaId: string, base: string, tarefas: TarefaPrevista[]): Promise<{ criadas: number; repetidas: number }>
   /** Define o tipo da tarefa (null tira). */
   definirTipoTarefa(tarefaId: string, tipoId: string | null): Promise<void>
   /** Liga a tarefa ao caso (null solta). Fica no histórico do caso. */

@@ -32,7 +32,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
         </button>
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
       <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
-        <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
+        <span className="titulo">{t.titulo}{t.prioridade === 'alta' && <span className="tarefa-fatal tarefa-prioridade">Prioridade alta</span>}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
       </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>

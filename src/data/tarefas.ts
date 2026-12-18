@@ -14,6 +14,8 @@ export type Tarefa = {
   casoId?: string | null
   /** Tipo padronizado do escritório (hiadv51, tarefa_tipos). */
   tipoId?: string | null
+  /** Prioridade (hiadv62); null = normal. */
+  prioridade?: 'alta' | 'normal' | 'baixa' | null
   /** Conferência do prazo fatal: quem conferiu (e-mail) e quando (ISO). */
   conferidoPor?: string | null
   conferidoEm?: string | null
