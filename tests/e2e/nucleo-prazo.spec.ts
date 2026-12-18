@@ -23,7 +23,8 @@ test('intimação → prazo fatal → tarefa → conferência → Seu dia → co
   await expect(d.getByRole('checkbox', { name: /Prazo fatal/ })).toBeChecked()
   await d.getByLabel('O que precisa ser feito').fill('Confirmar presença na audiência')
   await d.getByRole('button', { name: /Criar tarefa com prazo em/ }).click()
-  await expect(page.getByText(/Tarefa criada com prazo fatal em/)).toBeVisible()
+  // com prazo interno (N dias úteis antes, Regras de atenção) ou só o fatal, quando não sobra dia útil antes dele
+  await expect(page.getByText(/Tarefa criada( com prazo fatal em|: interno .* fatal )/)).toBeVisible()
   await expect(item.getByRole('link', { name: /Virou tarefa/ })).toBeVisible()
   await page.screenshot({ path: info.outputPath('publicacoes.png') })
 

@@ -26,6 +26,7 @@ import { useToast } from '../design/components/Toast'
 import { DesbloqueioNesteAparelho } from '../shell/Desbloqueio'
 import { AreasDeAtuacao } from './AreasDeAtuacao'
 import { FeriadosLocais } from './FeriadosLocais'
+import { TiposDeTarefa } from './TipoTarefa'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
@@ -309,7 +310,7 @@ function RegrasDeAtencao() {
   const base = q.data!
   const alterado = JSON.stringify(atual) !== JSON.stringify(base)
   const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('')
-  const numero = (id: string, k: 'fatalAlertaDias' | 'paradoDias' | 'preparoDias', rotulo: string, titulo: string, dica: string, min: number, max: number, unidade: string) => (
+  const numero = (id: string, k: 'fatalAlertaDias' | 'prazoInternoDias' | 'paradoDias' | 'preparoDias', rotulo: string, titulo: string, dica: string, min: number, max: number, unidade: string) => (
     <div className="rg-linha">
       <div className="rg-texto"><label htmlFor={id} className="rg-titulo">{titulo}</label><span className="rg-dica">{dica}</span></div>
       <div className="rg-passo">
@@ -325,6 +326,7 @@ function RegrasDeAtencao() {
       <div className="rg-grupo">
         <h3 className="rg-grupo-t">Avisos no Seu dia</h3>
         {numero('rg-fatal', 'fatalAlertaDias', 'Avisar do prazo fatal com quantos dias úteis de antecedência', 'Prazo fatal', 'Antecedência do aviso', 0, 10, 'dias úteis')}
+        {numero('rg-interno', 'prazoInternoDias', 'Prazo interno: quantos dias úteis antes do fatal', 'Prazo interno', 'Tarefa de prazo nasce antes do fatal', 0, 10, 'dias úteis')}
         {numero('rg-parado', 'paradoDias', 'Caso parado: dias na mesma etapa', 'Caso parado', 'Tempo na mesma etapa', 2, 90, 'dias')}
         {numero('rg-preparo', 'preparoDias', 'Perícias e audiências: pedir preparação com quantos dias de antecedência', 'Perícia e audiência', 'Pedir preparação antes', 1, 30, 'dias')}
       </div>
@@ -510,6 +512,7 @@ export function Configuracoes() {
       { id: 'areas-de-atuacao', titulo: 'Áreas de atuação', dica: 'Só as áreas ligadas aparecem no menu e no “Novo caso”.', corpo: <AreasDeAtuacao /> },
     ] },
     { id: 'rotina', titulo: 'Rotina da equipe', resumo: 'O que pede atenção e o que falhou', secoes: [
+      { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
       ...(gestor ? [{ id: 'exportar', titulo: 'Exportar dados', dica: 'Baixe tudo o que é do escritório, quando quiser.', corpo: <ExportarDados /> }] : []),
       { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir.', corpo: <Falhas /> },

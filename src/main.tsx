@@ -8,6 +8,7 @@ import { aplicarPreferencia, lerPreferencia } from './lib/tema'
 import { App, definirSemSessao } from './app'
 import { lerEnv } from './env'
 import type { Api } from './data/api'
+import { ligarAtualizacao } from './lib/atualizacao'
 
 // O app instalado abre em /app.html: mostra o endereço do sistema (o site de apresentação fica só em "/").
 if (location.pathname === '/app.html') {
@@ -55,6 +56,6 @@ void iniciar()
 
 // O modo offline (service worker) só entra depois que a página abriu, para não disputar a primeira carga.
 if (import.meta.env.PROD && import.meta.env.VITE_PREVIA !== '1' && 'serviceWorker' in navigator) {
-  const registrar = () => setTimeout(() => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => { /* segue sem offline */ }) }, 2500)
+  const registrar = () => setTimeout(() => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((reg) => { ligarAtualizacao(navigator.serviceWorker, reg) }).catch(() => { /* segue sem offline */ }) }, 2500)
   if (document.readyState === 'complete') registrar(); else window.addEventListener('load', registrar, { once: true })
 }

@@ -8,14 +8,20 @@ export type Tarefa = {
   /** AAAA-MM-DD; prazo fatal tem prioridade sobre o prazo comum */
   prazo: string | null
   fatal: boolean
+  /** Prazo interno (de segurança), só quando há prazo fatal e ele vem antes. AAAA-MM-DD. */
+  interno?: string | null
   responsavel: string | null
   clienteId?: string | null
+  /** Caso a que a tarefa pertence (hiadv51). */
+  casoId?: string | null
+  /** Tipo padronizado do escritório (hiadv51, tarefa_tipos). */
+  tipoId?: string | null
   /** Conferência do prazo fatal: quem conferiu (e-mail) e quando (ISO). */
   conferidoPor?: string | null
   conferidoEm?: string | null
 }
 export type EdicaoTarefa = { titulo: string; detalhe: string; prazo: string; responsavel: string }
-export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean }
+export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean; /** liga a tarefa a este caso (hiadv51) */ casoId?: string | null; /** tipo padronizado (hiadv51) */ tipoId?: string | null; /** prazo interno (antes do fatal); só vale com fatal */ interno?: string | null }
 export type GruposTarefas = { atrasadas: Tarefa[]; hoje: Tarefa[]; semana: Tarefa[]; depois: Tarefa[]; semData: Tarefa[] }
 
 function somaDias(dia: string, n: number): string {
@@ -75,10 +81,37 @@ export function filtrarTarefas(lista: Tarefa[], busca: string, responsavel: stri
 }
 
 /** Tarefas por dia (AAAA-MM-DD) para a visão calendário. */
+/** No calendário, o prazo fatal com prazo interno aparece nos dois dias. */
 export function tarefasPorDia(lista: Tarefa[]): Map<string, Tarefa[]> {
   const m = new Map<string, Tarefa[]>()
-  for (const t of lista) if (t.prazo) m.set(t.prazo, [...(m.get(t.prazo) ?? []), t].sort(ordem))
+  const pôr = (dia: string, t: Tarefa) => m.set(dia, [...(m.get(dia) ?? []), t].sort(ordem))
+  for (const t of lista) {
+    if (t.prazo) pôr(t.prazo, t)
+    if (t.fatal && t.interno && t.interno !== t.prazo) pôr(t.interno, t)
+  }
   return m
+}
+
+/** Prazo interno lido do banco: a coluna prazo, quando há fatal e ela vem antes dele. */
+export function internoDe(prazo: unknown, prazoFatal: unknown): string | null {
+  const p = typeof prazo === 'string' ? prazo.slice(0, 10) : null
+  const f = typeof prazoFatal === 'string' ? prazoFatal.slice(0, 10) : null
+  return p && f && p < f ? p : null
+}
+
+const curta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+
+/** "Interno 16/12 · Fatal 18/12" (ou só "Fatal 18/12"); vazio quando não é prazo fatal. */
+export function datasDoPrazo(t: Pick<Tarefa, 'prazo' | 'fatal' | 'interno'>): string {
+  if (!t.fatal || !t.prazo) return ''
+  return t.interno && t.interno < t.prazo ? `Interno ${curta(t.interno)} · Fatal ${curta(t.prazo)}` : `Fatal ${curta(t.prazo)}`
+}
+
+/** O prazo interno não pode passar do fatal. */
+export function validarInterno(interno: string, fatal: string | null): string | null {
+  if (!interno || !fatal) return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(interno)) return 'Informe uma data válida.'
+  return interno > fatal ? 'O prazo interno não pode passar da data do prazo fatal.' : null
 }
 
 /** Mesma validação da edição, com o campo que está errado (para marcar e focar). */
@@ -86,4 +119,59 @@ export function validarTarefaCampo(n: NovaTarefa, hoje?: string): { campo: 'titu
   const m = validarNovaTarefa(n, hoje)
   if (!m) return null
   return { campo: /data/i.test(m) ? 'prazo' : 'titulo', mensagem: m }
+}
+
+/** Caso a que uma tarefa pode pertencer (hiadv51, tarefa_vinculo). */
+export type CasoVinculo = { id: string; produto: string | null; status: string; area: string; cliente: string }
+export type VinculoTarefa = { caso: CasoVinculo | null; opcoes: CasoVinculo[] }
+
+/** "CELSO DALMEDICO · Auxílio-acidente" */
+export function rotuloCaso(c: CasoVinculo): string {
+  return [c.cliente, c.produto ?? c.area].filter(Boolean).join(' · ')
+}
+
+/** Tipo de tarefa cadastrado pelo escritório (hiadv51). prazoDias = prazo sugerido em dias corridos a partir de hoje. */
+export type TipoTarefa = { id: string; nome: string; prazoDias: number | null; responsavel: string | null; modelo: string | null; processual: boolean; ativo: boolean; ordem: number }
+export type EdicaoTipoTarefa = { id?: string; nome: string; prazoDias: string; responsavel: string; modelo: string; processual: boolean; ativo?: boolean }
+
+/** Sábado e domingo vão para a segunda. */
+function diaUtil(dia: string): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay()
+  return dow === 6 ? somaDias(dia, 2) : dow === 0 ? somaDias(dia, 1) : dia
+}
+
+/** "Conferir · LUCIA TERESINHA FERRARI" (sem cliente, só o tipo). */
+export function tituloDoTipo(tipo: Pick<TipoTarefa, 'nome'>, cliente?: string | null): string {
+  return cliente?.trim() ? `${tipo.nome} · ${cliente.trim()}` : tipo.nome
+}
+
+/**
+ * Escolher o tipo preenche o que ainda está vazio (ou o que o tipo anterior tinha preenchido):
+ * título, prazo sugerido (fim de semana vai para segunda), responsável padrão e o texto modelo no detalhe.
+ * Prazo processual não ganha data sugerida: vem da calculadora ou da intimação.
+ */
+export function aplicarTipo<T extends { titulo: string; prazo: string; responsavel: string; detalhe: string }>(
+  atual: T, tipo: TipoTarefa | null, anterior: TipoTarefa | null, cliente: string | null = null, hoje: string = diaSP(new Date()),
+): T {
+  const antes = anterior ? { titulo: tituloDoTipo(anterior, cliente), prazo: anterior.prazoDias != null && !anterior.processual ? diaUtil(somaDias(hoje, anterior.prazoDias)) : '', detalhe: anterior.modelo ?? '' } : null
+  const livre = (campo: 'titulo' | 'prazo' | 'detalhe') => !atual[campo].trim() || (antes !== null && atual[campo] === antes[campo])
+  if (!tipo) {
+    return { ...atual, titulo: antes && livre('titulo') ? '' : atual.titulo, detalhe: antes && livre('detalhe') ? '' : atual.detalhe, prazo: antes && livre('prazo') ? '' : atual.prazo }
+  }
+  const n = { ...atual }
+  if (livre('titulo')) n.titulo = tituloDoTipo(tipo, cliente)
+  if (livre('prazo')) n.prazo = tipo.prazoDias != null && !tipo.processual ? diaUtil(somaDias(hoje, tipo.prazoDias)) : (antes ? '' : atual.prazo)
+  if (tipo.responsavel) n.responsavel = tipo.responsavel
+  if (livre('detalhe')) n.detalhe = tipo.modelo ?? ''
+  return n
+}
+
+export function validarTipoTarefa(t: EdicaoTipoTarefa, existentes: TipoTarefa[]): string | null {
+  const nome = t.nome.trim()
+  if (nome.length < 2 || nome.length > 60) return 'Dê um nome de 2 a 60 letras ao tipo.'
+  if (existentes.some((x) => x.id !== t.id && x.nome.trim().toLowerCase() === nome.toLowerCase())) return 'Já existe um tipo com esse nome.'
+  if (t.prazoDias.trim() && (!/^\d{1,3}$/.test(t.prazoDias.trim()) || Number(t.prazoDias) > 365)) return 'O prazo sugerido vai de 0 a 365 dias.'
+  if (t.modelo.length > 2000) return 'O texto modelo passou de 2000 caracteres.'
+  return null
 }

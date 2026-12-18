@@ -15,13 +15,14 @@ import { lerItemAtencao, lerRodizio, ordenarAtencao, REGRAS_PADRAO, type Falha, 
 import { destaquesDoCartao, type Quadro } from './quadro'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, type Ficha } from './ficha'
 import type { CampoDef, TipoCampo } from './campos'
-import type { Pessoa, Tarefa } from './tarefas'
+import { internoDe, type CasoVinculo, type Pessoa, type Tarefa, type TipoTarefa } from './tarefas'
 import type { ProcessoCompleto } from './processos'
 import type { Situacao } from './central'
 import { lerMinuta } from './minutas'
 import type { Matriz, PresetId } from './permissoes'
+import { EXPEDIENTE_PADRAO, FUSO_PADRAO, type DiaSemana, type Expediente } from './horario'
 import { configCompleta } from '../lib/drive'
-import { nomeTipo, type Compromisso } from './agenda'
+import { isoDeBrasilia, marcosDoPrazo, nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
 import { lerValor, type CobrancaParcela, type SituacaoCobranca } from './financeiro'
 import { SEM_NOTAS, type GrupoDre, type SentidoFin, type SituacaoNota } from './financeiroContabil'
@@ -100,6 +101,16 @@ function verificar<T>(r: { data: T; error: PostgrestError | null; status?: numbe
 
 const PAPEIS: Papel[] = ['code', 'master', 'colaborador', 'parceiro']
 
+function lerExpediente(x: Record<string, unknown>): Expediente {
+  return {
+    ligado: !!x.ligado,
+    dias: Array.isArray(x.dias) ? (x.dias as unknown[]).map(Number).filter((n): n is DiaSemana => n >= 1 && n <= 7) : [...EXPEDIENTE_PADRAO.dias],
+    inicio: typeof x.inicio === 'string' ? x.inicio.slice(0, 5) : EXPEDIENTE_PADRAO.inicio,
+    fim: typeof x.fim === 'string' ? x.fim.slice(0, 5) : EXPEDIENTE_PADRAO.fim,
+    fuso: typeof x.fuso === 'string' && x.fuso ? x.fuso : FUSO_PADRAO,
+  }
+}
+
 /** As funções do servidor devolvem {ok, erro}; erro vira mensagem na tela. */
 /** Funções novas do hiadv29: enquanto o SQL não for aplicado, avisa em português em vez de mostrar o erro técnico. */
 function rpc29<T>(r: { data: T; error: PostgrestError | null; status?: number }): T {
@@ -121,11 +132,17 @@ function okOuErro(r: unknown): Record<string, unknown> {
   return v
 }
 
+function lerDiasInterno(v: unknown): number {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 0 && n <= 10 ? n : REGRAS_PADRAO.prazoInternoDias
+}
+
 function lerRegras(d: Record<string, unknown> | null): RegrasAtencao {
   if (!d) return { ...REGRAS_PADRAO }
   return {
     paradoDias: Number(d.parado_dias ?? REGRAS_PADRAO.paradoDias), preparoDias: Number(d.preparo_dias ?? REGRAS_PADRAO.preparoDias),
     fatalAlertaDias: Number(d.fatal_alerta_dias ?? REGRAS_PADRAO.fatalAlertaDias),
+    prazoInternoDias: REGRAS_PADRAO.prazoInternoDias,
     paradoIgnorar: Array.isArray(d.parado_ignorar) ? d.parado_ignorar.map(String) : [],
     rodizio: lerRodizio(d.rodizio),
   }
@@ -229,7 +246,13 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return (verificar(r) as Area[] | null) ?? []
     },
     async busca(q): Promise<Achado[]> {
-      const r = (verificar(await sb.rpc('busca_geral', { p_q: q })) as Array<Record<string, unknown>> | null) ?? []
+      // hiadv54 (fase 2 do buscador): publicações, documentos e casos. Enquanto o script não for aplicado
+      // (ou se falhar), a busca segue só com clientes e processos, sem erro na tela.
+      const [geral, tudo] = await Promise.all([
+        sb.rpc('busca_geral', { p_q: q }),
+        Promise.resolve(sb.rpc('hiadv_busca_tudo', { p_q: q })).then((x) => (x.error ? [] : (x.data as Array<Record<string, unknown>> | null) ?? []), () => []),
+      ])
+      const r = [...((verificar(geral) as Array<Record<string, unknown>> | null) ?? []), ...(Array.isArray(tudo) ? tudo : [])]
       return r.map((x) => ({
         tipo: String(x.tipo ?? ''), titulo: String(x.titulo ?? ''), trecho: String(x.trecho ?? ''),
         clienteId: (x.cliente_id as string) ?? null, processoId: (x.processo_id as string) ?? null,
@@ -245,7 +268,8 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const itens: ItemDia[] = []
       for (const t of verificar(tarefas) ?? []) {
         const prazo = (t.prazo_fatal ?? t.prazo) as string | null
-        itens.push({ id: `t:${t.id}`, tipo: t.prazo_fatal ? 'prazo' : 'tarefa', titulo: t.titulo as string, sub: (t.detalhe as string) ?? '', dia: prazo, hora: null, quem: '', clienteId: (t.cliente_id as string) ?? null })
+        const interno = internoDe(t.prazo, t.prazo_fatal)
+        itens.push({ id: `t:${t.id}`, tipo: t.prazo_fatal ? 'prazo' : 'tarefa', titulo: t.titulo as string, sub: [interno ? `Interno ${interno.slice(8, 10)}/${interno.slice(5, 7)}` : '', (t.detalhe as string) ?? ''].filter(Boolean).join(' · '), dia: prazo, hora: null, quem: '', clienteId: (t.cliente_id as string) ?? null })
       }
       for (const p of (verificar(pericias) as Array<Record<string, unknown>> | null) ?? []) {
         if (p.status === 'cancelada' || p.status === 'realizada' || !p.data_hora) continue
@@ -304,15 +328,55 @@ export function criarApiSupabase(url: string, chave: string): Api {
         casos: ((r.casos ?? []) as Record<string, any>[]).map((k) => ({ id: String(k.id), produto: k.produto ?? null, status: String(k.status ?? '') })),
       }
     },
+    async linhaDoTempo(casoId) {
+      const r = await sb.rpc('caso_linha_do_tempo', { p_caso: casoId })
+      if (faltaNoBanco(r.error)) return { eventos: null, processoId: null }
+      const d = verificar(r) as { eventos?: Record<string, unknown>[]; processo?: string | null } | null
+      if (!d) return { eventos: null, processoId: null }
+      return { eventos: d.eventos ?? [], processoId: d.processo ?? null }
+    },
+    async tarefaVinculo(tarefaId) {
+      const r = await sb.rpc('tarefa_vinculo', { p_tarefa: tarefaId })
+      if (faltaNoBanco(r.error)) return null
+      const d = verificar(r) as { caso?: Record<string, unknown> | null; opcoes?: Record<string, unknown>[] } | null
+      if (!d) return null
+      const ler = (c: Record<string, unknown>): CasoVinculo => ({ id: String(c.id), produto: (c.produto as string) ?? null, status: String(c.status ?? ''), area: String(c.area ?? ''), cliente: String(c.cliente ?? '') })
+      return { caso: d?.caso ? ler(d.caso) : null, opcoes: (d?.opcoes ?? []).map(ler) }
+    },
+    async tarefaTipos() {
+      const r = await sb.rpc('tarefa_tipos_lista')
+      if (faltaNoBanco(r.error)) return null
+      return ((verificar(r) ?? []) as Record<string, unknown>[]).map((t): TipoTarefa => ({
+        id: String(t.id), nome: String(t.nome ?? ''), prazoDias: t.prazo_dias == null ? null : Number(t.prazo_dias), responsavel: (t.responsavel as string) ?? null,
+        modelo: (t.modelo as string) ?? null, processual: t.processual === true, ativo: t.ativo !== false, ordem: Number(t.ordem ?? 0),
+      }))
+    },
+    async salvarTarefaTipo(t) {
+      const r = await sb.rpc('tarefa_tipo_salvar', { p: { id: t.id ?? null, nome: t.nome.trim(), prazo_dias: t.prazoDias.trim() || null, responsavel: t.responsavel || null, modelo: t.modelo.trim() || null, processual: t.processual, ativo: t.ativo ?? true } })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async definirTipoTarefa(tarefaId, tipoId) {
+      const r = await sb.rpc('tarefa_definir_tipo', { p_tarefa: tarefaId, p_tipo: tipoId })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async vincularTarefaCaso(tarefaId, casoId) {
+      const r = await sb.rpc('tarefa_vincular_caso', { p_tarefa: tarefaId, p_caso: casoId })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
     async ficha(id): Promise<Ficha> {
       const d = verificar(await sb.rpc('caso_detalhe', { p_caso: id })) as Record<string, any> | null
       const c = d?.caso as Record<string, any> | null
       if (!c) throw new Error('Caso não encontrado.')
       const area = String(c.via ?? '')
+      let clienteId = (c.cliente_id as string | undefined) ?? null
+      if (!clienteId) { const r = await sb.from('casos').select('cliente_id').eq('id', id).limit(1); clienteId = (r.data?.[0]?.cliente_id as string | undefined) ?? null }
       const defs = (verificar(await sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true).order('ordem')) ?? [])
         .map((x): CampoDef => ({ chave: x.chave as string, rotulo: x.rotulo as string, tipo: x.tipo as TipoCampo, opcoes: (x.opcoes as string[] | null) ?? null, ordem: Number(x.ordem), noCartao: !!x.no_cartao }))
       return {
-        id, area, cliente: String(c.cliente ?? ''), status: String(c.status ?? ''),
+        id, area, cliente: String(c.cliente ?? ''), clienteId, status: String(c.status ?? ''),
         produto: (c.produto as string) ?? null, numeroCnj: (c.numero_cnj as string) ?? null,
         campos: (c.campos as Record<string, unknown>) ?? {}, defs,
         relato: (c.relato as string) ?? null,
@@ -355,29 +419,47 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async tarefas(pessoa): Promise<Tarefa[]> {
       const ler = (cols: string) => { let q = sb.from('tarefas').select(cols).eq('status', 'aberta').limit(500); if (pessoa) q = q.eq('responsavel', pessoa); return q }
       // hiadv30: conferência do prazo; sem a coluna no banco, cai no caminho antigo.
-      let r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em')
+      // hiadv51: caso da tarefa; sem a coluna, segue sem ela.
+      let r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em, caso_id, tipo_id')
+      if (faltaNoBanco(r.error)) r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em')
       if (faltaNoBanco(r.error)) r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id')
       return ((verificar(r) ?? []) as unknown as Record<string, unknown>[]).map((t) => ({
         id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null,
-        prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, responsavel: (t.responsavel as string) ?? null, clienteId: (t.cliente_id as string) ?? null,
-        conferidoPor: (t.conferido_por as string) ?? null, conferidoEm: (t.conferido_em as string) ?? null,
+        prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, interno: internoDe(t.prazo, t.prazo_fatal), responsavel: (t.responsavel as string) ?? null, clienteId: (t.cliente_id as string) ?? null,
+        conferidoPor: (t.conferido_por as string) ?? null, conferidoEm: (t.conferido_em as string) ?? null, casoId: (t.caso_id as string) ?? null, tipoId: (t.tipo_id as string) ?? null,
       }))
     },
     async criarTarefa(n) {
       // Mesmo processo e mesmo prazo fatal: soma à tarefa aberta em vez de criar outra (regra do escritório).
       if (n.fatal && n.prazo && n.processoId) {
-        const ex = await sb.from('tarefas').select('id, titulo, detalhe, responsavel').eq('status', 'aberta').eq('processo_id', n.processoId).eq('prazo_fatal', n.prazo).limit(1)
-        const t0 = (ex.error ? null : (ex.data ?? [])[0]) as { id: string; titulo: string; detalhe: string | null; responsavel: string | null } | null
+        const ex = await sb.from('tarefas').select('id, titulo, detalhe, responsavel, prazo').eq('status', 'aberta').eq('processo_id', n.processoId).eq('prazo_fatal', n.prazo).limit(1)
+        const t0 = (ex.error ? null : (ex.data ?? [])[0]) as { id: string; titulo: string; detalhe: string | null; responsavel: string | null; prazo: string | null } | null
         if (t0) {
-          verificar(await sb.rpc('tarefa_editar', { p_id: t0.id, p_titulo: t0.titulo, p_detalhe: juntarDetalhe(t0.detalhe, n.detalhe), p_prazo: n.prazo, p_responsavel: t0.responsavel }))
+          // fica o prazo interno mais cedo entre o que já existia e o novo
+          const interno = [internoDe(t0.prazo, n.prazo), internoDe(n.interno, n.prazo)].filter(Boolean).sort()[0] ?? n.prazo
+          verificar(await sb.rpc('tarefa_editar', { p_id: t0.id, p_titulo: t0.titulo, p_detalhe: juntarDetalhe(t0.detalhe, n.detalhe), p_prazo: interno, p_responsavel: t0.responsavel }))
+          if (n.casoId) { const v = await sb.rpc('tarefa_vincular_caso', { p_tarefa: t0.id, p_caso: n.casoId }); if (!faltaNoBanco(v.error)) okOuErro(verificar(v)) }
           return { juntada: true }
         }
       }
-      const t = verificar(await sb.rpc('tarefa_criar', { p_titulo: n.titulo.trim(), p_responsavel: n.responsavel || null, p_prazo: n.prazo || null, p_detalhe: n.detalhe.trim() || null, p_processo: n.processoId ?? null })) as { id?: string } | null
+      // prazo fatal com prazo interno: a coluna prazo guarda o interno e prazo_fatal guarda o fatal (hiadv30 mantém o prazo já gravado)
+      const interno = n.fatal ? internoDe(n.interno, n.prazo) : null
+      const t = verificar(await sb.rpc('tarefa_criar', { p_titulo: n.titulo.trim(), p_responsavel: n.responsavel || null, p_prazo: interno ?? (n.prazo || null), p_detalhe: n.detalhe.trim() || null, p_processo: n.processoId ?? null })) as { id?: string } | null
+      if (n.tipoId && t?.id) {
+        const v = await sb.rpc('tarefa_definir_tipo', { p_tarefa: t.id, p_tipo: n.tipoId })
+        if (!faltaNoBanco(v.error)) okOuErro(verificar(v))
+      }
+      // criada de dentro do caso: já nasce ligada a ele (hiadv51)
+      if (n.casoId && t?.id) {
+        const v = await sb.rpc('tarefa_vincular_caso', { p_tarefa: t.id, p_caso: n.casoId })
+        if (!faltaNoBanco(v.error)) okOuErro(verificar(v))
+      }
       // prazo de intimação vira prazo fatal (hiadv30). Sem a função no banco, fica como prazo comum.
       if (n.fatal && n.prazo && t?.id) {
         const f = await sb.rpc('hiadv_tarefa_prazo_fatal', { p_id: t.id, p_fatal: n.prazo })
         if (!faltaNoBanco(f.error)) okOuErro(verificar(f))
+        // sem a marcação de fatal no banco, a data que fica é a do fatal (nunca só a do interno)
+        else if (interno) verificar(await sb.rpc('tarefa_editar', { p_id: t.id, p_titulo: n.titulo.trim(), p_detalhe: n.detalhe.trim() || null, p_prazo: n.prazo, p_responsavel: n.responsavel || null }))
       }
     },
     async conferirPrazo(id, desfazer = false) {
@@ -428,23 +510,41 @@ export function criarApiSupabase(url: string, chave: string): Api {
         cliente: lerClienteRpc({ ...cl, id }),
         casos: (verificar(cs) ?? []).map((x) => ({ id: x.id as string, area: String(x.via ?? ''), status: String(x.status ?? ''), produto: (x.produto as string) ?? null })),
         processos: (verificar(ps) ?? []).map((x) => ({ id: x.id as string, numeroCnj: (x.numero_cnj as string) ?? null, classe: (x.classe as string) ?? null, orgao: (x.orgao_julgador as string) ?? null, ativo: x.ativo !== false })),
-        tarefas: (verificar(ts) ?? []).map((t) => ({ id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null, prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, responsavel: (t.responsavel as string) ?? null })),
+        tarefas: (verificar(ts) ?? []).map((t) => ({ id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null, prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, interno: internoDe(t.prazo, t.prazo_fatal), responsavel: (t.responsavel as string) ?? null })),
       }
     },
     async agenda(): Promise<Compromisso[]> {
-      const [pe, au] = await Promise.all([sb.rpc('pericias_lista', { p_dias: 1 }), sb.rpc('audiencias_lista', { p_dias: 1 })])
+      // 45 dias para trás: o calendário do mês mostra também o que já passou
+      const desde = diaSP(new Date(Date.now() - 45 * 86400000))
+      const [pe, au, ta] = await Promise.all([
+        sb.rpc('pericias_lista', { p_dias: 45 }),
+        sb.rpc('audiencias_lista', { p_dias: 45 }),
+        sb.from('tarefas').select('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, status').eq('status', 'aberta').not('prazo_fatal', 'is', null).gte('prazo_fatal', desde).limit(500),
+      ])
       const fora: Compromisso[] = []
-      const ok = (x: Record<string, unknown>) => x.data_hora && x.status !== 'cancelada' && x.status !== 'realizada'
+      const ok = (x: Record<string, unknown>) => x.data_hora && x.status !== 'cancelada'
       for (const p of ((verificar(pe) as Array<Record<string, unknown>> | null) ?? []).filter(ok)) {
         const d = new Date(p.data_hora as string)
-        fora.push({ id: `p:${p.id}`, tipo: 'pericia', titulo: `Perícia ${nomeTipo(p.tipo as string, '').toLowerCase()}`.trim(), cliente: String(p.cliente ?? ''), clienteId: (p.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local: String(p.local ?? ''), quem: String(p.responsavel ?? '') })
+        fora.push({ id: `p:${p.id}`, tipo: 'pericia', titulo: `Perícia ${nomeTipo(p.tipo as string, '').toLowerCase()}`.trim(), cliente: String(p.cliente ?? ''), clienteId: (p.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local: String(p.local ?? ''), quem: String(p.responsavel ?? ''), feito: p.status === 'realizada' })
       }
       for (const a of ((verificar(au) as Array<Record<string, unknown>> | null) ?? []).filter(ok)) {
         const d = new Date(a.data_hora as string)
         const local = [a.modo === 'virtual' ? 'Virtual' : null, a.local].filter(Boolean).join(' · ')
-        fora.push({ id: `a:${a.id}`, tipo: 'audiencia', titulo: `Audiência ${nomeTipo(a.tipo as string, '').toLowerCase()}`.trim(), cliente: String(a.cliente ?? ''), clienteId: (a.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local, quem: String(a.responsavel ?? '') })
+        fora.push({ id: `a:${a.id}`, tipo: 'audiencia', titulo: `Audiência ${nomeTipo(a.tipo as string, '').toLowerCase()}`.trim(), cliente: String(a.cliente ?? ''), clienteId: (a.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local, quem: String(a.responsavel ?? ''), feito: a.status === 'realizada' })
+      }
+      // a lista de tarefas é opcional: se falhar, a agenda mostra ao menos perícias e audiências
+      for (const t of ta.error ? [] : (ta.data ?? []) as Array<Record<string, unknown>>) {
+        const dia = typeof t.prazo_fatal === 'string' ? t.prazo_fatal.slice(0, 10) : ''
+        if (t.status !== 'aberta' || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) continue
+        const quem = String(t.responsavel ?? '').split('@')[0].split(/[._-]/)[0]
+        fora.push(...marcosDoPrazo({ id: `t:${t.id}`, tipo: 'prazo', titulo: String(t.titulo ?? 'Prazo'), cliente: '', clienteId: (t.cliente_id as string) ?? null, dia, hora: '', local: String(t.detalhe ?? ''), quem: quem ? quem.charAt(0).toUpperCase() + quem.slice(1) : '' }, internoDe(t.prazo, t.prazo_fatal)))
       }
       return fora
+    },
+    async criarCompromisso(c) {
+      const r = await sb.rpc('agenda_compromisso_criar', { p_origem: c.origem, p_caso: c.casoId, p_tipo: c.tipo, p_data_hora: isoDeBrasilia(c.dia, c.hora), p_local: c.local.trim() || null, p_modo: c.modo, p_responsavel: c.responsavel || null })
+      if (faltaNoBanco(r.error)) throw new Error('O servidor não aceitou lançar perícia ou audiência pela Agenda. Avise o suporte do HiAdv.')
+      okOuErro(verificar(r))
     },
     async salvarRelato(id, relato) {
       const r = await sb.rpc('caso_relato_salvar', { p_caso: id, p_relato: relato })
@@ -597,13 +697,20 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return { ja: r.ja === true, prazo: String(r.prazo ?? '') }
     },
     async regrasAtencao() {
-      const r = await sb.rpc('regras_obter')
-      if (r.error) return { ...REGRAS_PADRAO }
-      return lerRegras(r.data as Record<string, unknown> | null)
+      const [r, pi] = await Promise.all([sb.rpc('regras_obter'), sb.rpc('hiadv_prazo_interno_dias')])
+      const base = r.error ? { ...REGRAS_PADRAO } : lerRegras(r.data as Record<string, unknown> | null)
+      // hiadv60: dias úteis do prazo interno; sem a função no banco, fica o padrão (2).
+      return { ...base, prazoInternoDias: lerDiasInterno(pi.error ? null : pi.data) }
     },
     async salvarRegrasAtencao(x) {
       const r = verificar(await sb.rpc('regras_salvar', { p: { parado_dias: x.paradoDias, preparo_dias: x.preparoDias, fatal_alerta_dias: x.fatalAlertaDias, parado_ignorar: x.paradoIgnorar, rodizio: x.rodizio } }))
-      return lerRegras(r as Record<string, unknown> | null)
+      const pi = await sb.rpc('hiadv_prazo_interno_dias_salvar', { p_dias: x.prazoInternoDias })
+      if (faltaNoBanco(pi.error)) {
+        if (x.prazoInternoDias !== REGRAS_PADRAO.prazoInternoDias) throw new Error('O servidor ainda não guarda o prazo interno. As outras regras foram salvas; avise o suporte do HiAdv.')
+        return { ...lerRegras(r as Record<string, unknown> | null), prazoInternoDias: REGRAS_PADRAO.prazoInternoDias }
+      }
+      const salvo = okOuErro(verificar(pi)) as Record<string, unknown>
+      return { ...lerRegras(r as Record<string, unknown> | null), prazoInternoDias: lerDiasInterno(salvo.dias) }
     },
     async duplicados() {
       const r = await sb.rpc('duplicidades_listar')
@@ -1047,6 +1154,23 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async acessoAtivo(email, ativo, escritorioId) {
       okOuErro(verificar(await sb.rpc('hiadv_acesso_ativo', { p_email: email, p_ativo: ativo, p_escritorio: escritorioId ?? null })))
+    },
+    async meuHorario() {
+      const r = await sb.rpc('hiadv_meu_horario')
+      if (r.error && /hiadv_meu_horario|PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return null
+      const d = verificar(r) as { sujeito?: boolean; expediente?: Record<string, unknown> | null } | null
+      if (!d) return null
+      return { sujeito: !!d.sujeito, expediente: d.expediente ? lerExpediente(d.expediente) : null }
+    },
+    async expedienteVer(escritorioId) {
+      const d = verificar(await sb.rpc('hiadv_expediente_ver', { p_escritorio: escritorioId ?? null })) as { expediente?: Record<string, unknown>; livres?: string[] } | null
+      return { expediente: d?.expediente ? lerExpediente(d.expediente) : { ...EXPEDIENTE_PADRAO }, livres: d?.livres ?? [] }
+    },
+    async expedienteSalvar(e, escritorioId) {
+      okOuErro(verificar(await sb.rpc('hiadv_expediente_salvar', { p_ligado: e.ligado, p_dias: e.dias, p_inicio: e.inicio, p_fim: e.fim, p_escritorio: escritorioId ?? null })))
+    },
+    async acessoLivreHorario(email, livre, escritorioId) {
+      okOuErro(verificar(await sb.rpc('hiadv_acesso_livre_horario', { p_email: email, p_livre: livre, p_escritorio: escritorioId ?? null })))
     },
     async centralEscritorios() {
       const d = (verificar(await sb.rpc('hiadv_central_escritorios')) ?? []) as Record<string, any>[]

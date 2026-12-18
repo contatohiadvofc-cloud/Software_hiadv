@@ -22,13 +22,15 @@ import { usePermissoes } from '../lib/acessos'
 import { useRecursos } from '../data/consultas'
 import { descricaoNota, mesFechado, motivoSemNota, notaCancelavel, notaViva, opcoesCategoria, resumoNota, type NotaParcela, type NotasFin } from '../data/financeiroContabil'
 import { FinanceiroContabil } from './FinanceiroContabil'
+import { CampoData } from '../design/components/CampoData'
 
 function useInvalidarFinanceiro() {
   const qc = useQueryClient()
   return () => { for (const k of ['financeiro', 'honorarios', 'fin-cobrancas', 'fin-notas', 'fin-dre', 'fin-fechamentos']) qc.invalidateQueries({ queryKey: [k] }) }
 }
 
-export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boolean; aoFechar: () => void; cliente?: { id: string; nome: string } }) {
+/** `caso` e `vencimento` vêm prontos quando o contrato é lançado pela Agenda. */
+export function NovoHonorarioDialog({ aberto, aoFechar, cliente, caso, vencimento }: { aberto: boolean; aoFechar: () => void; cliente?: { id: string; nome: string }; caso?: string | null; vencimento?: string }) {
   const api = useApi()
   const toast = useToast()
   const invalidar = useInvalidarFinanceiro()
@@ -38,7 +40,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
   const tipoInicial: TipoHonorario = comExito ? 'misto' : 'fixo'
   const [h, setH] = useState<Omit<NovoHonorario, 'cliente'>>({ caso: null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' })
   const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setCli(cliente ?? null); setErro(null); setH({ caso: null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: hoje, percentualExito: '30' }) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aberto) { setCli(cliente ?? null); setErro(null); setH({ caso: caso ?? null, tipo: tipoInicial, descricao: '', valorFixo: '', parcelas: '1', primeiroVencimento: vencimento ?? hoje, percentualExito: '30' }) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
   const criar = useMutation({
     mutationFn: () => api.honorarioCriar({ ...h, cliente: cli!.id }),
     onSuccess: () => { toast('Contrato de honorários lançado.'); invalidar(); aoFechar() },
@@ -56,7 +58,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title="Novo contrato de honorários">
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
-        <EscolherCliente valor={cli} aoEscolher={setCli} />
+        {caso && cliente ? <p className="cad-escolhido"><span>Cliente: <strong>{cliente.nome}</strong></span></p> : <EscolherCliente valor={cli} aoEscolher={setCli} />}
         <div className="segmentos" role="group" aria-label="Tipo de honorário">
           {tipos.map(([t, nome]) => <button key={t} type="button" aria-pressed={h.tipo === t} onClick={() => setH({ ...h, tipo: t })}>{nome}</button>)}
         </div>
@@ -65,7 +67,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente }: { aberto: boo
           <div className="ficha-campos">
             <Field label="Valor fixo (R$)" inputMode="decimal" value={h.valorFixo} placeholder="3.000,00" onChange={(e) => setH({ ...h, valorFixo: e.target.value })} />
             <Field label="Parcelas" inputMode="numeric" maxLength={2} value={h.parcelas} onChange={(e) => setH({ ...h, parcelas: e.target.value.replace(/\D/g, '') })} />
-            <Field label="Primeiro vencimento" type="date" value={h.primeiroVencimento} onChange={(e) => setH({ ...h, primeiroVencimento: e.target.value })} />
+            <div className="hv-field"><label htmlFor="hon-venc">Primeiro vencimento</label><CampoData id="hon-venc" valor={h.primeiroVencimento} aoMudar={(v) => setH({ ...h, primeiroVencimento: v })} /></div>
           </div>
         )}
         {h.tipo !== 'fixo' && <Field label="Êxito (% do que o cliente receber)" inputMode="decimal" maxLength={6} value={h.percentualExito} onChange={(e) => setH({ ...h, percentualExito: e.target.value })} />}
@@ -108,7 +110,7 @@ function NovoLancamentoDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar:
         <Field label="Descrição" maxLength={120} value={l.titulo} placeholder={l.sentido === 'saida' ? 'Ex.: Conta de luz de novembro' : 'Ex.: Consulta avulsa'} onChange={(e) => setL({ ...l, titulo: e.target.value })} />
         <div className="ficha-campos">
           <Field label="Valor (R$)" inputMode="decimal" value={l.valor} onChange={(e) => setL({ ...l, valor: e.target.value })} />
-          <Field label={l.pago ? 'Data do pagamento' : 'Vencimento'} type="date" value={l.vencimento} onChange={(e) => setL({ ...l, vencimento: e.target.value })} />
+          <div className="hv-field"><label htmlFor="lanc-venc">{l.pago ? 'Data do pagamento' : 'Vencimento'}</label><CampoData id="lanc-venc" valor={l.vencimento} aoMudar={(v) => setL({ ...l, vencimento: v })} /></div>
           {cats.data
             ? (
               <div className="hv-field">

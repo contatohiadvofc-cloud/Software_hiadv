@@ -3,7 +3,8 @@ import { useRef, type PointerEvent as PE, type ReactNode } from 'react'
 import { useVoltarFecha } from '../../lib/historicoDialogo'
 
 type Props = {
-  open: boolean; onOpenChange: (v: boolean) => void; title: string; hideTitle?: boolean; variant?: 'centro' | 'painel'
+  open: boolean; onOpenChange: (v: boolean) => void; title: string; hideTitle?: boolean; variant?: 'centro' | 'painel' | 'cheia'
+  /** Botões extras no cabeçalho, antes do fechar. */ acoes?: ReactNode
   /** No celular: folha inferior que fecha arrastando (padrão) ou tela cheia (busca). */
   celular?: 'folha' | 'tela'
   /** Esc: devolva true se já tratou (ex.: voltar da edição) e o diálogo deve continuar aberto. */ aoEsc?: () => boolean
@@ -13,7 +14,7 @@ type Props = {
 /** Quanto arrastar para baixo (px) para fechar a folha. */
 export const ARRASTE_FECHA = 90
 
-export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro', celular = 'folha', aoEsc, children }: Props) {
+export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro', celular = 'folha', aoEsc, acoes, children }: Props) {
   // Botão Voltar do aparelho fecha só esta janela.
   useVoltarFecha(open, () => onOpenChange(false))
   const conteudo = useRef<HTMLDivElement>(null)
@@ -47,11 +48,12 @@ export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="hv-overlay" />
-        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onEscapeKeyDown={(e) => { if (aoEsc?.()) e.preventDefault() }}>
+        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onEscapeKeyDown={(e) => { if (conteudo.current?.querySelector('.hv-cal') || aoEsc?.()) e.preventDefault() }}>
           {celular === 'folha' && <div className="hv-dialog-alca" aria-hidden="true" {...alca}><i /></div>}
           {hideTitle ? <D.Title className="sr-only">{title}</D.Title> : (
             <div className="hv-dialog-head" {...alca}>
               <D.Title asChild><h2>{title}</h2></D.Title>
+              {acoes}
               <D.Close className="hv-btn hv-dialog-x" data-variant="ghost" data-size="sm" aria-label="Fechar"><span aria-hidden="true">×</span></D.Close>
             </div>
           )}

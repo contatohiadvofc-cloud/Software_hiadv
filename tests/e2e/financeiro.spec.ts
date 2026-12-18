@@ -40,7 +40,7 @@ test('novo contrato fixo + êxito mostra a prévia das parcelas e envia os valor
   await d.getByRole('button', { name: 'Bruno Teixeira', exact: true }).click()
   await d.getByLabel('Valor fixo (R$)').fill('3.000,00')
   await d.getByLabel('Parcelas').fill('6')
-  await d.getByLabel('Primeiro vencimento').fill('2026-12-10')
+  await d.getByLabel('Primeiro vencimento').fill('10/12/2026')
   await expect(d.getByText('6 parcelas de R$', { exact: false })).toContainText('10/12/2026 a 10/05/2027')
   await d.getByRole('button', { name: 'Lançar contrato' }).click()
   await expect(d).toBeHidden()

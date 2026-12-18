@@ -6,6 +6,8 @@ export type EventoHistorico = { evento: string; de: string | null; para: string 
 export type Ficha = {
   id: string
   cliente: string
+  /** Para abrir a ficha do cliente e editar o nome. */
+  clienteId?: string | null
   status: string
   area: string
   produto: string | null
@@ -117,14 +119,16 @@ export function validarExigencia(e: NovaExigencia, hoje: string): string | null 
 }
 
 /** Prévia do prazo interno: volta `folga` dias úteis (seg. a sex.) a partir do fatal, sem passar de hoje.
- *  O servidor faz a conta final já descontando os feriados. */
-export function prazoInterno(fatal: string, folga: number, hoje: string): string {
+ *  `pulados`: feriados e suspensões que também não contam (ex.: os da calculadora de prazos).
+ *  Na exigência, o servidor faz a conta final já descontando os feriados. */
+export function prazoInterno(fatal: string, folga: number, hoje: string, pulados: Iterable<string> = []): string {
+  const fora = new Set(pulados)
   const d = new Date(`${fatal}T12:00:00Z`)
   let k = 0
   while (k < folga) {
     d.setUTCDate(d.getUTCDate() - 1)
     const s = d.getUTCDay()
-    if (s !== 0 && s !== 6) k++
+    if (s !== 0 && s !== 6 && !fora.has(d.toISOString().slice(0, 10))) k++
   }
   const r = d.toISOString().slice(0, 10)
   return r < hoje ? hoje : r
