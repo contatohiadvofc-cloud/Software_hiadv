@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useSessao } from '../lib/contexto'
 import { useAreas, useMencoesNaoLidas, useNaoLidas, useRecursos } from '../data/consultas'
@@ -20,6 +21,36 @@ export function useNavegacao(): ItemNav[] {
   // Quem é gestor e o que a equipe vê passou para a controladoria de acessos (src/data/permissoes.ts):
   // aqui fica só a regra do plano e do Coder, e o filtro do papel vem de `itensPermitidos`.
   return permissoes.itensPermitidos(filtrarNavegacao({ gestor: true, code: !!perfil?.code, pode, papel: perfil?.papel ?? undefined }))
+}
+
+const CHAVE_LARGURA = 'hiadv-menu-largura'
+export const MENU_MIN = 200
+export const MENU_MAX = 420
+const MENU_PADRAO = 248
+export const limitarMenu = (px: number) => Math.round(Math.max(MENU_MIN, Math.min(MENU_MAX, px)))
+
+/** Divisória na borda direita do menu: arrastar (ou setas) muda a largura; dois cliques voltam ao padrão. */
+function DivisorMenu() {
+  const [largura, setLargura] = useState(() => {
+    try { return limitarMenu(Number(localStorage.getItem(CHAVE_LARGURA)) || MENU_PADRAO) } catch { return MENU_PADRAO }
+  })
+  const arrasto = useRef<number | null>(null)
+  useEffect(() => {
+    document.documentElement.style.setProperty('--sidebar-w', `${largura}px`)
+    try { localStorage.setItem(CHAVE_LARGURA, String(largura)) } catch { /* sem armazenamento */ }
+  }, [largura])
+  const soltar = () => { arrasto.current = null; delete document.body.dataset.arrastando }
+  return (
+    <button type="button" className="lateral-divisor" aria-label="Largura do menu: arraste, ou use as setas" title="Arraste para mudar a largura (dois cliques voltam ao padrão)"
+      onPointerDown={(e) => { arrasto.current = e.pointerId; e.currentTarget.setPointerCapture?.(e.pointerId); document.body.dataset.arrastando = 'sim' }}
+      onPointerMove={(e) => { if (arrasto.current === e.pointerId) setLargura(limitarMenu(e.clientX)) }}
+      onPointerUp={soltar} onPointerCancel={soltar}
+      onDoubleClick={() => setLargura(MENU_PADRAO)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); setLargura((l) => limitarMenu(l + 24)) }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); setLargura((l) => limitarMenu(l - 24)) }
+      }} />
+  )
 }
 
 export function Sidebar() {
@@ -70,6 +101,7 @@ export function Sidebar() {
         {grupo('ferramentas')}
       </div>
       <div className="lateral-grupo lateral-rodape">{doGrupo('conta').map(item)}</div>
+      <DivisorMenu />
     </nav>
   )
 }
