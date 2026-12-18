@@ -97,9 +97,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <button type="button" className="topo-busca" aria-keyshortcuts="Control+K" onClick={() => setBuscando(true)}>
             {/* nome acessível pelo texto (sem aria-label): o axe acusava o "Ctrl K" visível fora do nome */}
-            <span className="sr-only">Buscar cliente, caso, processo ou CPF</span>
+            <span className="sr-only">Buscar em tudo</span>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <span className="topo-busca-longa" aria-hidden="true">Buscar cliente, caso, processo ou CPF</span>
+            <span className="topo-busca-longa" aria-hidden="true">Buscar clientes, processos, tarefas…</span>
             <span className="topo-busca-curta" aria-hidden="true">Buscar</span>
             <span aria-hidden="true"><Kbd>Ctrl K</Kbd></span>
           </button>
