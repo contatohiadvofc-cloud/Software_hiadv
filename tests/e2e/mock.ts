@@ -54,6 +54,7 @@ export type Cenario = {
   loginEquipe?: 'ok' | 'primeiro_acesso' | 'bloqueado' | 'fora'
   pacotes?: Array<Record<string, unknown>>
   leads?: Array<Record<string, unknown>>
+  funil?: Record<string, unknown>
   horas?: Array<Record<string, unknown>>
   portal?: Record<string, unknown> | null
   portalAtivo?: boolean
@@ -288,6 +289,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         return json(r, { ok: true, simulado: b.p_simular, novos: linhas.length - erros, existentes: 0, erros, linhas })
       }
       if (nome === 'hiadv_leads') return json(r, c.leads ?? [])
+      if (nome === 'hiadv_funil_indicadores') {
+        const pedido = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        return json(r, { ok: true, dias: pedido.p_dias, desde: null, etapas: [], geral: { entraram: 0, contratou: 0, perdido: 0, mediana_dias_cliente: null }, ...(c.funil ?? {}) })
+      }
       if (nome === 'hiadv_lead_salvar') {
         const b = registrar() as { p_id: string | null; p: Record<string, unknown> }
         const lista = c.leads ?? (c.leads = [])
