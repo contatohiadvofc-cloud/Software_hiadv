@@ -313,6 +313,8 @@ export interface Api {
   centralMotivo(id: string, texto: string): Promise<void>
   /** IA do plano Sênior (chave da Claude do escritório, no servidor). Devolve o rascunho. */
   iaGerar(p: PedidoIA): Promise<string>
+  /** Resumo da publicação em três blocos + tarefas sugeridas (formato "blocos"). Volta cru: a tela confere com lerTriagem. */
+  iaTriagem(p: PedidoIA): Promise<unknown>
   iaUsoMes(): Promise<{ usados: number; limite: number | null } | null>
   exportarTabela(tabela: string, pagina: number): Promise<{ linhas: Record<string, unknown>[]; tamanho: number }>
   iaAvaliar(acao: AcaoIA, pedido: string, util: boolean, comoQueria: string): Promise<void>

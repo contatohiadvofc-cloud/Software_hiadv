@@ -1,0 +1,24 @@
+/* Resumo da publicação com IA (TriagemPublicacao.tsx): três blocos e tarefas sugeridas em rascunho. */
+.tri { display: grid; gap: var(--s-4); }
+.tri-origem { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.tri-aviso { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--warning-soft); color: var(--warning); font-size: var(--fs-sm); font-weight: 600; }
+.tri-blocos { display: grid; gap: var(--s-3); }
+.tri-bloco { padding: var(--s-3); border-radius: var(--r); background: var(--surface-2); }
+.tri-bloco[data-destaque] { background: var(--accent-soft); }
+.tri-bloco h3, .tri-tarefas h3 { margin: 0 0 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+.tri-bloco[data-destaque] h3 { color: var(--accent-soft-ink); }
+.tri-bloco p { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.tri-tarefas { display: grid; gap: var(--s-2); }
+.tri-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.tri-item { display: grid; gap: var(--s-2); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.tri-item:first-child { border-top: 0; padding-top: 0; }
+.tri-item[data-fora] .tri-campos, .tri-item[data-fora] .tri-nota { opacity: .5; }
+.tri-incluir { font-weight: 600; }
+.tri-campos { display: grid; gap: var(--s-2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tri-campos .hv-field { min-width: 0; }
+.tri-titulo, .tri-tipo { grid-column: 1 / -1; }
+@media (min-width: 640px) { .tri-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tri-tipo { grid-column: auto; } }
+.tri-nota { margin: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s-3); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.tri-selo { font-weight: 600; color: var(--check-ink); background: var(--check); border-radius: var(--r-pill); padding: 1px 10px; font-variant-numeric: tabular-nums; }
+.tri-rodape { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.tri-erro { display: grid; gap: var(--s-2); }

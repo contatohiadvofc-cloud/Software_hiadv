@@ -53,11 +53,17 @@ test('publicação: Resumir com IA já leva o texto da intimação', async ({ pa
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/publicacoes')
   await page.getByRole('button', { name: 'Resumir com IA' }).click()
+  // servidor ainda com a função ia antiga (sem o formato em blocos): avisa e oferece o resumo em texto
+  const t = page.getByRole('dialog', { name: 'Resumo da publicação' })
+  await expect(t.getByRole('alert')).toContainText('ainda não tem o resumo em blocos')
+  expect(estado.rpcs.find((x) => x.nome === 'funcao_ia')?.corpo).toMatchObject({ acao: 'resumo_intimacao', formato: 'blocos' })
+  await t.getByRole('button', { name: 'Resumo em texto' }).click()
   const d = page.getByRole('dialog', { name: 'Assistente de IA' })
   await expect(d.getByLabel('O que você precisa')).toHaveValue('resumo_intimacao')
   await d.getByRole('button', { name: 'Gerar rascunho' }).click()
   await expect(d.getByRole('textbox', { name: 'Rascunho para revisar' })).toHaveValue('Rascunho de teste.')
-  expect(estado.rpcs.find((x) => x.nome === 'funcao_ia')?.corpo).toMatchObject({ acao: 'resumo_intimacao', texto: expect.stringContaining('manifestar-se sobre o laudo') })
+  expect(estado.rpcs.filter((x) => x.nome === 'funcao_ia').at(-1)?.corpo).toMatchObject({ acao: 'resumo_intimacao', texto: expect.stringContaining('manifestar-se sobre o laudo') })
+  expect(estado.rpcs.filter((x) => x.nome === 'funcao_ia').at(-1)?.corpo.formato).toBeUndefined()
 })
 
 test('IA aprende com o escritório: a equipe avalia e o gestor aprova a orientação', async ({ page }) => {
@@ -100,4 +106,53 @@ test('gestor exporta todos os dados do escritório num ZIP', async ({ page }) =>
   expect(d.suggestedFilename()).toMatch(/^\d{4}_\d{2}_\d{2}-hiadv-.+\.zip$/)
   await expect(page.getByText(/baixado, com 1 linhas em 23 tabelas/)).toBeVisible()
   expect(estado.rpcs.filter((x) => x.nome === 'hiadv_exportar').length).toBe(23)
+})
+
+test('publicação: resumo em três blocos e tarefas sugeridas só nascem no Confirmar', async ({ page }) => {
+  const hoje = new Date().toISOString().slice(0, 10)
+  const estado = await simularSupabase(page, {
+    meusRecursos: { plano: 'supremo', situacao: 'ativo', recursos: TUDO },
+    publicacoes: [{ id: 1, data_hora: `${hoje}T13:00:00Z`, publicacao: true, titulo: 'Intimação', texto: 'Fica a parte autora intimada para, no prazo de 15 (quinze) dias, manifestar-se sobre o laudo pericial.', processo_id: 'p1', numero_cnj: '50012345620264047212', cliente_id: 'c1', cliente: 'Rita Moura', tarefa_id: null, tarefa_prazo: null, tarefa_status: null }],
+    tiposTarefa: [
+      { id: 'tt1', nome: 'Conferir', prazo_dias: 1, responsavel: null, modelo: null, processual: false, ativo: true, ordem: 10 },
+      { id: 'tt2', nome: 'Manifestação', prazo_dias: null, responsavel: null, modelo: null, processual: true, ativo: true, ordem: 20 },
+    ],
+    ia: { ok: true, triagem: {
+      aconteceu: 'O juízo intimou a autora para falar do laudo pericial em 15 dias.',
+      importa: 'É a chance de impugnar o laudo antes da sentença.',
+      proximo: 'Ler o laudo e decidir entre concordar ou impugnar.',
+      tarefas: [
+        { tipo: 'Conferir', titulo: 'Ler o laudo pericial', detalhe: 'Comparar com os exames.', prazo_dias: 2, contagem: 'uteis', fatal: false },
+        { tipo: 'manifestação', titulo: 'Manifestação sobre o laudo', detalhe: '', prazo_dias: 15, contagem: 'uteis', fatal: true },
+        { tipo: 'Inventado', titulo: 'Avisar o cliente', detalhe: '', prazo_dias: null, contagem: 'uteis', fatal: false },
+      ],
+    } },
+  })
+  await entrar(page)
+  await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/publicacoes')
+  await page.getByRole('button', { name: 'Resumir com IA' }).click()
+  const d = page.getByRole('dialog', { name: 'Resumo da publicação' })
+  await expect(d.getByText('A IA pode errar.', { exact: false })).toBeVisible()
+  await expect(d.getByRole('heading', { name: 'O que aconteceu' })).toBeVisible()
+  await expect(d.getByText('É a chance de impugnar o laudo antes da sentença.')).toBeVisible()
+  await expect(d.getByRole('heading', { name: 'Próximo passo' })).toBeVisible()
+  expect(estado.rpcs.find((x) => x.nome === 'funcao_ia')?.corpo).toMatchObject({ formato: 'blocos', tipos: ['Conferir', 'Manifestação'] })
+  // nada foi criado ainda
+  expect(estado.tarefasCriadas).toHaveLength(0)
+  await expect(d.getByLabel('Tipo de tarefa').nth(1)).toHaveValue('tt2')
+  await expect(d.getByLabel('Tipo de tarefa').nth(2)).toHaveValue('')
+  await expect(d.getByText('Prazo fatal · 15 dias lidos na publicação')).toBeVisible()
+  // o prazo fatal vem da calculadora, a partir da disponibilização no DJEN
+  expect(estado.rpcs.find((x) => x.nome === 'hiadv_prazo' && x.corpo.p_dias === 15)?.corpo).toMatchObject({ p_disponibilizacao: true, p_contagem: 'uteis' })
+  await d.getByLabel('O que precisa ser feito').nth(0).fill('Ler o laudo e os exames')
+  await d.getByRole('checkbox', { name: 'Criar esta tarefa' }).nth(2).uncheck()
+  await d.getByRole('button', { name: 'Confirmar 2 tarefas' }).click()
+  await expect(d).toBeHidden()
+  await expect(page.getByText('2 tarefas criadas.')).toBeVisible()
+  expect(estado.tarefasCriadas).toHaveLength(2)
+  expect(estado.tarefasCriadas[0]).toMatchObject({ p_titulo: 'Ler o laudo e os exames · Rita Moura', p_processo: 'p1' })
+  expect(estado.tarefasCriadas[1]).toMatchObject({ p_titulo: 'Manifestação sobre o laudo · Rita Moura', p_prazo: '2026-12-15', p_processo: 'p1' })
+  expect(String(estado.tarefasCriadas[1].p_detalhe)).toContain('Próximo passo: Ler o laudo')
+  expect(estado.rpcs.filter((x) => x.nome === 'tarefa_definir_tipo').map((x) => x.corpo.p_tipo)).toEqual(['tt1', 'tt2'])
 })
