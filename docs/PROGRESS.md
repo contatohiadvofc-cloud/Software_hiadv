@@ -366,3 +366,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Ícones do app, maskable, Apple, favicon (16/32/48 no .ico), imagem de compartilhamento e ícone da extensão gerados por `node scripts/marca.mjs`; extensão reempacotada com `scripts/extensao.py`.
 - [x] Site: marca do topo com o mesmo desenho (o traço continua se desenhando ao abrir).
 - [x] Testes: tsc, lint, Vitest 792/792 e Playwright 739 passando. Os testes de acessibilidade do site (site e seo) agora medem com movimento reduzido: o axe pegava o meio do esmaecimento de entrada (.surge e legendas) e acusava contraste à toa.
+
+## Botão "+ Criar" no topo e números no menu (18/12/2026)
+
+- [x] "+ Criar" no topo de todas as telas (src/shell/BotaoCriar.tsx): tarefa ou diligência, prazo fatal, perícia, audiência, honorário e cliente, conforme o que a pessoa pode criar. Reaproveita o formulário do "+ Novo em" da Agenda (NovoNoDia, agora com tipo inicial e título) e o Novo cliente. No celular vira só o "+".
+- [x] Menu lateral com números ao lado de Tarefas (prazos e tarefas atrasados ou de hoje) e de Publicações (sem tarefa nos últimos 7 dias), com as mesmas consultas do Seu dia.
+- [x] Testes: tests/unit/botao-criar.test.ts e tests/e2e/botao-criar.spec.ts (computador, celular e iPhone).

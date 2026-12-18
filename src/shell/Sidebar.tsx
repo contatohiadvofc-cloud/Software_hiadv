@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { useSessao } from '../lib/contexto'
-import { useAreas, useNaoLidas, useRecursos } from '../data/consultas'
+import { useApi, useSessao } from '../lib/contexto'
+import { useQuery } from '@tanstack/react-query'
+import { useAreas, useItensDoDia, useNaoLidas, useRecursos } from '../data/consultas'
+import { contarTarefasParaHoje } from '../data/seuDia'
 import { Marca } from './Marca'
 import { OfficeSwitcher } from './OfficeSwitcher'
 import { usePermissoes } from '../lib/acessos'
@@ -53,16 +55,35 @@ function DivisorMenu() {
   )
 }
 
+/** Números ao lado de Tarefas e Publicações: o mesmo que o Seu dia mostra, sem abrir a tela. */
+function useContadoresMenu() {
+  const api = useApi()
+  const { perfil } = useSessao()
+  const { pode } = useRecursos()
+  const dia = useItensDoDia()
+  // mesma consulta do Seu dia (7 dias, só publicações): o cache é dividido entre as duas telas
+  const pub = useQuery({ queryKey: ['publicacoes', perfil?.escritorioId, 7, true], queryFn: () => api.publicacoes(7, true), enabled: !!perfil && pode('publicacoes'), staleTime: 5 * 60_000 })
+  return {
+    tarefas: dia.data ? contarTarefasParaHoje(dia.data) : 0,
+    publicacoes: (pub.data ?? []).filter((p) => p.publicacao && !p.tarefa).length,
+  }
+}
+
+const numMenu = (n: number) => (n > 99 ? '99+' : n)
+
 export function Sidebar() {
   const areas = useAreas()
   const nao = useNaoLidas()
+  const cont = useContadoresMenu()
   const itens = useNavegacao()
   const veCasos = usePermissoes().pode('casos')
   const doGrupo = (g: Grupo) => itens.filter((it) => it.grupo === g)
   const item = (it: ItemNav) => (
     <Link key={it.id} to={it.rota as never} className="lateral-item" activeProps={{ 'aria-current': 'page' }}>
       <Icone d={it.icone} />{it.rotulo}
-      {it.id === 'conversas' && nao > 0 && <b className="lateral-badge" aria-label={`${nao} mensagens não lidas`}>{nao > 99 ? '99+' : nao}</b>}
+      {it.id === 'conversas' && nao > 0 && <b className="lateral-badge" aria-label={`${nao} mensagens não lidas`}>{numMenu(nao)}</b>}
+      {it.id === 'tarefas' && cont.tarefas > 0 && <b className="lateral-badge" data-tom="suave" aria-label={`${cont.tarefas} para hoje ou atrasadas`}>{numMenu(cont.tarefas)}</b>}
+      {it.id === 'publicacoes' && cont.publicacoes > 0 && <b className="lateral-badge" data-tom="suave" aria-label={`${cont.publicacoes} publicações sem tarefa nos últimos 7 dias`}>{numMenu(cont.publicacoes)}</b>}
     </Link>
   )
   const grupo = (g: Grupo) => {
