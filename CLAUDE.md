@@ -29,8 +29,9 @@ O código continua no repositório, mas fica fora do app (menu, barra, Mais, bus
 Chat de texto, áudio e grupos continuam; controle de horas continua. Para reativar: mudar a chave para `true`, rodar a suíte e tirar o `test.skip` "congelado" dos e2e correspondentes (eles já usam a própria chave).
 
 ## Infraestrutura
-- Cloudflare só como DNS até o sistema estabilizar (sem proxy, Workers ou regras extras).
-- Publicação: nunca apagar o `CNAME`.
+- Publicação: o Cloudflare Pages (projeto "hiadv") publica o hiadv.com.br inteiro (site, app e Meu Processo) a cada push na `main`, e cada branch ganha uma prévia em `*.hiadv.pages.dev`. Aprovado por Felipe em 18/12/2026. O repositório é privado.
+- No Cloudflare, só DNS e Pages (sem Workers ou regras extras). Os arquivos `_redirects` e `_headers` são gerados no build por `scripts/cloudflare.ts`; não editar à mão.
+- O GitHub Pages está desligado. O `CNAME` não é mais usado na publicação.
 - Mudança de banco: primeiro no projeto de teste com dados fictícios; produção só com autorização dos gestores.
 
 ## Regras de engenharia
