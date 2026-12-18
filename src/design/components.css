@@ -27,7 +27,7 @@
 
 /* ---------- campo ---------- */
 .hv-field { display: flex; flex-direction: column; gap: 6px; }
-.hv-field label { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.hv-field label, .hv-field .nd-rotulo { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .hv-input {
   min-height: var(--touch); padding: 0 var(--s-3);
   border: 1px solid var(--line); border-radius: var(--r);

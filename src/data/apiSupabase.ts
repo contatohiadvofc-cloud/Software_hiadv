@@ -21,7 +21,7 @@ import type { Situacao } from './central'
 import { lerMinuta } from './minutas'
 import type { Matriz, PresetId } from './permissoes'
 import { configCompleta } from '../lib/drive'
-import { nomeTipo, type Compromisso } from './agenda'
+import { isoDeBrasilia, nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
 import { lerValor } from './financeiro'
 import type { DadosDocumento } from './modelos'
@@ -505,6 +505,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
         fora.push({ id: `t:${t.id}`, tipo: 'prazo', titulo: String(t.titulo ?? 'Prazo'), cliente: '', clienteId: (t.cliente_id as string) ?? null, dia, hora: '', local: String(t.detalhe ?? ''), quem: quem ? quem.charAt(0).toUpperCase() + quem.slice(1) : '' })
       }
       return fora
+    },
+    async criarCompromisso(c) {
+      const r = await sb.rpc('agenda_compromisso_criar', { p_origem: c.origem, p_caso: c.casoId, p_tipo: c.tipo, p_data_hora: isoDeBrasilia(c.dia, c.hora), p_local: c.local.trim() || null, p_modo: c.modo, p_responsavel: c.responsavel || null })
+      if (faltaNoBanco(r.error)) throw new Error('Lançar perícia e audiência pela Agenda ainda não foi ativado no servidor.')
+      okOuErro(verificar(r))
     },
     async salvarRelato(id, relato) {
       const r = await sb.rpc('caso_relato_salvar', { p_caso: id, p_relato: relato })

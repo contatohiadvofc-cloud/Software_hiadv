@@ -102,3 +102,27 @@ export function tituloSemana(dias: string[]): string {
   const d2 = Number(fim.slice(8)), m2 = Number(fim.slice(5, 7)) - 1
   return m1 === m2 ? `${d1} a ${d2} de ${MESES[m2]}` : `${d1} de ${MESES[m1]} a ${d2} de ${MESES[m2]}`
 }
+
+/** Perícia ou audiência lançada direto da Agenda (hiadv53), sempre ligada a um caso. */
+export type NovoCompromisso = {
+  origem: 'pericia' | 'audiencia'; casoId: string; tipo: string
+  /** AAAA-MM-DD e HH:MM em Brasília */
+  dia: string; hora: string
+  local: string; modo: 'presencial' | 'virtual'; responsavel: string
+}
+export const TIPOS_PERICIA = [{ id: 'medica', rotulo: 'Médica' }, { id: 'social', rotulo: 'Social' }] as const
+export const TIPOS_AUDIENCIA = [{ id: 'inicial', rotulo: 'Inicial' }, { id: 'instrucao', rotulo: 'Instrução' }, { id: 'conciliacao', rotulo: 'Conciliação' }, { id: 'una', rotulo: 'Una' }] as const
+
+/** "2026-12-22" + "09:30" em Brasília → ISO em UTC (Brasília não tem horário de verão desde 2019). */
+export function isoDeBrasilia(dia: string, hora: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return null
+  return new Date(`${dia}T${hora}:00-03:00`).toISOString()
+}
+
+/** Mensagem do que falta, ou null quando dá para enviar. */
+export function validarCompromisso(c: NovoCompromisso): string | null {
+  if (!c.casoId) return 'Escolha o caso.'
+  if (!c.tipo) return c.origem === 'pericia' ? 'Escolha o tipo da perícia.' : 'Escolha o tipo da audiência.'
+  if (!isoDeBrasilia(c.dia, c.hora)) return 'Confira a data e a hora.'
+  return null
+}

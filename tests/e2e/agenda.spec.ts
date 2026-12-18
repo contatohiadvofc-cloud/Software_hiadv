@@ -59,3 +59,40 @@ test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => 
   await page.getByRole('button', { name: 'Mês', exact: true }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('agenda: tocar no dia e lançar perícia ou tarefa já ligada ao caso', async ({ page }) => {
+  const estado = await simularSupabase(page, {
+    pericias: [], audienciasLista: [],
+    clientes: [{ id: 'c1', nome: 'Rita Moura', telefone: null, origem: null, criado_em: null }],
+    casosCliente: [{ id: 'k1', via: 'previdenciario_judicial', status: 'Perícia', produto: 'Auxílio-acidente' }],
+  })
+  await entrar(page)
+  await page.goto('/agenda')
+  await page.getByRole('button', { name: /^\+ Novo em/ }).click()
+  const dlg = page.getByRole('dialog')
+  await dlg.getByRole('button', { name: 'Perícia' }).click()
+  await dlg.getByLabel(/Cliente/).fill('Rita')
+  await dlg.getByRole('button', { name: 'Rita Moura' }).click()
+  // um caso só: já vem escolhido
+  await expect(dlg.getByText('Rita Moura · Auxílio-acidente')).toBeVisible()
+  await dlg.getByRole('button', { name: 'Marcar perícia' }).click()
+  await expect(dlg.getByRole('alert')).toHaveText('Escolha o tipo da perícia.')
+  await dlg.getByRole('button', { name: 'Médica' }).click()
+  await dlg.getByLabel('Hora').fill('14:30')
+  await dlg.getByLabel('Local (opcional)').fill('Central de Perícias')
+  await dlg.getByRole('button', { name: 'Marcar perícia' }).click()
+  await expect.poll(() => estado.rpcs.find((x) => x.nome === 'agenda_compromisso_criar')?.corpo).toMatchObject({ p_origem: 'pericia', p_caso: 'k1', p_tipo: 'medica', p_local: 'Central de Perícias' })
+  const corpo = estado.rpcs.find((x) => x.nome === 'agenda_compromisso_criar')!.corpo
+  expect(new Date(String(corpo.p_data_hora)).toISOString().slice(11, 16)).toBe('17:30') // 14:30 em Brasília
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // tarefa com a data do dia, ligada ao caso
+  await page.getByRole('button', { name: 'Semana', exact: true }).click()
+  await page.getByRole('button', { name: /^Novo em \d{2}\/\d{2}\/\d{4}$/ }).first().click()
+  await page.getByRole('dialog').getByLabel(/Cliente/).fill('Rita')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rita Moura' }).click()
+  await page.getByRole('dialog').getByLabel('O que precisa ser feito').fill('Diligência no fórum')
+  await page.getByRole('dialog').getByRole('button', { name: 'Criar tarefa' }).click()
+  await expect.poll(() => estado.tarefasCriadas[0]?.p_titulo).toBe('Diligência no fórum')
+  expect(estado.tarefasCriadas[0].p_prazo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})

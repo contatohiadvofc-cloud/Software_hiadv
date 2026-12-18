@@ -8,7 +8,7 @@ import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
-import type { Compromisso } from './agenda'
+import type { Compromisso, NovoCompromisso } from './agenda'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
 import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
@@ -168,6 +168,8 @@ export interface Api {
   cliente(id: string): Promise<ClienteFicha>
   /** Perícias e audiências não canceladas nem realizadas. */
   agenda(): Promise<Compromisso[]>
+  /** Lança perícia ou audiência já ligada ao caso (hiadv53). */
+  criarCompromisso(c: NovoCompromisso): Promise<void>
   /** Relato do cliente no caso (texto livre). */
   salvarRelato(id: string, relato: string): Promise<void>
   biblioteca(): Promise<ItemBiblioteca[]>
