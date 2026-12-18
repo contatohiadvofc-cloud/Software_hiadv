@@ -20,8 +20,13 @@ export type ItemAtencao = {
 export type RegrasAtencao = { paradoDias: number; preparoDias: number; fatalAlertaDias: number; prazoInternoDias: number; paradoIgnorar: string[]; rodizio: Record<string, string[]> }
 export const REGRAS_PADRAO: RegrasAtencao = { paradoDias: 10, preparoDias: 5, fatalAlertaDias: 2, prazoInternoDias: 2, paradoIgnorar: [], rodizio: {} }
 
-export function rotuloAtencao(it: Pick<ItemAtencao, 'tipo' | 'evento'>): string {
-  if (it.tipo === 'prazo') return 'Prazo fatal'
+/** Prazo fatal com data antes de hoje: já venceu (mostra "Prazo vencido", em vermelho). */
+export function prazoVencido(it: Pick<ItemAtencao, 'tipo' | 'dia'>, hoje: string): boolean {
+  return it.tipo === 'prazo' && !!it.dia && it.dia < hoje
+}
+
+export function rotuloAtencao(it: Pick<ItemAtencao, 'tipo' | 'evento'> & { dia?: string | null }, hoje?: string): string {
+  if (it.tipo === 'prazo') return hoje && it.dia && it.dia < hoje ? 'Prazo vencido' : 'Prazo fatal'
   if (it.tipo === 'parado') return 'Caso parado'
   return it.evento === 'audiencia' ? 'Preparar audiência' : 'Preparar perícia'
 }

@@ -107,18 +107,31 @@ export function Processo() {
       </div>
 
       <Panel title="Capa" labelId="proc-capa">
-        <dl className="ficha-campos hv-panel-body">
-          <div><dt>Classe</dt><dd>{p.classe ?? 'Não informada'}</dd></div>
-          <div><dt>Órgão ou vara</dt><dd>{p.orgao ?? 'Não informado'}</dd></div>
-          {p.tribunal && <div><dt>Tribunal</dt><dd>{p.tribunal}</dd></div>}
-          {p.oabs.length > 0 && <div><dt>OABs do escritório</dt><dd>{p.oabs.join(', ')}</dd></div>}
-          {p.periciaEm && <div><dt>Perícia</dt><dd className="num">{quando.format(new Date(p.periciaEm))}</dd></div>}
-          {p.ultimaNovidade && <div><dt>Última novidade</dt><dd className="num">{quando.format(new Date(p.ultimaNovidade))}</dd></div>}
-          {p.resultado && <div><dt>Resultado</dt><dd>{p.resultado}</dd></div>}
-        </dl>
-        {cap.falhou ? <div className="hv-error hv-panel-body" role="alert"><p>{cap.texto}</p></div> : <p className="hv-hint hv-panel-body">{cap.texto}</p>}
+        <div className="hv-panel-body proc-capa">
+          <div className="ficha-grupo">
+            <h3 className="ficha-grupo-titulo">Onde corre</h3>
+            <dl className="ficha-campos proc-campos">
+              <div className="ficha-campo"><dt>Tribunal</dt><dd>{p.tribunal ?? 'Não informado'}</dd></div>
+              <div className="ficha-campo"><dt>Órgão ou vara</dt><dd>{p.orgao ?? 'Não informado'}</dd></div>
+              <div className="ficha-campo"><dt>Classe</dt><dd>{p.classe ?? 'Não informada'}</dd></div>
+            </dl>
+          </div>
+          <div className="ficha-grupo">
+            <h3 className="ficha-grupo-titulo">Acompanhamento</h3>
+            <dl className="ficha-campos proc-campos">
+              <div className="ficha-campo"><dt>Última novidade</dt><dd className="num">{p.ultimaNovidade ? quando.format(new Date(p.ultimaNovidade)) : 'Nenhuma ainda'}</dd></div>
+              {p.periciaEm && <div className="ficha-campo"><dt>Perícia</dt><dd className="num">{quando.format(new Date(p.periciaEm))}</dd></div>}
+              {p.oabs.length > 0 && <div className="ficha-campo"><dt>OABs do escritório</dt><dd>{p.oabs.join(', ')}</dd></div>}
+              {p.resultado && <div className="ficha-campo"><dt>Resultado</dt><dd>{p.resultado}</dd></div>}
+            </dl>
+          </div>
+        </div>
+        {cap.falhou
+          ? <div className="hv-error proc-captura" role="alert"><p>{cap.texto}</p></div>
+          : <p className="proc-captura" data-ok="true">{cap.texto}</p>}
       </Panel>
 
+      <div className="hv-pasta">
       <Abas idBase="proc" rotulo="Partes do processo" valor={aba} aoMudar={setAba} abas={[
         { id: 'andamentos', rotulo: `Andamentos (${andamentos.length})` },
         { id: 'autos', rotulo: 'Autos (PDF)' },
@@ -175,6 +188,7 @@ export function Processo() {
             {cliente && <p className="hv-hint"><Link to="/clientes/$id" params={{ id: cliente.id }}>Abrir a ficha de {nomeLimpo(cliente.nome)}</Link> para mexer nos casos.</p>}
           </Panel>
         )}
+      </div>
       </div>
 
       <Dialog open={!!explicar} onOpenChange={(v) => { if (!v) setExplicar(null) }} title="Explicar ao cliente" variant="painel">

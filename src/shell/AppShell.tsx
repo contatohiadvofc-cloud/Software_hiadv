@@ -97,7 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BarraAbas abas={abas.abas} ativa={abas.ativa} ativar={abas.ativar} fechar={abas.fechar} nova={abas.nova} />
         <header className="topo">
           {(abas.podeVoltar || loc.pathname !== '/seu-dia') && (
-            <button type="button" className="topo-voltar" aria-label="Voltar para a tela anterior" title="Voltar" onClick={abas.voltar}>
+            <button type="button" className="topo-voltar" data-pilha={abas.podeVoltar ? 'sim' : undefined} aria-label="Voltar para a tela anterior" title="Voltar" onClick={abas.voltar}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               <span>Voltar</span>
             </button>

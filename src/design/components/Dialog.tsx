@@ -1,5 +1,5 @@
 import * as D from '@radix-ui/react-dialog'
-import { useRef, type PointerEvent as PE, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type PointerEvent as PE, type ReactNode } from 'react'
 import { useVoltarFecha } from '../../lib/historicoDialogo'
 
 type Props = {
@@ -18,6 +18,14 @@ export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro
   // Botão Voltar do aparelho fecha só esta janela.
   useVoltarFecha(open, () => onOpenChange(false))
   const conteudo = useRef<HTMLDivElement>(null)
+  // Quem abriu a janela: ao fechar, o foco volta para ele (sem um Trigger do Radix, iria para o topo da página).
+  const origem = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => { if (open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) origem.current = document.activeElement }, [open])
+  function devolverFoco(e: Event) {
+    const el = origem.current
+    origem.current = null
+    if (el && el.isConnected) { e.preventDefault(); el.focus({ preventScroll: true }) }
+  }
   const arraste = useRef<{ y0: number; dy: number; id: number } | null>(null)
 
   function inicio(e: PE<HTMLDivElement>) {
@@ -48,7 +56,7 @@ export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="hv-overlay" />
-        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onEscapeKeyDown={(e) => { if (conteudo.current?.querySelector('.hv-cal') || aoEsc?.()) e.preventDefault() }}>
+        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onCloseAutoFocus={devolverFoco} onEscapeKeyDown={(e) => { if (conteudo.current?.querySelector('.hv-cal') || aoEsc?.()) e.preventDefault() }}>
           {celular === 'folha' && <div className="hv-dialog-alca" aria-hidden="true" {...alca}><i /></div>}
           {hideTitle ? <D.Title className="sr-only">{title}</D.Title> : (
             <div className="hv-dialog-head" {...alca}>

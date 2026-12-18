@@ -232,7 +232,7 @@
 .ficha-modo { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 4px; background: none; color: var(--ink-2); cursor: pointer; }
 .ficha-modo:hover { color: var(--ink); background: var(--surface); }
 .ficha-modo[aria-pressed='true'] { background: var(--check); color: var(--check-ink); }
-.ficha-modo:focus-visible { outline: none; box-shadow: var(--focus); }
+.ficha-modo:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .ficha-pagina-modo { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); }
 .ficha-pagina-corpo { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); border: 1px solid var(--card-line); }
 
@@ -253,5 +253,5 @@
 .com-link { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .copiar-link { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
 .copiar-link:hover { background: var(--surface-2); color: var(--ink); }
-.copiar-link:focus-visible { outline: none; box-shadow: var(--focus); }
+.copiar-link:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 @media (pointer: coarse) { .copiar-link { width: 44px; height: 44px; } }

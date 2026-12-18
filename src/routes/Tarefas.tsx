@@ -31,7 +31,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
           <span className="tarefa-check-bola"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg></span>
         </button>
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
-      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
+      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)}>
         <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
         {t.fatal && <span className="sub num tarefa-datas">{datasDoPrazo(t)}</span>}
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
@@ -204,7 +204,7 @@ export function Tarefas() {
       <div className="pagina-cabeca">
         <div>
           <h1>Tarefas</h1>
-          {q.isSuccess && <p className="muted">{total} {total === 1 ? 'aberta' : 'abertas'}</p>}
+          {q.isSuccess && <p className="muted">{total} {total === 1 ? 'aberta' : 'abertas'}{quem === 'minhas' ? ', só as suas' : quem === 'todas' ? (gestor ? ', de toda a equipe' : ', suas e da equipe') : `, de ${pessoas.find((p) => p.email === quem)?.nome.split(' ')[0] ?? 'outra pessoa'}`}</p>}
         </div>
         <div className="pagina-acoes">
           <Button variant="secondary" onClick={() => setPrazoAberto(true)}>Calcular prazo</Button>
@@ -222,7 +222,7 @@ export function Tarefas() {
       )}
       <Panel>
         <div className="hv-barra">
-          <Filtros rotulo="Mostrar tarefas de" valor={quem} aoMudar={setQuem} opcoes={[
+          <Filtros listaNoCelular rotulo="Mostrar tarefas de" valor={quem} aoMudar={setQuem} opcoes={[
             { id: 'minhas', rotulo: 'Minhas' }, { id: 'todas', rotulo: gestor ? 'Toda a equipe' : 'Minhas e da equipe' },
             ...(gestor ? pessoas.filter((p) => p.email !== perfil?.email).map((p) => ({ id: p.email, rotulo: p.nome.split(' ')[0] })) : []),
           ]} />

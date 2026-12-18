@@ -30,12 +30,12 @@
 .hv-field label, .hv-field .nd-rotulo { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .hv-input {
   min-height: var(--touch); padding: 0 var(--s-3);
-  border: 1px solid var(--line); border-radius: var(--r);
-  background: var(--surface-2); color: var(--ink); width: 100%;
+  border: 1px solid var(--line-campo); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink); width: 100%;
   transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .hv-input::placeholder { color: var(--ink-3); }
-.hv-input:hover { border-color: var(--line-strong); }
+.hv-input:hover { border-color: var(--ink-3); }
 /* em foco o campo clareia e ganha a borda azul */
 .hv-input:focus, .hv-input:focus-visible { border-color: var(--accent); background: var(--surface); }
 .hv-input[aria-invalid='true'] { border-color: var(--danger); }
@@ -109,7 +109,7 @@
 .hv-errorstate .t { color: var(--danger); }
 
 /* ---------- diálogo ---------- */
-.hv-overlay { position: fixed; inset: 0; background: rgb(23 11 16 / 0.5); z-index: 50; }
+.hv-overlay { position: fixed; inset: 0; background: rgb(11 27 51 / 0.5); z-index: 50; }
 .hv-dialog {
   position: fixed; z-index: 51; left: 50%; top: 6vh; transform: translateX(-50%);
   width: min(820px, calc(100vw - 24px)); max-height: 88vh; overflow: auto;
@@ -151,7 +151,7 @@
 @media (prefers-reduced-motion: reduce) { .hv-esq i { animation: none; } }
 .hv-toast-x { margin-left: 4px; border: 0; background: transparent; color: inherit; opacity: .7; font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: var(--r-sm); cursor: pointer; flex: none; }
 .hv-toast-x:hover { opacity: 1; background: rgb(255 255 255 / .08); }
-.hv-toast-x:focus-visible { outline: 2px solid var(--focus); }
+.hv-toast-x:focus-visible { outline: 2px solid var(--focus-cor); }
 
 /* Linhas clicáveis (Seu dia, Processos) e detalhes */
 .hv-row.hv-row-botao { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }

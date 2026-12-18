@@ -19,6 +19,7 @@
   --surface-2: #eef2f9;
   --line: #e1e8f2;
   --line-strong: #c9d3e3;
+  --line-campo: #7d8aa1; /* borda dos campos: 3,5:1 no branco (WCAG 1.4.11) */
 
   /* texto: Tinta Meia-noite */
   --ink: #0b1b33;
@@ -63,7 +64,8 @@
   /* cartões chapados: borda fina e sombra mínima, sem efeito de flutuar */
   --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04);
   --card-line: var(--line);
-  --focus: 0 0 0 3px rgb(29 78 216 / 0.4);
+  --focus-cor: #1d4ed8; /* Azul Real: 6,7:1 no branco */
+  --focus: 0 0 0 2px var(--focus-cor);
   --sidebar-w: 248px;
   --touch: 44px;
 
@@ -89,6 +91,7 @@
   --surface-2: #0e1d3b;
   --line: #203a6b;
   --line-strong: #2c4a80;
+  --line-campo: #5b77ad; /* 3,4:1 no cartão #12254a */
   --ink: #eef3ff;
   --ink-2: #c5d1ea;
   --ink-3: #9fb0cf;
@@ -115,7 +118,8 @@
   --shadow-pop: 0 6px 18px -10px rgb(0 0 0 / 0.5);
   --shadow-card: none;
   --card-line: var(--line);
-  --focus: 0 0 0 3px rgb(111 155 255 / 0.5);
+  --focus-cor: #8fb3ff; /* 7:1 no azul-noite */
+  --focus: 0 0 0 2px var(--focus-cor);
   color-scheme: dark;
 }
 
