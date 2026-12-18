@@ -9,6 +9,8 @@ export type Cenario = {
   publicacoes?: Array<Record<string, unknown> & { publicacao: boolean }>
   /** Decisões da fila de triagem (hiadv76); sem a chave, a RPC responde como se o script não tivesse rodado. */
   decisoesPub?: Array<Record<string, unknown>>
+  /** hiadv77: sem a lista, a função responde 404 (SQL não aplicado). */
+  carteira?: Array<Record<string, unknown>>
   oabs?: string[]
   lancamentos?: Array<Record<string, unknown>>
   /** Resposta de hiadv_fin_cobrancas (Asaas do escritório). Sem ela, o banco responde vazio. */
@@ -293,6 +295,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_honorarios_cliente') { registrar(); return json(r, c.honorarios ?? []) }
       if (nome === 'hiadv_processo') { registrar(); return c.processo ? json(r, c.processo) : r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Processo não encontrado.' }) }) }
       if (nome === 'hiadv_publicacoes') { const b = registrar() as { p_so_publicacoes: boolean }; return json(r, (c.publicacoes ?? []).filter((x) => !b.p_so_publicacoes || x.publicacao)) }
+      if (nome === 'hiadv_carteira_processos') { registrar(); return c.carteira ? json(r, c.carteira) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.hiadv_carteira_processos without parameters in the schema cache' }) }) }
       if (nome === 'hiadv_publicacoes_decisoes') { registrar(); return c.decisoesPub ? json(r, c.decisoesPub) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'function not found' }) }) }
       if (nome === 'hiadv_publicacao_decidir') {
         const b = registrar() as { p_id: number; p_decisao: string | null; p_motivo: string | null }

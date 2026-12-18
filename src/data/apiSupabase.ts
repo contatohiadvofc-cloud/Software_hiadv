@@ -1,6 +1,7 @@
 import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
 import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
 import { juntarDetalhe, type Decisao } from './publicacoes'
+import { lerCarteira } from './carteira'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
@@ -331,6 +332,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
         tarefas: ((r.tarefas ?? []) as Record<string, any>[]).map((t) => ({ id: String(t.id), titulo: String(t.titulo ?? ''), tipo: t.tipo ?? null, prazo: t.prazo ?? null, prazoFatal: t.prazo_fatal ?? null, status: String(t.status ?? ''), responsavel: t.responsavel ?? null, conferido: t.conferido === true })),
         casos: ((r.casos ?? []) as Record<string, any>[]).map((k) => ({ id: String(k.id), produto: k.produto ?? null, status: String(k.status ?? '') })),
       }
+    },
+    async carteiraProcessos() {
+      const r = await sb.rpc('hiadv_carteira_processos')
+      if (faltaNoBanco(r.error)) return null
+      return lerCarteira(verificar(r))
     },
     async linhaDoTempo(casoId) {
       const r = await sb.rpc('caso_linha_do_tempo', { p_caso: casoId })

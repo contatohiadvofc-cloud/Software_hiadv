@@ -381,3 +381,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Rodar o hiadv76 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 - [x] Testes: tests/unit/publicacoes-fila.test.ts e tests/e2e/publicacoes-fila.spec.ts; nucleo-prazo.spec.ts passou a usar "Cumprir".
 - [x] Número de Publicações no menu passa a contar as "a triar" quando o hiadv76 está no banco (sem ele, continua contando as sem tarefa).
+
+## Carteira de processos em tabela (18/12/2026)
+
+- [x] `docs/sql/hiadv77-carteira-processos.sql`: função só de leitura `hiadv_carteira_processos()` com os processos do escritório, cliente, casos ligados (área, etapa, se a etapa é final, valor da causa do campo personalizado), responsáveis, próximo prazo em aberto e último movimento. Quem tem Casos com escopo "meus" vê só os processos dos seus casos ou com tarefa sua.
+- [x] Tela `/processos` (menu Escritório > Processos, módulo Casos): números que filtram (Em andamento, Parados há 60+ dias, Encerrados, Todos), busca por cliente, número, vara, área ou responsável, ordem por último movimento, próximo prazo ou cliente, e soma do valor em disputa quando o campo existe. No celular, cada processo vira um cartão. O quadro por área continua igual.
+- [x] Encerrado = processo inativo ou concluído, ou todos os casos numa etapa final. Parte contrária ficou de fora: o banco não guarda esse dado.
+- [x] Sem o script no banco, a tela avisa e nada quebra.
+- [ ] Rodar o hiadv77 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+- [x] Testes: tests/unit/carteira.test.ts e tests/e2e/carteira-processos.spec.ts.
