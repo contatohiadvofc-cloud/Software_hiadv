@@ -353,6 +353,20 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Sem SQL novo. Sem a função `ia` nova publicada no Supabase, a janela avisa e oferece o resumo em texto.
 - [ ] Publicar a função `ia` no Supabase de teste, conferir com uma publicação real e só depois na produção, com o ok dos gestores.
 
+## Cantos retos, sem cara de IA (18/12/2026)
+
+- [x] Cantos discretos nos tokens (6/8/12 px), botões, filtros e abas sem pílula, selos com 4 px; pílula só em contadores, avatares, interruptores e barras.
+- [x] Item ativo do menu lateral discreto (fundo um tom acima do marinho, ícone em Azul Claro); ícones das telas vazias e dos contadores do Seu dia sem o quadrado colorido; faixas coloridas laterais trocadas por fundo ou borda inteira; `text-wrap: pretty` nos parágrafos.
+- [x] Conferido com o detector do Impeccable (github.com/pbakaus/impeccable): nas telas da prévia, de 9 achados para 1 (a Inter, mantida por escolha do Felipe).
+
+## Nova logo "Hi ligado" (18/12/2026)
+
+- [x] Escolhida por Felipe entre 4 caminhos: o h e o i num traço só, em branco, com o pingo em Azul Claro, no quadrado Azul Real; "hiadv" em Inter 800 ao lado.
+- [x] Componente `Marca` (menu, login, adesão, página não encontrada, catálogo) e a tela estática do login em `app.html`; no menu Marinho o quadrado fica Azul Real.
+- [x] Ícones do app, maskable, Apple, favicon (16/32/48 no .ico), imagem de compartilhamento e ícone da extensão gerados por `node scripts/marca.mjs`; extensão reempacotada com `scripts/extensao.py`.
+- [x] Site: marca do topo com o mesmo desenho (o traço continua se desenhando ao abrir).
+- [x] Testes: tsc, lint, Vitest 792/792 e Playwright 739 passando. Os testes de acessibilidade do site (site e seo) agora medem com movimento reduzido: o axe pegava o meio do esmaecimento de entrada (.surge e legendas) e acusava contraste à toa.
+
 ## Botão "+ Criar" no topo e números no menu (18/12/2026)
 
 - [x] "+ Criar" no topo de todas as telas (src/shell/BotaoCriar.tsx): tarefa ou diligência, prazo fatal, perícia, audiência, honorário e cliente, conforme o que a pessoa pode criar. Reaproveita o formulário do "+ Novo em" da Agenda (NovoNoDia, agora com tipo inicial e título) e o Novo cliente. No celular vira só o "+".
