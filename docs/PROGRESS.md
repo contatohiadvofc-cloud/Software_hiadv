@@ -276,6 +276,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
 - [x] Ficha do caso mais legível (pedido do Felipe, 18/12): cada seção é um cartão com faixa em degradê Azul Real → Azul Claro no título; cada campo fica numa caixinha (rótulo pequeno em cima, valor forte embaixo); campo vazio mostra "Não informado" e um toque abre a edição; Dados do benefício agrupados em Benefício, Acidente e Sequela (também na edição). Campos de digitação de todo o app com fundo névoa e borda azul em foco. Colunas do quadro com a mesma faixa no título.
+## Buscador geral no Ctrl K (18/12/2026)
+
+- Pedido do Felipe: um buscador como o do ClickUp, que acha qualquer coisa. Antes a busca só achava clientes e processos e sempre abria a pasta do cliente.
+- [x] Fase 1 (sem mudar o banco): a mesma janela do Ctrl K agora junta clientes, processos, tarefas e prazos, perícias e audiências, mensagens das Conversas, modelos da Biblioteca e as telas do menu, com o atalho "Nova tarefa". Resultados em grupos com ícone, filtros em pílula com contagem e "Ver os N" quando o grupo tem mais de 5. Cada item abre o lugar certo: processo abre o processo, tarefa abre o detalhe em Tarefas (`?t=`), mensagem abre a conversa (`?c=`), "Nova tarefa" abre o formulário (`?nova=sim`). Sem termo, aparecem os "Abertos por último" (só neste aparelho, apagados ao sair). Cada fonte só entra para quem pode ver o módulo; a busca ignora acento e casa CPF e número do processo pelos dígitos. Regras em `src/data/buscaGeral.ts`.
+- [x] Fase 2 pronta para o banco de teste: `docs/sql/hiadv54-busca-geral.sql` cria `hiadv_busca_tudo(p_q)` (teor das publicações e intimações, documentos enviados pelo cliente e casos pelo benefício, NB ou campo da ficha), com escritório, módulo liberado e escopo "só os meus". Testado num Postgres local com dados fictícios (isolamento entre escritórios, escopo, módulo negado, entrada vazia ou com % e _). O app já chama a função e, enquanto ela não existir, segue só com a fase 1.
+- [ ] Aplicar o hiadv54 no lanhi-teste e depois na produção, com o ok dos gestores.
+- [ ] Publicar, com o "pode publicar" do Felipe.
 
 ## Caso, linha do tempo e tipos de tarefa · hiadv51 (18/12/2026)
 
@@ -284,6 +291,7 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+- 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
 
 ## Lembretes de perícia e audiência ao cliente · hiadv63 (18/12/2026)
 
