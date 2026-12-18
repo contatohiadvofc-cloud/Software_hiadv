@@ -146,3 +146,7 @@
 @keyframes menu-mover-abre { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .menu-mover-lista { animation: none; } }
 .menu-mover-lista[data-cima] { top: auto; bottom: calc(100% + 4px); }
+.hv-dialog[data-variant='cheia'] { top: 3vh; width: min(1120px, calc(100vw - 48px)); max-height: 94vh; }
+.hv-dialog[data-variant='cheia'] .hv-dialog-head { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.hv-dialog-head:has(.ficha-modos) h2 { flex: 1; min-width: 0; }
+.hv-dialog-head:has(.ficha-modos) { gap: var(--s-2); }
