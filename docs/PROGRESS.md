@@ -382,6 +382,23 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Testes: tests/unit/publicacoes-fila.test.ts e tests/e2e/publicacoes-fila.spec.ts; nucleo-prazo.spec.ts passou a usar "Cumprir".
 - [x] Número de Publicações no menu passa a contar as "a triar" quando o hiadv76 está no banco (sem ele, continua contando as sem tarefa).
 
+## Lote 1 da crítica: prazos e confiança (18/12/2026)
+
+- [x] Prazos da prévia contam como a lei: sem fim de semana, feriados nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e recesso forense de 20/12 a 20/01 (CPC, art. 220). O prazo de 15 dias da Rita Moura não cai mais em 01/01. A calculadora da prévia usa a mesma regra.
+- [x] Seu dia: prazo fatal com data passada aparece como "Prazo vencido", em vermelho; fundo de alerta só em prazo (caso parado ficou sem).
+- [x] Ficha do caso: em "Protocolado" sem número, aparece "Falta o número do protocolo." e o botão "Registrar protocolo".
+- [x] Tarefas: o subtítulo diz de quem são os números ("4 abertas, só as suas").
+- [x] Já existiam e ficaram: concluir tarefa tem "Desfazer"; arquivar caso pede confirmação e tem "Desfazer".
+
+## Acessibilidade e teclado, lote 2 da crítica (18/12/2026)
+
+- [x] Contorno de foco sólido de 2 px (`--focus-cor`), em Azul Real no claro, azul claro no escuro e Azul Claro sobre o marinho do menu, topo e barra inferior; o foco não some mais no item ativo.
+- [x] Campos com borda mais escura (`--line-campo`, contraste 3:1) e fundo de janela um pouco mais claro.
+- [x] Calendário do Seu dia sem ARIA de grade incompleta: botões com `aria-pressed` e data por extenso.
+- [x] Ao fechar uma janela ou a ficha ao lado, o foco volta para quem a abriu.
+- [x] Filtros de Conversas fora da lista, rótulos dos campos vazios da ficha com o nome do campo, horário das conversas legível.
+- [x] Teste novo `tests/e2e/foco.spec.ts` (contorno, volta do foco e axe no calendário).
+
 ## Carteira de processos em tabela (18/12/2026)
 
 - [x] `docs/sql/hiadv77-carteira-processos.sql`: função só de leitura `hiadv_carteira_processos()` com os processos do escritório, cliente, casos ligados (área, etapa, se a etapa é final, valor da causa do campo personalizado), responsáveis, próximo prazo em aberto e último movimento. Quem tem Casos com escopo "meus" vê só os processos dos seus casos ou com tarefa sua.

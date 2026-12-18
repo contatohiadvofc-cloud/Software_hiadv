@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useItensDoDia } from '../data/consultas'
 import { useApi, useSessao } from '../lib/contexto'
-import { rotuloAtencao, type ItemAtencao } from '../data/atencao'
+import { prazoVencido, rotuloAtencao, type ItemAtencao } from '../data/atencao'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
 import { FichaCaso } from './FichaCaso'
@@ -88,10 +88,12 @@ function Atencao() {
       <ul className="seu-dia-lista atencao-lista">
         {itens.map((it) => {
           const quem = it.escalado ? nomeCurto(it.responsavel) : null
+          const hojeSP = diaSP(new Date())
+          const rotulo = rotuloAtencao(it, hojeSP)
           return (
-            <li key={`${it.tipo}-${it.id}`} className="hv-row atencao-item" data-gravidade={it.gravidade}>
-              <span className="tipo"><span className="hv-dot" data-tipo={it.tipo} aria-hidden="true" />{rotuloAtencao(it)}</span>
-              <button type="button" className="texto hv-row-texto" onClick={() => setAlvo(alvoDeAtencao(it, rotuloAtencao(it)))}>
+            <li key={`${it.tipo}-${it.id}`} className="hv-row atencao-item" data-gravidade={it.gravidade} data-tipo={it.tipo} data-vencido={prazoVencido(it, hojeSP) || undefined}>
+              <span className="tipo"><span className="hv-dot" data-tipo={it.tipo} aria-hidden="true" />{rotulo}</span>
+              <button type="button" className="texto hv-row-texto" onClick={() => setAlvo(alvoDeAtencao(it, rotulo))}>
                 <span className="titulo">{it.tipo === 'prazo' ? it.titulo : nomeLimpo(it.titulo)}</span><span className="sub">{it.detalhe}{quem && ` · com ${quem}`}</span>
               </button>
               <span className="atencao-acao">
@@ -171,12 +173,12 @@ function MiniCalendario({ hoje, comItens, escolhido, aoEscolher }: { hoje: strin
           <button type="button" className="sd-cal-seta" aria-label="Próximo mês" onClick={() => andar(1)}>›</button>
         </span>
       </div>
-      <div className="sd-cal-grade" role="grid" aria-label={titulo}>
-        {SEMANA.map((s, i) => <span key={i} className="sd-cal-sem" role="columnheader" aria-label={SEMANA_LONGA[i]}>{s}</span>)}
+      <div className="sd-cal-grade" role="group" aria-label={`Dias de ${titulo}`}>
+        {SEMANA.map((s, i) => <span key={i} className="sd-cal-sem" aria-hidden="true" title={SEMANA_LONGA[i]}>{s}</span>)}
         {dias.map((d) => (
-          <button key={d.iso} type="button" role="gridcell" className="sd-cal-dia num" data-fora={!d.doMes || undefined} data-hoje={d.iso === hoje || undefined}
-            data-tem={comItens.has(d.iso) || undefined} aria-selected={escolhido === d.iso}
-            aria-label={`${d.dia}${comItens.has(d.iso) ? ', tem compromisso' : ''}`} onClick={() => aoEscolher(escolhido === d.iso ? null : d.iso)}>
+          <button key={d.iso} type="button" className="sd-cal-dia num" data-fora={!d.doMes || undefined} data-hoje={d.iso === hoje || undefined}
+            data-tem={comItens.has(d.iso) || undefined} aria-pressed={escolhido === d.iso}
+            aria-label={`${new Date(`${d.iso}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}${comItens.has(d.iso) ? ', tem compromisso' : ''}`} onClick={() => aoEscolher(escolhido === d.iso ? null : d.iso)}>
             {d.dia}
           </button>
         ))}
