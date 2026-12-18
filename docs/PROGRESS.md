@@ -284,3 +284,14 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+
+## Cálculos judiciais: motor dos atrasados previdenciários · hiadv75 (18/12/2026)
+
+- Plano aprovado pelo Felipe em 18/12 (começar pelos atrasados previdenciários): https://claude.ai/artifact/1Ad5ZimQiDJ7LETjeMj2yD
+- [x] Motor em `src/data/calculos.ts`, só código (a IA nunca calcula): renda com reajuste de janeiro pelo INPC proporcional desde a DIB e piso do salário mínimo, mês quebrado por dias sobre 30, abono proporcional (meses com 15 dias ou mais), desconto mês a mês do que foi pago (Tema 1.207/STJ), três fases do Manual de Cálculos da JF (INPC e juros até nov/2021; Selic simples de dez/2021 a ago/2025; INPC mais taxa legal desde set/2025), juros desde a citação, honorários até a sentença (Súmula 111/STJ) e limite da RPV (60 salários mínimos). Para e lista os índices que faltam, sem projetar. Parcelas antes de set/2006 ficam de fora.
+- [x] `docs/sql/hiadv75-calculos.sql`: quadro `indices_mensais` (leitura para quem está logado; gravação só pela função ou pelo fundador em `indices_gravar`), `calculos` com resultado congelado e versão das regras, sem apagar (versão nova aponta a anterior), `calculo_salvar` (plano Pleno, permissão de casos, auditoria e linha do tempo) e `calculo_laudo`. Testado num Postgres local com dados fictícios.
+- [x] Função `supabase/functions/indices`: o agendador busca INPC (SGS 188) e Selic (SGS 4390) no Banco Central uma vez por mês. **Não publicada.** Conferir os códigos no SGS antes de publicar.
+- Testes: 15 novos em `tests/unit/calculos.test.ts`, com índices fictícios constantes para a conta poder ser conferida à mão.
+- [ ] Conferir a convenção de meses (a parcela da competência c vence em c+1; o índice do mês m entra quando vencimento <= m < mês da conta) com 2 ou 3 cálculos já homologados do escritório, fora do repositório.
+- [ ] Fundador grava juros da poupança (mai/2012 a nov/2021), taxa legal e salário mínimo pelas tabelas do Manual.
+- [ ] Etapa 2: tela de Cálculos na ficha do caso e laudo em PDF na aba Documentos. Até lá, "Calculadoras" no Pleno continua sem tela.
