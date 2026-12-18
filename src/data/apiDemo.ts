@@ -24,6 +24,7 @@ import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLan
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
+import { lerValor as lerValorCausa, type ProcessoCarteira } from './carteira'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
 import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './cadastro'
@@ -382,6 +383,11 @@ const CASO_DA_TAREFA: Record<string, string> = { t1: 'k2', t2: 'k1', t3: 'k8', t
 /** Quando cada tarefa demo foi criada (dias atrás) e concluída. */
 const CRIADA_HA: Record<string, number> = { t1: 6, t2: 9, t3: 5, t4: 2, t5: 3, t6: 1, t7: 10, tp1: 0, t8: 4, t9: 15, t10: 20 }
 const PROCESSO_DO_CASO: Record<string, string> = { k6: 'p1', k1: 'p2', k8: 'p3' }
+// Só na carteira da prévia: um processo encerrado e um parado, para as abas terem o que mostrar.
+const CARTEIRA_EXTRA_DEMO = [
+  { id: 'p4', clienteId: 'c5', numeroCnj: '00007891220245120002', classe: 'Ação trabalhista', orgao: '1ª Vara do Trabalho de Exemplo', ativo: false, resultado: 'Acordo homologado' as string | null, novidade: haDias(40) as string | null },
+  { id: 'p5', clienteId: 'c4', numeroCnj: '50034567820254047212', classe: 'Procedimento do Juizado Especial Cível', orgao: '1ª Vara Federal de Joaçaba', ativo: true, resultado: null as string | null, novidade: haDias(95) as string | null },
+]
 
 const SUB_DEMO: Record<string, string> = {
   t1: 'Trabalhista · Carla Mendes', t2: 'Trabalhista · Bruno Teixeira x Metalúrgica Alfa', t3: 'Previdenciário · José Lima', t4: 'Previdenciário · Paula Nunes',
@@ -563,6 +569,28 @@ export function criarApiDemo(): Api {
         processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
         cliente: cli ? { id: cli.id, nome: cli.nome } : null, andamentos, tarefas, casos,
       }
+    },
+    async carteiraProcessos(): Promise<ProcessoCarteira[]> {
+      const nome = (email: string) => EQUIPE.find((e) => e.email === email)?.nome ?? email.split('@')[0]
+      const base = [...PROCESSOS_DEMO.map((p) => ({ ...p, resultado: null as string | null, novidade: null as string | null })), ...CARTEIRA_EXTRA_DEMO]
+      return base.map((p) => {
+        const cli = CLIENTES.find((c) => c.id === p.clienteId) ?? null
+        const ultima = PUBLICACOES.filter((x) => x.processoId === p.id).map((x) => x.quando).sort().pop() ?? p.novidade
+        const casos = Object.entries(PROCESSO_DO_CASO).filter(([, proc]) => proc === p.id).map(([id]) => {
+          const k = CASOS.find((x) => x.id === id)!
+          const area = AREA_DO_CASO[id] ?? ''
+          return { id, area, produto: k.produto ?? null, status: k.status, final: !!ETAPAS[area]?.find((e) => e.status === k.status)?.final, responsavel: null, valorCausa: lerValorCausa(CAMPOS[id]?.valor_causa) }
+        })
+        const abertas = cli ? tarefasDemo().filter((t) => t.status === 'aberta' && (t.detalhe ?? '').startsWith(cli.nome)) : []
+        const prox = abertas.filter((t) => !!t.prazo).sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)))[0]
+        return {
+          id: p.id, numeroCnj: p.numeroCnj, apelido: null, classe: p.classe, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : p.numeroCnj.slice(13, 14) === '5' ? `TRT${Number(p.numeroCnj.slice(14, 16))}` : null,
+          orgao: p.orgao, fase: null, ativo: p.ativo, concluido: false, resultado: p.resultado, ultimaNovidade: ultima,
+          cliente: cli ? { id: cli.id, nome: cli.nome } : null, casos,
+          responsaveis: [...new Set(abertas.map((t) => t.responsavel).filter((e): e is string => !!e))].map((email) => ({ email, nome: nome(email) })),
+          proximoPrazo: prox?.prazo ? { id: prox.id, titulo: prox.titulo, prazo: prox.prazo, fatal: !!prox.fatal } : null,
+        }
+      })
     },
     async linhaDoTempo(casoId) {
       const c = CASOS.find((x) => x.id === casoId)

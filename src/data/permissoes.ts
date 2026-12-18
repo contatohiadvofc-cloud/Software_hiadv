@@ -201,6 +201,7 @@ export function moduloDaRota(caminho: string): Modulo | null {
   if (em('/seu-dia')) return 'seu_dia'
   if (em('/atendimentos')) return 'atendimentos'
   if (em('/clientes')) return 'clientes'
+  if (c === '/processos') return 'casos' // carteira; a ficha /processos/$id continua como antes
   if (c.startsWith('/area/')) return 'casos' // "/areas" é a tela "Mais" do celular: aberta, só a lista de áreas some
   if (em('/tarefas')) return 'tarefas'
   if (em('/agenda')) return 'agenda'

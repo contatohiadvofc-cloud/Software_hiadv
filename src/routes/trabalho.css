@@ -181,3 +181,22 @@ span.tarefa-check-44 { width: 44px; }
 @media (max-width: 720px) {
   .funil-faixa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Carteira de processos (hiadv77): tabela no computador, cartões empilhados no celular. */
+.cart-ordem { flex: 0 0 auto; width: auto; }
+.cart-tabela .cart-num { color: var(--ink); text-decoration: none; }
+.cart-tabela .cart-num:hover { text-decoration: underline; }
+.cart-tabela .hv-badge { margin-top: var(--s-1); }
+.cart-prazo { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); }
+.cart-prazo small { flex-basis: 100%; }
+.cart-prazo[data-tom="vencido"] > .num, .cart-prazo[data-tom="hoje"] > .num { color: var(--danger); font-weight: 600; }
+.cart-fatal { font-size: var(--fs-xs); font-weight: 600; color: var(--danger); }
+@media (max-width: 700px) {
+  .cart-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cart-tabela, .cart-tabela tbody, .cart-tabela tr, .cart-tabela td { display: block; width: 100%; }
+  .cart-tabela tr { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); }
+  .cart-tabela td { border: 0; padding: var(--s-1) 0; display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-2); }
+  .cart-tabela td::before { content: attr(data-rotulo); color: var(--ink-2); font-size: var(--fs-xs); }
+  .cart-tabela td[data-rotulo="Processo"] { display: block; }
+  .cart-tabela td[data-rotulo="Processo"]::before { content: none; }
+}
