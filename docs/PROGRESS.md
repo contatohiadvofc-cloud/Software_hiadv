@@ -372,3 +372,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] "+ Criar" no topo de todas as telas (src/shell/BotaoCriar.tsx): tarefa ou diligência, prazo fatal, perícia, audiência, honorário e cliente, conforme o que a pessoa pode criar. Reaproveita o formulário do "+ Novo em" da Agenda (NovoNoDia, agora com tipo inicial e título) e o Novo cliente. No celular vira só o "+".
 - [x] Menu lateral com números ao lado de Tarefas (prazos e tarefas atrasados ou de hoje) e de Publicações (sem tarefa nos últimos 7 dias), com as mesmas consultas do Seu dia.
 - [x] Testes: tests/unit/botao-criar.test.ts e tests/e2e/botao-criar.spec.ts (computador, celular e iPhone).
+
+## Publicações em fila de triagem (18/12/2026)
+
+- [x] `docs/sql/hiadv76-publicacoes-triagem.sql`: tabela `publicacao_decisoes` (sem acesso direto) e as funções `hiadv_publicacoes_decisoes(dias)` e `hiadv_publicacao_decidir(id, decisao, motivo)`, com auditoria de cada decisão e de cada "desfazer". A função `hiadv_publicacoes` não muda.
+- [x] Tela: filtro A triar / Decididas / Todas, decisão em cada publicação (Cumprir, Recorrer, Não recorrer, Apenas ciência, Descartar com motivo), selo com quem decidiu e quando, Desfazer, prazo grifado no texto e "Triar em sequência" (uma por vez, Pular, e Cumprir/Recorrer abrem a calculadora e a fila continua depois).
+- [x] Sem o script no banco, a tela continua a lista simples de antes.
+- [ ] Rodar o hiadv76 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+- [x] Testes: tests/unit/publicacoes-fila.test.ts e tests/e2e/publicacoes-fila.spec.ts; nucleo-prazo.spec.ts passou a usar "Cumprir".
+- [x] Número de Publicações no menu passa a contar as "a triar" quando o hiadv76 está no banco (sem ele, continua contando as sem tarefa).

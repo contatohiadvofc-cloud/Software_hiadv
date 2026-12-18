@@ -4,6 +4,7 @@ import { useApi, useSessao } from '../lib/contexto'
 import { useQuery } from '@tanstack/react-query'
 import { useAreas, useItensDoDia, useNaoLidas, useRecursos } from '../data/consultas'
 import { contarTarefasParaHoje } from '../data/seuDia'
+import { contarATriar } from '../data/publicacoes'
 import { Marca } from './Marca'
 import { OfficeSwitcher } from './OfficeSwitcher'
 import { usePermissoes } from '../lib/acessos'
@@ -63,9 +64,13 @@ function useContadoresMenu() {
   const dia = useItensDoDia()
   // mesma consulta do Seu dia (7 dias, só publicações): o cache é dividido entre as duas telas
   const pub = useQuery({ queryKey: ['publicacoes', perfil?.escritorioId, 7, true], queryFn: () => api.publicacoes(7, true), enabled: !!perfil && pode('publicacoes'), staleTime: 5 * 60_000 })
+  // com a fila de triagem (hiadv76) o número é "a triar"; sem ela, as sem tarefa
+  const dec = useQuery({ queryKey: ['publicacoes-decisoes', perfil?.escritorioId, 7], queryFn: () => api.decisoesPublicacoes(7), enabled: !!perfil && pode('publicacoes'), retry: false, staleTime: 5 * 60_000 })
+  const lista = pub.data ?? []
   return {
     tarefas: dia.data ? contarTarefasParaHoje(dia.data) : 0,
-    publicacoes: (pub.data ?? []).filter((p) => p.publicacao && !p.tarefa).length,
+    publicacoes: dec.isSuccess ? contarATriar(lista, new Map(dec.data.map((d) => [d.id, d] as const))) : lista.filter((p) => p.publicacao && !p.tarefa).length,
+    triagem: dec.isSuccess,
   }
 }
 
@@ -83,7 +88,7 @@ export function Sidebar() {
       <Icone d={it.icone} />{it.rotulo}
       {it.id === 'conversas' && nao > 0 && <b className="lateral-badge" aria-label={`${nao} mensagens não lidas`}>{numMenu(nao)}</b>}
       {it.id === 'tarefas' && cont.tarefas > 0 && <b className="lateral-badge" data-tom="suave" aria-label={`${cont.tarefas} para hoje ou atrasadas`}>{numMenu(cont.tarefas)}</b>}
-      {it.id === 'publicacoes' && cont.publicacoes > 0 && <b className="lateral-badge" data-tom="suave" aria-label={`${cont.publicacoes} publicações sem tarefa nos últimos 7 dias`}>{numMenu(cont.publicacoes)}</b>}
+      {it.id === 'publicacoes' && cont.publicacoes > 0 && <b className="lateral-badge" data-tom="suave" aria-label={cont.triagem ? `${cont.publicacoes} publicações a triar nos últimos 7 dias` : `${cont.publicacoes} publicações sem tarefa nos últimos 7 dias`}>{numMenu(cont.publicacoes)}</b>}
     </Link>
   )
   const grupo = (g: Grupo) => {
