@@ -8,7 +8,7 @@
 @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
   .hv-dialog, .hv-dialog[data-variant='painel'] {
     left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; height: auto;
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top)); border-radius: 18px 18px 0 0; border-width: 1px 0 0;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top)); border-radius: var(--r-lg) var(--r-lg) 0 0; border-width: 1px 0 0;
     padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain;
     transition: transform .22s ease;
   }
@@ -32,7 +32,7 @@
 .conta-menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(300px, calc(100vw - 16px));
   display: flex; flex-direction: column; padding: 6px; background: var(--surface); color: var(--ink);
-  border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
+  border: 1px solid var(--card-line); border-radius: var(--r-lg); box-shadow: var(--shadow-pop);
 }
 .conta-menu-quem { display: flex; gap: 10px; align-items: center; padding: 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .conta-menu-quem .conta-avatar { display: grid; flex: none; }
@@ -127,7 +127,7 @@
 }
 
 /* ---------- puxar para atualizar ---------- */
-.puxar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); z-index: 30; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-pop); color: var(--accent-text); pointer-events: none; transition: opacity .15s; }
+.puxar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); z-index: 30; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: var(--surface); border: 1px solid var(--card-line); box-shadow: var(--shadow-pop); color: var(--accent-text); pointer-events: none; transition: opacity .15s; }
 .puxar svg { transition: transform .1s linear; }
 .puxar[data-pronto] svg { color: var(--accent); }
 .puxar[data-girando] svg { animation: hv-girar .8s linear infinite; }
@@ -168,7 +168,7 @@
 .conteudo:focus { outline: none; }
 
 /* ---------- Seu dia ---------- */
-.foco-abrir { display: flex; gap: 16px; align-items: flex-start; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.foco-abrir { display: flex; gap: 16px; align-items: flex-start; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--r); }
 .foco-abrir:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 6px; }
 .foco-item:has(.foco-abrir:hover) { border-color: var(--accent-text); }
 .seu-dia-ancora { scroll-margin-top: 72px; height: 0; }

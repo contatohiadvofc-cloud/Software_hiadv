@@ -3,7 +3,7 @@
 /* C-003: o aviso de espera não divide a largura com os quadros (era isso que deslocava e cortava o quadro sozinho) */
 .ch-grade > .ch-espera {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
-  width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 14px;
+  width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: var(--r);
   background: rgb(0 0 0 / .6); color: rgb(255 255 255 / .9); z-index: 2; pointer-events: none;
 }
 .ch-quadros { max-width: 100%; }
@@ -21,7 +21,7 @@
 
 /* Pergunta antes de gravar (C-032): diálogo do próprio app, por cima da chamada */
 .ch-pergunta { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .6); }
-.ch-pergunta > div { width: min(440px, 100%); background: #12254a; color: #fff; border-radius: 18px; padding: 20px; box-shadow: 0 18px 50px rgb(0 0 0 / .5); }
+.ch-pergunta > div { width: min(440px, 100%); background: #12254a; color: #fff; border-radius: var(--r-lg); padding: 20px; box-shadow: 0 18px 50px rgb(0 0 0 / .5); }
 .ch-pergunta h2 { margin: 0 0 8px; font-size: 18px; }
 .ch-pergunta p { margin: 0; font-size: 14px; line-height: 1.5; color: rgb(255 255 255 / .85); }
 .ch-pergunta-bts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }

@@ -272,3 +272,4 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tokens: títulos e texto em Inter Tight, cantos 10/14/22 px, botões em pílula, cartões sem borda no claro (sombra `--shadow-card` bem leve) e com borda fina no escuro; cabeçalho de painel sem linha.
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
+- [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
