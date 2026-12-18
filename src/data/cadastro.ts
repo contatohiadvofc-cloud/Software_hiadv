@@ -11,6 +11,13 @@ export const PRODUTOS_PREV: { valor: string; nome: string }[] = [
   { valor: 'bpc', nome: 'BPC/LOAS' },
   { valor: 'outro', nome: 'Outro benefício' },
 ]
+/** Nome legível do benefício ("auxilio_acidente" vira "Auxílio-acidente"); texto livre passa como veio. */
+export function nomeProduto(p: string | null | undefined): string | null {
+  if (!p) return null
+  const conhecido = PRODUTOS_PREV.find((x) => x.valor === p)
+  if (conhecido) return conhecido.valor === 'incapacidade_temporaria' ? 'Auxílio-doença' : conhecido.valor === 'incapacidade_permanente' ? 'Aposentadoria por incapacidade' : conhecido.nome
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(p) ? p.replace(/_/g, ' ').replace(/^./, (l) => l.toUpperCase()) : p
+}
 export const areaPrevidenciaria = (area: string) => area === 'administrativo' || area === 'judicial'
 
 export function soDigitos(s: string | undefined | null): string {

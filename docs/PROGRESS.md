@@ -258,3 +258,8 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tokens claro e escuro com as cores do CSS do felipelanhi.com.br: Névoa `#F4F7FC`, Marinho `#0B1B33`, Azul Real `#1D4ED8`, Azul Claro `#6F9BFF`; escuro `#0A1730` com cartões `#12254A`. Navegação em Marinho; item ativo em Azul Claro.
 - [x] Cores fixas do sistema, Meu Processo, site (página inicial, busca e legais), barra do celular, manifestos, ícones (inclusive os do Meu Processo), favicon, imagem de compartilhamento e telas da vitrine.
 - [ ] Trocar as telas do HiAdv no site felipelanhi.com.br (repositório `felipelanhi/site-felipe-lanhi`).
+
+## Cartão inteiro abre o caso (17/12/2026)
+
+- [x] Pedido do Felipe: tocar em qualquer parte do cartão (Casos e Atendimentos) abre a ficha, não só no nome. Feito só com CSS: o botão do nome cobre o cartão; "Mover para" e WhatsApp continuam com a própria ação, e arrastar continua funcionando. Teste de tela em `tests/e2e/ficha.spec.ts`.
+- [x] Visual mais moderno (pedido do Felipe, referências: Rito, Juridiq e Advbox): fonte Inter Tight em todo o app (a Fraunces saiu dos títulos), cantos mais arredondados (10/14/22 px), bordas mais suaves, botões em pílula e sombra leve nos cartões (`--shadow-card`). No cartão do quadro, o benefício aparece com o nome legível em selo ("Auxílio-acidente", não "auxilio_acidente"), o número do processo quando houver, e o "Mover para" ficou compacto. Prazo e responsável no cartão dependem de mudar a consulta do quadro no banco: fica para depois. O Meu Processo e o site não mudaram.

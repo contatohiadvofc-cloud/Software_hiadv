@@ -32,6 +32,21 @@ test('ficha mostra campos da área, checklist e histórico', async ({ page }) =>
   await expect(f.getByText('Entrou em “pendente”')).toBeVisible()
 })
 
+test('clicar em qualquer parte do cartão abre o caso; "Mover para" não abre', async ({ page }) => {
+  await simularSupabase(page, { etapas, casos, detalhe, camposArea })
+  await entrar(page)
+  await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/area/trabalhista')
+  await page.getByRole('button', { name: 'Mover para: Bruno Teixeira' }).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Bruno Teixeira' })).toBeHidden()
+  await page.keyboard.press('Escape')
+  // clica sobre a linha "Checklist", longe do nome
+  const caixa = await page.locator('.cartao').filter({ hasText: 'Bruno Teixeira' }).getByText('Checklist 1/2').boundingBox()
+  await page.mouse.click(caixa!.x + caixa!.width / 2, caixa!.y + caixa!.height / 2)
+  await expect(page.getByRole('dialog', { name: 'Bruno Teixeira' })).toBeVisible()
+})
+
 test('editar manda só o que mudou e confere o valor antes', async ({ page }) => {
   const est = await simularSupabase(page, { etapas, casos, detalhe, camposArea })
   const f = await abrirFicha(page)
