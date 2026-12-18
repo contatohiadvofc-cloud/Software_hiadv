@@ -71,7 +71,8 @@ export function AvisosConversas() {
 
   // menções novas (hiadv55). A de conversa só avisa aqui se a conversa estiver silenciada: senão a mensagem já avisou.
   useEffect(() => {
-    const lista = mencoes.data ?? []
+    if (!mencoes.data) return // ainda carregando: o que já existe ao abrir o HiAdv não vira aviso
+    const lista = mencoes.data
     if (!mencoesVistas.current) { mencoesVistas.current = new Set(lista.map((m) => m.id)); return }
     const novas: Aviso[] = []
     for (const m of lista) {
