@@ -10,6 +10,7 @@ import { nomeDe } from '../data/tarefas'
 import { nomeLimpo } from '../data/clientes'
 import { dataBR, type AlvoDia } from '../data/seuDia'
 import { FichaCaso } from './FichaCaso'
+import { BotaoCopiarLink } from '../shell/Abas'
 import { focarAoMontar } from '../lib/foco'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
 import { CampoData } from '../design/components/CampoData'
@@ -84,7 +85,8 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
 
   return (
     <>
-      <Dialog open={!!alvo && !caso} onOpenChange={(v) => !v && aoFechar()} title={alvo?.titulo ?? ''} variant="painel">
+      <Dialog open={!!alvo && !caso} onOpenChange={(v) => !v && aoFechar()} title={alvo?.titulo ?? ''} variant="painel"
+        acoes={alvo?.refId && alvo.origem !== 'atencao' && <BotaoCopiarLink caminho={alvo.origem === 'tarefa' ? `/tarefas?abrir=${encodeURIComponent(alvo.refId)}` : `/agenda?abrir=${alvo.origem === 'pericia' ? 'p' : 'a'}:${encodeURIComponent(alvo.refId)}`} oQue={alvo.origem === 'pericia' ? 'da perícia' : alvo.origem === 'audiencia' ? 'da audiência' : 'da tarefa'} />}>
         {alvo && (
           <div className="hv-dialog-body ficha detalhe-dia">
             {editando && tarefa ? (

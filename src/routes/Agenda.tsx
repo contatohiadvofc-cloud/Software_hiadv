@@ -1,5 +1,6 @@
 import { Carregando } from '../design/components/Carregando'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useToast } from '../design/components/Toast'
 import { nomeLimpo } from '../data/clientes'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -147,6 +148,16 @@ export function Agenda() {
   const semana = useMemo(() => semanaDe(dia), [dia])
   const total = lista.reduce((n, d) => n + d.itens.length, 0)
   const abrir = (c: Compromisso) => setAberto(alvoDe(c))
+  // Link de uma perícia, audiência ou prazo (/agenda?abrir=ID): vai ao dia dele e abre o detalhe.
+  const toast = useToast()
+  const [abrirId, setAbrirId] = useState(() => new URLSearchParams(window.location.search || window.location.hash.split('?')[1] || '').get('abrir'))
+  useEffect(() => {
+    if (!abrirId || !q.isSuccess) return
+    const c = q.data.find((x) => x.id === abrirId)
+    setAbrirId(null)
+    if (c) { setRef(c.dia); setAberto(alvoDe(c)) }
+    else toast('Não encontrei esse compromisso na agenda.', 'danger')
+  }, [abrirId, q.isSuccess, q.data, toast])
 
   function andar(n: number) {
     if (visao === 'semana') { setRef(somaDias(dia, 7 * n)); return }
