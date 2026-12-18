@@ -1,4 +1,4 @@
--- HiAdv 53 (18/12/2026): criar perícia ou audiência direto da Agenda, já ligada ao caso.
+-- HiAdv 56 (18/12/2026): criar perícia ou audiência direto da Agenda, já ligada ao caso.
 -- APLICAR SÓ NO PROJETO DE TESTE. Produção só com autorização dos gestores.
 -- Depende de: hiadv51 (caso_id em audiências e caso_log), meu_escritorio(), is_equipe(), hiadv_pode(text,text).
 -- Atenção ao testar: as tabelas pericias e audiencias não estão em docs/sql. As colunas abaixo são as que o app já lê

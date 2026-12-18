@@ -103,7 +103,7 @@ export function tituloSemana(dias: string[]): string {
   return m1 === m2 ? `${d1} a ${d2} de ${MESES[m2]}` : `${d1} de ${MESES[m1]} a ${d2} de ${MESES[m2]}`
 }
 
-/** Perícia ou audiência lançada direto da Agenda (hiadv53), sempre ligada a um caso. */
+/** Perícia ou audiência lançada direto da Agenda (hiadv56), sempre ligada a um caso. */
 export type NovoCompromisso = {
   origem: 'pericia' | 'audiencia'; casoId: string; tipo: string
   /** AAAA-MM-DD e HH:MM em Brasília */

@@ -168,7 +168,7 @@ export interface Api {
   cliente(id: string): Promise<ClienteFicha>
   /** Perícias e audiências não canceladas nem realizadas. */
   agenda(): Promise<Compromisso[]>
-  /** Lança perícia ou audiência já ligada ao caso (hiadv53). */
+  /** Lança perícia ou audiência já ligada ao caso (hiadv56). */
   criarCompromisso(c: NovoCompromisso): Promise<void>
   /** Relato do cliente no caso (texto livre). */
   salvarRelato(id: string, relato: string): Promise<void>
