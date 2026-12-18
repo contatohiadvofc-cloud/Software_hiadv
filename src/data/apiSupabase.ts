@@ -28,6 +28,7 @@ import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
+import type { ItemLixeira, RegistroAuditoria, TipoLixeira } from './lixeira'
 import type { Portal } from './portal'
 import type { GrupoAtualizacoes, MensagemCliente } from './suporte'
 import type { Adesao, Indicacao, PlanoId } from './adesao'
@@ -107,6 +108,7 @@ function rpc29<T>(r: { data: T; error: PostgrestError | null; status?: number })
 }
 
 /** Função ou coluna nova (SQL hiadv28) ainda não aplicada no banco: a tela cai no caminho antigo. */
+const SEM_LIXEIRA = 'A Lixeira e a Auditoria ainda não estão ligadas neste servidor (script hiadv64).'
 const faltaNoBanco = (e: PostgrestError | null) => !!e && (e.code === '42703' || e.code === 'PGRST202' || e.code === '42883' || /does not exist|Could not find the function|schema cache/i.test(e.message))
 const lerClienteRpc = (c: Record<string, unknown>): ClienteResumo => ({
   id: String(c.id), nome: String(c.nome ?? ''), telefone: (c.telefone as string) ?? null, origem: (c.origem as string) ?? null, desde: (c.criado_em as string) ?? null,
@@ -459,6 +461,32 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async excluirTarefa(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_tarefa_arquivar', { p_id: id, p_desfazer: desfazer })))
+    },
+    async lixeira(antigos = false) {
+      const r = await sb.rpc('hiadv_lixeira', { p_antigos: antigos })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      return ((verificar(r) as Record<string, unknown>[] | null) ?? []).map((i): ItemLixeira => ({
+        tipo: String(i.tipo) as TipoLixeira, id: String(i.id), titulo: String(i.titulo ?? ''), detalhe: (i.detalhe as string) || null,
+        quem: (i.quem as string) ?? null, em: String(i.em),
+      }))
+    },
+    async lixeiraRestaurar(tipo, id) {
+      const r = await sb.rpc('hiadv_lixeira_restaurar', { p_tipo: tipo, p_id: id })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      okOuErro(verificar(r))
+    },
+    async auditoria(f) {
+      const r = await sb.rpc('hiadv_auditoria', { p_quem: f.quem || null, p_tipo: f.tipo || null, p_de: f.de || null, p_ate: f.ate || null, p_antes: f.antes || null, p_limite: 50 })
+      if (faltaNoBanco(r.error)) throw new Error(SEM_LIXEIRA)
+      const v = okOuErro(verificar(r))
+      return {
+        itens: ((v.itens as Record<string, unknown>[] | null) ?? []).map((a): RegistroAuditoria => ({
+          em: String(a.em), quem: String(a.quem ?? ''), nome: String(a.nome ?? a.quem ?? ''), tipo: String(a.tipo ?? ''), acao: String(a.acao ?? ''),
+          alvo: (a.alvo as string) ?? null, alvoNome: (a.alvo_nome as string) ?? null,
+        })),
+        pessoas: ((v.pessoas as string[] | null) ?? []).map(String).sort(),
+        tipos: ((v.tipos as string[] | null) ?? []).map(String).sort(),
+      }
     },
     async cliente(id): Promise<ClienteFicha> {
       const [c, cs, ps, ts] = await Promise.all([

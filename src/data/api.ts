@@ -9,6 +9,7 @@ import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } fro
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
+import type { FiltroAuditoria, ItemLixeira, PaginaAuditoria, TipoLixeira } from './lixeira'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
 import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
@@ -163,6 +164,13 @@ export interface Api {
   arquivarCliente(id: string, desfazer?: boolean): Promise<void>
   /** Arquiva o caso (sai do quadro; histórico fica guardado). desfazer = true traz de volta. */
   arquivarCaso(id: string, desfazer?: boolean): Promise<void>
+  /** Clientes, casos e tarefas excluídos (hiadv64). Gestor vê os do escritório; a equipe, os que ela excluiu.
+   *  antigos = true (só fundador) traz também os de mais de 90 dias. */
+  lixeira(antigos?: boolean): Promise<ItemLixeira[]>
+  /** Traz o item de volta (até 90 dias; depois disso, só fundador). Fica na auditoria. */
+  lixeiraRestaurar(tipo: TipoLixeira, id: string): Promise<void>
+  /** Quem fez o quê e quando, do mais recente para o mais antigo. Só gestor; só leitura. */
+  auditoria(f: FiltroAuditoria): Promise<PaginaAuditoria>
   /** Até 100 clientes, em ordem alfabética; termo filtra pelo nome. */
   clientes(termo: string): Promise<ClienteResumo[]>
   cliente(id: string): Promise<ClienteFicha>

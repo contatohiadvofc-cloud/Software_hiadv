@@ -31,6 +31,9 @@ export type Cenario = {
   clientes?: Array<Record<string, unknown>>
   /** Resposta do RPC hiadv_clientes_buscar (hiadv28); sem ela o RPC "não existe". */
   clientesBusca?: Array<Record<string, unknown>>
+  /** hiadv64: itens de hiadv_lixeira e resposta de hiadv_auditoria; sem lixeira as RPCs "não existem". */
+  lixeira?: Array<Record<string, unknown>>
+  auditoria?: Record<string, unknown>
   casosArquivados?: Array<Record<string, unknown>>
   casosCliente?: Array<Record<string, unknown>>
   processos?: Array<Record<string, unknown>>
@@ -345,6 +348,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
       if (nome === 'tarefa_definir_tipo' || nome === 'tarefa_vincular_caso' || nome === 'tarefa_tipo_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
+      if (nome === 'hiadv_lixeira' || nome === 'hiadv_lixeira_restaurar' || nome === 'hiadv_auditoria') {
+        if (!c.lixeira) return json(r, { code: 'PGRST202', message: `Could not find the function public.${nome}` }, 404)
+        const corpo = registrar()
+        if (nome === 'hiadv_lixeira') return json(r, c.lixeira)
+        if (nome === 'hiadv_lixeira_restaurar') { c.lixeira = c.lixeira.filter((i) => !(i.tipo === corpo.p_tipo && i.id === corpo.p_id)); return json(r, { ok: true }) }
+        return json(r, c.auditoria ?? { ok: true, itens: [], pessoas: [], tipos: [] })
+      }
       if (nome === 'caso_campos_salvar') {
         const corpo = req.postDataJSON() as Record<string, unknown>
         if (c.recusarCampos) return json(r, { ok: false, erro: c.recusarCampos })

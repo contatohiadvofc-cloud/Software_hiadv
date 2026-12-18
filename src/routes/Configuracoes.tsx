@@ -28,6 +28,7 @@ import { AreasDeAtuacao } from './AreasDeAtuacao'
 import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
+import { Auditoria, Lixeira } from './Lixeira'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -488,10 +489,12 @@ export function Configuracoes() {
     { id: 'manual', titulo: 'Manual do HiAdv', dica: 'Cada área, etapa e função explicada com as telas e setas.', corpo: manualCorpo },
     { id: 'recursos', titulo: 'Recursos do HiAdv', dica: 'O que já está no seu plano e o que vem nos próximos.', corpo: <RecursosDoHiAdv /> },
   ] }
+  const lixeira: Secao = { id: 'lixeira', titulo: 'Lixeira', dica: 'O que foi excluído nos últimos 90 dias, com Restaurar.', corpo: <Lixeira /> }
   const titulo = <h1>Configurações</h1>
 
   if (perfil && !gestor) return (
     <Paginado grupos={[{ ...seuAcesso, secoes: [...seuAcesso.secoes, { id: 'escritorio-aviso', titulo: 'Configurações do escritório', dica: 'Contato, OABs, áreas, regras e integrações.', corpo: <Empty title="As configurações do escritório ficam com o Gestor." /> },
+      lixeira,
       ...(emDemo() ? [{ id: 'ver-como', titulo: 'Ver como (demonstração)', dica: 'Volte à visão do ADM ou teste outro papel.', corpo: <div className="hv-panel-body"><VerComo /></div> }] : [])] }, ajuda]}
       cabeca={<div className="pagina-cabeca"><div>{titulo}</div></div>} />
   )
@@ -529,6 +532,10 @@ export function Configuracoes() {
     ] },
     { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [
       { id: 'acessos', titulo: 'Equipe e acessos', dica: 'Convide, mude o papel, libere áreas e desative sem apagar o histórico.', corpo: <EquipeAcessos /> },
+    ] },
+    { id: 'lixeira-auditoria', titulo: 'Lixeira e auditoria', resumo: 'Restaurar e ver quem fez o quê', secoes: [
+      lixeira,
+      { id: 'auditoria', titulo: 'Auditoria', dica: 'Quem fez o quê e quando. Só leitura.', corpo: <Auditoria /> },
     ] },
     seuAcesso, ajuda,
   ]
