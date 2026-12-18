@@ -131,6 +131,8 @@ export interface Api {
   lembretesConfig(): Promise<ConfigLembretes | null>
   /** Liga ou desliga os lembretes pelo WhatsApp (só o Gestor; ligar exige a confirmação do modelo aprovado). */
   salvarLembretesConfig(e: EdicaoLembretes): Promise<void>
+  /** Guarda a chave da API do Conversapp no cofre (vazia apaga). */
+  salvarChaveConversapp(chave: string): Promise<void>
   /** Define o tipo da tarefa (null tira). */
   definirTipoTarefa(tarefaId: string, tipoId: string | null): Promise<void>
   /** Liga a tarefa ao caso (null solta). Fica no histórico do caso. */

@@ -1,5 +1,5 @@
 import type { Chamado, Cobranca, DadosCobranca, Implantacao } from './posvenda'
-import { MODELO_PADRAO, validarLembretes, type ConfigLembretes } from './lembretes'
+import { MODELO_PADRAO, validarChaveConversapp, validarLembretes, type ConfigLembretes } from './lembretes'
 import { validarRoteiro, type Roteiro } from './chatbot'
 import { problemaOrientacao, MAX_ORIENTACOES, type AprendizadoIA } from './iaAprendizado'
 const demoIA: AprendizadoIA & { seq: number } = {
@@ -326,7 +326,7 @@ const DEMO_PV: { chamados: Chamado[]; feitos: Implantacao['feitos']; dados: Dado
 const FERIADOS_LOCAIS_DEMO: { id: string; dia: string; nome: string }[] = [{ id: 'fl-1', dia: '2027-02-24', nome: 'Aniversário da cidade (exemplo)' }]
 
 /** Lembretes ao cliente na demonstração: WhatsApp conectado, lembretes ainda desligados. */
-const LEMBRETES_DEMO: ConfigLembretes = { whatsapp: false, modelo: MODELO_PADRAO, idioma: 'pt_BR', alteradoPor: null, alteradoEm: null, whatsappConectado: true, clientesAceitaram: 3, enviados30d: 0, falhas30d: 0 }
+const LEMBRETES_DEMO: ConfigLembretes = { whatsapp: false, modelo: MODELO_PADRAO, idioma: 'pt_BR', alteradoPor: null, alteradoEm: null, whatsappConectado: true, clientesAceitaram: 3, enviados30d: 0, falhas30d: 0, provedor: 'conversapp', conversappCanal: null, conversappFinal: null }
 
 export function criarApiDemo(): Api {
   let logado = ler()
@@ -476,7 +476,14 @@ export function criarApiDemo(): Api {
     async lembretesConfig() { return { ...LEMBRETES_DEMO } },
     async salvarLembretesConfig(e) {
       const msg = validarLembretes(e); if (msg) throw new Error(msg)
-      Object.assign(LEMBRETES_DEMO, { whatsapp: e.whatsapp, modelo: e.modelo.trim().toLowerCase(), idioma: e.idioma.trim(), alteradoPor: 'voce@demo', alteradoEm: new Date().toISOString() })
+      if (e.whatsapp && e.provedor === 'conversapp' && !LEMBRETES_DEMO.conversappFinal) throw new Error('Salve a chave da API e o canal do Conversapp antes.')
+      Object.assign(LEMBRETES_DEMO, { whatsapp: e.whatsapp, modelo: e.modelo.trim().toLowerCase(), idioma: e.idioma.trim(), provedor: e.provedor,
+        conversappCanal: e.canal.trim() || LEMBRETES_DEMO.conversappCanal, alteradoPor: 'voce@demo', alteradoEm: new Date().toISOString() })
+    },
+    async salvarChaveConversapp(chave) {
+      const msg = validarChaveConversapp(chave); if (msg) throw new Error(msg)
+      LEMBRETES_DEMO.conversappFinal = chave.trim() ? chave.trim().slice(-4) : null
+      if (!chave.trim() && LEMBRETES_DEMO.provedor === 'conversapp') LEMBRETES_DEMO.whatsapp = false
     },
     async salvarTarefaTipo(t) {
       const nome = t.nome.trim()

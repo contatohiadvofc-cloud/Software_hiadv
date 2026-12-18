@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { lembreteDoDia } from '../../src/mp/lembrete'
-import { validarLembretes } from '../../src/data/lembretes'
+import { validarChaveConversapp, validarLembretes } from '../../src/data/lembretes'
 
 // Horários com fuso explícito; o ambiente de teste roda em America/Sao_Paulo ou UTC: a conta é em dias de calendário locais.
 const agora = new Date('2026-12-18T12:00:00')
@@ -33,9 +33,13 @@ describe('Meu Processo: lembrete do compromisso', () => {
 
 describe('Configurações: lembretes pelo WhatsApp', () => {
   it('exige o nome do modelo da Meta e a confirmação para ligar', () => {
-    expect(validarLembretes({ whatsapp: true, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: false })).toMatch(/Confirme/)
-    expect(validarLembretes({ whatsapp: true, modelo: 'Lembrete Compromisso', idioma: 'pt_BR', confirmo: true })).toMatch(/nome do modelo/)
-    expect(validarLembretes({ whatsapp: true, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: true })).toBeNull()
-    expect(validarLembretes({ whatsapp: false, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: false })).toBeNull()
+    expect(validarLembretes({ whatsapp: true, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: false, provedor: 'meta', canal: '' })).toMatch(/Confirme/)
+    expect(validarLembretes({ whatsapp: true, modelo: 'Lembrete Compromisso', idioma: 'pt_BR', confirmo: true, provedor: 'meta', canal: '' })).toMatch(/nome do modelo/)
+    expect(validarLembretes({ whatsapp: true, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: true, provedor: 'meta', canal: '' })).toBeNull()
+    expect(validarLembretes({ whatsapp: true, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: true, provedor: 'conversapp', canal: '' })).toMatch(/canal/)
+    expect(validarLembretes({ whatsapp: true, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: true, provedor: 'conversapp', canal: 'bdfc75a9-c741' })).toBeNull()
+    expect(validarChaveConversapp('curta')).toMatch(/inteira/)
+    expect(validarChaveConversapp('')).toBeNull()
+    expect(validarLembretes({ whatsapp: false, modelo: 'lembrete_compromisso', idioma: 'pt_BR', confirmo: false, provedor: 'meta', canal: '' })).toBeNull()
   })
 })

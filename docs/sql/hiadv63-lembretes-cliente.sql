@@ -2,10 +2,14 @@
 --
 -- 1) Meu Processo: o lembrete aparece sozinho no app do cliente, calculado a partir dos compromissos que o
 --    mp_inicio já mostra. Não precisa de nada deste arquivo.
--- 2) WhatsApp (opcional, API oficial da Meta): só com o modelo de mensagem APROVADO pela Meta, só se o ADM ligar
+-- 2) WhatsApp (opcional): só com o modelo de mensagem APROVADO pela Meta, só se o ADM ligar
 --    (com confirmação e registro na auditoria) e só para o cliente que aceitou no Meu Processo.
+--    Dois caminhos ("provedor"):
+--    - 'meta': direto pela Cloud API, com a credencial do conector WhatsApp do escritório (conector_credencial_servidor).
+--    - 'conversapp': pela API do Conversapp (WTS Chat, api.wts.chat), para o escritório que já atende pelo Conversapp.
+--      O lembrete sai pelo mesmo número e aparece na conversa de lá. A chave fica no cofre (Vault), só o final volta.
 --    O envio é da função "lembretes" (supabase/functions/lembretes), chamada pelo agendador. Ela NÃO mexe na
---    função "conectores": só lê a credencial do WhatsApp do escritório com conector_credencial_servidor.
+--    função "conectores".
 --
 -- O texto que vai à Meta NÃO tem CID, laudo, número do processo nem CPF: só o primeiro nome, o tipo
 -- (perícia/audiência), dia, hora, local e o nome do escritório.
@@ -24,6 +28,13 @@ create table if not exists public.escritorio_lembretes (
   alterado_por  text,
   alterado_em   timestamptz
 );
+alter table public.escritorio_lembretes add column if not exists provedor text not null default 'meta';
+alter table public.escritorio_lembretes add column if not exists conversapp_canal text;      -- id do canal (número) no Conversapp
+alter table public.escritorio_lembretes add column if not exists conversapp_segredo_id uuid; -- vault.secrets.id da chave da API
+alter table public.escritorio_lembretes add column if not exists conversapp_final text;      -- 4 últimos caracteres, para conferência
+do $$ begin
+  alter table public.escritorio_lembretes add constraint escritorio_lembretes_provedor check (provedor in ('meta', 'conversapp'));
+exception when duplicate_object then null; end $$;
 alter table public.escritorio_lembretes enable row level security;
 revoke all on public.escritorio_lembretes from public, anon, authenticated;
 
@@ -67,6 +78,13 @@ returns text language sql immutable set search_path = public as $$
   select case ((p_data_hora at time zone 'America/Sao_Paulo')::date - (p_agora at time zone 'America/Sao_Paulo')::date)
     when 7 then '7d' when 1 then '1d' when 0 then case when p_data_hora > p_agora then '0d' end end $$;
 
+-- O escritório consegue mandar pelo WhatsApp? (ligou e o provedor escolhido está pronto)
+create or replace function public.lembretes_whatsapp_pronto(p_escritorio uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.escritorio_lembretes e where e.escritorio_id = p_escritorio and e.whatsapp and (
+    (e.provedor = 'meta' and exists (select 1 from public.escritorio_conectores c where c.escritorio_id = e.escritorio_id and c.conector = 'whatsapp' and c.ativo))
+    or (e.provedor = 'conversapp' and e.conversapp_segredo_id is not null and e.conversapp_canal is not null))) $$;
+
 -- ---------------------------------------------------------------- lado do escritório (ADM)
 
 create or replace function public.lembretes_config()
@@ -80,6 +98,7 @@ begin
     'modelo', coalesce(l.modelo, 'lembrete_compromisso'),
     'idioma', coalesce(l.idioma, 'pt_BR'),
     'alteradoPor', l.alterado_por, 'alteradoEm', l.alterado_em,
+    'provedor', coalesce(l.provedor, 'meta'), 'conversappCanal', l.conversapp_canal, 'conversappFinal', l.conversapp_final,
     'whatsappConectado', exists (select 1 from public.escritorio_conectores c where c.escritorio_id = esc and c.conector = 'whatsapp' and c.ativo),
     'clientesAceitaram', (select count(*) from public.cliente_lembrete_aceite a where a.escritorio_id = esc and a.whatsapp),
     'enviados30d', (select count(*) from public.cliente_lembretes x where x.escritorio_id = esc and x.status = 'enviado' and x.em > now() - interval '30 days'),
@@ -87,23 +106,55 @@ begin
 end $$;
 
 -- Ligar o WhatsApp é mensagem ao cliente: exige ADM, confirmação explícita (p_confirmo) e fica na auditoria.
-create or replace function public.lembretes_config_salvar(p_whatsapp boolean, p_modelo text, p_idioma text, p_confirmo boolean default false)
+drop function if exists public.lembretes_config_salvar(boolean, text, text, boolean);
+create or replace function public.lembretes_config_salvar(p_whatsapp boolean, p_modelo text, p_idioma text, p_confirmo boolean default false,
+  p_provedor text default 'meta', p_canal text default null)
 returns json language plpgsql security definer set search_path = public as $$
 declare esc uuid := public.meu_escritorio(); eu text := lower(auth.jwt() ->> 'email');
   mo text := lower(btrim(coalesce(p_modelo, ''))); idi text := btrim(coalesce(p_idioma, 'pt_BR'));
+  pv text := coalesce(nullif(btrim(p_provedor), ''), 'meta'); ca text := nullif(btrim(coalesce(p_canal, '')), ''); liga boolean := coalesce(p_whatsapp, false);
 begin
   if not public.hiadv31_sou_adm() or esc is null then return json_build_object('ok', false, 'erro', 'Só o Gestor do escritório muda os lembretes.'); end if;
   if mo !~ '^[a-z0-9_]+$' or length(mo) > 512 then return json_build_object('ok', false, 'erro', 'Use o nome do modelo exatamente como está na Meta (letras minúsculas, números e _).'); end if;
   if idi !~ '^[a-z]{2}(_[A-Z]{2})?$' then return json_build_object('ok', false, 'erro', 'Idioma inválido. Use pt_BR.'); end if;
-  if coalesce(p_whatsapp, false) and not coalesce(p_confirmo, false) then return json_build_object('ok', false, 'erro', 'Confirme que o modelo já foi aprovado pela Meta.'); end if;
-  if coalesce(p_whatsapp, false) and not exists (select 1 from public.escritorio_conectores c where c.escritorio_id = esc and c.conector = 'whatsapp' and c.ativo) then
+  if pv not in ('meta', 'conversapp') then return json_build_object('ok', false, 'erro', 'Escolha por onde enviar.'); end if;
+  if ca is not null and ca !~ '^[A-Za-z0-9-]{8,64}$' then return json_build_object('ok', false, 'erro', 'O canal do Conversapp é o código do número (letras, números e traços).'); end if;
+  if liga and not coalesce(p_confirmo, false) then return json_build_object('ok', false, 'erro', 'Confirme que o modelo já foi aprovado pela Meta.'); end if;
+  if liga and pv = 'meta' and not exists (select 1 from public.escritorio_conectores c where c.escritorio_id = esc and c.conector = 'whatsapp' and c.ativo) then
     return json_build_object('ok', false, 'erro', 'Ligue o WhatsApp do escritório em Integrações antes.');
   end if;
-  insert into public.escritorio_lembretes (escritorio_id, whatsapp, modelo, idioma, alterado_por, alterado_em)
-  values (esc, coalesce(p_whatsapp, false), mo, idi, eu, now())
-  on conflict (escritorio_id) do update set whatsapp = excluded.whatsapp, modelo = excluded.modelo, idioma = excluded.idioma, alterado_por = eu, alterado_em = now();
+  if liga and pv = 'conversapp' and (ca is null or not exists (select 1 from public.escritorio_lembretes e where e.escritorio_id = esc and e.conversapp_segredo_id is not null)) then
+    return json_build_object('ok', false, 'erro', 'Salve a chave da API e o canal do Conversapp antes.');
+  end if;
+  insert into public.escritorio_lembretes (escritorio_id, whatsapp, modelo, idioma, provedor, conversapp_canal, alterado_por, alterado_em)
+  values (esc, liga, mo, idi, pv, ca, eu, now())
+  on conflict (escritorio_id) do update set whatsapp = excluded.whatsapp, modelo = excluded.modelo, idioma = excluded.idioma,
+    provedor = excluded.provedor, conversapp_canal = coalesce(excluded.conversapp_canal, public.escritorio_lembretes.conversapp_canal), alterado_por = eu, alterado_em = now();
   insert into public.auditoria (quem, tipo, acao, alvo, escritorio_id)
-  values (eu, 'cliente', case when p_whatsapp then 'ligou' else 'desligou' end || ' os lembretes de perícia e audiência pelo WhatsApp', 'modelo ' || mo || ' (' || idi || ')', esc);
+  values (eu, 'cliente', case when liga then 'ligou' else 'desligou' end || ' os lembretes de perícia e audiência pelo WhatsApp',
+          'modelo ' || mo || ' (' || idi || ') via ' || pv, esc);
+  return json_build_object('ok', true);
+end $$;
+
+-- Chave da API do Conversapp: vai para o cofre; só os 4 últimos caracteres ficam visíveis. Vazio apaga.
+create or replace function public.lembretes_conversapp_chave(p_chave text)
+returns json language plpgsql security definer set search_path = public, vault as $$
+declare esc uuid := public.meu_escritorio(); eu text := lower(auth.jwt() ->> 'email'); k text := btrim(coalesce(p_chave, '')); v_seg uuid;
+begin
+  if not public.hiadv31_sou_adm() or esc is null then return json_build_object('ok', false, 'erro', 'Só o Gestor do escritório muda os lembretes.'); end if;
+  if k <> '' and (length(k) < 16 or length(k) > 4000 or k ~ '\s') then return json_build_object('ok', false, 'erro', 'Cole a chave da API inteira, sem espaços.'); end if;
+  insert into public.escritorio_lembretes (escritorio_id) values (esc) on conflict (escritorio_id) do nothing;
+  select conversapp_segredo_id into v_seg from public.escritorio_lembretes where escritorio_id = esc;
+  if k = '' then
+    if v_seg is not null then delete from vault.secrets where id = v_seg; end if;
+    update public.escritorio_lembretes set conversapp_segredo_id = null, conversapp_final = null, whatsapp = case when provedor = 'conversapp' then false else whatsapp end,
+      alterado_por = eu, alterado_em = now() where escritorio_id = esc;
+  else
+    if v_seg is null then v_seg := vault.create_secret(k, 'hiadv63_conversapp_' || esc::text, 'Conversapp (lembretes ao cliente)');
+    else perform vault.update_secret(v_seg, k); end if;
+    update public.escritorio_lembretes set conversapp_segredo_id = v_seg, conversapp_final = right(k, 4), alterado_por = eu, alterado_em = now() where escritorio_id = esc;
+  end if;
+  insert into public.auditoria (quem, tipo, acao, alvo, escritorio_id) values (eu, 'conector', case when k = '' then 'apagou' else 'salvou' end || ' a chave do Conversapp', 'lembretes ao cliente', esc);
   return json_build_object('ok', true);
 end $$;
 
@@ -115,8 +166,7 @@ declare l public.portal_links := public.mp_cliente(p_token);
 begin
   if l.id is null then return json_build_object('ok', false); end if;
   return json_build_object('ok', true,
-    'disponivel', exists (select 1 from public.escritorio_lembretes e join public.escritorio_conectores c on c.escritorio_id = e.escritorio_id and c.conector = 'whatsapp' and c.ativo
-                           where e.escritorio_id = l.escritorio_id and e.whatsapp),
+    'disponivel', public.lembretes_whatsapp_pronto(l.escritorio_id),
     'temTelefone', exists (select 1 from public.clientes c where c.id = l.cliente_id and length(regexp_replace(coalesce(c.telefone, ''), '\D', '', 'g')) between 10 and 13),
     'whatsapp', coalesce((select a.whatsapp from public.cliente_lembrete_aceite a where a.cliente_id = l.cliente_id), false));
 end $$;
@@ -138,9 +188,11 @@ end $$;
 
 -- O que mandar agora: escritório ligou, WhatsApp conectado e ativo, cliente aceitou e tem telefone, marco do dia
 -- e ainda não registrado. Só entre 8h e 20h de Brasília (o agendador roda de hora em hora).
+drop function if exists public.lembretes_whatsapp_pendentes(timestamptz);
 create or replace function public.lembretes_whatsapp_pendentes(p_agora timestamptz default now())
 returns table (escritorio_id uuid, cliente_id uuid, origem text, ref uuid, data_hora timestamptz, marco text,
-               telefone text, nome text, tipo text, quando text, dia text, hora text, local text, escritorio text, modelo text, idioma text)
+               telefone text, nome text, tipo text, quando text, dia text, hora text, local text, escritorio text, modelo text, idioma text,
+               provedor text, canal text)
 language sql stable security definer set search_path = public as $$
   with compromissos as (
     select 'pericia'::text origem, p.id ref, p.escritorio_id, p.cliente_id, p.data_hora, p.local from public.pericias p
@@ -157,11 +209,10 @@ language sql stable security definer set search_path = public as $$
          to_char(x.data_hora at time zone 'America/Sao_Paulo', 'DD/MM/YYYY'),
          to_char(x.data_hora at time zone 'America/Sao_Paulo', 'HH24:MI'),
          coalesce(nullif(left(btrim(x.local), 200), ''), 'confirme com o escritório'),
-         left(e.nome, 120), cfg.modelo, cfg.idioma
+         left(e.nome, 120), cfg.modelo, cfg.idioma, cfg.provedor, cfg.conversapp_canal
     from compromissos x
     cross join lateral (select public.lembrete_marco(x.data_hora, p_agora) marco) m
-    join public.escritorio_lembretes cfg on cfg.escritorio_id = x.escritorio_id and cfg.whatsapp
-    join public.escritorio_conectores w on w.escritorio_id = x.escritorio_id and w.conector = 'whatsapp' and w.ativo
+    join public.escritorio_lembretes cfg on cfg.escritorio_id = x.escritorio_id and public.lembretes_whatsapp_pronto(x.escritorio_id)
     join public.cliente_lembrete_aceite ac on ac.cliente_id = x.cliente_id and ac.whatsapp
     join public.clientes c on c.id = x.cliente_id and c.escritorio_id = x.escritorio_id
     join public.escritorios e on e.id = x.escritorio_id
@@ -171,6 +222,12 @@ language sql stable security definer set search_path = public as $$
      and not exists (select 1 from public.cliente_lembretes r where r.origem = x.origem and r.ref = x.ref and r.data_hora = x.data_hora and r.marco = m.marco and r.canal = 'whatsapp')
    order by x.data_hora
    limit 500 $$;
+
+-- Chave do Conversapp do escritório, só para a função "lembretes" (service_role).
+create or replace function public.lembretes_conversapp_credencial(p_escritorio uuid)
+returns json language sql stable security definer set search_path = public, vault as $$
+  select json_build_object('canal', e.conversapp_canal, 'chave', (select d.decrypted_secret from vault.decrypted_secrets d where d.id = e.conversapp_segredo_id))
+    from public.escritorio_lembretes e where e.escritorio_id = p_escritorio and e.provedor = 'conversapp' $$;
 
 -- Registra o resultado. Falhou não tenta de novo sozinho (evita mensagem repetida); aparece em Configurações.
 create or replace function public.lembrete_registrar(p_escritorio uuid, p_cliente uuid, p_origem text, p_ref uuid, p_data_hora timestamptz, p_marco text, p_ok boolean, p_wa_id text, p_erro text)
@@ -182,10 +239,12 @@ returns void language sql security definer set search_path = public as $$
 -- ---------------------------------------------------------------- permissões
 
 do $$ begin
-  revoke all on function public.lembretes_whatsapp_pendentes(timestamptz), public.lembrete_registrar(uuid, uuid, text, uuid, timestamptz, text, boolean, text, text) from public, anon, authenticated;
-  grant execute on function public.lembretes_whatsapp_pendentes(timestamptz), public.lembrete_registrar(uuid, uuid, text, uuid, timestamptz, text, boolean, text, text) to service_role;
-  revoke all on function public.lembretes_config(), public.lembretes_config_salvar(boolean, text, text, boolean) from public, anon;
-  grant execute on function public.lembretes_config(), public.lembretes_config_salvar(boolean, text, text, boolean) to authenticated;
+  revoke all on function public.lembretes_whatsapp_pendentes(timestamptz), public.lembrete_registrar(uuid, uuid, text, uuid, timestamptz, text, boolean, text, text),
+    public.lembretes_conversapp_credencial(uuid), public.lembretes_whatsapp_pronto(uuid) from public, anon, authenticated;
+  grant execute on function public.lembretes_whatsapp_pendentes(timestamptz), public.lembrete_registrar(uuid, uuid, text, uuid, timestamptz, text, boolean, text, text),
+    public.lembretes_conversapp_credencial(uuid) to service_role;
+  revoke all on function public.lembretes_config(), public.lembretes_config_salvar(boolean, text, text, boolean, text, text), public.lembretes_conversapp_chave(text) from public, anon;
+  grant execute on function public.lembretes_config(), public.lembretes_config_salvar(boolean, text, text, boolean, text, text), public.lembretes_conversapp_chave(text) to authenticated;
   revoke all on function public.mp_lembretes(text), public.mp_lembretes_aceitar(text, boolean) from public;
   grant execute on function public.mp_lembretes(text), public.mp_lembretes_aceitar(text, boolean) to anon, authenticated;
 end $$;
@@ -208,5 +267,6 @@ create or replace function public.hiadv63_conferir() returns table (item text, o
   union all select '3 dias: não lembra', public.lembrete_marco('2026-12-21 14:00-03', '2026-12-18 09:00-03') is null
   union all select 'pendentes só service_role', not has_function_privilege('authenticated', 'public.lembretes_whatsapp_pendentes(timestamptz)', 'execute')
   union all select 'registrar só service_role', not has_function_privilege('anon', 'public.lembrete_registrar(uuid,uuid,text,uuid,timestamptz,text,boolean,text,text)', 'execute')
+  union all select 'chave do Conversapp só service_role', not has_function_privilege('authenticated', 'public.lembretes_conversapp_credencial(uuid)', 'execute')
   union all select 'tabelas fechadas', not has_table_privilege('authenticated', 'public.cliente_lembretes', 'select') and not has_table_privilege('anon', 'public.cliente_lembrete_aceite', 'select') $$;
 -- select * from public.hiadv63_conferir();

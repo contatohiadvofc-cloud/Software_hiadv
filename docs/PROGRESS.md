@@ -302,4 +302,6 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 674 de lógica (10 novos) e e2e do lembrete e das Configurações. SQL conferido em Postgres 16 local com tabelas de mentira (`hiadv63_conferir()` todo true; rodar duas vezes não quebra).
 - [ ] Rodar o `docs/sql/hiadv63-lembretes-cliente.sql` no Supabase de teste e conferir com `select * from hiadv63_conferir()`.
 - [ ] Publicar a função `lembretes` no teste e criar o agendador (bloco comentado no fim do SQL).
-- [ ] Cadastrar o modelo `lembrete_compromisso` na Meta (texto em Configurações) e esperar a aprovação antes de ligar.
+- [x] Envio pelo Conversapp (WTS Chat, `api.wts.chat`), para o escritório que já atende por lá: chave da API no cofre (só o final aparece), canal do número e o mesmo modelo aprovado (`templateId` + parâmetros). A Lanhi usa o Conversapp; escolha em Configurações › Lembretes ao cliente.
+- [ ] Cadastrar o modelo `lembrete_compromisso` (no Conversapp ou na Meta) e esperar a aprovação antes de ligar.
+- [ ] Ao ligar na Lanhi, desligar no Make os cenários "LNH - Perícias lembrete VÉSPERA (09h)" e "DO DIA (06h)", para o cliente não receber dois lembretes.
