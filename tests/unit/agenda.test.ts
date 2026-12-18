@@ -15,3 +15,24 @@ describe('agenda', () => {
     expect(nomeTipo(null, 'Audiência')).toBe('Audiência')
   })
 })
+
+describe('calendário da agenda', () => {
+  it('semana de domingo a sábado, atravessando o mês', async () => {
+    const { semanaDe } = await import('../../src/data/agenda')
+    expect(semanaDe('2026-12-31')).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
+    expect(semanaDe('2026-12-20')[0]).toBe('2026-12-20')
+  })
+  it('títulos de mês e semana', async () => {
+    const { tituloMes, tituloSemana, semanaDe } = await import('../../src/data/agenda')
+    expect(tituloMes(2026, 11)).toBe('Dezembro de 2026')
+    expect(tituloSemana(semanaDe('2026-12-16'))).toBe('13 a 19 de dezembro')
+    expect(tituloSemana(semanaDe('2026-12-31'))).toBe('27 de dezembro a 2 de janeiro')
+  })
+  it('por dia: prazo (dia todo) antes dos horários', async () => {
+    const { porDia } = await import('../../src/data/agenda')
+    const prazo: Compromisso = { ...c('pz', '2026-12-18', ''), tipo: 'prazo', titulo: 'Prazo: réplica' }
+    const m = porDia([c('b', '2026-12-18', '14:00'), prazo, c('a', '2026-12-18', '09:00'), c('x', '2026-12-19', '08:00')])
+    expect(m.get('2026-12-18')!.map((i) => i.id)).toEqual(['pz', 'a', 'b'])
+    expect(m.get('2026-12-19')!.length).toBe(1)
+  })
+})

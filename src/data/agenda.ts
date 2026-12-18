@@ -2,15 +2,17 @@ import { diaSP } from './seuDia'
 
 export type Compromisso = {
   id: string
-  tipo: 'pericia' | 'audiencia'
+  tipo: 'pericia' | 'audiencia' | 'prazo'
   titulo: string
   cliente: string
   clienteId: string | null
-  /** AAAA-MM-DD e HH:MM em Brasília */
+  /** AAAA-MM-DD e HH:MM em Brasília; hora vazia quando vale o dia todo (prazo) */
   dia: string
   hora: string
   local: string
   quem: string
+  /** já aconteceu (perícia ou audiência realizada): aparece apagado no calendário */
+  feito?: boolean
 }
 export type DiaAgenda = { dia: string; rotulo: string; itens: Compromisso[] }
 
@@ -51,4 +53,52 @@ export function nomeTipo(t: string | null | undefined, padrao: string): string {
   const corr: Record<string, string> = { medica: 'médica', 'pericia': 'perícia', social: 'social', instrucao: 'instrução', conciliacao: 'conciliação', una: 'una', inicial: 'inicial' }
   const p = s.toLowerCase().split(' ').map((w) => corr[w] ?? w).join(' ')
   return p.charAt(0).toUpperCase() + p.slice(1)
+}
+
+export type DiaCalendario = { iso: string; dia: number; doMes: boolean }
+/** Dias da grade do mês (semana começando no domingo), com os dias vizinhos para completar as semanas. `mes` de 0 a 11. */
+export function diasDoCalendario(ano: number, mes: number): DiaCalendario[] {
+  const inicio = new Date(Date.UTC(ano, mes, 1)).getUTCDay()
+  const noMes = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate()
+  const total = Math.ceil((inicio + noMes) / 7) * 7
+  return Array.from({ length: total }, (_, i) => {
+    const d = new Date(Date.UTC(ano, mes, 1 - inicio + i))
+    return { iso: d.toISOString().slice(0, 10), dia: d.getUTCDate(), doMes: d.getUTCMonth() === ((mes % 12) + 12) % 12 }
+  })
+}
+
+/** Os 7 dias (domingo a sábado) da semana que contém "dia". */
+export function semanaDe(dia: string): string[] {
+  const [a, m, d] = dia.split('-').map(Number)
+  const dom = d - new Date(Date.UTC(a, m - 1, d)).getUTCDay()
+  return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(a, m - 1, dom + i)).toISOString().slice(0, 10))
+}
+
+export { somaDias }
+
+/** Compromissos por dia, cada dia em ordem: o que vale o dia todo (prazo) primeiro, depois por horário. */
+export function porDia(lista: Compromisso[]): Map<string, Compromisso[]> {
+  const mapa = new Map<string, Compromisso[]>()
+  for (const c of lista) {
+    if (!mapa.has(c.dia)) mapa.set(c.dia, [])
+    mapa.get(c.dia)!.push(c)
+  }
+  for (const itens of mapa.values()) itens.sort((a, b) => a.hora.localeCompare(b.hora) || a.titulo.localeCompare(b.titulo))
+  return mapa
+}
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** "Dezembro de 2026". `mes` de 0 a 11. */
+export function tituloMes(ano: number, mes: number): string {
+  const n = MESES[mes]
+  return `${n.charAt(0).toUpperCase()}${n.slice(1)} de ${ano}`
+}
+
+/** "14 a 20 de dezembro", "28 de dezembro a 3 de janeiro". */
+export function tituloSemana(dias: string[]): string {
+  const ini = dias[0], fim = dias[dias.length - 1]
+  const d1 = Number(ini.slice(8)), m1 = Number(ini.slice(5, 7)) - 1
+  const d2 = Number(fim.slice(8)), m2 = Number(fim.slice(5, 7)) - 1
+  return m1 === m2 ? `${d1} a ${d2} de ${MESES[m2]}` : `${d1} de ${MESES[m1]} a ${d2} de ${MESES[m2]}`
 }

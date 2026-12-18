@@ -26,6 +26,7 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Tarefas: minhas / equipe / por pessoa, nova tarefa, concluir com desfazer (tarefa_criar, tarefa_atualizar).
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
+- [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
 - [x] Ficha: dados do benefício nas áreas previdenciárias (caso_beneficio_salvar) e checklist marcável com data (caso_gate).
 - [x] caso_beneficio_salvar aplicado no oficial (OK do Felipe em 21/11).
 - [x] Relato do cliente na ficha; Biblioteca (modelos, jurisprudência, referências, teses, com arquivo); Configurações do escritório (Integrações Claude/ZapSign/Drive com chave no cofre; Agentes com etapas e modelo).
@@ -273,6 +274,15 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
+- [x] Ficha do caso mais legível (pedido do Felipe, 18/12): cada seção é um cartão com faixa em degradê Azul Real → Azul Claro no título; cada campo fica numa caixinha (rótulo pequeno em cima, valor forte embaixo); campo vazio mostra "Não informado" e um toque abre a edição; Dados do benefício agrupados em Benefício, Acidente e Sequela (também na edição). Campos de digitação de todo o app com fundo névoa e borda azul em foco. Colunas do quadro com a mesma faixa no título.
+
+## Caso, linha do tempo e tipos de tarefa · hiadv51 (18/12/2026)
+
+- [x] Tudo do caso ligado a ele: `caso_id` em tarefas, perícias, audiências e honorários. Gatilhos e o preenchimento do que já existe só ligam quando há certeza (id do caso na chave, requerimento do INSS, processo com um caso só e, para agenda e honorários, cliente com um caso só). As tarefas soltas do cliente continuam existindo, sem caso.
+- [x] Ficha do caso: "Próximos compromissos" (prazos, tarefas abertas, perícias, audiências e parcelas a vencer, com os atrasados primeiro) e "Linha do tempo" (o mais recente primeiro, por mês, com filtros), lidos de `caso_linha_do_tempo`. Sem a função no banco, a ficha mostra o histórico de antes.
+- [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
+- [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
+- [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 
 ## Aba Documentos do caso e leitura pela IA (18/12/2026)
 - [x] `docs/sql/hiadv53-anexos.sql` (só escrito; rodar primeiro no TESTE): bucket privado `anexos` (30 MB por arquivo), `caso_anexos`, espaço por plano (`plano_espaco`, `escritorio_espaco_extra`), reserva antes do envio (`anexo_reservas`), lista unificada (`hiadv_documentos_caso`: anexos, documentos do cliente e autos), `clientes.ia_autorizacao` e `hiadv_documentos_abrir`, que confere acesso e registra cada abertura e cada envio à IA na auditoria. Parceiro não vê documento de saúde.

@@ -16,6 +16,7 @@ import { nomeDaArea } from '../data/areas'
 import { mesCurto, type Relatorio } from '../data/relatorios'
 import { ICONES } from '../shell/navItens'
 import { DetalheDia } from './DetalheDia'
+import { diasDoCalendario } from '../data/agenda'
 import { nomeLimpo } from '../data/clientes'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -111,17 +112,7 @@ function Atencao() {
 
 /* ---------- painel em três faixas: contadores, gestão e agenda ---------- */
 
-export type DiaCalendario = { iso: string; dia: number; doMes: boolean }
-/** Dias da grade do mês (semana começando no domingo), com os dias vizinhos para completar as semanas. `mes` de 0 a 11. */
-export function diasDoCalendario(ano: number, mes: number): DiaCalendario[] {
-  const inicio = new Date(Date.UTC(ano, mes, 1)).getUTCDay()
-  const noMes = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate()
-  const total = Math.ceil((inicio + noMes) / 7) * 7
-  return Array.from({ length: total }, (_, i) => {
-    const d = new Date(Date.UTC(ano, mes, 1 - inicio + i))
-    return { iso: d.toISOString().slice(0, 10), dia: d.getUTCDate(), doMes: d.getUTCMonth() === ((mes % 12) + 12) % 12 }
-  })
-}
+export { diasDoCalendario, type DiaCalendario } from '../data/agenda'
 
 /** Casos abertos somados por área, do maior para o menor, com o percentual de cada área no escritório. */
 export function casosPorArea(etapas: Relatorio['etapas']): { area: string; casos: number; pct: number }[] {

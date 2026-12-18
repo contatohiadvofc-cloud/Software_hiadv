@@ -21,6 +21,8 @@ import { Dialog } from '../design/components/Dialog'
 import { Field } from '../design/components/Field'
 import { useToast } from '../design/components/Toast'
 import { usePermissoes } from '../lib/acessos'
+import { CampoData } from '../design/components/CampoData'
+import { mascaraTelefone } from '../data/mascaras'
 
 const VAZIO: NovoLead = { nome: '', telefone: '', origem: '', area: '', assunto: '', responsavel: '', proximoContato: '' }
 const chaveLeads = (esc?: string | null) => ['leads', esc]
@@ -114,7 +116,7 @@ function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boo
   useEffect(() => {
     if (!aberto) return
     setErro(null)
-    setL(lead ? { nome: lead.nome, telefone: lead.telefone ?? '', origem: lead.origem ?? '', area: lead.area ?? '', assunto: lead.assunto ?? '', responsavel: lead.responsavel ?? '', proximoContato: lead.proximoContato ?? '' } : VAZIO)
+    setL(lead ? { nome: lead.nome, telefone: mascaraTelefone(lead.telefone ?? ''), origem: lead.origem ?? '', area: lead.area ?? '', assunto: lead.assunto ?? '', responsavel: lead.responsavel ?? '', proximoContato: lead.proximoContato ?? '' } : VAZIO)
   }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
   const salvar = useMutation({
     mutationFn: () => api.salvarLead(lead?.id ?? null, l),
@@ -131,7 +133,7 @@ function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boo
       <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
         {lead && lead.origem === 'WhatsApp' && <ConversaWhatsapp leadId={lead.id} podeResponder={permissoes.pode('atendimentos', 'editar')} />}
         <Field label="Nome" focar maxLength={160} autoComplete="off" value={l.nome} onChange={(e) => setL({ ...l, nome: e.target.value })} />
-        <Field label="Telefone ou WhatsApp (opcional)" inputMode="tel" maxLength={20} autoComplete="off" placeholder="(49) 99999-0000" value={l.telefone} onChange={(e) => setL({ ...l, telefone: e.target.value })} />
+        <Field label="Telefone ou WhatsApp (opcional)" inputMode="tel" maxLength={16} autoComplete="off" placeholder="(49) 99999-0000" value={l.telefone} onChange={(e) => setL({ ...l, telefone: mascaraTelefone(e.target.value) })} />
         <div className="ficha-campos">
           <div className="hv-field">
             <label htmlFor="ld-origem">Como chegou</label>
@@ -160,7 +162,7 @@ function LeadDialog({ lead, aberto, aoFechar }: { lead: Lead | null; aberto: boo
               {(equipe.data ?? []).map((p) => <option key={p.email} value={p.email}>{p.nome}</option>)}
             </select>
           </div>
-          <Field label="Próximo contato" type="date" value={l.proximoContato} onChange={(e) => setL({ ...l, proximoContato: e.target.value })} />
+          <div className="hv-field"><label htmlFor="at-prox">Próximo contato</label><CampoData id="at-prox" valor={l.proximoContato} aoMudar={(v) => setL({ ...l, proximoContato: v })} /></div>
         </div>
         {erro && <p className="hv-error" role="alert">{erro}</p>}
         <div className="catalogo-linha">

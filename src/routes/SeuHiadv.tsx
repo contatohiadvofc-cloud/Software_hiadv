@@ -14,6 +14,7 @@ import { Empty } from '../design/components/Empty'
 import { Carregando } from '../design/components/Carregando'
 import { Copiar } from '../design/components/Copiar'
 import { useToast } from '../design/components/Toast'
+import { mascaraCep, mascaraDocumento, mascaraTelefone, tipoDocumento } from '../data/mascaras'
 
 type Aba = 'suporte' | 'implantacao' | 'plano'
 const ABAS: [Aba, string][] = [['suporte', 'Suporte'], ['implantacao', 'Implantação'], ['plano', 'Plano e pagamentos']]
@@ -195,10 +196,10 @@ function Plano() {
             ))}
           </div>
           <label>Nome ou razão social de quem paga<input className="hv-input" maxLength={120} value={f.nome} onChange={campo('nome')} /></label>
-          <label>CPF ou CNPJ<input className="hv-input" inputMode="numeric" maxLength={18} value={f.documento} onChange={campo('documento')} /></label>
+          <label>CPF ou CNPJ{tipoDocumento(f.documento) && <span className="hv-doc-tipo">{tipoDocumento(f.documento) === 'cnpj' ? 'CNPJ' : 'CPF'}</span>}<input className="hv-input num" autoCapitalize="characters" autoComplete="off" maxLength={18} placeholder="000.000.000-00 ou 00.000.000/0000-00" value={f.documento} onChange={(e) => { setD({ ...f, documento: mascaraDocumento(e.target.value) }); setErro(null) }} /></label>
           <label>E-mail do financeiro<input className="hv-input" type="email" maxLength={120} value={f.email} onChange={campo('email')} /></label>
-          <label>WhatsApp (opcional)<input className="hv-input" inputMode="tel" maxLength={16} value={f.telefone} onChange={campo('telefone')} /></label>
-          <label>CEP (opcional)<input className="hv-input" inputMode="numeric" maxLength={9} value={f.cep} onChange={campo('cep')} /></label>
+          <label>WhatsApp (opcional)<input className="hv-input num" inputMode="tel" maxLength={16} placeholder="(49) 99999-0000" value={f.telefone} onChange={(e) => { setD({ ...f, telefone: mascaraTelefone(e.target.value) }); setErro(null) }} /></label>
+          <label>CEP (opcional)<input className="hv-input num" inputMode="numeric" maxLength={9} placeholder="00000-000" value={f.cep} onChange={(e) => { setD({ ...f, cep: mascaraCep(e.target.value) }); setErro(null) }} /></label>
           <label>Número (opcional)<input className="hv-input" maxLength={10} value={f.numero} onChange={campo('numero')} /></label>
           <label>Dia do vencimento<select className="hv-input" value={dia} onChange={(e) => setDia(Number(e.target.value))}>{[5, 10, 15, 20, 25].map((n) => <option key={n} value={n}>Dia {n}</option>)}</select></label>
           {erro && <p className="hv-error sh-largo" role="alert">{erro}</p>}
