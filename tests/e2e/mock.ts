@@ -57,6 +57,7 @@ export type Cenario = {
   loginEquipe?: 'ok' | 'primeiro_acesso' | 'bloqueado' | 'fora'
   pacotes?: Array<Record<string, unknown>>
   leads?: Array<Record<string, unknown>>
+  funil?: Record<string, unknown>
   horas?: Array<Record<string, unknown>>
   portal?: Record<string, unknown> | null
   portalAtivo?: boolean
@@ -78,6 +79,9 @@ export type Cenario = {
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
   acessosEquipe?: Array<Record<string, unknown>>
+  /** Horário de acesso (hiadv65): o que a pessoa logada recebe e a configuração do escritório. undefined = sem o SQL. */
+  meuHorario?: Record<string, unknown> | null
+  expediente?: Record<string, unknown>
 }
 
 function b64url(o: object) {
@@ -87,7 +91,7 @@ const TOKEN = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: 'u1', ema
 const USER = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ana@silvaprado.exemplo.br', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
 
 export async function simularSupabase(page: Page, c: Cenario = {}) {
-  const estado = { funcao: [] as Array<Record<string, unknown>>, senhaCriada: false, atual: c.escritorios?.find((e) => e.atual)?.id ?? 'esc-1', falhas: c.falharSeuDia ?? 0, chamadasBusca: 0, movidos: [] as Array<Record<string, unknown>>, salvos: [] as Array<Record<string, unknown>>, tarefasMudadas: [] as Array<Record<string, unknown>>, tarefasCriadas: [] as Array<Record<string, unknown>>, beneficios: [] as Array<Record<string, unknown>>, gates: [] as Array<Record<string, unknown>>, rpcs: [] as Array<{ nome: string; corpo: Record<string, unknown> }>, uploads: [] as string[] }
+  const estado = { funcao: [] as Array<Record<string, unknown>>, senhaCriada: false, atual: c.escritorios?.find((e) => e.atual)?.id ?? 'esc-1', falhas: c.falharSeuDia ?? 0, chamadasBusca: 0, movidos: [] as Array<Record<string, unknown>>, salvos: [] as Array<Record<string, unknown>>, tarefasMudadas: [] as Array<Record<string, unknown>>, tarefasCriadas: [] as Array<Record<string, unknown>>, beneficios: [] as Array<Record<string, unknown>>, gates: [] as Array<Record<string, unknown>>, rpcs: [] as Array<{ nome: string; corpo: Record<string, unknown> }>, uploads: [] as string[], lotes: undefined as Array<Record<string, unknown> & { id: string; pode_desfazer: boolean; desfeito_em: string | null }> | undefined }
   const feitas = new Set<string>()
   const pv = { chamados: [] as Record<string, unknown>[], feitos: {} as Record<string, { em: string; por: string }>, cobrancas: [] as Record<string, unknown>[] }
   const json = (r: Route, corpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
@@ -281,6 +285,20 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       }
       if (nome === 'hiadv_cliente_criar') { const b = registrar() as { p: { cpf?: string } }; return json(r, { ok: true, id: b.p.cpf === '529.982.247-25' ? 'c1' : 'c-novo', ja: b.p.cpf === '529.982.247-25' }) }
       if (nome === 'hiadv_caso_criar') { registrar(); return json(r, { ok: true, id: 'k-novo' }) }
+      if (nome === 'hiadv_migracao_importar') {
+        const b = registrar() as { p_tipo: string; p_itens: Array<Record<string, string>>; p_simular: boolean }
+        const linhas = b.p_itens.map((x) => ({ linha: Number(x.linha), nome: x.nome ?? x.titulo ?? '', resultado: x.erro ? 'erro' : 'novo', motivo: x.erro ?? null }))
+        const erros = linhas.filter((l) => l.resultado === 'erro').length
+        const lote = b.p_simular || erros === linhas.length ? null : `lote-${(estado.lotes ??= []).length + 1}`
+        if (lote) estado.lotes!.unshift({ id: lote, tipo: b.p_tipo, quem: 'ana@silvaprado.exemplo.br', criado_em: '2026-12-18T12:00:00Z', desfeito_em: null, criados: linhas.length - erros, pode_desfazer: true })
+        return json(r, { ok: true, simulado: b.p_simular, novos: linhas.length - erros, existentes: 0, erros, linhas, lote })
+      }
+      if (nome === 'hiadv_migracao_lotes') return json(r, estado.lotes ?? [])
+      if (nome === 'hiadv_migracao_desfazer') {
+        const b = registrar() as { p_lote: string }
+        const l = (estado.lotes ?? []).find((x) => x.id === b.p_lote); if (l) { l.pode_desfazer = false; l.desfeito_em = '2026-12-18T12:05:00Z' }
+        return json(r, { ok: true })
+      }
       if (nome === 'hiadv_clientes_importar') {
         const b = registrar() as { p_itens: Array<{ nome: string }>; p_simular: boolean }
         const linhas = b.p_itens.map((x, i) => ({ linha: i + 1, nome: x.nome, resultado: x.nome.length < 2 ? 'erro' : 'novo', motivo: x.nome.length < 2 ? 'Nome em branco ou curto demais.' : null }))
@@ -288,6 +306,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         return json(r, { ok: true, simulado: b.p_simular, novos: linhas.length - erros, existentes: 0, erros, linhas })
       }
       if (nome === 'hiadv_leads') return json(r, c.leads ?? [])
+      if (nome === 'hiadv_funil_indicadores') {
+        const pedido = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        return json(r, { ok: true, dias: pedido.p_dias, desde: null, etapas: [], geral: { entraram: 0, contratou: 0, perdido: 0, mediana_dias_cliente: null }, ...(c.funil ?? {}) })
+      }
       if (nome === 'hiadv_lead_salvar') {
         const b = registrar() as { p_id: string | null; p: Record<string, unknown> }
         const lista = c.leads ?? (c.leads = [])
@@ -333,6 +355,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_config_google') return json(r, { client_id: null, api_key: null, app_id: null, drive_ligado: false })
       if (nome === 'hiadv_minhas_permissoes') return json(r, c.permissoes === undefined ? null : { ativo: true, permissoes: c.permissoes })
       if (nome === 'hiadv_acessos_equipe') { registrar(); return json(r, c.acessosEquipe ?? []) }
+      if (nome === 'hiadv_meu_horario') return json(r, c.meuHorario ?? null)
+      if (nome === 'hiadv_expediente_ver') return json(r, c.expediente ?? { expediente: { ligado: false, dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00', fuso: 'America/Sao_Paulo' }, livres: [] })
+      if (nome === 'hiadv_expediente_salvar' || nome === 'hiadv_acesso_livre_horario') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_acesso_salvar' || nome === 'hiadv_acesso_convidar' || nome === 'hiadv_acesso_ativo') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_meus_recursos') return json(r, c.meusRecursos ?? null)
       if (nome === 'hiadv_central_escritorios') return json(r, c.central ?? [])

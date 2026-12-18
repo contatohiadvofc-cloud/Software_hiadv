@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Button } from '../design/components/Button'
 import { Field } from '../design/components/Field'
-import { useSessao } from '../lib/contexto'
+import { ForaDoHorario, useSessao } from '../lib/contexto'
 import { CredencialInvalida, PrimeiroAcesso } from '../data/api'
 import { regrasSenha, senhaPronta, TEXTO_REGRAS, type RegrasSenha } from '../data/senha'
 import { Marca } from '../shell/Marca'
@@ -97,7 +97,9 @@ export function Login() {
       await sessao.entrar(email, senha)
       irDepois()
     } catch (x) {
-      if (x instanceof PrimeiroAcesso) {
+      if (x instanceof ForaDoHorario) {
+        // a mensagem já aparece no aviso do topo, com quando o acesso volta
+      } else if (x instanceof PrimeiroAcesso) {
         setMestra(senha); setSenha(''); setModo('criar'); setInfo(x.message)
       } else {
         setErro(x instanceof CredencialInvalida ? x.message : (x as Error).message || 'Não foi possível entrar agora.')

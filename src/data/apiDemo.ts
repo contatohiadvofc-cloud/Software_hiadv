@@ -18,12 +18,14 @@ import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, type TipoLixeira } from './lixeira'
+import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
 import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
-import { digitosCnj, type ProcessoCompleto } from './processos'
+import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
 import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './cadastro'
+import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
 import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
@@ -33,16 +35,20 @@ import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
-import { nomeTipo, validarCompromisso, type Compromisso } from './agenda'
+import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
-import { validarLead, type Lead } from './atendimentos'
+import { calcularIndicadoresFunil, validarLead, type EtapaLead, type Lead, type PassagemEtapa } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
+import { casa } from './buscaGeral'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
+/** Horário de acesso da demonstração: começa desligado, como no servidor. */
+const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
+
 const EQUIPE_DEMO: MembroAcesso[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', papel: 'master', fundador: false, ativo: true, preset: 'personalizado', permissoes: {}, ultimoAcesso: '2026-11-27T08:10:00Z' },
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
@@ -55,6 +61,28 @@ const LEADS: Lead[] = [
   { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString() },
   { id: 'ld3', nome: 'Sérgio Batista', telefone: null, origem: 'Site', area: 'judicial', assunto: 'Auxílio-doença negado.', etapa: 'proposta', motivoPerda: null, responsavel: null, proximoContato: null, clienteId: null, criadoEm: new Date(Date.now() - 9 * 864e5).toISOString() },
 ]
+const diasAtras = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
+/** Atendimentos encerrados há mais tempo, só para os indicadores do funil (não aparecem no quadro). */
+const LEADS_ANTIGOS: Pick<Lead, 'id' | 'etapa' | 'criadoEm'>[] = []
+const HIST_LEADS: PassagemEtapa[] = [
+  { leadId: 'ld1', etapa: 'novo', entrouEm: LEADS[0].criadoEm },
+  { leadId: 'ld2', etapa: 'novo', entrouEm: diasAtras(5) }, { leadId: 'ld2', etapa: 'conversa', entrouEm: diasAtras(4) },
+  { leadId: 'ld3', etapa: 'novo', entrouEm: diasAtras(9) }, { leadId: 'ld3', etapa: 'conversa', entrouEm: diasAtras(8) }, { leadId: 'ld3', etapa: 'proposta', entrouEm: diasAtras(5) },
+]
+// caminhos fictícios: [dias atrás da criação, etapas com o dia de cada passagem]
+const CAMINHOS: [number, [EtapaLead, number][]][] = [
+  [80, [['novo', 80], ['conversa', 79], ['proposta', 76], ['contratou', 72]]], [70, [['novo', 70], ['conversa', 68], ['perdido', 60]]],
+  [62, [['novo', 62], ['conversa', 61], ['proposta', 58], ['contratou', 55]]], [55, [['novo', 55], ['perdido', 52]]],
+  [48, [['novo', 48], ['conversa', 47], ['proposta', 43], ['perdido', 36]]], [40, [['novo', 40], ['conversa', 40], ['proposta', 37], ['contratou', 33]]],
+  [33, [['novo', 33], ['conversa', 31], ['perdido', 29]]], [26, [['novo', 26], ['conversa', 25], ['proposta', 22], ['contratou', 20]]],
+  [20, [['novo', 20], ['conversa', 18], ['proposta', 15], ['contratou', 11]]], [14, [['novo', 14], ['perdido', 12]]],
+]
+CAMINHOS.forEach(([criado, passos], i) => {
+  const id = `lda${i}`
+  LEADS_ANTIGOS.push({ id, etapa: passos[passos.length - 1][0], criadoEm: diasAtras(criado) })
+  for (const [etapa, d] of passos) HIST_LEADS.push({ leadId: id, etapa, entrouEm: diasAtras(d) })
+})
+const registrarEtapa = (leadId: string, etapa: EtapaLead) => HIST_LEADS.push({ leadId, etapa, entrouEm: new Date().toISOString() })
 const HORAS: (RegistroHoras & { cliente: string })[] = [
   { id: 'hr1', email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', descricao: 'Reunião inicial e análise do CNIS', dia: hojeDemo(), minutos: 75, minha: true, cliente: 'c1' },
 ]
@@ -167,6 +195,7 @@ const CHECK = ['Procuração assinada', 'Documento com foto', 'CTPS digital', 'H
 
 const CLIENTE_DO_CASO: Record<string, string> = { k1: 'c2', k2: 'c4', k3: 'c5', k4: 'c6', k5: 'c7', k6: 'c1', k7: 'c8', k8: 'c3' }
 const CPFS: Record<string, string> = { c1: '52998224725' }
+const LOTES: Array<LoteMigracao & { ids: { clientes: string[]; casos: string[]; tarefas: string[] } }> = []
 const CODIGOS: Record<string, string> = { c1: '02739', c2: '02811' }
 const EMAILS: Record<string, string> = {}
 const ARQUIVADOS = new Set<string>(['c9'])
@@ -309,7 +338,11 @@ function tarefasDemo() {
     { id: 't12', titulo: 'Cobrar honorários iniciais · Sérgio Ramos', detalhe: null, prazo: null, fatal: false, responsavel: EQUIPE[0].email, status: 'arquivada' },
     { id: 't13', titulo: 'Agendar reunião de fechamento · Sérgio Ramos', detalhe: null, prazo: null, fatal: false, responsavel: EQUIPE[0].email, status: 'arquivada' },
   ]
-  for (const t of TAREFAS) { t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null }
+  for (const t of TAREFAS) {
+    t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null
+    // prazos fatais da demonstração com o prazo interno padrão (2 dias úteis antes); t3 fica só com o fatal
+    if (t.fatal && t.prazo && t.interno === undefined) t.interno = t.id === 't3' ? null : prazoInterno(t.prazo, 2, '0000-01-01')
+  }
   return TAREFAS
 }
 
@@ -430,9 +463,11 @@ export function criarApiDemo(): Api {
         { tipo: 'cliente', titulo: 'Rita Moura', trecho: 'Previdenciário · auxílio-acidente', clienteId: 'c1', processoId: null },
         { tipo: 'processo', titulo: 'Bruno Teixeira x Metalúrgica Alfa', trecho: 'Trabalhista · TRT da 12ª Região', clienteId: 'c2', processoId: 'p2' },
         { tipo: 'cliente', titulo: 'José Lima', trecho: 'Previdenciário judicial', clienteId: 'c3', processoId: null },
+        { tipo: 'caso', titulo: 'Auxílio-acidente · Rita Moura', trecho: 'Análise do INSS', clienteId: 'c1', processoId: null },
+        { tipo: 'publicacao', titulo: 'Intimação · José Lima', trecho: '…intimada para se manifestar sobre o laudo pericial no prazo de 15 dias…', clienteId: 'c3', processoId: null },
+        { tipo: 'documento', titulo: 'Laudo médico particular.pdf', trecho: 'José Lima', clienteId: 'c3', processoId: null },
       ]
-      const t = q.toLowerCase()
-      return base.filter((b) => (b.titulo + ' ' + b.trecho).toLowerCase().includes(t))
+      return base.filter((b) => casa(`${b.titulo} ${b.trecho}`, q))
     },
     async itensDoDia(): Promise<ItemDia[]> {
       if (atual === 'demo-tb') {
@@ -444,7 +479,7 @@ export function criarApiDemo(): Api {
       return [
         // tarefas e prazos vêm da lista viva: criar, concluir e desfazer aparecem aqui na hora
         ...tarefasDemo().filter((t) => t.status === 'aberta').map((t): ItemDia => ({
-          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: SUB_DEMO[t.id] ?? t.detalhe ?? '', dia: t.prazo, hora: null,
+          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: [t.interno ? `Interno ${t.interno.slice(8, 10)}/${t.interno.slice(5, 7)}` : '', SUB_DEMO[t.id] ?? t.detalhe ?? ''].filter(Boolean).join(' · '), dia: t.prazo, hora: null,
           quem: t.responsavel ? (EQUIPE.find((p) => p.email === t.responsavel)?.nome.split(' ')[0] ?? '') : 'Equipe',
         })),
         { id: 'd3', tipo: 'pericia', titulo: 'Perícia médica', sub: 'Previdenciário · Rita Moura · auxílio-acidente', dia: dia(0), hora: '09:30', quem: 'Ana' },
@@ -465,7 +500,7 @@ export function criarApiDemo(): Api {
       const cli = CLIENTES.find((c) => c.id === p.clienteId)
       const andamentos = PUBLICACOES.filter((x) => x.processoId === id).sort((a, b) => b.quando.localeCompare(a.quando))
         .map((x) => ({ id: x.id, quando: x.quando, publicacao: x.publicacao, titulo: x.titulo, texto: x.texto, grau: 'G1', fonte: (x.publicacao ? 'DJEN' : 'Tribunal') as 'DJEN' | 'Tribunal', tarefa: x.tarefa ? { id: x.tarefa.id, prazo: x.tarefa.prazo, status: x.tarefa.feita ? 'feita' : 'aberta' } : null }))
-      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
+      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? t.interno ?? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
       const casos = CASOS.filter((k) => k.numeroCnj && digitosCnj(k.numeroCnj) === p.numeroCnj).map((k) => ({ id: k.id, produto: k.produto ?? null, status: k.status }))
       return {
         processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
@@ -605,7 +640,7 @@ export function criarApiDemo(): Api {
       const erro = validarExigencia(e, hoje)
       if (erro) throw new Error(erro)
       const interno = prazoInterno(e.prazoFatal, e.folga, hoje)
-      tarefasDemo().push({ id: `t${Date.now()}`, titulo: `Cumprir exigência: ${c.cliente}`, detalhe: e.descricao.trim(), prazo: interno, fatal: true, responsavel: e.responsavel || 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
+      tarefasDemo().push({ id: `t${Date.now()}`, titulo: `Cumprir exigência: ${c.cliente}`, detalhe: e.descricao.trim(), prazo: e.prazoFatal, interno: interno < e.prazoFatal ? interno : null, fatal: true, responsavel: e.responsavel || 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
       const h = (HIST[id] ??= [])
       h.unshift({ evento: 'exigencia', de: null, para: e.prazoFatal, detalhe: e.descricao.trim(), quem: 'Ana Prado', em: new Date().toISOString() })
       const etapas = ETAPAS[AREA_DO_CASO[id]] ?? []
@@ -646,7 +681,7 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
     },
@@ -728,7 +763,10 @@ export function criarApiDemo(): Api {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
       if (d.titulo.trim().length < 2) throw new Error('Escreva o que precisa ser feito.')
-      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.prazo = d.prazo || null; t.responsavel = d.responsavel || null
+      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.responsavel = d.responsavel || null
+      // prazo fatal: a data editada é a do prazo interno; o fatal fica
+      if (t.fatal && t.prazo) { if (d.prazo && d.prazo > t.prazo) throw new Error('O prazo interno não pode passar da data do prazo fatal.'); t.interno = d.prazo && d.prazo < t.prazo ? d.prazo : null }
+      else t.prazo = d.prazo || null
     },
     async clientes(termo) {
       const t = termo.trim().toLowerCase()
@@ -753,7 +791,7 @@ export function criarApiDemo(): Api {
         x('p2', 'pericia', 'Perícia médica', 'c3', 3, '13:15', 'JEF · sala 2', 'Ana'),
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
-        { ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' },
+        ...marcosDoPrazo({ ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' }, prazoInterno(dia(9), 2, '0000-01-01')),
         ...COMPROMISSOS_DEMO,
       ]
     },
@@ -1078,7 +1116,87 @@ export function criarApiDemo(): Api {
       if (!simular) for (const [i, l] of linhas.entries()) if (l.resultado === 'novo') await this.criarCliente(itens[i])
       return { simulado: simular, novos, existentes, erros, linhas }
     },
+    async migracaoImportar(tipo, itens, simular) {
+      if (itens.length > 1000) throw new Error('Importe em partes de até 1.000 linhas.')
+      const vistos = new Set<string>(); let novos = 0, existentes = 0, erros = 0
+      const criados: { clientes: string[]; casos: string[]; tarefas: string[] } = { clientes: [], casos: [], tarefas: [] }
+      const acharCliente = (it: ItemMigracao): { id?: string; erro?: string } => {
+        const cpf = soDigitos(it.cpf)
+        const porCpf = cpf ? CLIENTES.find((x) => CPFS[x.id] === cpf.padStart(11, '0')) : undefined
+        if (porCpf) return { id: porCpf.id }
+        const porCod = it.codigo ? CLIENTES.find((x) => CODIGOS[x.id] === it.codigo.trim()) : undefined
+        if (porCod) return { id: porCod.id }
+        const n = normalMig(it.nome ?? '')
+        const porNome = n ? CLIENTES.filter((x) => normalMig(x.nome) === n) : []
+        if (porNome.length === 1) return { id: porNome[0].id }
+        if (porNome.length > 1) return { erro: `Há ${porNome.length} clientes com este nome. Use o CPF ou o código da pasta.` }
+        return { erro: 'Cliente não encontrado. Importe os clientes primeiro.' }
+      }
+      const linhas: LinhaMigracao[] = []
+      for (const it of itens) {
+        let resultado: LinhaMigracao['resultado'] = 'novo'; let motivo: string | null = null; let nome = it.nome ?? it.titulo ?? ''
+        if (it.erro) { resultado = 'erro'; motivo = it.erro }
+        else if (tipo === 'clientes') {
+          const cpf = soDigitos(it.cpf).padStart(11, '0')
+          if (soDigitos(it.cpf) && vistos.has(cpf)) { resultado = 'erro'; motivo = 'CPF repetido na planilha.' }
+          else if (soDigitos(it.cpf) && CLIENTES.some((x) => CPFS[x.id] === cpf)) resultado = 'ja'
+          else if (!simular) criados.clientes.push((await this.criarCliente({ nome: it.nome ?? '', cpf: it.cpf, telefone: it.telefone, email: it.email, codigo: it.codigo })).id)
+          if (soDigitos(it.cpf)) vistos.add(cpf)
+        } else {
+          const proc = tipo === 'prazos' && it.processo ? CASOS.find((k) => k.numeroCnj && soDigitos(k.numeroCnj) === it.processo) : undefined
+          const cli = tipo === 'prazos' && it.processo ? (proc ? { id: CLIENTE_DO_CASO[proc.id] } : { erro: 'Processo não encontrado. Importe os casos com o número do processo primeiro.' }) : acharCliente(it)
+          if (cli.erro || !cli.id) { resultado = 'erro'; motivo = cli.erro ?? 'Cliente não encontrado.' }
+          else {
+            nome = CLIENTES.find((x) => x.id === cli.id)?.nome ?? nome
+            const chave = tipo === 'casos' ? `${cli.id}|${it.processo || `${it.area}|${it.produto ?? ''}`}` : `${proc?.id ?? cli.id}|${it.fatal}|${(it.titulo ?? '').toLowerCase()}`
+            if (vistos.has(chave)) { resultado = 'erro'; motivo = tipo === 'casos' ? 'Caso repetido na planilha.' : 'Prazo repetido na planilha.' }
+            else if (tipo === 'casos') {
+              const dono = it.processo ? CASOS.find((k) => k.numeroCnj && soDigitos(k.numeroCnj) === it.processo) : undefined
+              if (dono && CLIENTE_DO_CASO[dono.id] !== cli.id) { resultado = 'erro'; motivo = 'Este processo já é de outro cliente.' }
+              else if (dono) resultado = 'ja'
+              else if (!ETAPAS[it.area]?.length) { resultado = 'erro'; motivo = 'Essa área não está ativa no escritório.' }
+              else if (!simular) {
+                const id = await this.criarCaso({ cliente: cli.id, area: it.area, produto: it.produto || null, relato: it.relato ?? '', responsavel: it.responsavel || null })
+                const k = CASOS.find((x) => x.id === id); if (k && it.processo) k.numeroCnj = mascaraCnj(it.processo)
+                criados.casos.push(id)
+              }
+            } else {
+              const caso = proc ?? (() => { const ks = CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === cli.id && !CASOS_ARQUIVADOS.has(k.id)); return ks.length === 1 ? ks[0] : undefined })()
+              if (tarefasDemo().some((t) => t.status === 'aberta' && t.fatal && t.prazo === it.fatal && t.titulo.toLowerCase() === (it.titulo ?? '').toLowerCase() && caso && t.casoId === caso.id)) resultado = 'ja'
+              else {
+                if (it.fatal < diaSP(new Date())) motivo = 'Prazo fatal já passou: confira.'
+                if (!simular) {
+                  const id = `t${Date.now()}-${criados.tarefas.length}`
+                  tarefasDemo().push({ id, titulo: (it.titulo ?? '').trim(), detalhe: it.detalhe?.trim() || null, prazo: it.interno || it.fatal, fatal: true, responsavel: it.responsavel || null, status: 'aberta', casoId: caso?.id ?? null, tipoId: null })
+                  CRIADA_HA[id] = 0; criados.tarefas.push(id)
+                }
+              }
+            }
+            vistos.add(chave)
+          }
+        }
+        if (resultado === 'novo') novos++; else if (resultado === 'ja') existentes++; else erros++
+        linhas.push({ linha: Number(it.linha), nome, resultado, motivo })
+      }
+      let lote: string | null = null
+      if (!simular && novos > 0) {
+        lote = `lote-${LOTES.length + 1}`
+        LOTES.unshift({ id: lote, tipo, quem: 'ana@silvaprado.exemplo.br', criadoEm: new Date().toISOString(), criados: novos, desfeitoEm: null, podeDesfazer: true, ids: criados })
+      }
+      return { simulado: simular, novos, existentes, erros, linhas, lote }
+    },
+    async migracaoLotes() { return LOTES.map(({ ids: _ids, ...l }) => ({ ...l })) },
+    async migracaoDesfazer(lote) {
+      const l = LOTES.find((x) => x.id === lote)
+      if (!l) throw new Error('Importação não encontrada.')
+      if (!l.podeDesfazer) throw new Error('Esta importação já foi desfeita.')
+      for (const id of l.ids.tarefas) { const t = tarefasDemo().find((x) => x.id === id); if (t && t.status === 'aberta') t.status = 'arquivada' }
+      for (const id of l.ids.casos) CASOS_ARQUIVADOS.add(id)
+      for (const id of l.ids.clientes) ARQUIVADOS.add(id)
+      l.desfeitoEm = new Date().toISOString(); l.podeDesfazer = false
+    },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async funilIndicadores(dias) { return calcularIndicadoresFunil([...LEADS, ...LEADS_ANTIGOS], HIST_LEADS, new Date(), dias) },
     async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
     async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
     async importarLeads(linhas) {
@@ -1089,7 +1207,9 @@ export function criarApiDemo(): Api {
         if (tel && LEADS.some((x) => ['novo', 'conversa', 'proposta'].includes(x.etapa) && (x.telefone ?? '').replace(/\D/g, '').replace(/^55/, '') === tel)) { duplicados++; return }
         const m = validarLead({ ...l, area: '', responsavel: '', proximoContato: '' })
         if (m) { erros.push({ linha: i + 2, erro: m }); return }
-        LEADS.unshift({ id: `ld${Date.now()}${i}`, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
+        const idNovo = `ld${Date.now()}${i}`
+        registrarEtapa(idNovo, 'novo')
+        LEADS.unshift({ id: idNovo, nome: l.nome.trim(), telefone: tel || null, origem: l.origem || 'Planilha', area: null, assunto: l.assunto.trim() || null,
           responsavel: 'ana@silvaprado.exemplo.br', proximoContato: null, etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
         importados++
       })
@@ -1101,18 +1221,21 @@ export function criarApiDemo(): Api {
         assunto: l.assunto.trim() || null, responsavel: l.responsavel || null, proximoContato: l.proximoContato || null }
       if (id) { const x = LEADS.find((y) => y.id === id); if (!x) throw new Error('Atendimento não encontrado.'); Object.assign(x, dados); return id }
       const novoId = `ld${Date.now()}`
+      registrarEtapa(novoId, 'novo')
       LEADS.unshift({ id: novoId, ...dados, responsavel: dados.responsavel ?? 'ana@silvaprado.exemplo.br', etapa: 'novo', motivoPerda: null, clienteId: null, criadoEm: new Date().toISOString() })
       return novoId
     },
     async etapaLead(id, etapa, motivo) {
       const x = LEADS.find((y) => y.id === id); if (!x || x.etapa === 'contratou') throw new Error('Atendimento não encontrado ou já contratado.')
       if (etapa === 'perdido' && (motivo ?? '').trim().length < 2) throw new Error('Diga o motivo.')
+      if (x.etapa !== etapa) registrarEtapa(x.id, etapa)
       x.etapa = etapa; x.motivoPerda = etapa === 'perdido' ? motivo!.trim() : null
     },
     async converterLead(id, area, produto) {
       const x = LEADS.find((y) => y.id === id); if (!x) throw new Error('Atendimento não encontrado.')
       const cli = await this.criarCliente({ nome: x.nome, telefone: x.telefone ?? undefined })
       const caso = await this.criarCaso({ cliente: cli.id, area, produto, relato: x.assunto ?? '', responsavel: x.responsavel })
+      registrarEtapa(x.id, 'contratou')
       x.etapa = 'contratou'; x.clienteId = cli.id
       return { cliente: cli.id, caso }
     },
@@ -1259,6 +1382,21 @@ export function criarApiDemo(): Api {
       if (m.fundador) throw new Error('O acesso de fundador só é alterado pela administração do HiAdv.')
       if (!ativo && m.papel === 'master' && !EQUIPE_DEMO.some((x) => x !== m && x.papel === 'master' && x.ativo)) throw new Error('O escritório precisa de pelo menos um ADM ativo.')
       m.ativo = ativo
+    },
+    async meuHorario() {
+      const ver = papelDemo()
+      const m = EQUIPE_DEMO.find((x) => x.papel === ver)
+      const sujeito = (ver === 'colaborador' || ver === 'parceiro') && !(m && HORARIO_DEMO.livres.includes(m.email))
+      return { sujeito, expediente: { ...HORARIO_DEMO.expediente, dias: [...HORARIO_DEMO.expediente.dias] } }
+    },
+    async expedienteVer() { return JSON.parse(JSON.stringify(HORARIO_DEMO)) as HorarioEscritorio },
+    async expedienteSalvar(e) {
+      const problema = validarExpediente(e); if (problema) throw new Error(problema)
+      HORARIO_DEMO.expediente = { ...e, dias: [...new Set(e.dias)].sort() }
+    },
+    async acessoLivreHorario(email, livre) {
+      if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
+      HORARIO_DEMO.livres = livre ? [...new Set([...HORARIO_DEMO.livres, email])] : HORARIO_DEMO.livres.filter((x) => x !== email)
     },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },

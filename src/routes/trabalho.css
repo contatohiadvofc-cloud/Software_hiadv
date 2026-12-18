@@ -46,6 +46,7 @@ span.tarefa-check-44 { width: 44px; }
 .tcal-n { display: inline-block; font-size: var(--fs-xs); font-weight: 600; margin-bottom: 2px; }
 .tcal-item { display: block; width: 100%; margin-top: 2px; padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .tcal-item[data-fatal] { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.tcal-item[data-interno] { background: var(--warning-soft); color: var(--warning); font-weight: 600; }
 .tcal-mais { font-size: var(--fs-xs); color: var(--ink-3); }
 .tcal-lista { display: none; list-style: none; margin: 0; padding: 0; }
 @media (max-width: 720px) {
@@ -165,3 +166,17 @@ span.tarefa-check-44 { width: 44px; }
 .pecas-resumo dd { margin: 0; }
 .pecas-confirmo { display: flex; gap: 8px; align-items: flex-start; }
 .pecas-caso { margin-top: 8px; }
+
+/* indicadores do funil de Atendimentos */
+.funil-faixa { list-style: none; margin: 0; padding: 0 var(--s-4) var(--s-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.funil-etapa { display: flex; flex-direction: column; gap: 2px; padding: var(--s-3); border-radius: var(--r); background: var(--bg); position: relative; min-width: 0; }
+.funil-etapa strong { font-size: var(--fs-2xl); line-height: 1.15; color: var(--ink); }
+.funil-etapa[data-final='true'] strong { color: var(--success); }
+.funil-nome { font-weight: 700; font-size: var(--fs-sm); color: var(--ink); }
+.funil-sub { color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.funil-desde { padding: 0 var(--s-4) var(--s-4); margin: 0; }
+.hv-panel:has(.funil-faixa) .hv-panel-head { flex-wrap: wrap; }
+.hv-panel:has(.funil-faixa) .hv-chips { flex-wrap: nowrap; gap: var(--s-1); }
+@media (max-width: 720px) {
+  .funil-faixa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

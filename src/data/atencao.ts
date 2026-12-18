@@ -16,8 +16,9 @@ export type ItemAtencao = {
 }
 
 /** rodizio: por área, quem recebe os casos novos sem responsável (vai para quem tem menos carga). */
-export type RegrasAtencao = { paradoDias: number; preparoDias: number; fatalAlertaDias: number; paradoIgnorar: string[]; rodizio: Record<string, string[]> }
-export const REGRAS_PADRAO: RegrasAtencao = { paradoDias: 10, preparoDias: 5, fatalAlertaDias: 2, paradoIgnorar: [], rodizio: {} }
+/** prazoInternoDias: o prazo interno das tarefas de prazo nasce com quantos dias úteis antes do fatal (hiadv60). */
+export type RegrasAtencao = { paradoDias: number; preparoDias: number; fatalAlertaDias: number; prazoInternoDias: number; paradoIgnorar: string[]; rodizio: Record<string, string[]> }
+export const REGRAS_PADRAO: RegrasAtencao = { paradoDias: 10, preparoDias: 5, fatalAlertaDias: 2, prazoInternoDias: 2, paradoIgnorar: [], rodizio: {} }
 
 export function rotuloAtencao(it: Pick<ItemAtencao, 'tipo' | 'evento'>): string {
   if (it.tipo === 'prazo') return 'Prazo fatal'
@@ -51,6 +52,7 @@ export function validarRegras(r: RegrasAtencao): string | null {
   if (!inteiro(r.paradoDias, 2, 90)) return 'Caso parado: use de 2 a 90 dias.'
   if (!inteiro(r.preparoDias, 1, 30)) return 'Preparação de eventos: use de 1 a 30 dias.'
   if (!inteiro(r.fatalAlertaDias, 0, 10)) return 'Aviso de prazo fatal: use de 0 a 10 dias úteis.'
+  if (!inteiro(r.prazoInternoDias, 0, 10)) return 'Prazo interno: use de 0 a 10 dias úteis.'
   return null
 }
 
