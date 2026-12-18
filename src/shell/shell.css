@@ -51,6 +51,10 @@ a.lateral-item:hover { background: var(--surface-2); }
   background: var(--surface-2); color: var(--ink-3); cursor: text; text-align: left;
 }
 .topo-busca span:not(.hv-kbd) { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "+ Criar" do topo: um botão, um menu curto */
+.criar { position: relative; flex: none; }
+.criar-bt { gap: 6px; }
+.criar-lista { left: auto; right: 0; min-width: 220px; }
 .conta { display: flex; align-items: center; gap: var(--s-2); }
 .conta-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); font-weight: 600; font-size: var(--fs-sm); }
 
@@ -77,6 +81,8 @@ h3.hv-group-title { margin: 0; font-weight: 600; letter-spacing: 0; }
   .topo-voltar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .topo-voltar { padding: 0 8px; }
   .topo-busca .hv-kbd { display: none; }
+  .criar-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .criar-bt { padding: 0 12px; }
   .conta .hv-btn[data-variant='ghost'], .conta-avatar { display: none; }
   .conteudo { padding: var(--s-4) var(--s-3) calc(84px + env(safe-area-inset-bottom)); }
   .resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -490,6 +496,21 @@ li.hv-row.cliente-caso { cursor: default; }
 .pub-tarefa { font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); text-decoration: none; }
 .pub-tarefa[data-feita] { color: var(--ink-3); }
 .pub-rodape { margin-top: var(--s-2); }
+/* Fila de triagem (hiadv76) */
+.pub-acoes, .pub-decisao, .pub-descarte { flex-wrap: wrap; }
+.pub-decisao, .pub-descarte { display: flex; gap: var(--s-2); align-items: center; }
+.pub-descarte-campo { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.pub-descarte select, .pub-descarte-outro { min-height: 36px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); padding: 0 var(--s-2); }
+.pub-selo { display: inline-flex; align-items: center; font-size: var(--fs-xs, .75rem); font-weight: 700; border-radius: var(--r-pill); padding: 1px 10px; background: var(--surface-2); color: var(--ink-2); }
+.pub-selo[data-decisao="triar"] { background: var(--warning-soft); color: var(--warning); }
+.pub-selo[data-decisao="cumprir"], .pub-selo[data-decisao="recorrer"] { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.pub-selo[data-decisao="nao_recorrer"], .pub-selo[data-decisao="ciencia"] { background: var(--success-soft); color: var(--success); }
+.pub-decidida { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-2); font-size: var(--fs-sm); }
+.pub-prazo { background: var(--warning-soft); color: inherit; font-weight: 600; border-radius: 3px; padding: 0 2px; }
+.fila-triagem { display: grid; gap: var(--s-3); }
+.fila-cabeca { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); font-size: var(--fs-md); }
+.fila-texto { margin: 0; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; white-space: pre-line; max-height: 46vh; overflow-y: auto; }
+.fila-rodape { display: flex; justify-content: flex-end; }
 .prazo-resultado { background: var(--surface-2); border-radius: var(--r); padding: var(--s-3); display: grid; gap: 6px; }
 .prazo-resultado p { margin: 0; }
 .prazo-fim { font-size: 1.15rem; }
@@ -869,13 +890,14 @@ button.hv-kpi:focus-visible { box-shadow: var(--focus); }
 .man-passos { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .cfg-manual { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; } .cfg-manual p { margin: 0; max-width: 60ch; } a.hv-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
-/* ===== Identidade D · Pasta ===== */
-/* marca: pasta ouro (corpo 4:3, aba de 46% da largura) */
-.marca { --marca-h: 24px; display:inline-flex; align-items:flex-end; gap:calc(var(--marca-h) * .117); color:var(--ink); line-height:1; font-family:var(--font) }
-.marca-pasta { display:flex; flex-direction:column }
-.marca-pasta i { display:block; width:calc(var(--marca-h) * .617); height:calc(var(--marca-h) * .183); background:var(--brand-tab); border-radius:calc(var(--marca-h) * .083) calc(var(--marca-h) * .083) 0 0 }
-.marca-pasta b { display:grid; place-items:center; width:calc(var(--marca-h) * 1.333); height:var(--marca-h); background:var(--brand-mark); color:var(--brand-mark-ink); border-radius:0 calc(var(--marca-h) * .1) calc(var(--marca-h) * .1) calc(var(--marca-h) * .1); font-weight:800; font-size:calc(var(--marca-h) * .717); letter-spacing:-0.05em; padding-right:.04em }
-.marca-nome { font-weight:800; font-size:calc(var(--marca-h) * 1.033); letter-spacing:-0.05em; line-height:.9; margin-bottom:-.02em }
+/* ===== Identidade (marca Hi ligado e abas) ===== */
+/* marca "Hi ligado": quadrado Azul Real com o h e o i em branco e o pingo em Azul Claro; "hiadv" ao lado */
+.marca { --marca-h: 28px; display:inline-flex; align-items:center; gap:calc(var(--marca-h) * .32); color:var(--ink); line-height:1; font-family:var(--font) }
+.marca-simbolo { flex:none; width:var(--marca-h); height:var(--marca-h); display:block }
+.marca-fundo { fill:var(--brand-mark) }
+.marca-traco { fill:none; stroke:var(--brand-mark-ink); stroke-width:10.5; stroke-linecap:round; stroke-linejoin:round }
+.marca-pingo { fill:var(--brand-tab) }
+.marca-nome { font-weight:800; font-size:calc(var(--marca-h) * .9); letter-spacing:-0.05em; line-height:1; margin-top:-.12em }
 h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-spacing:-0.02em }
 /* abas em forma de pasta */
 .hv-abas, .ct-abas, .etapas-abas { gap:4px !important; border-bottom:0 !important }
@@ -1063,6 +1085,7 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 /* ===== Conversas (equipe e comunidades) ===== */
 .lateral-badge, .inferior-badge, .cv-badge { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--accent); color:var(--accent-ink); font-size:11px; font-weight:800; line-height:1 }
 .lateral-item .lateral-badge { margin-left:auto }
+.lateral-badge[data-tom=suave] { background:rgba(255,255,255,.14); color:inherit }
 .inferior-item { position:relative }
 .inferior-badge { position:absolute; top:6px; left:calc(50% + 6px); min-width:18px; height:18px; font-size:10px }
 .conteudo:has(> .cv) { padding:0 }
@@ -1847,7 +1870,7 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
   background: var(--sprint); border-right: 1px solid transparent;
   --ink: #ffffff; --ink-2: #c5d1ea; --ink-3: #c5d1ea; --line: rgb(255 255 255 / .14); --line-strong: rgb(255 255 255 / .28);
   --surface: #12254a; --surface-2: #12254a; --accent-soft: #18306a; --accent-soft-ink: #ffffff; --accent-text: #8fb3ff;
-  --brand-deep: var(--check); --brand-tab: var(--check); --brand-mark: #ffffff; --brand-mark-ink: #0b1b33;
+  --brand-deep: var(--check); --brand-tab: var(--check); --brand-mark: #1d4ed8; --brand-mark-ink: #ffffff;
   color: #ffffff;
 }
 [data-theme='dark'] .lateral { border-right-color: #203a6b; }
