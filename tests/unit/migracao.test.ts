@@ -51,9 +51,13 @@ describe('conversões', () => {
   test('benefício pela espécie ou pelo nome', () => {
     expect(lerBeneficio('B94')).toBe('auxilio_acidente')
     expect(lerBeneficio('Auxílio-doença (91)')).toBe('incapacidade_temporaria')
+    expect(lerBeneficio('B42')).toBe('aposentadoria_tempo')
+    expect(lerBeneficio('Pensão por morte')).toBe('pensao_morte')
+    expect(lerBeneficio('Auxílio-reclusão')).toBe('auxilio_reclusao')
+    expect(lerBeneficio('Aposentadoria por idade')).toBe('aposentadoria_idade')
     expect(lerBeneficio('Aposentadoria por invalidez')).toBe('incapacidade_permanente')
     expect(lerBeneficio('LOAS deficiente')).toBe('bpc')
-    expect(lerBeneficio('Pensão por morte')).toBe('outro')
+    expect(lerBeneficio('Revisão da vida toda')).toBe('outro')
     expect(lerBeneficio('')).toBeNull()
   })
   test('responsável pelo e-mail, nome completo ou primeiro nome único', () => {

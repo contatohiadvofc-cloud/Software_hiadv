@@ -9,6 +9,12 @@ export const PRODUTOS_PREV: { valor: string; nome: string; curto: string; /** co
   { valor: 'incapacidade_temporaria', nome: 'Auxílio por incapacidade temporária (B31/B91)', curto: 'Auxílio-doença', doc: 'Auxílio-doença (incapacidade temporária)' },
   { valor: 'incapacidade_permanente', nome: 'Aposentadoria por incapacidade permanente (B32/B92)', curto: 'Aposentadoria por incapacidade', doc: 'Aposentadoria por incapacidade permanente' },
   { valor: 'bpc', nome: 'BPC/LOAS (B87/B88)', curto: 'BPC/LOAS', doc: 'BPC/LOAS' },
+  { valor: 'aposentadoria_idade', nome: 'Aposentadoria por idade (B41)', curto: 'Aposentadoria por idade', doc: 'Aposentadoria por idade' },
+  { valor: 'aposentadoria_tempo', nome: 'Aposentadoria por tempo de contribuição (B42)', curto: 'Aposentadoria por tempo', doc: 'Aposentadoria por tempo de contribuição' },
+  { valor: 'aposentadoria_especial', nome: 'Aposentadoria especial (B46)', curto: 'Aposentadoria especial', doc: 'Aposentadoria especial' },
+  { valor: 'pensao_morte', nome: 'Pensão por morte (B21)', curto: 'Pensão por morte', doc: 'Pensão por morte' },
+  { valor: 'auxilio_reclusao', nome: 'Auxílio-reclusão (B25)', curto: 'Auxílio-reclusão', doc: 'Auxílio-reclusão' },
+  { valor: 'salario_maternidade', nome: 'Salário-maternidade (B80)', curto: 'Salário-maternidade', doc: 'Salário-maternidade' },
   { valor: 'outro', nome: 'Outro benefício', curto: 'Outro benefício', doc: 'Outro benefício' },
 ]
 /** Nome legível do benefício ("auxilio_acidente" vira "Auxílio-acidente"); texto livre passa como veio. */
