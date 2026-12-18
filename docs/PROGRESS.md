@@ -294,3 +294,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 - 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
+
+## Resumo do dia e relatório semanal por e-mail · hiadv66 (18/12/2026)
+
+- [x] Resumo do dia às 7h dos dias úteis para cada pessoa que ligou (prazos fatais de hoje e amanhã, perícias e audiências do dia, tarefas de hoje, atrasadas e, para o Gestor, publicações novas). Relatório da semana na segunda às 7h para o Gestor: por pessoa, feitas, % no prazo e atrasadas comparadas com a meta, mais prazos fatais cumpridos e vencidos e casos novos.
+- [x] LGPD: o e-mail leva só o tipo, as iniciais do cliente (calculadas no banco) e a data. Começa desligado; ligar, desligar, metas e e-mail de teste ficam na auditoria.
+- [x] Configurações › Seu acesso › Resumo por e-mail (ligar, prévia igual ao e-mail e "Enviar teste para mim", um por tipo por dia) e Rotina da equipe › Metas da semana (só o Gestor).
+- [x] Função `supabase/functions/resumo-email` (Resend), com o conteúdo em `nucleo.ts`, o mesmo usado na prévia do app. SQL testado em Postgres local com dados fictícios.
+- [ ] Aplicar o `docs/sql/hiadv66-resumo-email.sql` no Supabase de teste.
+- [ ] Conta no Resend, domínio hiadv.com.br verificado (registros no DNS da Cloudflare) e secrets RESEND_API_KEY, HIADV_RESUMO_SEGREDO e HIADV_APP_URL na função; depois o segredo no cofre e os dois `cron.schedule` da seção 5 do SQL.

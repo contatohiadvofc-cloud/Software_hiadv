@@ -65,6 +65,8 @@ const HORAS: (RegistroHoras & { cliente: string })[] = [
 const PORTAIS = new Map<string, { cliente: string; expira: string; acessos: number }>()
 let contatoDemo = { cidade: 'Capinzal' as string | null, whatsapp: '49999990000' as string | null }
 let agendaDemo = false
+let resumoDemo = { diario: false, semanal: false }
+const metasDemo: Record<string, { tarefasSemana: number | null; noPrazoPct: number | null }> = { 'rafael@silvaprado.exemplo.br': { tarefasSemana: 12, noPrazoPct: 90 } }
 const COMPROMISSOS_DEMO: Compromisso[] = []
 const ADESOES: Adesao[] = []
 const VAGAS: Vaga[] = [{ id: 'vg1', slug: 'assistente-de-triagem-documental', escritorioSlug: 'silva-prado-advocacia', status: 'aberta', total: 3, novos: 1, criadoEm: '2026-11-20T10:00:00Z',
@@ -1102,6 +1104,36 @@ export function criarApiDemo(): Api {
     },
     async agendaLinkGerar() { agendaDemo = true; return `https://exemplo.supabase.co/functions/v1/agenda?t=${'d'.repeat(64)}` },
     async agendaLinkExiste() { return agendaDemo },
+    async resumoConfig() {
+      const gestor = papelDemo() === 'master' || papelDemo() === 'fundador'
+      return { ...resumoDemo, semanal: gestor && resumoDemo.semanal, gestor, ultimo: null,
+        metas: gestor ? EQUIPE.map((p) => ({ email: p.email, nome: p.nome, tarefasSemana: metasDemo[p.email]?.tarefasSemana ?? null, noPrazoPct: metasDemo[p.email]?.noPrazoPct ?? null })) : null }
+    },
+    async resumoPrefsSalvar(diario, semanal) {
+      const gestor = papelDemo() === 'master' || papelDemo() === 'fundador'
+      resumoDemo = { diario, semanal: semanal && gestor }
+      return { semanal: resumoDemo.semanal }
+    },
+    async metaSalvar(email, tarefasSemana, noPrazoPct) {
+      if (!EQUIPE.some((p) => p.email === email)) throw new Error('Essa pessoa não é da equipe do escritório.')
+      metasDemo[email] = { tarefasSemana, noPrazoPct }
+    },
+    async resumoPrevia(tipo) {
+      const hoje = dia(0)
+      if (tipo === 'semanal') {
+        const [a, m, d] = hoje.split('-').map(Number); const t = new Date(Date.UTC(a, m - 1, d)); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7) - 7)
+        const inicio = t.toISOString().slice(0, 10); t.setUTCDate(t.getUTCDate() + 6)
+        const feitos = [[9, 8, 1], [14, 13, 0], [6, 4, 3], [11, 11, 0]]
+        return { tipo: 'semanal', inicio, fim: t.toISOString().slice(0, 10), escritorio: 'Silva & Prado Advocacia', prazos_cumpridos: 7, prazos_vencidos: 0, casos_novos: 5,
+          pessoas: EQUIPE.map((p, i) => ({ nome: p.nome, feitas: feitos[i][0], no_prazo: feitos[i][1], atrasadas: feitos[i][2], meta_tarefas: metasDemo[p.email]?.tarefasSemana ?? null, meta_no_prazo: metasDemo[p.email]?.noPrazoPct ?? null })) }
+      }
+      return { tipo: 'diario', dia: hoje, nome: 'Ana', escritorio: 'Silva & Prado Advocacia',
+        prazos: [{ rotulo: 'Prazo fatal', iniciais: 'C. M.', data: hoje }, { rotulo: 'Prazo fatal', iniciais: 'J. S.', data: dia(1) }],
+        hoje: [{ rotulo: 'Pedir documentos', iniciais: 'R. A.', data: hoje }, { rotulo: 'Tarefa', iniciais: null, data: hoje }],
+        atrasadas: 1, atrasadas_lista: [{ rotulo: 'Retorno ao cliente', iniciais: 'L. P.', data: dia(-2) }],
+        pericias: [{ rotulo: 'Perícia médica', iniciais: 'M. S.', hora: '14:30' }], audiencias: [], publicacoes: 3 }
+    },
+    async resumoTeste() { throw new Error('Na demonstração nenhum e-mail sai. Veja a prévia acima.') },
     async vagas() { return VAGAS.map((v) => ({ ...v })) },
     async vagaSalvar(v) {
       const m = validarVaga(v); if (m) throw new Error(m)
