@@ -428,3 +428,4 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 ## Filtros em seletor segmentado (18/12/2026)
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
+- 18/12/2026: hiadv78 (novos benefícios B41, B42, B46, B21, B25 e B80 com checklist) e lista no app; rodar no teste antes da produção.

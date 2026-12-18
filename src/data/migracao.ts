@@ -122,12 +122,18 @@ export function lerBeneficio(s: string | undefined): string | null {
   const n = normal(s ?? '')
   if (!n) return null
   const especie = /\bb? ?(\d{2})\b/.exec(n)?.[1]
-  const porEspecie: Record<string, string> = { 36: 'auxilio_acidente', 94: 'auxilio_acidente', 31: 'incapacidade_temporaria', 91: 'incapacidade_temporaria', 32: 'incapacidade_permanente', 92: 'incapacidade_permanente', 87: 'bpc', 88: 'bpc' }
+  const porEspecie: Record<string, string> = { 36: 'auxilio_acidente', 94: 'auxilio_acidente', 31: 'incapacidade_temporaria', 91: 'incapacidade_temporaria', 32: 'incapacidade_permanente', 92: 'incapacidade_permanente', 87: 'bpc', 88: 'bpc', 41: 'aposentadoria_idade', 42: 'aposentadoria_tempo', 46: 'aposentadoria_especial', 21: 'pensao_morte', 25: 'auxilio_reclusao', 80: 'salario_maternidade' }
   if (especie && porEspecie[especie]) return porEspecie[especie]
+  if (/reclusao/.test(n)) return 'auxilio_reclusao'
+  if (/maternidade/.test(n)) return 'salario_maternidade'
+  if (/pensao/.test(n)) return 'pensao_morte'
   if (/acidente/.test(n)) return 'auxilio_acidente'
   if (/doenca|incapacidade temporaria/.test(n)) return 'incapacidade_temporaria'
   if (/invalidez|incapacidade permanente/.test(n)) return 'incapacidade_permanente'
   if (/bpc|loas|assistencial/.test(n)) return 'bpc'
+  if (/aposentadoria especial/.test(n)) return 'aposentadoria_especial'
+  if (/tempo de contribuicao|aposentadoria por tempo/.test(n)) return 'aposentadoria_tempo'
+  if (/aposentadoria por idade|idade/.test(n)) return 'aposentadoria_idade'
   const exato = PRODUTOS_PREV.find((p) => p.valor === n.replace(/ /g, '_'))
   return exato?.valor ?? 'outro'
 }
