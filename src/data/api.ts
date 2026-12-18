@@ -22,6 +22,7 @@ import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
+import type { CategoriaAnexo, DocumentosDoCaso, EspacoEscritorio, ItemDocumento } from './anexos'
 import type { ChaveInss, ItemPainelInss, RequerimentoInss } from './inss'
 import type { Minuta, ResultadoProtocolo, ResumoProtocolo } from './minutas'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
@@ -434,6 +435,18 @@ export interface Api {
   autosRemover(id: string): Promise<void>
   /** Link temporário (10 min) para abrir o PDF; null quando não há arquivo. */
   autosLink(caminho: string): Promise<string | null>
+  /** Aba Documentos do caso: anexos da equipe, documentos enviados pelo cliente e autos, do mais novo ao mais antigo. */
+  documentosCaso(casoId: string): Promise<DocumentosDoCaso>
+  /** Reserva o espaço, envia ao bucket privado e registra o anexo no caso. */
+  anexoEnviar(casoId: string, arquivo: File, categoria: CategoriaAnexo, saude: boolean): Promise<void>
+  /** Tira da lista (o arquivo continua guardado para a auditoria). */
+  anexoRemover(id: string): Promise<void>
+  /** Link de 5 minutos, dado pelo servidor depois de registrar a abertura; null na prévia sem arquivo. */
+  documentoLink(item: ItemDocumento): Promise<string | null>
+  /** Espaço usado e o limite do plano, em bytes. */
+  espacoEscritorio(): Promise<EspacoEscritorio>
+  /** Autorização do cliente do caso para o uso de IA (do termo assinado). */
+  clienteIaAutorizacao(casoId: string, valor: 'sim' | 'nao' | null): Promise<void>
   /** Requerimentos do INSS lidos pela extensão para este caso, com a linha do tempo (situações e comentários). */
   inssLinha(casoId: string): Promise<RequerimentoInss[]>
   /** Situação da chave da extensão de quem está logado. */

@@ -4,6 +4,7 @@ import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
 import { contarPaginas, conferirAutos, lerAutos } from './autos'
+import { CATEGORIAS_SAUDE, conferirAnexo, lerDocumentosCaso, tipoDoArquivo } from './anexos'
 import { codigoExtensao, lerLinhaInss, lerPainelInss } from './inss'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
@@ -560,6 +561,33 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (r.error || !r.data) throw new Error('Não foi possível abrir o PDF.')
       return r.data.signedUrl
     },
+    async documentosCaso(casoId) { return lerDocumentosCaso(verificar(await sb.rpc('hiadv_documentos_caso', { p_caso: casoId }))) },
+    async anexoEnviar(casoId, arquivo, categoria, saude) {
+      const erro = conferirAnexo(arquivo); if (erro) throw new Error(erro)
+      const tipo = tipoDoArquivo(arquivo)
+      const r = verificar(await sb.rpc('hiadv_anexo_reservar', { p_caso: casoId, p_nome: arquivo.name, p_tipo: tipo, p_tamanho: arquivo.size })) as { caminho?: string } | null
+      if (!r?.caminho) throw new Error('Não foi possível preparar o envio. Tente de novo.')
+      const up = await sb.storage.from('anexos').upload(r.caminho, arquivo, { contentType: tipo, upsert: false })
+      if (up.error) throw new Error('Não foi possível guardar o arquivo. Tente de novo.')
+      verificar(await sb.rpc('hiadv_anexo_registrar', { p_caminho: r.caminho, p_nome: arquivo.name, p_categoria: categoria, p_saude: saude || CATEGORIAS_SAUDE.includes(categoria) }))
+    },
+    async anexoRemover(id) { verificar(await sb.rpc('hiadv_anexo_remover', { p_id: id })) },
+    async documentoLink(item) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/anexos`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ origem: item.origem, id: item.id }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; url?: string; erro?: string } | null
+      if (!d?.ok || !d.url) throw new Error(d?.erro ?? 'Não foi possível abrir o documento.')
+      return d.url
+    },
+    async espacoEscritorio() {
+      const d = verificar(await sb.rpc('hiadv_espaco')) as { usado?: number; limite?: number } | null
+      return { usado: Number(d?.usado ?? 0), limite: Number(d?.limite ?? 0) }
+    },
+    async clienteIaAutorizacao(casoId, valor) { verificar(await sb.rpc('hiadv_caso_ia_autorizacao', { p_caso: casoId, p_valor: valor })) },
     async inssLinha(casoId) { return lerLinhaInss(verificar(await sb.rpc('hiadv_inss_linha', { p_caso: casoId }))) },
     async inssChave() {
       const r = verificar(await sb.rpc('hiadv_inss_chave_situacao')) as { ativa?: boolean; criada?: string; ultimo_uso?: string | null } | null

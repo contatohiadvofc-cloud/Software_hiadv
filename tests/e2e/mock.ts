@@ -2,6 +2,8 @@ import type { Page, Route } from '@playwright/test'
 
 /** Supabase simulado para os testes de tela: só dados fictícios. */
 export type Cenario = {
+  documentosCaso?: Record<string, unknown>
+  espaco?: { usado: number; limite: number }
   processo?: Record<string, unknown>
   senha?: string
   papel?: string
@@ -125,6 +127,11 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (cb) Object.assign(cb, { status: 'emitida', link_fatura: 'https://sandbox.asaas.com/i/teste', linha_digitavel: '23793.38128 60000.000003 00000.000400 1 99990000032879', pix_copia: '00020126pixficticio' })
       return json(r, { ok: true })
     }
+    if (p.endsWith('/functions/v1/anexos')) {
+      const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+      estado.rpcs.push({ nome: 'fn:anexos', corpo: b })
+      return json(r, { ok: true, url: 'about:blank', nome: 'Documento' })
+    }
     if (p.endsWith('/functions/v1/ia')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'funcao_ia', corpo: b })
@@ -139,6 +146,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         if (c.areas === 'sem-funcao') return json(r, { code: 'PGRST202', message: 'Could not find the function public.minhas_areas' }, 404)
         return json(r, c.areasPorEscritorio?.[estado.atual] ?? c.areas ?? [{ area: 'trabalhista', nome: 'Trabalhista', ordem: 10 }])
       }
+      if (nome === 'hiadv_documentos_caso') return json(r, c.documentosCaso ?? { anexos: [], cliente: [], autos: [], ia_autorizacao: null })
+      if (nome === 'hiadv_espaco') return json(r, c.espaco ?? { usado: 0, limite: 0 })
+      if (nome === 'hiadv_anexo_reservar') { estado.rpcs.push({ nome, corpo: req.postDataJSON() ?? {} }); return json(r, { caminho: 'esc-1/k1/0b6f0d1e-0000-4000-8000-000000000001.pdf' }) }
+      if (nome === 'hiadv_anexo_registrar' || nome === 'hiadv_caso_ia_autorizacao' || nome === 'hiadv_anexo_remover') { estado.rpcs.push({ nome, corpo: req.postDataJSON() ?? {} }); return json(r, null) }
       if (nome === 'rh_vaga_lista') return json(r, c.rhVagas ?? [])
       if (nome === 'hiadv_inss_chave_situacao') return json(r, { ativa: false })
       if (nome === 'hiadv_inss_chave_gerar') { estado.rpcs.push({ nome, corpo: {} }); return json(r, 'f'.repeat(64)) }
@@ -383,6 +394,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
     }
     if (p.endsWith('/rest/v1/biblioteca')) return json(r, c.biblioteca ?? [])
     if (p.includes('/storage/v1/object/curriculos/')) { estado.uploads.push('curriculos/' + p.split('/storage/v1/object/curriculos/')[1]); return json(r, { Key: 'ok' }) }
+    if (p.includes('/storage/v1/object/anexos/')) { estado.uploads.push('anexos/' + p.split('/storage/v1/object/anexos/')[1]); return json(r, { Key: 'ok' }) }
     if (p.includes('/storage/v1/object/biblioteca/')) { estado.uploads.push(p.split('/storage/v1/object/biblioteca/')[1]); return json(r, { Key: 'ok' }) }
     if (p.endsWith('/rest/v1/area_campos')) return json(r, c.camposArea ?? [])
     if (p.endsWith('/rest/v1/fluxo_status')) return json(r, c.etapas ?? [])

@@ -11,6 +11,7 @@ import { conversasDemo } from './conversasDemo'
 import { suporteDemo } from './suporteDemo'
 import { pedidosDemo } from './pedidos'
 import { autosDemo } from './autos'
+import { documentosDemo } from './anexos'
 import { codigoExtensao, inssDemo, type ItemPainelInss } from './inss'
 import { faltasDoTexto, podeAprovar, podeEditar, podeProtocolar, type Minuta } from './minutas'
 import { RECURSOS_POR_PLANO } from './planos'
@@ -348,6 +349,7 @@ export function criarApiDemo(): Api {
     ...conversasDemo(),
     ...pedidosDemo(),
     ...autosDemo(),
+    ...documentosDemo(),
     async inssLinha(casoId) { return casoId ? inssDemo() : [] },
     async inssPainel() { return PAINEL_INSS.map((x) => ({ ...x })) },
     async inssVincular(protocolo, casoId) {
