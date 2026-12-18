@@ -284,3 +284,14 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+
+## Galeria de automações prontas · hiadv72 (18/12/2026)
+
+- [x] Configurações › Rotina da equipe › "Automações prontas": 10 receitas do HiAdv (preparo de perícia e de audiência, caso parado, prazo fatal chegando, caso novo, atendimento sem resposta, honorário vencido, cliente sem novidade, benefício concedido e caso concluído). O catálogo fica em `automacoes_catalogo` e em `src/data/automacoes.ts`, e um teste confere que os dois são iguais.
+- [x] Toda automação nasce pausada. Para ligar, o gestor simula (`automacao_simular`: o que teria acontecido nos últimos 30 dias, sem gravar nada) e confirma. O servidor só aceita ligar com uma simulação das últimas 24 horas com os mesmos ajustes. Ligar, mudar os ajustes e pausar ficam na auditoria.
+- [x] Os ajustes são declarativos e validados por schema, no aparelho e no servidor (`hiadv_automacao_parametros`): campo desconhecido, número fora do limite, pessoa de fora da equipe ou etapa inexistente são recusados.
+- [x] As ações são só internas: tarefa (com a mensagem pronta para revisar, quando for o caso) ou o preparo de perícia e audiência que já existe (`preparo_criar`). Nada é enviado ao cliente e a fase do caso não muda.
+- [x] Limite por plano (decisão do Felipe em 18/12): Júnior até 3 ligadas, Pleno até 10 e Sênior sem limite.
+- [x] Roda quando alguém da equipe abre o app (`automacoes_rodar`, no máximo a cada 15 minutos por escritório) e pelo botão "Rodar agora" do gestor. Cada tarefa tem uma chave própria, então nada se repete. Os eventos (perícia marcada, caso novo, etapa) só contam a partir do momento em que a automação foi ligada. Se uma automação falhar, a falha aparece no próprio cartão e não para as outras.
+- [x] SQL testado num Postgres 16 local, com as tabelas mínimas e dados fictícios: aplica duas vezes seguidas, as 10 receitas simulam, a validação recusa ajustes errados, o limite e a confirmação funcionam e a segunda rodada não cria nada repetido.
+- [ ] Aplicar o `docs/sql/hiadv72-automacoes-prontas.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores. Ele depende do hiadv51 (caso_id nas tarefas, perícias, audiências e honorários).
