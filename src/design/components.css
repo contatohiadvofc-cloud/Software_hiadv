@@ -146,3 +146,15 @@
 @keyframes menu-mover-abre { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .menu-mover-lista { animation: none; } }
 .menu-mover-lista[data-cima] { top: auto; bottom: calc(100% + 4px); }
+/* Menções com @ (TextoComMencao) */
+.mencao-campo { position: relative; }
+.mencao-campo > textarea { width: 100%; }
+.mencao-lista { position: absolute; z-index: 30; left: 0; top: calc(100% + 4px); width: min(300px, 100%); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); }
+.mencao-lista.acima { top: auto; bottom: calc(100% + 4px); }
+.mencao-lista li { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 4px var(--s-2); border-radius: var(--r-sm); cursor: pointer; }
+.mencao-lista li[aria-selected=true] { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.mencao-lista b { display: block; font-size: var(--fs-sm); }
+.mencao-lista small { display: block; font-size: var(--fs-xs, .75rem); color: var(--ink-3); }
+.mencao-av { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-size: .7rem; font-weight: 700; }
+.mencao { color: var(--accent-text); font-weight: 600; }
+.cv-comp .mencao-campo { flex: 1; min-width: 0; display: flex; }

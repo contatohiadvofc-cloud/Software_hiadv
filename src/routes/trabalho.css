@@ -165,3 +165,6 @@ span.tarefa-check-44 { width: 44px; }
 .pecas-resumo dd { margin: 0; }
 .pecas-confirmo { display: flex; gap: 8px; align-items: flex-start; }
 .pecas-caso { margin-top: 8px; }
+button.caixa-item { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.caixa-lista li[data-lida] .caixa-titulo { font-weight: 500; color: var(--ink-2); }
+.caixa-nova { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }

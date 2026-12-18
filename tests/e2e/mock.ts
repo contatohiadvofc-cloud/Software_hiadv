@@ -67,6 +67,8 @@ export type Cenario = {
   rhErroEnvio?: string
   inssLinha?: unknown[]
   inssPainel?: unknown[]
+  /** hiadv55: menções recebidas (mencoes_minhas) */
+  mencoes?: Array<Record<string, unknown>>
   minutas?: Array<Record<string, unknown>>
   rhResposta?: Record<string, unknown> | null
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
@@ -141,6 +143,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_inss_chave_gerar') { estado.rpcs.push({ nome, corpo: {} }); return json(r, 'f'.repeat(64)) }
       if (nome === 'hiadv_inss_linha') return json(r, c.inssLinha ?? [])
       if (nome === 'hiadv_inss_painel') return json(r, c.inssPainel ?? [])
+      if (nome === 'mencoes_minhas') return json(r, c.mencoes ?? [])
+      if (nome === 'mencao_registrar' || nome === 'mencao_lida' || nome === 'mencoes_lidas_todas') {
+        const corpo = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        estado.rpcs.push({ nome, corpo })
+        if (nome === 'mencao_lida') { const m = c.mencoes?.find((x) => x.id === corpo.p_id); if (m) m.lida_em ??= '2026-12-18T05:00:00Z' }
+        return json(r, { ok: true, avisados: nome === 'mencao_registrar' ? 1 : undefined })
+      }
       if (nome.startsWith('hiadv_chamado') || nome.startsWith('hiadv_implantacao') || nome.startsWith('hiadv_cobranca') || ['hiadv_contratar', 'hiadv_minhas_cobrancas', 'hiadv_central_cobrancas', 'hiadv_central_posvenda'].includes(nome)) {
         const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
         estado.rpcs.push({ nome, corpo: b })

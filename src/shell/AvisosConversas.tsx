@@ -4,9 +4,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useApi, useSessao } from '../lib/contexto'
 import { nomesComApelidos, primeiroNome, resumo, tituloConversa, type ChamadaAtiva, type Conversa } from '../data/conversas'
+import { useMencoes } from '../data/consultas'
+import { destino, fraseMencao, rotaMencao } from '../data/mencoes'
 import { destravarSom, deveAvisarMensagem, estaVendo, lerPrefs, notificarSistema, tocar, tocarChamada, type PrefsAvisos } from '../lib/avisos'
 
-type Aviso = { id: string; conversa: string; titulo: string; texto: string }
+/** rota: aviso de menção (abre a tarefa, a conversa ou a Caixa de entrada). */
+type Aviso = { id: string; conversa: string; titulo: string; texto: string; rota?: string }
 
 /** Fica ligado em todo o HiAdv: avisa mensagem nova e chamada chegando, mesmo fora da tela de Conversas. */
 export function AvisosConversas() {
@@ -20,6 +23,8 @@ export function AvisosConversas() {
   const parar = useRef<(() => void) | null>(null)
   const vistos = useRef<Map<string, string> | null>(null)
   const chamadasVistas = useRef<Set<string> | null>(null)
+  const mencoesVistas = useRef<Set<string> | null>(null)
+  const mencoes = useMencoes()
 
   // online: avisa a cada minuto e quando a pessoa volta para o HiAdv
   useEffect(() => {
@@ -38,6 +43,7 @@ export function AvisosConversas() {
   const chamadas = useQuery({ queryKey: ['chamadas-ativas', perfil?.escritorioId], queryFn: () => api.reuniaoMinhasAtivas(), enabled: RECURSO_CHAMADAS && !!perfil && prefs.chamada, refetchInterval: 8_000, retry: false })
   const nomes = useMemo(() => nomesComApelidos(pessoas.data ?? [], contatos.data ?? []), [pessoas.data, contatos.data])
 
+  function abrirAviso(a: Aviso) { if (a.rota) { const d = destino(a.rota); void nav({ to: d.to, search: d.search as never }) } else abrir(a.conversa) }
   function abrir(conversa: string, atender?: string) {
     void nav({ to: '/conversas', search: (atender ? { c: conversa, atender } : { c: conversa }) as never })
   }
@@ -62,6 +68,24 @@ export function AvisosConversas() {
     if (prefs.sistema) novas.forEach((a) => notificarSistema(a.titulo, a.texto, () => abrir(a.conversa)))
     if (prefs.popup) setAvisos((v) => [...novas, ...v].slice(0, 3))
   }, [convs.data]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // menções novas (hiadv55). A de conversa só avisa aqui se a conversa estiver silenciada: senão a mensagem já avisou.
+  useEffect(() => {
+    const lista = mencoes.data ?? []
+    if (!mencoesVistas.current) { mencoesVistas.current = new Set(lista.map((m) => m.id)); return }
+    const novas: Aviso[] = []
+    for (const m of lista) {
+      if (mencoesVistas.current.has(m.id)) continue
+      mencoesVistas.current.add(m.id)
+      if (m.lidaEm) continue
+      if (m.origem === 'conversa' && (estaVendo(m.origemId) || deveAvisarMensagem(convs.data?.find((c) => c.id === m.origemId)?.silenciadaAte))) continue
+      novas.push({ id: `men:${m.id}`, conversa: m.origem === 'conversa' ? m.origemId : '', titulo: fraseMencao(m), texto: m.trecho || (m.titulo ? `${m.titulo}` : 'Toque para ver.'), rota: m.origem === 'caso' ? '/caixa?ver=mencoes' : rotaMencao(m) })
+    }
+    if (!novas.length) return
+    tocar(prefs.som)
+    if (prefs.sistema) novas.forEach((a) => notificarSistema(a.titulo, a.texto, () => abrirAviso(a)))
+    if (prefs.popup) setAvisos((v) => [...novas, ...v].slice(0, 3))
+  }, [mencoes.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // some sozinho
   useEffect(() => {
@@ -104,7 +128,7 @@ export function AvisosConversas() {
       )}
       {avisos.map((a) => (
         <div key={a.id} className="av-card" role="status">
-          <button type="button" className="av-abrir" onClick={() => { setAvisos((v) => v.filter((x) => x.id !== a.id)); abrir(a.conversa) }}>
+          <button type="button" className="av-abrir" onClick={() => { setAvisos((v) => v.filter((x) => x.id !== a.id)); abrirAviso(a) }}>
             <span className="av-txt"><b>{a.titulo}</b><span>{a.texto}</span></span>
           </button>
           <button type="button" className="av-fechar" aria-label="Fechar aviso" onClick={() => setAvisos((v) => v.filter((x) => x.id !== a.id))}>×</button>

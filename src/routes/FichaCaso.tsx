@@ -21,6 +21,11 @@ import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
 import { focarAoMontar } from '../lib/foco'
 import { PecasDoCaso } from './Pecas'
+import { ComMencoes, DICA_MENCAO, TextoComMencao } from '../design/components/TextoComMencao'
+import { useMencionar, usePessoasMencao } from '../lib/mencionar'
+
+/** Nome do caso na Caixa de entrada de quem foi mencionado. */
+const tituloCaso = (f: Ficha) => [f.produto, separarCodigoNome(f.cliente).nome || f.cliente].filter(Boolean).join(' · ')
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -163,9 +168,12 @@ function Relato({ f, aoSalvo }: { f: Ficha; aoSalvo: () => void }) {
   const toast = useToast()
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState('')
+  const { perfil } = useSessao()
+  const mencionaveis = usePessoasMencao()
+  const mencionar = useMencionar()
   const salvar = useMutation({
     mutationFn: (t: string) => api.salvarRelato(f.id, t),
-    onSuccess: () => { toast('Relato salvo.'); setEditando(false); aoSalvo() },
+    onSuccess: (_x, t) => { toast('Relato salvo.'); setEditando(false); aoSalvo(); void mencionar({ origem: 'caso', origemId: f.id, titulo: tituloCaso(f), texto: t, antes: f.relato ?? '' }) },
     onError: (e) => toast(`Não foi possível salvar: ${(e as Error).message}`, 'danger'),
   })
   return (
@@ -175,13 +183,14 @@ function Relato({ f, aoSalvo }: { f: Ficha; aoSalvo: () => void }) {
         {!editando && <Button size="sm" variant="ghost" onClick={() => { setTexto(f.relato ?? ''); setEditando(true) }}>{f.relato ? 'Editar relato' : 'Escrever relato'}</Button>}
       </div>
       {!editando && (f.relato
-        ? <p className="ficha-relato">{f.relato}</p>
+        ? <p className="ficha-relato"><ComMencoes texto={f.relato} pessoas={mencionaveis} /></p>
         : <p className="muted">Conte aqui, com as palavras do cliente, o que aconteceu: como foi o acidente ou a doença, o trabalho que fazia na época, o tratamento e o que mudou na vida dele. Os agentes usam este texto para preparar as peças.</p>)}
       {editando && (
         <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); salvar.mutate(texto) }}>
           <div className="hv-field">
             <label htmlFor="relato-texto" className="sr-only">Relato do cliente</label>
-            <textarea id="relato-texto" className="hv-input textarea" rows={8} maxLength={20000} value={texto} onChange={(e) => setTexto(e.target.value)} ref={focarAoMontar} />
+            <TextoComMencao id="relato-texto" className="hv-input textarea" rows={8} maxLength={20000} valor={texto} aoMudar={setTexto} ref={focarAoMontar} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="relato-dica" />
+            <p id="relato-dica" className="hv-hint">{DICA_MENCAO}</p>
             <span className="hv-hint">{texto.length.toLocaleString('pt-BR')} de 20.000 caracteres</span>
           </div>
           <div className="catalogo-linha">
@@ -337,13 +346,15 @@ function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoF
   const [nota, setNota] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [arquivar, setArquivar] = useState(false)
+  const mencionaveis = usePessoasMencao()
+  const mencionar = useMencionar()
   const faltam = f.checklist.filter((c) => !c.feito)
   const etapa = f.etapas.find((e) => e.status === destino)
   const ex = etapa ? exigenciaDaMudanca(etapa) : { motivo: false, confirmar: false }
   const resumo = destino ? resumoPassagem(f, destino, nota, rotuloEtapa) : ''
   const mover = useMutation({
     mutationFn: () => api.moverCaso(f.id, destino, resumo),
-    onSuccess: () => { toast(`Caso passado para “${rotuloEtapa(destino)}”.`); setAberto(false); setNota(''); aoMudar() },
+    onSuccess: () => { toast(`Caso passado para “${rotuloEtapa(destino)}”.`); void mencionar({ origem: 'caso', origemId: f.id, titulo: tituloCaso(f), texto: nota, antes: '' }); setAberto(false); setNota(''); aoMudar() },
     onError: (e) => setErro((e as Error).message),
   })
   const arq = useMutation({
@@ -376,7 +387,8 @@ function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoF
           {faltam.length > 0 && <p className="tarefa-aviso-fatal" role="status">Checklist de saída incompleto: falta {faltam.map((c) => c.rotulo).join(', ')}. Dá para passar mesmo assim; fica registrado.</p>}
           <div className="hv-field">
             <label htmlFor="pb-nota">{ex.motivo ? 'Motivo (obrigatório)' : 'Nota para quem recebe (opcional)'}</label>
-            <textarea id="pb-nota" className="hv-input textarea" rows={3} maxLength={600} value={nota} onChange={(e) => setNota(e.target.value)} />
+            <TextoComMencao id="pb-nota" className="hv-input textarea" rows={3} maxLength={600} valor={nota} aoMudar={setNota} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="pb-nota-dica" />
+            <p id="pb-nota-dica" className="hv-hint">{DICA_MENCAO}</p>
           </div>
           <div className="hv-field"><span className="hv-hint">Resumo que vai no histórico:</span><p className="ficha-relato muted">{resumo}</p></div>
           {erro && <p className="hv-error" role="alert">{erro}</p>}

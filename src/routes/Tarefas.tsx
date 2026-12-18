@@ -1,5 +1,5 @@
 import { Carregando } from '../design/components/Carregando'
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -9,6 +9,8 @@ import { diaSemanaBR, mesBR, semanasDoMes } from '../data/datas'
 import { CampoData } from '../design/components/CampoData'
 import { usePodeTela } from '../lib/podeTela'
 import { DetalheTarefa } from './DetalheTarefa'
+import { DICA_MENCAO, TextoComMencao } from '../design/components/TextoComMencao'
+import { useMencionar, usePessoasMencao } from '../lib/mencionar'
 import { quandoTexto } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -103,6 +105,8 @@ export function Tarefas() {
   const [busca, setBusca] = useState('')
   const [visao, setVisao] = useState<VisaoTarefas>('lista')
   const [aberta, setAberta] = useState<Tarefa | null>(null)
+  const mencionaveis = usePessoasMencao()
+  const mencionar = useMencionar()
   const refTitulo = useRef<HTMLInputElement | null>(null)
   const refTituloFoco = useCallback((el: HTMLInputElement | null) => { refTitulo.current = el; focarAoMontar(el) }, [])
   const refPrazo = useRef<HTMLInputElement>(null)
@@ -118,6 +122,17 @@ export function Tarefas() {
   const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca), [q.data, busca])
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
   const total = q.data?.length ?? 0
+  // ?t=<id>: a menção da Caixa de entrada abre a tarefa direto (mesmo que seja de outra pessoa)
+  const [pedida, setPedida] = useState(() => new URLSearchParams(location.search).get('t'))
+  const todas = useQuery({ queryKey: ['tarefas', perfil?.escritorioId, null], queryFn: () => api.tarefas(null), enabled: !!perfil && !!pedida })
+  useEffect(() => {
+    if (!pedida || !todas.isFetched) return
+    const t = todas.data?.find((x) => x.id === pedida)
+    if (t) setAberta(t)
+    else toast('Essa tarefa já foi concluída ou não está mais aberta.', 'neutral')
+    setPedida(null)
+    history.replaceState(null, '', location.pathname)
+  }, [pedida, todas.isFetched]) // eslint-disable-line react-hooks/exhaustive-deps
   const pessoas = equipe.data ?? []
 
   const atualizarListas = () => { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }) }
@@ -146,7 +161,10 @@ export function Tarefas() {
 
   const criar = useMutation({
     mutationFn: (n: NovaTarefa) => api.criarTarefa(n),
-    onSuccess: () => { toast('Tarefa criada.'); setNovaAberta(false); setNova(VAZIA); atualizarListas() },
+    onSuccess: (r, n) => {
+      toast('Tarefa criada.'); setNovaAberta(false); setNova(VAZIA); atualizarListas()
+      if (r?.id) void mencionar({ origem: 'tarefa', origemId: r.id, titulo: n.titulo.trim(), texto: n.detalhe, antes: '' })
+    },
     onError: (e) => setErro({ campo: 'titulo', mensagem: (e as Error).message }),
   })
 
@@ -259,7 +277,8 @@ export function Tarefas() {
           </div>
           <div className="hv-field">
             <label htmlFor="nt-detalhe">Detalhe (opcional)</label>
-            <textarea id="nt-detalhe" className="hv-input textarea" rows={3} value={nova.detalhe} onChange={(e) => setNova({ ...nova, detalhe: e.target.value })} />
+            <TextoComMencao id="nt-detalhe" className="hv-input textarea" rows={3} valor={nova.detalhe} aoMudar={(v) => setNova((x) => ({ ...x, detalhe: v }))} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="nt-detalhe-dica" />
+            <p id="nt-detalhe-dica" className="hv-hint">{DICA_MENCAO}</p>
           </div>
           <div className="catalogo-linha">
             <Button type="submit" disabled={criar.isPending}>{criar.isPending ? 'Criando…' : 'Criar tarefa'}</Button>

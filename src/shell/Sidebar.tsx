@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useSessao } from '../lib/contexto'
-import { useAreas, useNaoLidas, useRecursos } from '../data/consultas'
+import { useAreas, useMencoesNaoLidas, useNaoLidas, useRecursos } from '../data/consultas'
 import { Marca } from './Marca'
 import { OfficeSwitcher } from './OfficeSwitcher'
 import { usePermissoes } from '../lib/acessos'
@@ -25,6 +25,7 @@ export function useNavegacao(): ItemNav[] {
 export function Sidebar() {
   const areas = useAreas()
   const nao = useNaoLidas()
+  const menc = useMencoesNaoLidas()
   const itens = useNavegacao()
   const veCasos = usePermissoes().pode('casos')
   const doGrupo = (g: Grupo) => itens.filter((it) => it.grupo === g)
@@ -32,6 +33,7 @@ export function Sidebar() {
     <Link key={it.id} to={it.rota as never} className="lateral-item" activeProps={{ 'aria-current': 'page' }}>
       <Icone d={it.icone} />{it.rotulo}
       {it.id === 'conversas' && nao > 0 && <b className="lateral-badge" aria-label={`${nao} mensagens não lidas`}>{nao > 99 ? '99+' : nao}</b>}
+      {it.id === 'caixa' && menc > 0 && <b className="lateral-badge" aria-label={`${menc} ${menc === 1 ? 'menção nova' : 'menções novas'}`}>{menc > 99 ? '99+' : menc}</b>}
     </Link>
   )
   const grupo = (g: Grupo) => {

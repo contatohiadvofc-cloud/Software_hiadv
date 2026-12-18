@@ -7,6 +7,7 @@ import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, NovaTarefa, Pessoa, Tarefa } from './tarefas'
+import type { Mencao, NovaMencao } from './mencoes'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso } from './agenda'
 import type { Relatorio } from './relatorios'
@@ -134,10 +135,18 @@ export interface Api {
   mudarVia(id: string, via: string, motivo: string): Promise<string>
   /** Pessoas da equipe do escritório em uso. */
   equipe(): Promise<Pessoa[]>
+  /** Avisa quem foi chamado com @ num texto salvo (hiadv55). Devolve quantas pessoas foram avisadas. */
+  mencionar(n: NovaMencao): Promise<number>
+  /** Menções recebidas por quem está logado (não lidas e as dos últimos 30 dias). */
+  mencoes(): Promise<Mencao[]>
+  mencaoLida(id: string): Promise<void>
+  mencoesLidasTodas(): Promise<void>
+  /** Troca o próprio nome de usuário (@). Devolve o nome gravado. */
+  meuUsuarioSalvar(usuario: string): Promise<string>
   /** Tarefas abertas; pessoa = e-mail para filtrar, null para todas que o usuário pode ver. */
   tarefas(pessoa: string | null): Promise<Tarefa[]>
   /** Prazo fatal do mesmo processo com a mesma data vira uma tarefa só: devolve juntada=true quando somou à existente. */
-  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean } | void>
+  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean; id?: string } | void>
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
   /** Marca o prazo fatal como conferido por quem está logado (ou desfaz). */

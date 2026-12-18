@@ -25,6 +25,9 @@ import { usePressionar } from '../lib/usePressionar'
 import { usePermissoes } from '../lib/acessos'
 import { ConfirmarComunidade } from './ComunidadePainel'
 import { SONS, lerPrefs, marcarAberta, salvarPrefs, tocar, type PrefsAvisos } from '../lib/avisos'
+import { TextoComMencao } from '../design/components/TextoComMencao'
+import { useMencionar, usePessoasMencao } from '../lib/mencionar'
+import type { PessoaMencao } from '../data/mencoes'
 
 type Sel = { tipo: 'conv'; id: string } | { tipo: 'com'; id: string } | { tipo: 'pessoa'; id: string } | { tipo: 'contato'; id: string } | { tipo: 'novo-contato'; id: '' } | null
 type Aba = 'equipe' | 'comunidades' | 'contatos'
@@ -334,6 +337,9 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
   const ativa = useQuery({ queryKey: ['reuniao', c.id], queryFn: () => api.reuniaoAtiva(c.id), refetchInterval: 15000, enabled: RECURSO_CHAMADAS })
   const titulo = tituloConversa(c, eu, nomes)
   const setChamada = (x: { id: string; video: boolean }) => abrirChamada({ ...x, titulo, conversa: c.id, eu: { email: eu, nome: nomes.get(eu) ?? eu } })
+  // @ só chama quem está na conversa (no grupo da equipe, todos)
+  const mencionaveis = usePessoasMencao(c.tipo === 'equipe' ? null : c.membros)
+  const mencionar = useMencionar()
   // veio do aviso "Atender": entra direto na chamada
   const atendida = useRef(false)
   useEffect(() => {
@@ -357,7 +363,8 @@ function ConversaEquipe({ c, eu, nomes, pessoas, contatos, voltar, atender, conv
       <Fio
         chave={['chat-msgs', c.id]} titulo={titulo} subtitulo={sub} avatar={<Avatar nome={titulo} tipo={c.tipo === 'direta' ? 'pessoa' : c.tipo} tam={40} emoji={c.icone} cor={c.cor} />}
         voltar={voltar} eu={eu} mostrarAutor={c.tipo !== 'direta'} nomeDe={(m) => nomes.get(m.autor) ?? m.autor}
-        carregar={() => api.chatMensagens(c.id)} enviar={(t, a, r) => api.chatEnviar(c.id, t, a, r).then(() => {})}
+        carregar={() => api.chatMensagens(c.id)} mencionaveis={mencionaveis}
+        enviar={(t, a, r) => api.chatEnviar(c.id, t, a, r).then(() => { if (t) void mencionar({ origem: 'conversa', origemId: c.id, titulo: c.tipo === 'direta' ? 'Conversa direta' : titulo, texto: t }, { silencioso: true }) })}
         reagir={(id, e) => api.chatReagir(id, e)} apagar={(id) => api.chatApagar(id)} podeApagar={(m) => m.autor === eu || (gestor && c.tipo !== 'direta')}
         lido={() => api.chatLido(c.id).then(() => qc.invalidateQueries({ queryKey: ['chat-lista'] }))}
         assinar={(fn) => api.chatAssinar(c.id, fn)} onde="chat" pasta={c.id} permite={{ anexos: true, audios: true, postar: true }}
@@ -450,6 +457,8 @@ type FioProps = {
   onde: 'chat' | 'comunidade'; pasta: string; permite: { anexos: boolean; audios: boolean; postar: boolean }; bloqueio?: string | null
   acoes?: ReactNode; faixa?: ReactNode
   chamadas?: EventoChamada[]; nomePessoa?: (email: string) => string; aoEntrarChamada?: () => void; aoTocarTitulo?: () => void
+  /** Quem pode ser chamado com @ nesta conversa (só no chat da equipe). */
+  mencionaveis?: PessoaMencao[]
 }
 
 function Fio(p: FioProps) {
@@ -577,7 +586,7 @@ function Fio(p: FioProps) {
       )}
       {p.bloqueio
         ? <p className="cv-bloqueio">{p.bloqueio}</p>
-        : <Compositor key={p.pasta} onde={p.onde} pasta={p.pasta} permite={p.permite} resposta={resp} nomeResposta={resp ? (resp.autor === p.eu ? 'você' : p.nomeDe(resp)) : ''} cancelarResposta={() => setResp(null)} aoEnviar={mandar} subir={(b, n, x) => api.chatSubir(p.onde, p.pasta, b, n, x)} />}
+        : <Compositor key={p.pasta} onde={p.onde} pasta={p.pasta} permite={p.permite} resposta={resp} nomeResposta={resp ? (resp.autor === p.eu ? 'você' : p.nomeDe(resp)) : ''} cancelarResposta={() => setResp(null)} aoEnviar={mandar} subir={(b, n, x) => api.chatSubir(p.onde, p.pasta, b, n, x)} mencionaveis={p.mencionaveis} eu={p.eu} />}
       <ConfirmarComunidade aberto={!!confirmarApagar} titulo="Apagar mensagem" rotulo="Apagar para todos" aoFechar={() => setConfirmarApagar(null)}
         texto={`Apagar ${confirmarApagar?.autor === p.eu ? 'a sua mensagem' : 'esta mensagem'} para todos na conversa? No lugar fica "Mensagem apagada" e o registro continua no histórico do escritório. Dá para desfazer por alguns segundos.`}
         aoConfirmar={() => { if (confirmarApagar) apagarComDesfazer(confirmarApagar) }} />
@@ -789,6 +798,7 @@ function Compositor(p: {
   resposta: Mensagem | null; nomeResposta: string; cancelarResposta: () => void
   aoEnviar: (texto: string | null, anexo: Anexo | null) => Promise<boolean>
   subir: (b: Blob, nome: string, extra?: Partial<Anexo>) => Promise<Anexo>
+  mencionaveis?: PessoaMencao[]; eu?: string
 }) {
   const toast = useToast()
   const [texto, setTexto] = useState('')
@@ -936,8 +946,8 @@ function Compositor(p: {
               <input ref={arq} type="file" hidden multiple accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" onChange={(e) => void enviarArquivos(e.target.files)} />
             </>
           )}
-          <textarea ref={area} rows={1} placeholder={subindo ? 'Enviando arquivo…' : 'Mensagem'} aria-label="Escrever mensagem" value={texto} maxLength={LIMITE_TEXTO}
-            onChange={(e) => setTexto(e.target.value)}
+          <TextoComMencao ref={area} rows={1} placeholder={subindo ? 'Enviando arquivo…' : 'Mensagem'} aria-label="Escrever mensagem" valor={texto} maxLength={LIMITE_TEXTO}
+            aoMudar={setTexto} pessoas={p.mencionaveis ?? []} eu={p.eu} acima
             onPaste={(e) => { if (e.clipboardData.files.length && p.permite.anexos) { e.preventDefault(); void enviarArquivos(e.clipboardData.files) } }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && innerWidth > 700) { e.preventDefault(); void enviarTexto() } }} />
           {temTexto || !p.permite.audios

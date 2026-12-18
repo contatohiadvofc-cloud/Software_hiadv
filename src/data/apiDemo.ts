@@ -30,6 +30,7 @@ import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAten
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { Pessoa, Tarefa } from './tarefas'
+import { citadosNovos, comUsuarios, validarUsuario, type Mencao } from './mencoes'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import type { Compromisso } from './agenda'
@@ -254,6 +255,11 @@ const CONFIG_AGENTES: Record<string, { ativo: boolean; etapas: string[]; modeloI
 const EQUIPE: Pessoa[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado' }, { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza' },
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima' }, { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis' },
+]
+const MENCOES_DEMO: Mencao[] = [
+  { id: 'mc1', origem: 'tarefa', origemId: 't2', de: 'rafael@silvaprado.exemplo.br', deNome: 'Rafael Souza', titulo: 'Contestação', trecho: 'Minuta pronta na pasta. @anaprado revisa a parte das horas extras antes de protocolar?', criadoEm: new Date(Date.now() - 25 * 6e4).toISOString(), lidaEm: null },
+  { id: 'mc2', origem: 'caso', origemId: 'k2', de: 'julia@silvaprado.exemplo.br', deNome: 'Júlia Reis', titulo: 'Carla Mendes · trabalhista', trecho: 'Documentos conferidos. @anaprado pode passar para a petição.', criadoEm: new Date(Date.now() - 20 * 3600e3).toISOString(), lidaEm: null },
+  { id: 'mc3', origem: 'conversa', origemId: 'cv-equipe', de: 'marcos@silvaprado.exemplo.br', deNome: 'Marcos Lima', titulo: 'Equipe Silva & Prado', trecho: '@anaprado a perícia do Paulo foi remarcada para quinta às 14h.', criadoEm: new Date(Date.now() - 2 * 864e5).toISOString(), lidaEm: new Date(Date.now() - 2 * 864e5).toISOString() },
 ]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
 function tarefasDemo() {
@@ -523,7 +529,15 @@ export function criarApiDemo(): Api {
       ;(HIST[id] ??= []).unshift({ evento: 'via', de: AREA_DO_CASO[id], para: via, detalhe: `Caso novo aberto em ${via}${motivo.trim() ? ` · ${motivo.trim()}` : ''}`, quem: 'Ana Prado', em: agora })
       return novoId
     },
-    async equipe() { return EQUIPE.map((p) => ({ ...p })) },
+    async equipe() { return comUsuarios(EQUIPE.map((p) => ({ ...p, papel: EQUIPE_DEMO.find((x) => x.email === p.email)?.papel ?? (p.email.startsWith('ana@') ? 'master' : 'colaborador') }))) },
+    async mencionar(n) {
+      const equipe = comUsuarios(EQUIPE)
+      return citadosNovos(n.texto, n.antes).filter((u) => equipe.some((p) => p.usuario === u && !p.email.startsWith('ana@'))).length
+    },
+    async mencoes() { return MENCOES_DEMO.map((m) => ({ ...m })) },
+    async mencaoLida(id) { const m = MENCOES_DEMO.find((x) => x.id === id); if (m) m.lidaEm ??= new Date().toISOString() },
+    async mencoesLidasTodas() { for (const m of MENCOES_DEMO) m.lidaEm ??= new Date().toISOString() },
+    async meuUsuarioSalvar(u) { const e = validarUsuario(u); if (e) throw new Error(e); return u.trim().replace(/^@/, '').toLowerCase() },
     async tarefas(pessoa) {
       return tarefasDemo().filter((t) => t.status === 'aberta' && (!pessoa || t.responsavel === pessoa)).map(({ status: _s, ...t }) => ({ ...t }))
     },
@@ -533,7 +547,9 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      tarefasDemo().push({ id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta' })
+      const id = pub?.tarefa?.id ?? `t${Date.now()}`
+      tarefasDemo().push({ id, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta' })
+      return { juntada: false, id }
     },
     async conferirPrazo(id, desfazer = false) {
       const t = tarefasDemo().find((x) => x.id === id)
