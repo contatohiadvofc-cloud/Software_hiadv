@@ -28,6 +28,8 @@ test('publicações: fila de triagem com decisão registrada, descarte com motiv
   await page.getByRole('group', { name: 'Decisão sobre Sentença' }).getByRole('button', { name: 'Não recorrer' }).click()
   await expect(page.locator('.pub-item')).toHaveCount(2)
   expect(est.rpcs.find((x) => x.nome === 'hiadv_publicacao_decidir')?.corpo).toMatchObject({ p_id: 2, p_decisao: 'nao_recorrer' })
+  // o número do menu passa a contar as publicações a triar
+  if ((page.viewportSize()?.width ?? 1440) >= 900) await expect(page.getByLabel('2 publicações a triar nos últimos 7 dias')).toBeVisible()
   await page.getByRole('button', { name: 'Decididas' }).click()
   await expect(page.locator('.pub-decidida')).toContainText('Não recorrer')
   await expect(page.locator('.pub-decidida')).toContainText('Ana Prado')
