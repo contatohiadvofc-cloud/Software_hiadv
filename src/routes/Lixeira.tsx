@@ -137,7 +137,7 @@ export function Auditoria() {
             <li key={`${a.em}-${n}`} className="au-item">
               <span className="au-quando num">{quando.format(new Date(a.em))}</span>
               <span className="au-texto">
-                <strong>{nomeDe(a.quem) === a.quem ? a.nome : nomeDe(a.quem)}</strong> {a.acao}
+                <strong>{nomeDe(a.quem) === 'você' ? 'Você' : nomeDe(a.quem) === a.quem ? a.nome : nomeDe(a.quem)}</strong> {a.acao}
                 {(a.alvoNome || a.alvo) && <span className="muted"> · {rotuloTipo(a.tipo)}: {a.alvoNome ?? a.alvo}</span>}
                 {!a.alvoNome && !a.alvo && <span className="muted"> · {rotuloTipo(a.tipo)}</span>}
               </span>
