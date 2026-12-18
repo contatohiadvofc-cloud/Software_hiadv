@@ -111,7 +111,7 @@ span.tarefa-check-44 { width: 44px; }
 .autos-passos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s-4); }
 .autos-passo { display: flex; flex-direction: column; gap: var(--s-2); align-items: flex-start; }
 .autos-passo p { margin: 0; }
-.autos-soltar { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-4); border: 2px dashed var(--line); border-radius: var(--r-md, 12px); transition: border-color .2s, background .2s; }
+.autos-soltar { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-4); border: 2px dashed var(--line); border-radius: var(--r-md, var(--r)); transition: border-color .2s, background .2s; }
 .autos-soltar[data-sobre] { border-color: var(--accent); background: var(--accent-soft); }
 .autos-aviso { color: var(--warning); }
 .autos-leitor { display: flex; flex-direction: column; gap: var(--s-2); }
@@ -123,6 +123,8 @@ span.tarefa-check-44 { width: 44px; }
 .lead-conversa li { overflow-wrap: anywhere; }
 
 .inss-painel { list-style: none; margin: 0; padding: 0; }
+/* filtros do Painel do INSS com respiro acima e abaixo */
+.segmentos[aria-label='Filtrar requerimentos'] { margin: var(--s-4) 0 var(--s-4); }
 .inss-painel li { display: grid; gap: 4px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .inss-painel li:first-child { border-top: 0; }
 .inss-painel li p { margin: 0; overflow-wrap: anywhere; }
@@ -156,7 +158,7 @@ span.tarefa-check-44 { width: 44px; }
 .pecas-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
 .pecas-cabeca h2, .pecas-cabeca h3 { margin: 0; }
 .pecas-texto { width: 100%; min-height: 52vh; font: 15px/1.6 var(--sans, system-ui); resize: vertical; white-space: pre-wrap; }
-.pecas-faltas { background: var(--warning-soft, #fff3dc); border-radius: var(--radius-sm, 8px); padding: 8px 12px; margin: 0 0 10px; }
+.pecas-faltas { background: var(--warning-soft, #fff3dc); border-radius: var(--radius-sm, var(--r-sm)); padding: 8px 12px; margin: 0 0 10px; }
 .pecas-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pecas-resumo { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 .pecas-resumo dt { color: var(--ink-3); }
