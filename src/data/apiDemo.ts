@@ -20,10 +20,11 @@ import { papelDemo } from '../lib/verComo'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
 import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
-import { digitosCnj, type ProcessoCompleto } from './processos'
+import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
 import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './cadastro'
+import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
 import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
@@ -193,6 +194,7 @@ const CHECK = ['Procuração assinada', 'Documento com foto', 'CTPS digital', 'H
 
 const CLIENTE_DO_CASO: Record<string, string> = { k1: 'c2', k2: 'c4', k3: 'c5', k4: 'c6', k5: 'c7', k6: 'c1', k7: 'c8', k8: 'c3' }
 const CPFS: Record<string, string> = { c1: '52998224725' }
+const LOTES: Array<LoteMigracao & { ids: { clientes: string[]; casos: string[]; tarefas: string[] } }> = []
 const CODIGOS: Record<string, string> = { c1: '02739', c2: '02811' }
 const EMAILS: Record<string, string> = {}
 const ARQUIVADOS = new Set<string>()
@@ -1039,6 +1041,85 @@ export function criarApiDemo(): Api {
       })
       if (!simular) for (const [i, l] of linhas.entries()) if (l.resultado === 'novo') await this.criarCliente(itens[i])
       return { simulado: simular, novos, existentes, erros, linhas }
+    },
+    async migracaoImportar(tipo, itens, simular) {
+      if (itens.length > 1000) throw new Error('Importe em partes de até 1.000 linhas.')
+      const vistos = new Set<string>(); let novos = 0, existentes = 0, erros = 0
+      const criados: { clientes: string[]; casos: string[]; tarefas: string[] } = { clientes: [], casos: [], tarefas: [] }
+      const acharCliente = (it: ItemMigracao): { id?: string; erro?: string } => {
+        const cpf = soDigitos(it.cpf)
+        const porCpf = cpf ? CLIENTES.find((x) => CPFS[x.id] === cpf.padStart(11, '0')) : undefined
+        if (porCpf) return { id: porCpf.id }
+        const porCod = it.codigo ? CLIENTES.find((x) => CODIGOS[x.id] === it.codigo.trim()) : undefined
+        if (porCod) return { id: porCod.id }
+        const n = normalMig(it.nome ?? '')
+        const porNome = n ? CLIENTES.filter((x) => normalMig(x.nome) === n) : []
+        if (porNome.length === 1) return { id: porNome[0].id }
+        if (porNome.length > 1) return { erro: `Há ${porNome.length} clientes com este nome. Use o CPF ou o código da pasta.` }
+        return { erro: 'Cliente não encontrado. Importe os clientes primeiro.' }
+      }
+      const linhas: LinhaMigracao[] = []
+      for (const it of itens) {
+        let resultado: LinhaMigracao['resultado'] = 'novo'; let motivo: string | null = null; let nome = it.nome ?? it.titulo ?? ''
+        if (it.erro) { resultado = 'erro'; motivo = it.erro }
+        else if (tipo === 'clientes') {
+          const cpf = soDigitos(it.cpf).padStart(11, '0')
+          if (soDigitos(it.cpf) && vistos.has(cpf)) { resultado = 'erro'; motivo = 'CPF repetido na planilha.' }
+          else if (soDigitos(it.cpf) && CLIENTES.some((x) => CPFS[x.id] === cpf)) resultado = 'ja'
+          else if (!simular) criados.clientes.push((await this.criarCliente({ nome: it.nome ?? '', cpf: it.cpf, telefone: it.telefone, email: it.email, codigo: it.codigo })).id)
+          if (soDigitos(it.cpf)) vistos.add(cpf)
+        } else {
+          const proc = tipo === 'prazos' && it.processo ? CASOS.find((k) => k.numeroCnj && soDigitos(k.numeroCnj) === it.processo) : undefined
+          const cli = tipo === 'prazos' && it.processo ? (proc ? { id: CLIENTE_DO_CASO[proc.id] } : { erro: 'Processo não encontrado. Importe os casos com o número do processo primeiro.' }) : acharCliente(it)
+          if (cli.erro || !cli.id) { resultado = 'erro'; motivo = cli.erro ?? 'Cliente não encontrado.' }
+          else {
+            nome = CLIENTES.find((x) => x.id === cli.id)?.nome ?? nome
+            const chave = tipo === 'casos' ? `${cli.id}|${it.processo || `${it.area}|${it.produto ?? ''}`}` : `${proc?.id ?? cli.id}|${it.fatal}|${(it.titulo ?? '').toLowerCase()}`
+            if (vistos.has(chave)) { resultado = 'erro'; motivo = tipo === 'casos' ? 'Caso repetido na planilha.' : 'Prazo repetido na planilha.' }
+            else if (tipo === 'casos') {
+              const dono = it.processo ? CASOS.find((k) => k.numeroCnj && soDigitos(k.numeroCnj) === it.processo) : undefined
+              if (dono && CLIENTE_DO_CASO[dono.id] !== cli.id) { resultado = 'erro'; motivo = 'Este processo já é de outro cliente.' }
+              else if (dono) resultado = 'ja'
+              else if (!ETAPAS[it.area]?.length) { resultado = 'erro'; motivo = 'Essa área não está ativa no escritório.' }
+              else if (!simular) {
+                const id = await this.criarCaso({ cliente: cli.id, area: it.area, produto: it.produto || null, relato: it.relato ?? '', responsavel: it.responsavel || null })
+                const k = CASOS.find((x) => x.id === id); if (k && it.processo) k.numeroCnj = mascaraCnj(it.processo)
+                criados.casos.push(id)
+              }
+            } else {
+              const caso = proc ?? (() => { const ks = CASOS.filter((k) => CLIENTE_DO_CASO[k.id] === cli.id && !CASOS_ARQUIVADOS.has(k.id)); return ks.length === 1 ? ks[0] : undefined })()
+              if (tarefasDemo().some((t) => t.status === 'aberta' && t.fatal && t.prazo === it.fatal && t.titulo.toLowerCase() === (it.titulo ?? '').toLowerCase() && caso && t.casoId === caso.id)) resultado = 'ja'
+              else {
+                if (it.fatal < diaSP(new Date())) motivo = 'Prazo fatal já passou: confira.'
+                if (!simular) {
+                  const id = `t${Date.now()}-${criados.tarefas.length}`
+                  tarefasDemo().push({ id, titulo: (it.titulo ?? '').trim(), detalhe: it.detalhe?.trim() || null, prazo: it.interno || it.fatal, fatal: true, responsavel: it.responsavel || null, status: 'aberta', casoId: caso?.id ?? null, tipoId: null })
+                  CRIADA_HA[id] = 0; criados.tarefas.push(id)
+                }
+              }
+            }
+            vistos.add(chave)
+          }
+        }
+        if (resultado === 'novo') novos++; else if (resultado === 'ja') existentes++; else erros++
+        linhas.push({ linha: Number(it.linha), nome, resultado, motivo })
+      }
+      let lote: string | null = null
+      if (!simular && novos > 0) {
+        lote = `lote-${LOTES.length + 1}`
+        LOTES.unshift({ id: lote, tipo, quem: 'ana@silvaprado.exemplo.br', criadoEm: new Date().toISOString(), criados: novos, desfeitoEm: null, podeDesfazer: true, ids: criados })
+      }
+      return { simulado: simular, novos, existentes, erros, linhas, lote }
+    },
+    async migracaoLotes() { return LOTES.map(({ ids: _ids, ...l }) => ({ ...l })) },
+    async migracaoDesfazer(lote) {
+      const l = LOTES.find((x) => x.id === lote)
+      if (!l) throw new Error('Importação não encontrada.')
+      if (!l.podeDesfazer) throw new Error('Esta importação já foi desfeita.')
+      for (const id of l.ids.tarefas) { const t = tarefasDemo().find((x) => x.id === id); if (t && t.status === 'aberta') t.status = 'arquivada' }
+      for (const id of l.ids.casos) CASOS_ARQUIVADOS.add(id)
+      for (const id of l.ids.clientes) ARQUIVADOS.add(id)
+      l.desfeitoEm = new Date().toISOString(); l.podeDesfazer = false
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
     async funilIndicadores(dias) { return calcularIndicadoresFunil([...LEADS, ...LEADS_ANTIGOS], HIST_LEADS, new Date(), dias) },
