@@ -138,7 +138,7 @@ export function ImportadorPlanilha({ tipo, aoGravar }: { tipo: TipoMigracao; aoG
 
       {sim && (
         <div className="imp-resumo" role="status">
-          <p><strong className="num">{sim.novos}</strong> {sim.novos === 1 ? 'novo' : 'novos'} · <strong className="num">{sim.existentes}</strong> já cadastrados · <strong className="num">{sim.erros}</strong> com problema</p>
+          <p><strong className="num">{sim.novos}</strong> {sim.novos === 1 ? 'novo' : 'novos'} · <strong className="num">{sim.existentes}</strong> já {sim.existentes === 1 ? 'cadastrado' : 'cadastrados'} · <strong className="num">{sim.erros}</strong> com problema</p>
           {sim.erros > 0 && (
             <ul className="imp-erros">
               {sim.linhas.filter((l) => l.resultado === 'erro').slice(0, 30).map((l) => <li key={l.linha}>Linha {l.linha}{l.nome ? ` (${l.nome})` : ''}: {l.motivo}</li>)}
