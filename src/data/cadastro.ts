@@ -4,18 +4,18 @@ export type LinhaImportacao = { linha: number; nome: string; resultado: 'novo' |
 export type ResultadoImportacao = { simulado: boolean; novos: number; existentes: number; erros: number; linhas: LinhaImportacao[] }
 
 /** Benefícios das áreas previdenciárias (valores aceitos pelo servidor). */
-export const PRODUTOS_PREV: { valor: string; nome: string }[] = [
-  { valor: 'auxilio_acidente', nome: 'Auxílio-acidente' },
-  { valor: 'incapacidade_temporaria', nome: 'Auxílio-doença (incapacidade temporária)' },
-  { valor: 'incapacidade_permanente', nome: 'Aposentadoria por incapacidade permanente' },
-  { valor: 'bpc', nome: 'BPC/LOAS' },
-  { valor: 'outro', nome: 'Outro benefício' },
+export const PRODUTOS_PREV: { valor: string; nome: string; curto: string; /** como sai nas peças */ doc: string }[] = [
+  { valor: 'auxilio_acidente', nome: 'Auxílio-acidente (B36/B94)', curto: 'Auxílio-acidente', doc: 'Auxílio-acidente' },
+  { valor: 'incapacidade_temporaria', nome: 'Auxílio por incapacidade temporária (B31/B91)', curto: 'Auxílio-doença', doc: 'Auxílio-doença (incapacidade temporária)' },
+  { valor: 'incapacidade_permanente', nome: 'Aposentadoria por incapacidade permanente (B32/B92)', curto: 'Aposentadoria por incapacidade', doc: 'Aposentadoria por incapacidade permanente' },
+  { valor: 'bpc', nome: 'BPC/LOAS (B87/B88)', curto: 'BPC/LOAS', doc: 'BPC/LOAS' },
+  { valor: 'outro', nome: 'Outro benefício', curto: 'Outro benefício', doc: 'Outro benefício' },
 ]
 /** Nome legível do benefício ("auxilio_acidente" vira "Auxílio-acidente"); texto livre passa como veio. */
 export function nomeProduto(p: string | null | undefined): string | null {
   if (!p) return null
   const conhecido = PRODUTOS_PREV.find((x) => x.valor === p)
-  if (conhecido) return conhecido.valor === 'incapacidade_temporaria' ? 'Auxílio-doença' : conhecido.valor === 'incapacidade_permanente' ? 'Aposentadoria por incapacidade' : conhecido.nome
+  if (conhecido) return conhecido.curto
   return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(p) ? p.replace(/_/g, ' ').replace(/^./, (l) => l.toUpperCase()) : p
 }
 export const areaPrevidenciaria = (area: string) => area === 'administrativo' || area === 'judicial'

@@ -22,6 +22,16 @@ import { BotaoCopiar } from './DetalheProcesso'
 import { focarAoMontar } from '../lib/foco'
 import { PecasDoCaso } from './Pecas'
 import { LinhaDoTempoCaso } from './LinhaDoTempoCaso'
+import { mascaraCep, mascaraCnpj, mascaraCpf, mascaraDocumento, mascaraNb, mascaraTelefone } from '../data/mascaras'
+import { nomeProduto } from '../data/cadastro'
+import { Link } from '@tanstack/react-router'
+
+
+/** Campos de código com máscara, pela chave do campo. */
+const MASCARAS: Record<string, [(v: string) => string, string]> = {
+  nb: [mascaraNb, '000.000.000-0'], cpf: [mascaraCpf, '000.000.000-00'], cnpj: [mascaraCnpj, '00.000.000/0000-00'],
+  documento: [mascaraDocumento, 'CPF ou CNPJ'], cep: [mascaraCep, '00000-000'], telefone: [mascaraTelefone, '(49) 99999-0000'], whatsapp: [mascaraTelefone, '(49) 99999-0000'],
+}
 
 function Entrada({ d, valor, erro, aoMudar }: { d: CampoDef; valor: string; erro?: string; aoMudar: (v: string) => void }) {
   const id = `campo-${d.chave}`
@@ -38,8 +48,10 @@ function Entrada({ d, valor, erro, aoMudar }: { d: CampoDef; valor: string; erro
         {opcoes.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
       </select>
     )
-  } else controle = (
-    <input {...comum} className="hv-input" type={d.tipo === 'data' ? 'date' : 'text'} inputMode={d.tipo === 'moeda' || d.tipo === 'numero' ? 'decimal' : undefined}
+  } else if (d.tipo === 'data') controle = <CampoData id={id} valor={valor} aoMudar={aoMudar} invalido={!!erro} descritoPor={erro ? `${id}-erro` : undefined} />
+  else if (MASCARAS[d.chave]) { const [mascara, ph] = MASCARAS[d.chave]; controle = <input {...comum} className="hv-input num" inputMode="numeric" autoComplete="off" placeholder={ph} value={valor} onChange={(e) => aoMudar(mascara(e.target.value))} /> }
+  else controle = (
+    <input {...comum} className="hv-input" type="text" inputMode={d.tipo === 'moeda' || d.tipo === 'numero' ? 'decimal' : undefined}
       placeholder={d.tipo === 'moeda' ? '0,00' : undefined} value={valor} onChange={(e) => aoMudar(e.target.value)} />
   )
   return (
@@ -51,9 +63,15 @@ function Entrada({ d, valor, erro, aoMudar }: { d: CampoDef; valor: string; erro
   )
 }
 
-function SecaoCampos({ id, titulo, defs, valores, vazio, aoSalvar }: {
+/** Grupo de campos com título próprio dentro de uma seção (ex.: "Benefício", "Acidente"). */
+export type GrupoCampos = { titulo: string; chaves: string[] }
+
+const vazioNaTela = (v: unknown) => v === null || v === undefined || v === ''
+
+function SecaoCampos({ id, titulo, defs, valores, vazio, aoSalvar, grupos }: {
   id: string; titulo: string; defs: CampoDef[]; valores: Record<string, unknown>; vazio: string
   aoSalvar: (mudou: Record<string, string>) => Promise<number>
+  grupos?: GrupoCampos[]
 }) {
   const toast = useToast()
   const [editando, setEditando] = useState(false)
@@ -88,20 +106,42 @@ function SecaoCampos({ id, titulo, defs, valores, vazio, aoSalvar }: {
         {defs.length > 0 && !editando && <Button size="sm" variant="ghost" onClick={abrir} aria-label={`Editar ${titulo.toLowerCase()}`}>Editar</Button>}
       </div>
       {defs.length === 0 && <p className="muted">{vazio}</p>}
-      {defs.length > 0 && !editando && (
-        <dl className="ficha-campos">
-          {defs.map((d) => (
-            <div key={d.chave} data-largo={d.tipo === 'texto_longo' ? 'true' : undefined}>
-              <dt>{d.rotulo}</dt><dd>{valorParaTela(d, valores[d.chave])}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {defs.length > 0 && !editando && (grupos ?? [{ titulo: '', chaves: defs.map((d) => d.chave) }]).map((g) => {
+        const doGrupo = g.chaves.map((c) => defs.find((d) => d.chave === c)).filter((d): d is CampoDef => !!d)
+        if (!doGrupo.length) return null
+        return (
+          <div key={g.titulo || 'todos'} className="ficha-grupo">
+            {g.titulo && <h4 className="ficha-grupo-titulo">{g.titulo}</h4>}
+            <dl className="ficha-campos">
+              {doGrupo.map((d) => {
+                const vazioAqui = vazioNaTela(valores[d.chave])
+                return (
+                  <div key={d.chave} className="ficha-campo" data-largo={d.tipo === 'texto_longo' ? 'true' : undefined} data-vazio={vazioAqui ? 'true' : undefined}>
+                    <dt>{d.rotulo}</dt>
+                    <dd>{vazioAqui
+                      ? <button type="button" className="ficha-campo-vazio" onClick={abrir} aria-label={`Preencher ${d.rotulo}`}>Não informado</button>
+                      : valorParaTela(d, valores[d.chave])}</dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </div>
+        )
+      })}
       {editando && (
         <form className="ficha-form" onSubmit={enviar} noValidate>
-          <div className="ficha-campos">
-            {defs.map((d) => <Entrada key={d.chave} d={d} valor={rascunho[d.chave] ?? ''} erro={erros[d.chave]} aoMudar={(v) => setRascunho((r) => ({ ...r, [d.chave]: v }))} />)}
-          </div>
+          {(grupos ?? [{ titulo: '', chaves: defs.map((d) => d.chave) }]).map((g) => {
+            const doGrupo = g.chaves.map((c) => defs.find((d) => d.chave === c)).filter((d): d is CampoDef => !!d)
+            if (!doGrupo.length) return null
+            return (
+              <fieldset key={g.titulo || 'todos'} className="ficha-grupo">
+                {g.titulo && <legend className="ficha-grupo-titulo">{g.titulo}</legend>}
+                <div className="ficha-campos">
+                  {doGrupo.map((d) => <Entrada key={d.chave} d={d} valor={rascunho[d.chave] ?? ''} erro={erros[d.chave]} aoMudar={(v) => setRascunho((r) => ({ ...r, [d.chave]: v }))} />)}
+                </div>
+              </fieldset>
+            )
+          })}
           <div className="catalogo-linha">
             <Button type="submit" disabled={salvar.isPending}>{salvar.isPending ? 'Salvando…' : 'Salvar'}</Button>
             <Button variant="ghost" onClick={() => setEditando(false)}>Cancelar</Button>
@@ -144,7 +184,7 @@ function Checklist({ f, aoMudar }: { f: Ficha; aoMudar: () => void }) {
               {marcando === c.item && (
                 <form className="ficha-check-form" onSubmit={(e) => { e.preventDefault(); m.mutate({ item: c.item, data }) }}>
                   <label htmlFor={`dt-${c.item}`}>Data do documento</label>
-                  <input id={`dt-${c.item}`} type="date" className="hv-input" value={data} max={diaSP(new Date())} required onChange={(e) => setData(e.target.value)} />
+                  <CampoData id={`dt-${c.item}`} valor={data} max={diaSP(new Date())} obrigatorio aoMudar={setData} />
                   <Button size="sm" type="submit" disabled={m.isPending || !data}>Confirmar</Button>
                   <Button size="sm" variant="ghost" onClick={() => setMarcando(null)}>Cancelar</Button>
                 </form>
@@ -398,6 +438,12 @@ function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoF
   )
 }
 
+const GRUPOS_BENEFICIO: GrupoCampos[] = [
+  { titulo: 'Benefício', chaves: ['nb', 'protocolo_adm', 'dib', 'dcb'] },
+  { titulo: 'Acidente', chaves: ['data_acidente', 'uf', 'causa_acidente', 'profissao_epoca'] },
+  { titulo: 'Sequela', chaves: ['sequela'] },
+]
+
 function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: string) => void; aoFechar: () => void }) {
   const api = useApi()
   const { perfil } = useSessao()
@@ -411,10 +457,11 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
     <div className="hv-dialog-body ficha">
       <div className="ficha-topo">
         <Badge tone="info">{rotuloEtapa(f.status)}</Badge>
-        {f.produto && <span className="muted">{f.produto}</span>}
+        {f.produto && <span className="muted">{nomeProduto(f.produto)}</span>}
         {separarCodigoNome(f.cliente).codigo && <span className="hv-badge" title="Código da pasta no escritório">Pasta {separarCodigoNome(f.cliente).codigo}</span>}
         {f.numeroCnj && <span className="muted processo-cnj">Processo {numeroProcessoTela(f.numeroCnj)}</span>}
         {f.numeroCnj && <BotaoCopiar texto={numeroProcessoTela(f.numeroCnj)} />}
+        {f.clienteId && <Link to="/clientes/$id" params={{ id: f.clienteId }} className="ficha-cliente-link">Editar cliente</Link>}
       </div>
 
       <Passagem key={`pb-${f.id}-${f.status}`} f={f} aoMudar={atualizar} aoFechar={aoFechar} />
@@ -424,7 +471,7 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
       <Relato key={`r-${f.id}`} f={f} aoSalvo={atualizar} />
 
       {f.beneficio && (
-        <SecaoCampos key={`b-${f.id}`} id="ficha-benef" titulo="Dados do benefício" defs={BENEFICIO_DEFS} valores={f.beneficio} vazio=""
+        <SecaoCampos key={`b-${f.id}`} id="ficha-benef" titulo="Dados do benefício" defs={BENEFICIO_DEFS} valores={f.beneficio} vazio="" grupos={GRUPOS_BENEFICIO}
           aoSalvar={async (m) => { const n = await api.salvarBeneficio(f.id, m); atualizar(); return n }} />
       )}
 
