@@ -102,3 +102,9 @@ export function tituloSemana(dias: string[]): string {
   const d2 = Number(fim.slice(8)), m2 = Number(fim.slice(5, 7)) - 1
   return m1 === m2 ? `${d1} a ${d2} de ${MESES[m2]}` : `${d1} de ${MESES[m1]} a ${d2} de ${MESES[m2]}`
 }
+
+/** Conexão da pessoa com o Google Agenda (envio só de ida, agenda "HiAdv" própria). */
+export type GoogleAgenda = {
+  conectado: boolean; googleEmail: string | null; ultimoEnvioEm: string | null; ultimoErro: string | null
+  nivel: 'iniciais' | 'nome'; equipeTudo: boolean; souAdm: boolean
+}

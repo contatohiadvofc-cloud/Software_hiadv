@@ -873,6 +873,27 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async agendaLinkExiste() {
       return verificar(await sb.rpc('hiadv_agenda_link_existe')) === true
     },
+    async googleAgenda() {
+      const r = await sb.rpc('google_agenda_estado')
+      if (faltaNoBanco(r.error)) return null
+      const d = verificar(r) as Record<string, unknown> | null
+      if (!d) return null
+      return { conectado: d.conectado === true, googleEmail: (d.google_email as string) ?? null, ultimoEnvioEm: (d.ultimo_envio_em as string) ?? null,
+        ultimoErro: (d.ultimo_erro as string) ?? null, nivel: d.nivel === 'nome' ? 'nome' : 'iniciais', equipeTudo: d.equipe_tudo === true, souAdm: d.sou_adm === true }
+    },
+    async googleAgendaConectar() {
+      const r = await sb.functions.invoke('google-agenda', { body: { acao: 'conectar' } })
+      const d = r.data as { ok?: boolean; url?: string; erro?: string } | null
+      if (r.error || !d?.ok || !d.url) throw new Error(d?.erro ?? 'Não deu para abrir o Google agora. Tente de novo.')
+      return d.url
+    },
+    async googleAgendaDesligar(removerAgenda) {
+      const r = await sb.functions.invoke('google-agenda', { body: { acao: 'desligar', remover: removerAgenda } })
+      if (r.error || !(r.data as { ok?: boolean } | null)?.ok) throw new Error('Não deu para desconectar agora. Tente de novo.')
+    },
+    async googleAgendaAjustar(nivel, equipeTudo) {
+      okOuErro(verificar(await sb.rpc('google_agenda_ajustar', { p_nivel: nivel, p_equipe_tudo: equipeTudo })))
+    },
     async vagas() {
       const d = (verificar(await sb.rpc('rh_vaga_lista')) ?? []) as Record<string, unknown>[]
       return d.map((x): Vaga => ({ ...lerDadosVaga(x), id: String(x.id), slug: String(x.slug), escritorioSlug: (x.escritorio_slug as string) ?? null,
