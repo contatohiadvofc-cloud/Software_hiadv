@@ -866,13 +866,14 @@ button.hv-kpi:focus-visible { box-shadow: var(--focus); }
 .man-passos { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
 .cfg-manual { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; } .cfg-manual p { margin: 0; max-width: 60ch; } a.hv-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
-/* ===== Identidade D · Pasta ===== */
-/* marca: pasta ouro (corpo 4:3, aba de 46% da largura) */
-.marca { --marca-h: 24px; display:inline-flex; align-items:flex-end; gap:calc(var(--marca-h) * .117); color:var(--ink); line-height:1; font-family:var(--font) }
-.marca-pasta { display:flex; flex-direction:column }
-.marca-pasta i { display:block; width:calc(var(--marca-h) * .617); height:calc(var(--marca-h) * .183); background:var(--brand-tab); border-radius:calc(var(--marca-h) * .083) calc(var(--marca-h) * .083) 0 0 }
-.marca-pasta b { display:grid; place-items:center; width:calc(var(--marca-h) * 1.333); height:var(--marca-h); background:var(--brand-mark); color:var(--brand-mark-ink); border-radius:0 calc(var(--marca-h) * .1) calc(var(--marca-h) * .1) calc(var(--marca-h) * .1); font-weight:800; font-size:calc(var(--marca-h) * .717); letter-spacing:-0.05em; padding-right:.04em }
-.marca-nome { font-weight:800; font-size:calc(var(--marca-h) * 1.033); letter-spacing:-0.05em; line-height:.9; margin-bottom:-.02em }
+/* ===== Identidade (marca Hi ligado e abas) ===== */
+/* marca "Hi ligado": quadrado Azul Real com o h e o i em branco e o pingo em Azul Claro; "hiadv" ao lado */
+.marca { --marca-h: 28px; display:inline-flex; align-items:center; gap:calc(var(--marca-h) * .32); color:var(--ink); line-height:1; font-family:var(--font) }
+.marca-simbolo { flex:none; width:var(--marca-h); height:var(--marca-h); display:block }
+.marca-fundo { fill:var(--brand-mark) }
+.marca-traco { fill:none; stroke:var(--brand-mark-ink); stroke-width:10.5; stroke-linecap:round; stroke-linejoin:round }
+.marca-pingo { fill:var(--brand-tab) }
+.marca-nome { font-weight:800; font-size:calc(var(--marca-h) * .9); letter-spacing:-0.05em; line-height:1; margin-top:-.12em }
 h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-spacing:-0.02em }
 /* abas em forma de pasta */
 .hv-abas, .ct-abas, .etapas-abas { gap:4px !important; border-bottom:0 !important }
@@ -1844,7 +1845,7 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
   background: var(--sprint); border-right: 1px solid transparent;
   --ink: #ffffff; --ink-2: #c5d1ea; --ink-3: #c5d1ea; --line: rgb(255 255 255 / .14); --line-strong: rgb(255 255 255 / .28);
   --surface: #12254a; --surface-2: #12254a; --accent-soft: #18306a; --accent-soft-ink: #ffffff; --accent-text: #8fb3ff;
-  --brand-deep: var(--check); --brand-tab: var(--check); --brand-mark: #ffffff; --brand-mark-ink: #0b1b33;
+  --brand-deep: var(--check); --brand-tab: var(--check); --brand-mark: #1d4ed8; --brand-mark-ink: #ffffff;
   color: #ffffff;
 }
 [data-theme='dark'] .lateral { border-right-color: #203a6b; }

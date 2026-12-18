@@ -346,3 +346,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Envio pelo Conversapp (WTS Chat, `api.wts.chat`), para o escritório que já atende por lá: chave da API no cofre (só o final aparece), canal do número e o mesmo modelo aprovado (`templateId` + parâmetros). A Lanhi usa o Conversapp; escolha em Configurações › Lembretes ao cliente.
 - [ ] Cadastrar o modelo `lembrete_compromisso` (no Conversapp ou na Meta) e esperar a aprovação antes de ligar.
 - [ ] Ao ligar na Lanhi, desligar no Make os cenários "LNH - Perícias lembrete VÉSPERA (09h)" e "DO DIA (06h)", para o cliente não receber dois lembretes.
+
+## Nova logo "Hi ligado" (18/12/2026)
+
+- [x] Escolhida por Felipe entre 4 caminhos: o h e o i num traço só, em branco, com o pingo em Azul Claro, no quadrado Azul Real; "hiadv" em Inter 800 ao lado.
+- [x] Componente `Marca` (menu, login, adesão, página não encontrada, catálogo) e a tela estática do login em `app.html`; no menu Marinho o quadrado fica Azul Real.
+- [x] Ícones do app, maskable, Apple, favicon (16/32/48 no .ico), imagem de compartilhamento e ícone da extensão gerados por `node scripts/marca.mjs`; extensão reempacotada com `scripts/extensao.py`.
+- [x] Site: marca do topo com o mesmo desenho (o traço continua se desenhando ao abrir).
+- [x] Testes: tsc, lint, Vitest 733/733, Playwright 676 passando (o teste de acessibilidade da home falhou uma vez no fade das legendas e passou nas 3 repetições).
