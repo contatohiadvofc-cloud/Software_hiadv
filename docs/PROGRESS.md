@@ -405,3 +405,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tarefas: a escolha de pessoa vira uma lista de escolha no celular (`Filtros listaNoCelular`).
 - [x] "Voltar" do topo só aparece no celular quando há tela anterior na aba.
 - [x] Toque: botões pequenos, filtros, setas do calendário e campos vazios da ficha com pelo menos 44 px.
+
+## Sem cara de IA, lote 4 da crítica (18/12/2026)
+
+- [x] Faixas coloridas num lado só retiradas: no alto das abas (navegador e telas), dos cartões e avisos, da borda do app e na lateral de avisos, observações e cuidados. Ficam só as barras de citação das conversas.
+- [x] Cantos de "pasta" (um canto reto) viraram cantos iguais; abas do topo com canto de 6 px, sem a linha azul em cima; abas das telas (processo, Central, Suporte) só com sublinhado na ativa.
+- [x] Degradês dos títulos da ficha e do quadro retirados; cartões sem o efeito de "subir" ao passar o mouse.
+- [x] Cartões chapados: borda fina e sombra mínima; campos da ficha sem cartão dentro do cartão.
+- [x] Ícones dos números do Seu dia neutros (só o atraso em vermelho); selo e aviso de sucesso em verde.
+- [x] Publicações: o texto não repete o resumo "O que pede".
+- [x] Detector do Impeccable em `src`: 0 achados no sistema (restam 3 no site de vendas, `src/site`).
