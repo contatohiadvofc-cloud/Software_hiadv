@@ -273,3 +273,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
+
+## Aba Documentos do caso e leitura pela IA (18/12/2026)
+- [x] `docs/sql/hiadv53-anexos.sql` (só escrito; rodar primeiro no TESTE): bucket privado `anexos` (30 MB por arquivo), `caso_anexos`, espaço por plano (`plano_espaco`, `escritorio_espaco_extra`), reserva antes do envio (`anexo_reservas`), lista unificada (`hiadv_documentos_caso`: anexos, documentos do cliente e autos), `clientes.ia_autorizacao` e `hiadv_documentos_abrir`, que confere acesso e registra cada abertura e cada envio à IA na auditoria. Parceiro não vê documento de saúde.
+- [x] Função `anexos` (nova): assina o link de 5 minutos só depois do registro; o navegador não lê o bucket direto.
+- [x] Função `ia` v3: recebe `documentos`, baixa no servidor e manda à Claude do escritório como PDF ou imagem (até 20 documentos e 20 MB por pedido). Cliente que "não autorizou" bloqueia o envio.
+- [x] Tela: seção Documentos na ficha do caso (`src/routes/DocumentosCaso.tsx`), com espaço usado, envio com categoria e marca de saúde, abrir, tirar da lista, autorização de IA do cliente e "Pedir à IA com todos" ou só os marcados. Assistente de IA mostra os documentos que vão junto.
+- [x] Testes: `tests/unit/anexos.test.ts` e `tests/e2e/documentos-caso.spec.ts`.
+- [ ] Rodar o hiadv53 no Supabase de teste, publicar as funções `anexos` e `ia` no teste e conferir com dados fictícios.
+- [ ] Próximas etapas aprovadas: 2) texto dos autos grandes para a IA; 3) conector externo (MCP/API).

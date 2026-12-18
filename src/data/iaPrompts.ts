@@ -4,7 +4,7 @@ export type AcaoIA = 'resumo_intimacao' | 'quesitos' | 'minuta' | 'resumo_docume
 export const ACOES_IA: { id: AcaoIA; nome: string; dica: string }[] = [
   { id: 'quesitos', nome: 'Quesitos para a perícia', dica: 'Use o caso, a profissão na época do fato e os exames que tiver.' },
   { id: 'minuta', nome: 'Minuta de petição', dica: 'Diga qual peça e o que precisa conter. Sai como rascunho para revisar.' },
-  { id: 'resumo_documento', nome: 'Resumo de documento', dica: 'Cole o texto de um laudo, exame ou decisão.' },
+  { id: 'resumo_documento', nome: 'Resumo de documento', dica: 'Cole o texto ou use os documentos do caso: laudos, exames, decisões.' },
   { id: 'resumo_intimacao', nome: 'Resumo de intimação', dica: 'O que a intimação pede, o prazo e a providência.' },
 ]
 
@@ -17,6 +17,8 @@ export type PedidoIA = {
   /** Dados do caso já conhecidos pelo HiAdv (benefício, área, etapa, nome do cliente). */
   caso?: Record<string, string | null | undefined>
   arquivos?: { nome: string; texto: string }[]
+  /** Documentos guardados no HiAdv: o servidor confere o acesso, registra e manda o arquivo à IA. */
+  documentos?: { origem: 'anexo' | 'cliente' | 'autos'; id: string }[]
 }
 
 export const LIMITE_TEXTO = 60_000
@@ -46,7 +48,9 @@ export function montarPedidoIA(p: PedidoIA): { sistema: string; mensagem: string
   const texto = (p.texto ?? '').trim()
   const instrucao = (p.instrucao ?? '').trim()
   const arquivos = (p.arquivos ?? []).filter((a) => a.texto?.trim())
-  if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
+  const documentos = (p.documentos ?? []).length
+  if (documentos > 20) throw new Error('Escolha até 20 documentos por pedido.')
+  if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length && !documentos) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
   if (p.acao === 'minuta' && !instrucao) throw new Error('Diga qual peça você quer e o que ela precisa conter.')
   const partes: string[] = [`TAREFA: ${TAREFA[p.acao]}`]
   const caso = Object.entries(p.caso ?? {}).filter(([, v]) => v && String(v).trim())
@@ -59,6 +63,7 @@ export function montarPedidoIA(p: PedidoIA): { sistema: string; mensagem: string
     const t = cortar(a.texto.trim(), resta); resta -= t.length
     partes.push(`ARQUIVO "${a.nome.slice(0, 120)}":\n${t}`)
   }
+  if (documentos) partes.push(`DOCUMENTOS DO CASO: ${documentos} documento(s) anexado(s) a este pedido, cada um com o nome antes. Use só o que está escrito neles.`)
   return { sistema: REGRAS, mensagem: partes.join('\n\n') }
 }
 

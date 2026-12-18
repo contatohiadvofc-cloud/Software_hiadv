@@ -1,4 +1,4 @@
--- HiAdv 50 (18/12/2026): aba Documentos do caso, com anexos da equipe, espaço por plano e leitura pela IA própria do escritório.
+-- HiAdv 53 (18/12/2026): aba Documentos do caso, com anexos da equipe, espaço por plano e leitura pela IA própria do escritório.
 -- Rodar primeiro no projeto de TESTE (vzjjzgbwaswpgrojqkhv), com dados fictícios. Produção só com autorização dos gestores.
 -- Bucket privado "anexos", pasta {escritorio_id}/{caso_id}/{uuid}.{ext}. Sem leitura direta pelo navegador:
 -- o link temporário sai da função "anexos", que confere a permissão e registra a abertura na auditoria.
@@ -200,15 +200,17 @@ begin
   perform public.auditar('caso', 'tirou um documento da lista', v_caso::text);
 end $$;
 
--- Registro da autorização do cliente para a IA (vem do termo assinado).
-create or replace function public.hiadv_cliente_ia_autorizacao(p_cliente uuid, p_valor text)
+-- Registro da autorização do cliente para a IA (vem do termo assinado), a partir do caso aberto na ficha.
+create or replace function public.hiadv_caso_ia_autorizacao(p_caso uuid, p_valor text)
 returns void language plpgsql security definer set search_path to 'public' as $$
+declare v_cli uuid;
 begin
-  if not public.is_equipe() or not public.hiadv_pode('clientes', 'editar') then raise exception 'Sem acesso.'; end if;
+  if not public.is_equipe() or not public.hiadv_pode('casos', 'editar') then raise exception 'Sem acesso.'; end if;
   if p_valor is not null and p_valor not in ('sim', 'nao') then raise exception 'Valor inválido.'; end if;
-  update public.clientes set ia_autorizacao = p_valor where id = p_cliente and escritorio_id = public.meu_escritorio();
-  if not found then raise exception 'Cliente não encontrado.'; end if;
-  perform public.auditar('cliente', 'autorização de IA: ' || coalesce(p_valor, 'não informada'), p_cliente::text);
+  select cliente_id into v_cli from public.casos where id = p_caso and escritorio_id = public.meu_escritorio();
+  if v_cli is null then raise exception 'Caso não encontrado.'; end if;
+  update public.clientes set ia_autorizacao = p_valor where id = v_cli and escritorio_id = public.meu_escritorio();
+  perform public.auditar('cliente', 'autorização de IA: ' || coalesce(p_valor, 'não informada'), v_cli::text);
 end $$;
 
 -- 7) Abrir e ler (chamadas pelas funções "anexos" e "ia", com o login da pessoa) -------------------------
@@ -216,7 +218,7 @@ end $$;
 create or replace function public.hiadv_documentos_abrir(p_itens jsonb, p_motivo text)
 returns json language plpgsql security definer set search_path to 'public' as $$
 declare esc uuid := public.meu_escritorio(); parceiro boolean := public.hiadv_sou_parceiro(); it jsonb; out jsonb := '[]'::jsonb;
-        v_bucket text; v_caminho text; v_nome text; v_tipo text; v_caso text; v_cli uuid;
+        v_bucket text; v_caminho text; v_nome text; v_tipo text; v_caso text; v_cli uuid; v_tam bigint;
 begin
   if not public.is_equipe() or not public.hiadv_pode('casos', 'ver') then raise exception 'Sem acesso.'; end if;
   if p_motivo not in ('abrir', 'ia') then raise exception 'Pedido inválido.'; end if;
@@ -225,13 +227,13 @@ begin
   for it in select * from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) loop
     v_bucket := null;
     if it ->> 'origem' = 'anexo' then
-      select 'anexos', a.caminho, a.nome, a.tipo, a.caso_id::text, a.cliente_id into v_bucket, v_caminho, v_nome, v_tipo, v_caso, v_cli
+      select 'anexos', a.caminho, a.nome, a.tipo, a.caso_id::text, a.cliente_id, a.tamanho into v_bucket, v_caminho, v_nome, v_tipo, v_caso, v_cli, v_tam
         from public.caso_anexos a where a.id = (it ->> 'id')::uuid and a.escritorio_id = esc and a.removido_em is null and not (parceiro and a.saude);
     elsif it ->> 'origem' = 'cliente' and not parceiro then
-      select 'documentos-clientes', f.caminho, f.nome, f.tipo, f.cliente_id::text, f.cliente_id into v_bucket, v_caminho, v_nome, v_tipo, v_caso, v_cli
+      select 'documentos-clientes', f.caminho, f.nome, f.tipo, f.cliente_id::text, f.cliente_id, f.tamanho into v_bucket, v_caminho, v_nome, v_tipo, v_caso, v_cli, v_tam
         from public.pendencia_arquivos f where f.id = (it ->> 'id')::uuid and f.escritorio_id = esc;
     elsif it ->> 'origem' = 'autos' then
-      select 'autos', x.caminho, x.nome, 'application/pdf', x.processo_id::text, p.cliente_id into v_bucket, v_caminho, v_nome, v_tipo, v_caso, v_cli
+      select 'autos', x.caminho, x.nome, 'application/pdf', x.processo_id::text, p.cliente_id, x.tamanho into v_bucket, v_caminho, v_nome, v_tipo, v_caso, v_cli, v_tam
         from public.processo_autos x join public.processos p on p.id = x.processo_id where x.id = (it ->> 'id')::uuid and x.escritorio_id = esc and x.removido_em is null;
     end if;
     if v_bucket is null then raise exception 'Documento não encontrado.'; end if;
@@ -239,7 +241,7 @@ begin
       raise exception 'O cliente não autorizou o uso de IA nos documentos dele.';
     end if;
     perform public.auditar('documento', case when p_motivo = 'ia' then 'enviou à IA: ' else 'abriu: ' end || left(v_nome, 80), v_caso);
-    out := out || jsonb_build_object('bucket', v_bucket, 'caminho', v_caminho, 'nome', v_nome, 'tipo', v_tipo);
+    out := out || jsonb_build_object('bucket', v_bucket, 'caminho', v_caminho, 'nome', v_nome, 'tipo', v_tipo, 'tamanho', v_tam);
   end loop;
   return out::json;
 end $$;
@@ -248,10 +250,10 @@ revoke all on function public.hiadv_sou_parceiro(), public.hiadv_espaco_limite_m
   public.anexo_reserva_valida(text) from public, anon;
 grant execute on function public.anexo_reserva_valida(text), public.hiadv_sou_parceiro() to authenticated;
 revoke all on function public.hiadv_espaco(), public.hiadv_anexo_reservar(uuid, text, text, bigint), public.hiadv_anexo_registrar(text, text, text, boolean),
-  public.hiadv_documentos_caso(uuid), public.hiadv_anexo_remover(uuid), public.hiadv_cliente_ia_autorizacao(uuid, text),
+  public.hiadv_documentos_caso(uuid), public.hiadv_anexo_remover(uuid), public.hiadv_caso_ia_autorizacao(uuid, text),
   public.hiadv_documentos_abrir(jsonb, text) from public, anon;
 grant execute on function public.hiadv_espaco(), public.hiadv_anexo_reservar(uuid, text, text, bigint), public.hiadv_anexo_registrar(text, text, text, boolean),
-  public.hiadv_documentos_caso(uuid), public.hiadv_anexo_remover(uuid), public.hiadv_cliente_ia_autorizacao(uuid, text),
+  public.hiadv_documentos_caso(uuid), public.hiadv_anexo_remover(uuid), public.hiadv_caso_ia_autorizacao(uuid, text),
   public.hiadv_documentos_abrir(jsonb, text) to authenticated;
 
 commit;

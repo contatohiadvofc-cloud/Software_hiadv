@@ -14,6 +14,8 @@ export type ContextoIA = {
   casos?: { id: string; descricao: string; dados: Record<string, string | null | undefined> }[]
   acao?: AcaoIA
   texto?: string
+  /** Documentos do caso guardados no HiAdv (aba Documentos): o servidor manda os arquivos à IA. */
+  documentos?: { itens: { origem: 'anexo' | 'cliente' | 'autos'; id: string }[]; nomes: string[]; fora: { nome: string; motivo: string }[] }
 }
 
 /** Assistente de IA (plano Sênior). Escreve rascunhos para o advogado revisar; nada é enviado nem protocolado daqui. */
@@ -40,6 +42,7 @@ export function AssistenteIA({ open, onOpenChange, ctx }: { open: boolean; onOpe
     acao, instrucao, texto,
     caso: { cliente: ctx.cliente?.nome, ...(caso?.dados ?? {}) },
     arquivos: arquivos.filter((a) => a.texto).map((a) => ({ nome: a.nome, texto: a.texto! })),
+    documentos: ctx.documentos?.itens,
   })
   const gerar = useMutation({
     mutationFn: (p: PedidoIA) => api.iaGerar(p),
@@ -93,6 +96,13 @@ export function AssistenteIA({ open, onOpenChange, ctx }: { open: boolean; onOpe
             placeholder={acao === 'minuta' ? 'Ex.: réplica à contestação do INSS, rebater a perda da qualidade de segurado.' : 'Ex.: profissão na época do acidente, foco na mobilidade do joelho.'} /></label>
         <label className="adm-campo"><span>Texto (cole aqui, se tiver)</span>
           <textarea className="hv-input" rows={5} maxLength={60000} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
+        {ctx.documentos && (
+          <div className="ia-docs" aria-label="Documentos do caso que vão junto">
+            <p className="ia-dica">Vão junto {ctx.documentos.nomes.length} documento(s) do caso. A IA lê o arquivo inteiro, e o envio fica registrado.</p>
+            <ul className="ia-arquivos">{ctx.documentos.nomes.map((n, i) => <li key={i}><span>{n}</span></li>)}</ul>
+            {ctx.documentos.fora.length > 0 && <p className="muted">Ficam de fora: {ctx.documentos.fora.map((f) => `${f.nome} (${f.motivo})`).join('; ')}.</p>}
+          </div>
+        )}
         <div className="ia-drive">
           {podeDrive && <Button variant="secondary" size="sm" loading={lendo} onClick={buscarNoDrive}>Escolher arquivos do Drive</Button>}
           {avisoDrive && <p className="muted">{avisoDrive}</p>}

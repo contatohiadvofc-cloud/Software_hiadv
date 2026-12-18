@@ -21,6 +21,7 @@ import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
 import { focarAoMontar } from '../lib/foco'
 import { PecasDoCaso } from './Pecas'
+import { DocumentosCaso } from './DocumentosCaso'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -437,6 +438,8 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
       <Checklist f={f} aoMudar={atualizar} />
 
       <PecasDoCaso casoId={f.id} />
+
+      <DocumentosCaso casoId={f.id} cliente={separarCodigoNome(f.cliente).nome} dadosCaso={{ 'benefício': f.produto, 'área': f.area, 'etapa': rotuloEtapa(f.status) }} />
 
       {f.beneficio && <InssLinhaCaso casoId={f.id} />}
 
