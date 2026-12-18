@@ -28,6 +28,7 @@ import { AreasDeAtuacao } from './AreasDeAtuacao'
 import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
+import { MetasDaEquipe, ResumoPorEmail } from './ResumoEmail'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -480,9 +481,10 @@ export function Configuracoes() {
   const limiteQ = useQuery({ queryKey: ['agentes-por-etapa', perfil?.escritorioId], queryFn: () => api.agentesPorEtapa(), enabled: !!perfil && gestor })
   const atualizar = () => { qc.invalidateQueries({ queryKey: ['integracoes'] }); qc.invalidateQueries({ queryKey: ['agentes'] }) }
 
-  const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Este aparelho e a sua agenda', secoes: [
+  const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Este aparelho, a agenda e o e-mail', secoes: [
     { id: 'aparelho', titulo: 'Este aparelho', dica: 'Desbloqueio rápido neste celular ou computador.', corpo: <DesbloqueioNesteAparelho /> },
     { id: 'agenda-google', titulo: 'Agenda no Google', dica: 'Seus prazos, perícias e audiências no calendário do celular.', corpo: <AgendaNoGoogle /> },
+    { id: 'resumo-email', titulo: 'Resumo por e-mail', dica: 'Seus prazos e compromissos do dia na caixa de entrada, às 7h.', corpo: <ResumoPorEmail /> },
   ] }
   const ajuda: Grupo = { id: 'ajuda', titulo: 'Ajuda', resumo: 'Manual e o que o seu plano inclui', secoes: [
     { id: 'manual', titulo: 'Manual do HiAdv', dica: 'Cada área, etapa e função explicada com as telas e setas.', corpo: manualCorpo },
@@ -512,6 +514,7 @@ export function Configuracoes() {
     ] },
     { id: 'rotina', titulo: 'Rotina da equipe', resumo: 'O que pede atenção e o que falhou', secoes: [
       { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
+      { id: 'metas', titulo: 'Metas da semana', dica: 'Quantas tarefas cada pessoa conclui e quantas no prazo. Entram no relatório da semana.', corpo: <MetasDaEquipe /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
       ...(gestor ? [{ id: 'exportar', titulo: 'Exportar dados', dica: 'Baixe tudo o que é do escritório, quando quiser.', corpo: <ExportarDados /> }] : []),
       { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir.', corpo: <Falhas /> },

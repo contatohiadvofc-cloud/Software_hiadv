@@ -2,6 +2,7 @@ import type { CategoriaChamado, Chamado, Cobranca, ConfigCobranca, DadosCobranca
 import type { AprendizadoIA } from './iaAprendizado'
 import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade, Etiqueta, NotaContato, EventoContato } from './conversas'
 import type { CanalChamada } from './chamada'
+import type { ConfigResumo, RelatorioSemana, ResumoDia, TipoResumo } from './resumoEmail'
 import type { ItemDia } from './seuDia'
 import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
@@ -263,6 +264,16 @@ export interface Api {
   /** Gera (ou troca) o link pessoal da agenda; o anterior deixa de funcionar. Devolve o endereço para o Google Agenda. */
   agendaLinkGerar(): Promise<string>
   agendaLinkExiste(): Promise<boolean>
+  /** Resumo por e-mail (hiadv66): o que a pessoa ligou e, para o Gestor, as metas da equipe. */
+  resumoConfig(): Promise<ConfigResumo>
+  /** Liga ou desliga os e-mails da própria pessoa. O semanal só fica ligado para o Gestor. */
+  resumoPrefsSalvar(diario: boolean, semanal: boolean): Promise<{ semanal: boolean }>
+  /** Só o Gestor. null = sem meta. */
+  metaSalvar(email: string, tarefasSemana: number | null, noPrazoPct: number | null): Promise<void>
+  /** O conteúdo que o e-mail levaria agora, só da própria pessoa. */
+  resumoPrevia(tipo: TipoResumo): Promise<ResumoDia | RelatorioSemana>
+  /** Manda a prévia para o próprio e-mail, uma vez por tipo por dia. */
+  resumoTeste(tipo: TipoResumo): Promise<void>
   /** Público: vagas de fundador que restam (de 20). */
   adesaoVagas(): Promise<number>
   /** Público: pedido de adesão. lista = entrou na lista de interesse (Sênior). */

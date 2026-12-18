@@ -26,6 +26,7 @@ import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente
 import { lerValor } from './financeiro'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
+import { lerConfigResumo, lerPrevia } from './resumoEmail'
 import type { Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import type { Portal } from './portal'
@@ -929,6 +930,28 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async agendaLinkExiste() {
       return verificar(await sb.rpc('hiadv_agenda_link_existe')) === true
+    },
+    async resumoConfig() {
+      return lerConfigResumo(verificar(await sb.rpc('hiadv_resumo_config')))
+    },
+    async resumoPrefsSalvar(diario, semanal) {
+      const r = okOuErro(verificar(await sb.rpc('hiadv_resumo_prefs_salvar', { p_diario: diario, p_semanal: semanal })))
+      return { semanal: r.semanal === true }
+    },
+    async metaSalvar(email, tarefasSemana, noPrazoPct) {
+      okOuErro(verificar(await sb.rpc('hiadv_meta_salvar', { p_email: email, p_tarefas_semana: tarefasSemana, p_no_prazo_pct: noPrazoPct })))
+    },
+    async resumoPrevia(tipo) {
+      return lerPrevia(tipo, verificar(await sb.rpc('hiadv_resumo_previa', { p_tipo: tipo })))
+    },
+    async resumoTeste(tipo) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/resumo-email`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'teste', tipo }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      okOuErro((await r.json().catch(() => null)) ?? { ok: false, erro: 'O envio de e-mail não respondeu. Tente de novo mais tarde.' })
     },
     async vagas() {
       const d = (verificar(await sb.rpc('rh_vaga_lista')) ?? []) as Record<string, unknown>[]

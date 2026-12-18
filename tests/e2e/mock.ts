@@ -86,6 +86,7 @@ const USER = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'an
 export async function simularSupabase(page: Page, c: Cenario = {}) {
   const estado = { funcao: [] as Array<Record<string, unknown>>, senhaCriada: false, atual: c.escritorios?.find((e) => e.atual)?.id ?? 'esc-1', falhas: c.falharSeuDia ?? 0, chamadasBusca: 0, movidos: [] as Array<Record<string, unknown>>, salvos: [] as Array<Record<string, unknown>>, tarefasMudadas: [] as Array<Record<string, unknown>>, tarefasCriadas: [] as Array<Record<string, unknown>>, beneficios: [] as Array<Record<string, unknown>>, gates: [] as Array<Record<string, unknown>>, rpcs: [] as Array<{ nome: string; corpo: Record<string, unknown> }>, uploads: [] as string[] }
   const feitas = new Set<string>()
+  const resumo = { diario: false, semanal: false, gestor: true, ultimo: null, metas: {} as Record<string, { tarefas_semana: number | null; no_prazo_pct: number | null }> }
   const pv = { chamados: [] as Record<string, unknown>[], feitos: {} as Record<string, { em: string; por: string }>, cobrancas: [] as Record<string, unknown>[] }
   const json = (r: Route, corpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
 
@@ -117,6 +118,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
       return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
+    }
+    if (p.endsWith('/functions/v1/resumo-email')) {
+      estado.rpcs.push({ nome: 'fn:resumo-email', corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> })
+      return json(r, { ok: true })
     }
     if (p.endsWith('/functions/v1/cobranca')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
@@ -316,6 +321,20 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_escritorio_contato') return json(r, { nome: 'Silva & Prado Advocacia', cidade: 'Joinville', whatsapp: '4733330000' })
       if (nome === 'hiadv_escritorio_contato_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_agenda_link_existe') return json(r, false)
+      if (nome === 'hiadv_resumo_config') return json(r, { ...resumo, metas: [{ email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado', ...resumo.metas['ana@silvaprado.exemplo.br'] }, { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza', ...resumo.metas['rafael@silvaprado.exemplo.br'] }] })
+      if (nome === 'hiadv_resumo_prefs_salvar' || nome === 'hiadv_meta_salvar') {
+        const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        estado.rpcs.push({ nome, corpo: b })
+        if (nome === 'hiadv_meta_salvar') resumo.metas[String(b.p_email)] = { tarefas_semana: b.p_tarefas_semana as number | null, no_prazo_pct: b.p_no_prazo_pct as number | null }
+        else { resumo.diario = b.p_diario === true; resumo.semanal = b.p_semanal === true }
+        return json(r, { ok: true, semanal: resumo.semanal })
+      }
+      if (nome === 'hiadv_resumo_previa') {
+        const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        return json(r, b.p_tipo === 'semanal'
+          ? { tipo: 'semanal', inicio: '2026-12-07', fim: '2026-12-13', escritorio: 'Silva & Prado', prazos_cumpridos: 3, prazos_vencidos: 0, casos_novos: 2, pessoas: [{ nome: 'Rafael Souza', feitas: 9, no_prazo: 9, atrasadas: 0, meta_tarefas: 8, meta_no_prazo: 90 }] }
+          : { tipo: 'diario', dia: '2026-12-18', nome: 'Ana', escritorio: 'Silva & Prado', prazos: [{ rotulo: 'Prazo fatal', iniciais: 'C. M.', data: '2026-12-18' }], hoje: [], atrasadas: 0, atrasadas_lista: [], pericias: [{ rotulo: 'Perícia médica', iniciais: 'M. S.', hora: '14:30' }], audiencias: [], publicacoes: 1 })
+      }
       if (nome === 'agenda_compromisso_criar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'hiadv_agenda_link_gerar') { registrar(); return json(r, { ok: true, token: 'e'.repeat(64) }) }
       if (nome === 'hiadv_adesao_vagas') return json(r, c.vagas ?? 20)
