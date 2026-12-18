@@ -312,3 +312,23 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
 - [x] Tabela "Quanto custa cada pessoa da equipe" depois dos planos, com o HiAdv e dois sistemas sem nome (Sistema A e B), preços públicos conferidos em 18/12/2026. No celular, a tabela vira lista.
 - [x] Testes: a mensagem aparece, o preço por pessoa bate com `PLANOS` e o site não cita concorrente pelo nome.
+
+
+## Asaas do escritório para cobrar honorários (18/12/2026)
+
+- Decisão do Felipe (18/12): o escritório cobra as parcelas de honorários pela própria conta Asaas, liberado a partir do Júnior (recurso `financeiro`). É diferente da função `cobranca`, que é a conta do HiAdv cobrando a mensalidade.
+- [x] SQL `hiadv50-asaas-honorarios.sql` (depende do hiadv45): conector `asaas` (chave `$aact_` no cofre, ambiente sandbox ou producao, endereço do aviso), tabelas `fin_cobrancas_asaas` (uma cobrança viva por parcela) e `cliente_asaas`, RPCs `hiadv_fin_cobrancas`, `hiadv_fin_asaas_preparar` e `hiadv_fin_asaas_cancelar_preparar`, e as do servidor (`conector_asaas_contexto`, `_gravar`, `_evento`, `_cancelado`, só service_role). Conferência: `select * from hiadv50_conferir();`. Testado em um Postgres local com tabelas de mentira (salvar chave, ambiente, webhook, preparar, duplicidade, CPF ausente, gravar, pago, vencido, outro escritório, permissão).
+- [x] Função `conectores`: testar (consulta o saldo), `asaas_cobrar` (cliente + cobrança UNDEFINED, linha digitável e Pix), `asaas_cancelar` (DELETE no Asaas) e o aviso `?w=` com o cabeçalho `asaas-access-token` igual ao token. O Asaas não avisa o cliente sozinho (`notificationDisabled`).
+- [x] Telas: cartão Asaas em Integrações → Financeiro; no Financeiro, "Gerar boleto/Pix" com confirmação (cliente, valor, vencimento no boleto, conta), "Abrir boleto", "Copiar Pix", "Cancelar boleto" e o lembrete do WhatsApp com o link. Pago pelo Asaas dá baixa sozinho; a baixa manual prevalece.
+- [ ] Aplicar o hiadv50 no TESTE e publicar a função `conectores` (com autorização), cadastrar uma conta sandbox do Asaas e testar uma emissão e um pagamento simulado.
+- [ ] Produção só com autorização dos gestores.
+
+## DRE, fechamento mensal, planilha do contador e NFS-e (18/12/2026)
+
+- Plano aprovado pelo Felipe (18/12). Tudo a partir do Júnior (recurso `financeiro`), em cima do PR do Asaas do escritório (hiadv50).
+- [x] SQL `hiadv70-financeiro-dre-fechamento-nfse.sql`: `fin_categorias` (lista sugerida no primeiro uso; a etiqueta do lançamento casa pelo nome; renomear leva os lançamentos junto), `hiadv_fin_dre` (regime de caixa, por mês e categoria), `fin_fechamentos` + gatilho `hiadv70_trava_mes` (nada recebido ou pago em mês fechado entra, muda ou sai; o servidor passa e fica na auditoria), `hiadv_fin_fechar`/`_fechar_previa`/`_reabrir` (só ADM, com motivo), `hiadv_fin_exportar` (exige `exportar`, registra na auditoria), `fin_notas` e as RPCs da nota (`hiadv_fin_notas`, `_nota_preparar`, `_nota_cancelar_preparar` e as do servidor `conector_nota_*`). Campos da nota no conector asaas: serviço municipal (ID ou código), nome, ISS, descrição padrão e NBS. Conferência: `select * from hiadv70_conferir();`. Testado num Postgres 16 local com tabelas de mentira (categorias, DRE, fechar, trava em valor/baixa retroativa/apagar/inserir, outro escritório, renomear, servidor, reabrir, exportar com e sem permissão, nota: sem serviço, sem CPF, saída, descrição curta, duplicidade, gravar, avisos fora de ordem, link não https, cancelar, outro escritório, sem plano).
+- [x] Função `conectores`: `asaas_nota` (POST /invoices ligada à cobrança paga no Asaas ou ao cliente) e `asaas_nota_cancelar` (POST /invoices/{id}/cancel); o aviso `?w=` do Asaas agora lê também os eventos `INVOICE_*`.
+- [x] Telas: aba "DRE e fechamento" no Financeiro (DRE do mês ou do ano, resultado por mês, Fechar o mês com conferência, Reabrir com motivo, Planilha do contador em CSV para Excel, Categorias), categoria em lista no "Nova entrada ou saída", selo "Fechado", "Emitir nota" com confirmação e descrição, número e PDF da nota na parcela, "Cancelar nota".
+- Testes: 14 de lógica novos (DRE, CSV, categorias, nota, corpo e aviso do Asaas) e 8 de tela novos em 3 tamanhos.
+- [ ] Aplicar o hiadv50 e o hiadv70 no TESTE, publicar a função `conectores` (com autorização) e emitir uma nota no sandbox do Asaas.
+- [ ] Produção só com autorização dos gestores.

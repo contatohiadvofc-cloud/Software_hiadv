@@ -18,7 +18,8 @@ import type { Api, Area, Escritorio, Perfil } from './api'
 import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
-import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
+import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
+import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
@@ -209,6 +210,25 @@ const LANCAMENTOS: Lancamento[] = [
   { id: 'l3', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 3/6 · Rita Moura', descricao: null, valor: 500, vencimento: `${mesAtual()}-28`, pagoEm: null, clienteId: 'c1', cliente: 'Rita Moura', telefone: '49999110001', honorarioId: 'h1' },
   { id: 'l4', sentido: 'saida', etiqueta: 'Despesas', titulo: 'Internet do escritório', descricao: null, valor: 120, vencimento: `${mesAtual()}-10`, pagoEm: `${mesAtual()}-10`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
 ]
+const mesPassado = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7) }
+LANCAMENTOS.push(
+  { id: 'l5', sentido: 'entrada', etiqueta: 'Honorários', titulo: 'Parcela 1/6 · Rita Moura', descricao: null, valor: 500, vencimento: `${mesPassado()}-05`, pagoEm: `${mesPassado()}-05`, clienteId: 'c1', cliente: 'Rita Moura', telefone: '49999110001', honorarioId: 'h1' },
+  { id: 'l6', sentido: 'entrada', etiqueta: 'Sucumbência', titulo: 'Sucumbência · José Lima', descricao: null, valor: 1850, vencimento: `${mesPassado()}-18`, pagoEm: `${mesPassado()}-18`, clienteId: 'c3', cliente: 'José Lima', telefone: null, honorarioId: null },
+  { id: 'l7', sentido: 'saida', etiqueta: 'Aluguel e condomínio', titulo: 'Aluguel da sala', descricao: null, valor: 900, vencimento: `${mesPassado()}-10`, pagoEm: `${mesPassado()}-10`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
+  { id: 'l8', sentido: 'saida', etiqueta: 'Impostos e taxas', titulo: 'DAS do Simples', descricao: null, valor: 142.3, vencimento: `${mesPassado()}-20`, pagoEm: `${mesPassado()}-20`, clienteId: null, cliente: null, telefone: null, honorarioId: null },
+)
+const CATEGORIAS_DEMO: CategoriaFin[] = ([
+  ['Honorários', 'entrada', 'receita'], ['Honorários de êxito', 'entrada', 'receita'], ['Sucumbência', 'entrada', 'receita'], ['Reembolso de custas', 'entrada', 'receita'], ['Outras receitas', 'entrada', 'receita'],
+  ['Impostos e taxas', 'saida', 'imposto'], ['Aluguel e condomínio', 'saida', 'despesa'], ['Pessoal e pró-labore', 'saida', 'despesa'], ['Sistemas e assinaturas', 'saida', 'despesa'],
+  ['Custas e diligências', 'saida', 'despesa'], ['Anuidade da OAB', 'saida', 'despesa'], ['Marketing', 'saida', 'despesa'], ['Outras despesas', 'saida', 'despesa'],
+] as const).map(([nome, sentido, grupo], i) => ({ id: `cat${i + 1}`, nome, sentido, grupo, ativo: true }))
+const FECHAMENTOS_DEMO: FechamentoMes[] = []
+const NOTAS_DEMO: NotaParcela[] = []
+const categoriaDe = (l: Lancamento) => CATEGORIAS_DEMO.find((c) => c.sentido === l.sentido && c.nome.toLowerCase() === l.etiqueta.trim().toLowerCase())
+const grupoDe = (l: Lancamento): GrupoDre => categoriaDe(l)?.grupo ?? (l.sentido === 'entrada' ? 'receita' : 'despesa')
+const travado = (d: string | null) => !!d && FECHAMENTOS_DEMO.some((f) => f.mes === d.slice(0, 7))
+/** Boletos da demonstração: nada sai do aparelho; o link aponta para a página do Asaas sandbox só como exemplo. */
+const COBRANCAS_DEMO: CobrancaParcela[] = []
 const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { clienteId: string })[] = [
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
@@ -929,13 +949,114 @@ export function criarApiDemo(): Api {
     },
     async finLancar(l) {
       const erro = validarLancamento(l); if (erro) throw new Error(erro)
+      if (l.pago && travado(l.vencimento)) throw new Error(`O mês de ${l.vencimento.slice(5, 7)}/${l.vencimento.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
       const cli = CLIENTES.find((c) => c.id === l.cliente)
       LANCAMENTOS.push({ id: `l${Date.now()}`, sentido: l.sentido, etiqueta: l.etiqueta.trim() || (l.sentido === 'entrada' ? 'Honorários' : 'Despesas'), titulo: l.titulo.trim(), descricao: null,
         valor: lerValor(l.valor)!, vencimento: l.vencimento, pagoEm: l.pago ? l.vencimento : null, clienteId: cli?.id ?? null, cliente: cli?.nome ?? null, telefone: cli?.telefone ?? null, honorarioId: null })
     },
     async finBaixar(id, pagoEm) {
       const l = LANCAMENTOS.find((x) => x.id === id); if (!l) throw new Error('Lançamento não encontrado.')
+      const dia = travado(l.pagoEm) ? l.pagoEm : travado(pagoEm) ? pagoEm : null
+      if (dia) throw new Error(`O mês de ${dia.slice(5, 7)}/${dia.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
       l.pagoEm = pagoEm
+    },
+    async finCobrancas() {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      const amb = asaas?.config.ambiente === 'producao' ? 'producao' : asaas ? 'sandbox' : null
+      return { ligado: !!asaas?.ativo, ambiente: amb, itens: COBRANCAS_DEMO.map((c) => ({ ...c })) }
+    },
+    async finAsaasCobrar(lancamentoId) {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      if (!asaas?.ativo) return { ok: false, mensagem: 'Ligue o Asaas do escritório em Integrações.' }
+      const l = LANCAMENTOS.find((x) => x.id === lancamentoId); if (!l) return { ok: false, mensagem: 'Parcela não encontrada.' }
+      const atual = [...COBRANCAS_DEMO].reverse().find((c) => c.lancamentoId === l.id)
+      const motivo = motivoSemBoleto(l, atual); if (motivo) return { ok: false, mensagem: motivo }
+      const n = COBRANCAS_DEMO.length + 1
+      COBRANCAS_DEMO.push({ id: `cob${n}`, lancamentoId: l.id, ambiente: asaas.config.ambiente === 'producao' ? 'producao' : 'sandbox', status: 'emitida', valor: l.valor,
+        vencimento: vencimentoBoleto(l.vencimento, new Date().toISOString().slice(0, 10)), linkFatura: `https://sandbox.asaas.com/i/demo${n}`,
+        linhaDigitavel: '00190.00009 01234.567890 12345.678901 1 99990000050000', pixCopia: '00020126580014br.gov.bcb.pix0136demonstracao-hiadv5204000053039865802BR6304ABCD', erro: null })
+      return { ok: true, mensagem: 'Na demonstração nada sai do aparelho: boleto de exemplo gerado.' }
+    },
+    async finAsaasCancelar(cobrancaId) {
+      const c = COBRANCAS_DEMO.find((x) => x.id === cobrancaId)
+      if (!c || !['emitida', 'vencida'].includes(c.status)) return { ok: false, mensagem: 'Só boleto em aberto pode ser cancelado.' }
+      c.status = 'cancelada'
+      return { ok: true, mensagem: 'Boleto cancelado.' }
+    },
+    async finCategorias() { return CATEGORIAS_DEMO.map((c) => ({ ...c })) },
+    async finCategoriaSalvar(c) {
+      const e = validarCategoria(c.nome); if (e) throw new Error(e)
+      const nome = c.nome.trim()
+      if (!c.id) {
+        const sentido = c.sentido ?? 'saida'
+        if (CATEGORIAS_DEMO.some((x) => x.sentido === sentido && x.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe uma categoria com esse nome.')
+        CATEGORIAS_DEMO.push({ id: `cat${Date.now()}`, nome, sentido, grupo: sentido === 'entrada' ? 'receita' : c.grupo === 'imposto' ? 'imposto' : 'despesa', ativo: true })
+        return
+      }
+      const x = CATEGORIAS_DEMO.find((k) => k.id === c.id); if (!x) throw new Error('Categoria não encontrada.')
+      if (x.nome !== nome) for (const l of LANCAMENTOS) if (l.sentido === x.sentido && l.etiqueta.trim().toLowerCase() === x.nome.toLowerCase()) l.etiqueta = nome
+      x.nome = nome; if (x.sentido === 'saida' && (c.grupo === 'imposto' || c.grupo === 'despesa')) x.grupo = c.grupo
+      if (typeof c.ativo === 'boolean') x.ativo = c.ativo
+    },
+    async finDre(de, ate) {
+      const m = new Map<string, { mes: string; sentido: Lancamento['sentido']; categoria: string; grupo: GrupoDre; total: number; qtd: number }>()
+      for (const l of LANCAMENTOS) {
+        if (!l.pagoEm || l.pagoEm < de || l.pagoEm > ate) continue
+        const categoria = categoriaDe(l)?.nome ?? (l.etiqueta.trim() || 'Sem categoria')
+        const k = `${l.pagoEm.slice(0, 7)}|${l.sentido}|${categoria}`
+        const x = m.get(k) ?? { mes: l.pagoEm.slice(0, 7), sentido: l.sentido, categoria, grupo: grupoDe(l), total: 0, qtd: 0 }
+        x.total = Math.round((x.total + l.valor) * 100) / 100; x.qtd++; m.set(k, x)
+      }
+      return [...m.values()]
+    },
+    async finFechamentos(de, ate) { return FECHAMENTOS_DEMO.filter((f) => f.mes >= de.slice(0, 7) && f.mes <= ate.slice(0, 7)).map((f) => ({ ...f })) },
+    async finFecharPrevia(mes) {
+      const doMes = (d: string | null) => !!d && d.slice(0, 7) === mes
+      const soma = (s: Lancamento['sentido']) => Math.round(LANCAMENTOS.filter((l) => l.sentido === s && doMes(l.pagoEm)).reduce((t, l) => t + l.valor, 0) * 100) / 100
+      return { recebido: soma('entrada'), pago: soma('saida'), pendentes: LANCAMENTOS.filter((l) => !l.pagoEm && doMes(l.vencimento)).length, fechado: travado(`${mes}-01`), pode: mes < new Date().toISOString().slice(0, 7) }
+    },
+    async finFechar(mes) {
+      const p = await this.finFecharPrevia(mes)
+      if (!p.pode) throw new Error('Só dá para fechar um mês que já terminou.')
+      if (p.fechado) throw new Error('Este mês já está fechado.')
+      FECHAMENTOS_DEMO.push({ mes, fechadoPor: 'voce@demo', fechadoEm: new Date().toISOString(), recebido: p.recebido, pago: p.pago, pendentes: p.pendentes })
+    },
+    async finReabrir(mes, motivo) {
+      if (motivo.trim().length < 5) throw new Error('Escreva o motivo (pelo menos 5 letras).')
+      const i = FECHAMENTOS_DEMO.findIndex((f) => f.mes === mes); if (i < 0) throw new Error('Este mês não está fechado.')
+      FECHAMENTOS_DEMO.splice(i, 1)
+    },
+    async finExportar(de, ate) {
+      return LANCAMENTOS.filter((l) => l.pagoEm && l.pagoEm >= de && l.pagoEm <= ate).sort((a, b) => a.pagoEm!.localeCompare(b.pagoEm!)).map((l) => ({
+        data: l.pagoEm!, vencimento: l.vencimento, sentido: l.sentido, categoria: categoriaDe(l)?.nome ?? (l.etiqueta.trim() || 'Sem categoria'), grupo: grupoDe(l),
+        descricao: l.titulo, cliente: l.cliente, documento: l.clienteId ? CPFS[l.clienteId] ?? null : null, valor: l.valor,
+        forma: COBRANCAS_DEMO.some((c) => c.lancamentoId === l.id && c.status === 'paga') ? 'Asaas' : 'Baixa manual',
+        nota: NOTAS_DEMO.find((n) => n.lancamentoId === l.id && n.status === 'emitida')?.numero ?? null,
+      }))
+    },
+    async finNotas() {
+      const asaas = CONECTORES_DEMO.find((c) => c.conector === 'asaas')
+      const cfg = (asaas?.config ?? {}) as Record<string, string>
+      const ligado = !!asaas?.ativo && !!cfg.nfse_servico_nome && !!(cfg.nfse_servico_id || cfg.nfse_servico_codigo)
+      return { ligado, servico: cfg.nfse_servico_nome ?? null, descricao: cfg.nfse_descricao ?? null, iss: cfg.nfse_iss ?? null, ambiente: asaas ? (cfg.ambiente === 'producao' ? 'producao' : 'sandbox') : null, itens: NOTAS_DEMO.map((n) => ({ ...n })) }
+    },
+    async finAsaasNota(lancamentoId, descricao) {
+      const notas = await this.finNotas('', '')
+      if (!notas.ligado) return { ok: false, mensagem: 'Preencha o serviço municipal da nota no Asaas, em Integrações.' }
+      const l = LANCAMENTOS.find((x) => x.id === lancamentoId); if (!l) return { ok: false, mensagem: 'Parcela não encontrada.' }
+      const atual = [...NOTAS_DEMO].reverse().find((n) => n.lancamentoId === l.id)
+      const motivo = motivoSemNota(l, atual); if (motivo) return { ok: false, mensagem: motivo }
+      if (!l.clienteId || !CPFS[l.clienteId]) return { ok: false, mensagem: 'Cadastre o CPF ou CNPJ do cliente para emitir a nota.' }
+      if (descricao.trim().length < 5) return { ok: false, mensagem: 'Descreva o serviço (5 a 1000 letras).' }
+      const n = NOTAS_DEMO.length + 1
+      NOTAS_DEMO.push({ id: `nf${n}`, lancamentoId: l.id, ambiente: notas.ambiente ?? 'sandbox', status: 'emitida', valor: l.valor, descricao: descricao.trim(), numero: String(1000 + n), linkPdf: null, linkXml: null, erro: null })
+      return { ok: true, mensagem: 'Na demonstração nada sai do aparelho: nota de exemplo emitida.' }
+    },
+    async finAsaasNotaCancelar(notaId) {
+      const n = NOTAS_DEMO.find((x) => x.id === notaId)
+      if (!n || !notaCancelavel(n)) return { ok: false, mensagem: 'Esta nota não pode ser cancelada agora.' }
+      n.status = 'cancelada'
+      return { ok: true, mensagem: 'Nota cancelada.' }
     },
     async honorarioCriar(h) {
       const erro = validarHonorario(h); if (erro) throw new Error(erro)

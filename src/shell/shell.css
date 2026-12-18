@@ -520,6 +520,11 @@ li.hv-row.cliente-caso { cursor: default; }
 .fin-valor { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .fin-linha[data-sentido="saida"] .fin-valor { color: var(--ink-2); }
 .fin-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; }
+.fin-sub[data-boleto="paga"] { color: var(--success); }
+.fin-sub[data-boleto="erro"], .fin-sub[data-boleto="vencida"] { color: var(--danger); }
+.fin-confirma { display: grid; grid-template-columns: auto 1fr; gap: var(--s-1) var(--s-3); margin: 0 0 var(--s-3); }
+.fin-confirma dt { color: var(--ink-2); }
+.fin-confirma dd { margin: 0; font-weight: 600; }
 a.hv-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 
 /* Documentos */
@@ -1936,6 +1941,34 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .sd-lateral .hv-row .texto { grid-area: texto; }
 .sd-lateral .hv-row .quem { grid-area: quem; text-align: left; }
 .sd-lateral .hv-barra { flex-wrap: wrap; }
+
+/* Financeiro: DRE, fechamento, categorias e nota fiscal (hiadv70) */
+.fin-abas { margin: 0 0 var(--s-3); }
+.fin-selo { margin-left: var(--s-2); padding: 2px 10px; border-radius: 999px; background: var(--check); color: var(--check-ink); font-size: var(--fs-sm); font-weight: 600; }
+.fin-travado { align-self: center; }
+.fin-sub[data-nota="emitida"] { color: var(--success); }
+.fin-sub[data-nota="erro"], .fin-sub[data-nota="cancelamento_negado"] { color: var(--danger); }
+.dre-tabela { width: 100%; border-collapse: collapse; }
+.dre-tabela th { text-align: left; font-weight: 400; padding: 6px 0; overflow-wrap: anywhere; }
+.dre-tabela td { text-align: right; padding: 6px 0 6px var(--s-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dre-item th { padding-left: var(--s-3); color: var(--ink-2); }
+.dre-item td { color: var(--ink-2); }
+.dre-grupo th, .dre-grupo td, .dre-sub th, .dre-sub td { font-weight: 600; border-top: 1px solid var(--line); }
+.dre-resultado th, .dre-resultado td { font-weight: 700; font-size: 1.05rem; border-top: 2px solid var(--ink); padding-top: var(--s-2); }
+.dre-resultado[data-tom="risco"] td { color: var(--danger); }
+.dre-meses { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: var(--s-2); }
+.dre-meses li { display: grid; gap: 2px; padding: var(--s-2); border-radius: var(--r); background: var(--bg); }
+.dre-meses li span { font-size: var(--fs-sm); color: var(--ink-2); text-transform: capitalize; }
+.dre-meses li[data-tom="risco"] strong { color: var(--danger); }
+.fin-fechamento p { margin: 0 0 var(--s-2); }
+.fin-aviso { color: var(--warning); }
+.fin-cats h3 { font-size: var(--fs-sm); color: var(--ink-2); margin: var(--s-2) 0 var(--s-1); font-weight: 600; }
+.fin-cats-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
+.fin-cats-lista li { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; border-radius: 999px; background: var(--bg); }
+.fin-cats-lista li[data-arquivada] span { color: var(--ink-2); text-decoration: line-through; }
+.fin-cats-nova { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+@media (min-width: 640px) { .fin-cats-nova { grid-template-columns: 1fr auto auto; align-items: end; } }
+.fin-dre-nota { margin-top: var(--s-3); }
 .sh-campo, .fl-campo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; min-width: 0; }
 .ficha-cliente-link { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); text-decoration: none; padding: 4px 10px; border-radius: var(--r-pill); }
 .ficha-cliente-link:hover { background: var(--accent-soft); }
