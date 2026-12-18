@@ -188,3 +188,15 @@ button { font: inherit; }
 
 /* títulos sem serifa: um pouco mais firmes e apertados */
 .mp-ola, .mp-fase, .mp-titulo-tela, .mp-fora h1, .mp-dia b { letter-spacing: -0.02em; font-weight: 700; }
+
+/* Lembrete do compromisso (7 dias, véspera e no dia) */
+.mp-lembrete { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: var(--r); background: var(--acc-soft); box-shadow: inset 4px 0 0 var(--acc); }
+.mp-lembrete[data-marco='hoje'], .mp-lembrete[data-marco='amanha'] { background: var(--alerta-soft); box-shadow: inset 4px 0 0 var(--alerta); }
+.mp-lembrete h2 { margin: 0; font-size: 20px; line-height: 1.25; }
+.mp-lem-quando { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mp-lem-texto { margin: 4px 0 0; }
+.mp-lem-levar-t { margin: 6px 0 0; font-weight: 700; font-size: 15px; }
+.mp-lem-levar { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.mp-lembrete .mp-comp-acoes .mp-btn { text-decoration: none; }
+.mp-chave { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.mp-chave input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--acc); }

@@ -284,3 +284,14 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+
+## Lembretes de perícia e audiência ao cliente · hiadv63 (18/12/2026)
+
+- [x] Meu Processo: lembrete no topo 7 dias antes (a semana toda), na véspera e no dia, com hora, local, "O que levar", "Como chegar" e "Avisar a equipe". Calculado a partir dos compromissos que o cliente já vê, sem SQL novo (`src/mp/lembrete.ts`).
+- [x] Agenda do celular (.ics) com três alarmes: 7 dias antes, na véspera e 3 horas antes.
+- [x] WhatsApp opcional, só pela API oficial e só com o modelo aprovado pela Meta (categoria Utilidade, parâmetros nomeados): o Gestor liga em Configurações › Escritório › Lembretes ao cliente (confirmação do modelo aprovado + auditoria), e o próprio cliente aceita no Meu Processo (auditoria). Texto sem CID, laudo, CPF ou número do processo.
+- [x] Função `lembretes` (nova, separada da `conectores`): o agendador chama de hora em hora; manda das 8h às 20h de Brasília; um registro por compromisso, data e marco, sem repetir; remarcou, vale a data nova; falha não reenvia sozinha e aparece no contador.
+- Testes: 674 de lógica (10 novos) e e2e do lembrete e das Configurações. SQL conferido em Postgres 16 local com tabelas de mentira (`hiadv63_conferir()` todo true; rodar duas vezes não quebra).
+- [ ] Rodar o `docs/sql/hiadv63-lembretes-cliente.sql` no Supabase de teste e conferir com `select * from hiadv63_conferir()`.
+- [ ] Publicar a função `lembretes` no teste e criar o agendador (bloco comentado no fim do SQL).
+- [ ] Cadastrar o modelo `lembrete_compromisso` na Meta (texto em Configurações) e esperar a aprovação antes de ligar.
