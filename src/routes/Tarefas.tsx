@@ -204,7 +204,7 @@ export function Tarefas() {
       <div className="pagina-cabeca">
         <div>
           <h1>Tarefas</h1>
-          {q.isSuccess && <p className="muted">{total} {total === 1 ? 'aberta' : 'abertas'}</p>}
+          {q.isSuccess && <p className="muted">{total} {total === 1 ? 'aberta' : 'abertas'}{quem === 'minhas' ? ', só as suas' : quem === 'todas' ? (gestor ? ', de toda a equipe' : ', suas e da equipe') : `, de ${pessoas.find((p) => p.email === quem)?.nome.split(' ')[0] ?? 'outra pessoa'}`}</p>}
         </div>
         <div className="pagina-acoes">
           <Button variant="secondary" onClick={() => setPrazoAberto(true)}>Calcular prazo</Button>

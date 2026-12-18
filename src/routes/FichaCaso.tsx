@@ -299,11 +299,13 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
       <p className="ficha-protocolo">
         {protocolo
           ? <>Protocolo <strong>{protocolo.numero}</strong>{protocolo.data && <span className="muted"> · {dataCurta(protocolo.data)}</span>}</>
-          : <span className="muted">Sem protocolo registrado.</span>}
+          : f.status === 'protocolado'
+            ? <span className="ficha-falta">Falta o número do protocolo.</span>
+            : <span className="muted">Sem protocolo registrado.</span>}
       </p>
       {acao === null && (
         <div className="catalogo-linha">
-          {temProtocolado && f.status !== 'protocolado' && <Button size="sm" variant="secondary" onClick={() => abrir('protocolo')}>Registrar protocolo</Button>}
+          {temProtocolado && (f.status !== 'protocolado' || !protocolo) && <Button size="sm" variant="secondary" onClick={() => abrir('protocolo')}>Registrar protocolo</Button>}
           <Button size="sm" variant="secondary" onClick={() => abrir('exigencia')}>Registrar exigência</Button>
           {outras.length > 0 && <Button size="sm" variant="ghost" onClick={() => abrir('via')}>Mudar de via</Button>}
         </div>

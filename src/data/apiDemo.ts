@@ -350,10 +350,10 @@ function tarefasDemo() {
     { id: 't2', titulo: 'Contestação', detalhe: 'Bruno Teixeira x Metalúrgica Alfa', prazo: dia(-1), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
     { id: 't3', titulo: 'Manifestação sobre o laudo', detalhe: 'José Lima · previdenciário', prazo: dia(0), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta', conferidoPor: EQUIPE[1].email, conferidoEm: new Date(Date.now() - 86400000).toISOString() },
     { id: 't4', titulo: 'Conferir documentos recebidos', detalhe: 'Paula Nunes', prazo: dia(0), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
-    { id: 't5', titulo: 'Recurso ordinário', detalhe: 'Diego Alves x Comércio Beta', prazo: dia(4), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
+    { id: 't5', titulo: 'Recurso ordinário', detalhe: 'Diego Alves x Comércio Beta', prazo: fatalDemo(4), fatal: true, responsavel: EQUIPE[1].email, status: 'aberta' },
     { id: 't6', titulo: 'Calcular verbas rescisórias', detalhe: 'Lúcia Farias', prazo: dia(12), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
     { id: 't7', titulo: 'Organizar pasta do cliente', detalhe: 'Marcos Dias', prazo: null, fatal: false, responsavel: null, status: 'aberta' },
-    { id: 'tp1', titulo: 'Manifestação sobre o laudo · Rita Moura', detalhe: 'Intimação: manifestar-se sobre o laudo pericial juntado no evento 32 (15 dias).', prazo: dia(14), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta' },
+    { id: 'tp1', titulo: 'Manifestação sobre o laudo · Rita Moura', detalhe: 'Intimação: manifestar-se sobre o laudo pericial juntado no evento 32 (15 dias).', prazo: diasUteisDemo(dia(0), 15), fatal: true, responsavel: EQUIPE[0].email, status: 'aberta' },
     { id: 't8', titulo: 'Pedir exames atualizados · Rita Moura', detalhe: 'Levar para a perícia: raio-x do punho e laudo do ortopedista.', prazo: dia(1), fatal: false, responsavel: EQUIPE[3].email, status: 'aberta' },
     { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
     { id: 't10', titulo: 'Decisão: analisar e avisar a cliente · Rita Moura', detalhe: 'Lançada antes de ligar ao caso: abra e use "Ligar a um caso".', prazo: dia(3), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
@@ -390,6 +390,37 @@ const SUB_DEMO: Record<string, string> = {
 
 function dia(n: number): string {
   return diaSP(new Date(Date.now() + n * 86400000))
+}
+
+/** Na prévia, o que não conta no prazo: fim de semana, feriados nacionais, Carnaval e o recesso forense
+ *  de 20/12 a 20/01 (CPC, art. 220). O servidor de verdade usa a tabela de feriados do escritório. */
+const FERIADOS_FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
+/** Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi, contados a partir da Páscoa. */
+function feriadosMoveis(ano: number): string[] {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), diaP = ((h + l - 7 * m + 114) % 31) + 1
+  const pascoa = Date.UTC(ano, mes - 1, diaP, 12)
+  return [-48, -47, -2, 60].map((n) => new Date(pascoa + n * 86400000).toISOString().slice(0, 10))
+}
+function naoContaDemo(d: Date): boolean {
+  const iso = d.toISOString().slice(0, 10), md = iso.slice(5)
+  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || FERIADOS_FIXOS.includes(md) || md >= '12-20' || md <= '01-20' ||
+    feriadosMoveis(d.getUTCFullYear()).includes(iso)
+}
+/** Prazo fatal da prévia daqui a `n` dias, empurrado para o próximo dia que conta. */
+function fatalDemo(n: number): string {
+  const d = new Date(`${dia(n)}T12:00:00Z`)
+  while (naoContaDemo(d)) d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+/** Fim de um prazo de `n` dias úteis contados a partir do dia seguinte a `inicio` (aaaa-mm-dd). */
+export function diasUteisDemo(inicio: string, n: number): string {
+  const d = new Date(`${inicio}T12:00:00Z`)
+  let k = 0
+  while (k < n) { d.setUTCDate(d.getUTCDate() + 1); if (!naoContaDemo(d)) k++ }
+  return d.toISOString().slice(0, 10)
 }
 
 function ler(): boolean { try { return sessionStorage.getItem('hiadv-demo') === '1' } catch { return false } }
@@ -1034,7 +1065,7 @@ export function criarApiDemo(): Api {
     async removerFeriadoLocal(id) { const i = FERIADOS_LOCAIS_DEMO.findIndex((f) => f.id === id); if (i >= 0) FERIADOS_LOCAIS_DEMO.splice(i, 1) },
     async calcularPrazo(p) {
       const erro = validarPrazo(p); if (erro) throw new Error(erro)
-      const util = (d: Date) => d.getUTCDay() !== 0 && d.getUTCDay() !== 6
+      const util = (d: Date) => !naoContaDemo(d)
       const d = new Date(p.inicio + 'T12:00:00Z')
       if (p.disponibilizacao) { do d.setUTCDate(d.getUTCDate() + 1); while (!util(d)) }
       const publicacao = d.toISOString().slice(0, 10)

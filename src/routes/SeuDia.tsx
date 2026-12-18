@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useItensDoDia } from '../data/consultas'
 import { useApi, useSessao } from '../lib/contexto'
-import { rotuloAtencao, type ItemAtencao } from '../data/atencao'
+import { prazoVencido, rotuloAtencao, type ItemAtencao } from '../data/atencao'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
 import { FichaCaso } from './FichaCaso'
@@ -88,10 +88,12 @@ function Atencao() {
       <ul className="seu-dia-lista atencao-lista">
         {itens.map((it) => {
           const quem = it.escalado ? nomeCurto(it.responsavel) : null
+          const hojeSP = diaSP(new Date())
+          const rotulo = rotuloAtencao(it, hojeSP)
           return (
-            <li key={`${it.tipo}-${it.id}`} className="hv-row atencao-item" data-gravidade={it.gravidade}>
-              <span className="tipo"><span className="hv-dot" data-tipo={it.tipo} aria-hidden="true" />{rotuloAtencao(it)}</span>
-              <button type="button" className="texto hv-row-texto" onClick={() => setAlvo(alvoDeAtencao(it, rotuloAtencao(it)))}>
+            <li key={`${it.tipo}-${it.id}`} className="hv-row atencao-item" data-gravidade={it.gravidade} data-tipo={it.tipo} data-vencido={prazoVencido(it, hojeSP) || undefined}>
+              <span className="tipo"><span className="hv-dot" data-tipo={it.tipo} aria-hidden="true" />{rotulo}</span>
+              <button type="button" className="texto hv-row-texto" onClick={() => setAlvo(alvoDeAtencao(it, rotulo))}>
                 <span className="titulo">{it.tipo === 'prazo' ? it.titulo : nomeLimpo(it.titulo)}</span><span className="sub">{it.detalhe}{quem && ` · com ${quem}`}</span>
               </button>
               <span className="atencao-acao">

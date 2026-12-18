@@ -13,7 +13,7 @@ test('seu dia: precisa de atenção em ordem, com quem é o responsável e prepa
   await expect(page).toHaveURL(/\/seu-dia$/)
   const painel = page.getByRole('region', { name: 'Precisa de atenção' })
   await expect(painel.locator('.atencao-item')).toHaveCount(3)
-  await expect(painel.locator('.atencao-item').first()).toContainText('Prazo fatal')
+  await expect(painel.locator('.atencao-item').first()).toContainText(/Prazo (fatal|vencido)/) // 24/11: vencido depois dessa data
   await expect(painel.locator('.atencao-item').nth(1)).toContainText('Preparar perícia')
   await expect(painel.getByText(/há 14 dias · com Julia/)).toBeVisible()
   await painel.getByRole('button', { name: 'Criar preparação' }).click()
