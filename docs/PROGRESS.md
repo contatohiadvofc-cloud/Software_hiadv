@@ -284,3 +284,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+
+## Distribuição das conversas do WhatsApp · hiadv68 (18/12/2026)
+- [x] Configurações › Rotina da equipe › "Conversas do WhatsApp" (só o gestor, com WhatsApp ou captação no plano): quem recebe, "Um de cada vez" (ordem ajustável) ou "Menos conversas abertas", expediente do escritório (dias e horas) e horário próprio por pessoa, e "Cliente que volta" (padrão 90 dias, zero desliga). Mostra quem recebe uma conversa nova agora.
+- [x] Servidor: `hiadv68_escolher` decide no recebimento do WhatsApp, do formulário do site e do Lead Ads. Cliente que volta dentro do prazo fica com o mesmo atendente ativo; no expediente, só quem está trabalhando; fora dele, quem começa primeiro. Sem configuração salva, vale o jeito de antes (menos atendimentos abertos, toda a equipe). O expediente usa `escritorio_expediente`, a mesma tabela do horário de acesso (hiadv65).
+- [x] Card de Atendimentos: uma linha com o motivo (na vez do rodízio, menos conversas abertas, fora do expediente, voltou em N dias). SQL testado em Postgres 16 com dados fictícios.
+- [ ] Aplicar o `docs/sql/hiadv68-distribuicao-conversas.sql` no Supabase de teste (depois do hiadv38 e do hiadv39), conferir e só depois na produção, com o ok dos gestores.

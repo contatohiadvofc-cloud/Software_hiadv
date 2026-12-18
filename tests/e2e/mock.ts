@@ -75,6 +75,9 @@ export type Cenario = {
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
   acessosEquipe?: Array<Record<string, unknown>>
+  /** hiadv68: resposta de distribuicao_obter e motivos dos atendimentos. */
+  distribuicao?: Record<string, unknown>
+  leadsDistribuicao?: Array<{ id: string; distribuicao: string }>
 }
 
 function b64url(o: object) {
@@ -285,6 +288,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         return json(r, { ok: true, simulado: b.p_simular, novos: linhas.length - erros, existentes: 0, erros, linhas })
       }
       if (nome === 'hiadv_leads') return json(r, c.leads ?? [])
+      if (nome === 'hiadv_leads_distribuicao') return json(r, c.leadsDistribuicao ?? [])
+      if (nome === 'distribuicao_obter') return json(r, { ok: true, ...(c.distribuicao ?? {}) })
+      if (nome === 'distribuicao_salvar') { const b = registrar() as { p: Record<string, unknown> }; return json(r, { ok: true, ...(c.distribuicao ?? {}), configurado: true, modo: b.p.modo, retorno_dias: b.p.retorno_dias, expediente: b.p.expediente, agora: { email: 'ana@silvaprado.exemplo.br', motivo: b.p.modo } }) }
       if (nome === 'hiadv_lead_salvar') {
         const b = registrar() as { p_id: string | null; p: Record<string, unknown> }
         const lista = c.leads ?? (c.leads = [])

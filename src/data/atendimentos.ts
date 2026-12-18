@@ -2,6 +2,8 @@ export type EtapaLead = 'novo' | 'conversa' | 'proposta' | 'contratou' | 'perdid
 export type Lead = {
   id: string; nome: string; telefone: string | null; origem: string | null; area: string | null; assunto: string | null
   etapa: EtapaLead; motivoPerda: string | null; responsavel: string | null; proximoContato: string | null; clienteId: string | null; criadoEm: string
+  /** Por que foi para o responsável (hiadv68): 'vez', 'carga', 'fora' ou 'retorno:<dias>'. */
+  distribuicao?: string | null
 }
 export type NovoLead = { nome: string; telefone: string; origem: string; area: string; assunto: string; responsavel: string; proximoContato: string }
 

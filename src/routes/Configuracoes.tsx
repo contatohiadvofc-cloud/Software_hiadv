@@ -28,6 +28,7 @@ import { AreasDeAtuacao } from './AreasDeAtuacao'
 import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
+import { DistribuicaoConversas } from './DistribuicaoConversas'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -513,6 +514,7 @@ export function Configuracoes() {
     { id: 'rotina', titulo: 'Rotina da equipe', resumo: 'O que pede atenção e o que falhou', secoes: [
       { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
+      ...(gestor ? [{ id: 'conversas-whatsapp', titulo: 'Conversas do WhatsApp', dica: 'Quem recebe cada conversa nova do WhatsApp, do site e do Lead Ads.', corpo: <DistribuicaoConversas /> }] : []),
       ...(gestor ? [{ id: 'exportar', titulo: 'Exportar dados', dica: 'Baixe tudo o que é do escritório, quando quiser.', corpo: <ExportarDados /> }] : []),
       { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir.', corpo: <Falhas /> },
     ] },

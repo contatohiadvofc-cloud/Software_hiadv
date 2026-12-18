@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useAreas } from '../data/consultas'
 import { ETAPAS_ABERTAS, MODELO_PLANILHA, MOTIVOS_PERDA, ORIGENS, lerPlanilhaAtendimentos, type LeituraPlanilha, colunasDoFunil, contatoAtrasado, filtrarLeads, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
+import { rotuloMotivo } from '../data/distribuicao'
 import { PRODUTOS_PREV, areaPrevidenciaria } from '../data/cadastro'
 import { linkWhatsapp, telefoneTela } from '../data/clientes'
 import { dataTela } from '../data/publicacoes'
@@ -269,6 +270,7 @@ function CartaoLead({ l, hoje, equipe, aoEditar, aoMover, arrasto, engolirClique
         {l.proximoContato && <span data-parado={atrasado ? 'true' : undefined}>{atrasado ? 'Contato atrasado' : l.proximoContato === hoje ? 'Falar hoje' : `Falar em ${dataTela(l.proximoContato)}`}</span>}
         {l.responsavel && <span>{equipe.get(l.responsavel) ?? l.responsavel.split('@')[0]}</span>}
       </span>
+      {rotuloMotivo(l.distribuicao) && <span className="cartao-sub lead-dist">{rotuloMotivo(l.distribuicao)}</span>}
       <div className="lead-acoes">
         {wa && <a className="hv-btn" data-variant="secondary" data-size="sm" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${l.nome}, ${telefoneTela(l.telefone)}`}>WhatsApp</a>}
         <div className="cartao-mover"><MenuMover rotulo={`Mover para: ${l.nome}`} aoEscolher={(e) => aoMover(l, e as EtapaLead)}

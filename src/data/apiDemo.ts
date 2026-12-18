@@ -40,6 +40,7 @@ import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
+import { EXPEDIENTE_PADRAO, escolher, validarDistribuicao, type Distribuicao } from './distribuicao'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 const EQUIPE_DEMO: MembroAcesso[] = [
@@ -50,8 +51,8 @@ const EQUIPE_DEMO: MembroAcesso[] = [
 ]
 const hojeDemo = () => new Date().toISOString().slice(0, 10)
 const LEADS: Lead[] = [
-  { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString() },
-  { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString() },
+  { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString(), distribuicao: 'vez' },
+  { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString(), distribuicao: 'retorno:40' },
   { id: 'ld3', nome: 'Sérgio Batista', telefone: null, origem: 'Site', area: 'judicial', assunto: 'Auxílio-doença negado.', etapa: 'proposta', motivoPerda: null, responsavel: null, proximoContato: null, clienteId: null, criadoEm: new Date(Date.now() - 9 * 864e5).toISOString() },
 ]
 const HORAS: (RegistroHoras & { cliente: string })[] = [
@@ -257,6 +258,18 @@ const EQUIPE: Pessoa[] = [
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima' }, { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis' },
 ]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
+let DIST_DEMO: Omit<Distribuicao, 'pessoas' | 'agora'> & { pessoas: Array<Pick<Distribuicao['pessoas'][number], 'email' | 'incluida' | 'horario'>> } | null = null
+function distribuicaoDemo(): Distribuicao {
+  const abertas = (email: string) => LEADS.filter((l) => l.responsavel === email && ['novo', 'conversa', 'proposta'].includes(l.etapa)).length
+  const salvo = DIST_DEMO
+  const ordem = salvo ? [...salvo.pessoas.map((p) => p.email), ...EQUIPE.map((p) => p.email).filter((e) => !salvo.pessoas.some((p) => p.email === e))] : EQUIPE.map((p) => p.email)
+  const pessoas = ordem.map((email) => {
+    const s = salvo?.pessoas.find((p) => p.email === email)
+    return { email, nome: EQUIPE.find((p) => p.email === email)?.nome ?? email, incluida: salvo ? !!s?.incluida : true, horario: s?.horario ? { ...s.horario, dias: [...s.horario.dias] } : null, abertas: abertas(email) }
+  })
+  const base = salvo ?? { configurado: false, modo: 'carga' as const, retornoDias: 90, expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, ultimo: null }
+  return { ...base, expediente: { ...base.expediente, dias: [...base.expediente.dias] }, pessoas, agora: base.configurado ? escolher({ ...base, pessoas }, new Date()) : null }
+}
 function tarefasDemo() {
   TAREFAS ??= [
     { id: 't1', titulo: 'Pedir CTPS ao cliente', detalhe: 'Carla Mendes · trabalhista', prazo: dia(-2), fatal: false, responsavel: EQUIPE[2].email, status: 'aberta' },
@@ -1005,6 +1018,14 @@ export function criarApiDemo(): Api {
       return { simulado: simular, novos, existentes, erros, linhas }
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async distribuicao() { return distribuicaoDemo() },
+    async salvarDistribuicao(d) {
+      const erro = validarDistribuicao(d)
+      if (erro) throw new Error(erro)
+      DIST_DEMO = { configurado: true, modo: d.modo, retornoDias: d.retornoDias, expediente: { ...d.expediente, dias: [...d.expediente.dias] }, ultimo: DIST_DEMO?.ultimo ?? null,
+        pessoas: d.pessoas.map((p) => ({ email: p.email, incluida: p.incluida, horario: p.horario ? { ...p.horario, dias: [...p.horario.dias] } : null })) }
+      return distribuicaoDemo()
+    },
     async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
     async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
     async importarLeads(linhas) {

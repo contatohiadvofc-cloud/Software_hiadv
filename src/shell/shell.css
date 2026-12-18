@@ -536,6 +536,7 @@ a.hv-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 /* Atendimentos */
 .quadro-3 { grid-auto-columns: minmax(260px, 1fr); }
 .lead-assunto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lead-dist { font-size: var(--fs-xs); color: var(--ink-3); }
 .lead-acoes { display: flex; gap: var(--s-2); align-items: end; }
 .lead-acoes .cartao-mover { flex: 1; }
 .lead-acoes .hv-btn { margin-top: var(--s-1); text-decoration: none; }
@@ -987,6 +988,23 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .rg-salvar span { margin-right:auto; color:var(--ink-3); font-size:var(--fs-sm) }
 .rg-salvar[data-alterado] span { color:var(--ink); font-weight:600 }
 @media (max-width: 600px) { .rg-linha { flex-direction:column; align-items:flex-start; gap:8px } .rg-salvar { bottom:64px } }
+
+/* Distribuição das conversas (usa as peças das Regras de atenção) */
+.dc-agora { margin:0; padding:10px 12px; border-radius:var(--r); background:var(--accent-soft); color:var(--accent-soft-ink); font-size:var(--fs-sm) }
+.dc-agora[data-padrao] { background:var(--surface-2); color:var(--ink-2) }
+.dc-horario { display:flex; flex-direction:column; gap:8px }
+.dc-horas { display:grid; grid-template-columns:auto minmax(0, 9rem) auto minmax(0, 9rem); align-items:center; gap:8px; font-size:var(--fs-sm); color:var(--ink-3) }
+.dc-horas .hv-input { width:100%; min-width:0 }
+.dc-pessoas { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px }
+.dc-pessoa { display:flex; flex-direction:column; gap:4px; min-width:0 }
+.dc-pessoa-extra { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 8px 0 48px }
+.dc-link { border:0; background:none; padding:2px 0; color:var(--accent-text); font:inherit; font-size:var(--fs-xs); cursor:pointer; text-align:left }
+.dc-ordem { display:flex; gap:4px }
+.dc-ordem button { width:30px; height:30px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--surface); color:var(--ink); cursor:pointer }
+.dc-ordem button:disabled { opacity:.4; cursor:default }
+.dc-proprio { display:flex; flex-direction:column; gap:8px; margin:0 0 6px 48px; padding:10px 12px; border-radius:var(--r); background:var(--surface-2) }
+.dc-check { display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); font-weight:600 }
+@media (max-width: 600px) { .dc-pessoa-extra, .dc-proprio { padding-left:8px; margin-left:0 } }
 
 /* Central: ficha lateral do escritório */
 .hv-dialog[data-variant='painel']:has(.ct-ficha) { width:min(620px, 100vw); overflow-y:auto; overscroll-behavior:contain }

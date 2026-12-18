@@ -27,6 +27,7 @@ import { lerValor } from './financeiro'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { Lead } from './atendimentos'
+import { lerDistribuicao, paraSalvar } from './distribuicao'
 import type { RegistroHoras } from './horas'
 import type { Portal } from './portal'
 import type { GrupoAtualizacoes, MensagemCliente } from './suporte'
@@ -821,12 +822,22 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }
     },
     async leads() {
-      const d = (verificar(await sb.rpc('hiadv_leads')) ?? []) as Record<string, unknown>[]
+      const [r, rd] = await Promise.all([sb.rpc('hiadv_leads'), sb.rpc('hiadv_leads_distribuicao')])
+      const d = (verificar(r) ?? []) as Record<string, unknown>[]
+      // Sem o hiadv68 no banco, a linha do motivo só não aparece.
+      const motivos = new Map(((rd.error ? [] : rd.data) as Array<{ id: string; distribuicao: string | null }> | null ?? []).map((m) => [String(m.id), m.distribuicao]))
       return d.map((x): Lead => ({
         id: String(x.id), nome: String(x.nome), telefone: (x.telefone as string) ?? null, origem: (x.origem as string) ?? null, area: (x.area as string) ?? null,
         assunto: (x.assunto as string) ?? null, etapa: x.etapa as Lead['etapa'], motivoPerda: (x.motivo_perda as string) ?? null, responsavel: (x.responsavel as string) ?? null,
         proximoContato: (x.proximo_contato as string) ?? null, clienteId: (x.cliente_id as string) ?? null, criadoEm: String(x.criado_em),
+        distribuicao: motivos.get(String(x.id)) ?? null,
       }))
+    },
+    async distribuicao() {
+      return lerDistribuicao(okOuErro(verificar(await sb.rpc('distribuicao_obter'))))
+    },
+    async salvarDistribuicao(x) {
+      return lerDistribuicao(okOuErro(verificar(await sb.rpc('distribuicao_salvar', { p: paraSalvar(x) }))))
     },
     async leadMensagens(id) {
       const r = await sb.rpc('hiadv_lead_mensagens', { p_lead: id })
