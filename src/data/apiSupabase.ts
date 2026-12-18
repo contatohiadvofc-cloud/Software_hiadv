@@ -508,7 +508,7 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async criarCompromisso(c) {
       const r = await sb.rpc('agenda_compromisso_criar', { p_origem: c.origem, p_caso: c.casoId, p_tipo: c.tipo, p_data_hora: isoDeBrasilia(c.dia, c.hora), p_local: c.local.trim() || null, p_modo: c.modo, p_responsavel: c.responsavel || null })
-      if (faltaNoBanco(r.error)) throw new Error('Lançar perícia e audiência pela Agenda ainda não foi ativado no servidor.')
+      if (faltaNoBanco(r.error)) throw new Error('O servidor não aceitou lançar perícia ou audiência pela Agenda. Avise o suporte do HiAdv.')
       okOuErro(verificar(r))
     },
     async salvarRelato(id, relato) {
