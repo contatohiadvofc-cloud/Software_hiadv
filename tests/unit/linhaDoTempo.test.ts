@@ -50,6 +50,14 @@ describe('montarLinha', () => {
     expect(l.processoId).toBe('p1')
   })
 
+  it('tarefa já lançada e ligada depois: aparece na data em que foi lançada, sem item da data da ligação', () => {
+    const ligada = montarLinha([
+      { id: 'h:9', tipo: 'caso', quando: '2026-12-18T12:00:00Z', evento: 'tarefa', de: 'vinculada', detalhe: 'Tarefa ligada a este caso: Analisar decisão' },
+      { id: 't:z', tarefa_id: 'z', tipo: 'tarefa', titulo: 'Analisar decisão', situacao: 'aberta', prazo: '2026-12-28', criada_em: '2026-11-09T14:00:00Z' },
+    ], [], agora)
+    expect(ligada.passado.map((i) => [i.id, i.quando])).toEqual([['t:z:c', '2026-11-09T14:00:00Z']])
+  })
+
   it('sem a função no servidor, mostra só o histórico da ficha', () => {
     const v = montarLinha(null, [{ evento: 'status', de: null, para: 'pendente', detalhe: null, quem: 'Ana', em: '2026-11-02T12:00:00Z' }], agora)
     expect(v.proximos).toEqual([])

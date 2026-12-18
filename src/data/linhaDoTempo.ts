@@ -87,13 +87,15 @@ export function montarLinha(brutos: Bruto[] | null, historico: EventoHistorico[]
   const tarefas: Record<string, TarefaDaLinha> = {}
 
   if (!brutos) {
-    historico.forEach((h, n) => passado.push(item({ quem: h.quem }, { id: `h:${n}`, tipo: 'caso', quando: h.em || null, titulo: textoEvento(h), detalhe: null, rotulo: 'Caso' })))
+    historico.filter((h) => h.evento !== 'tarefa').forEach((h, n) => passado.push(item({ quem: h.quem }, { id: `h:${n}`, tipo: 'caso', quando: h.em || null, titulo: textoEvento(h), detalhe: null, rotulo: 'Caso' })))
   }
 
   for (const b of brutos ?? []) {
     const tipo = String(b.tipo ?? '') as TipoEvento
     const id = String(b.id ?? '')
     if (tipo === 'caso') {
+      // Ligar ou soltar uma tarefa fica só no histórico do banco: a tarefa aparece na data em que foi lançada.
+      if (String(b.evento ?? '') === 'tarefa') continue
       const h: EventoHistorico = { evento: String(b.evento ?? ''), de: txt(b.de), para: txt(b.para), detalhe: txt(b.detalhe), quem: txt(b.quem), em: String(b.quando ?? '') }
       passado.push(item(b, { id, tipo, quando: txt(b.quando), titulo: textoEvento(h), detalhe: null, rotulo: 'Caso' }))
     } else if (tipo === 'tarefa' || tipo === 'prazo') {

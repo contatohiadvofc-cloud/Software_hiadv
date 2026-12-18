@@ -126,7 +126,7 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
           )}
           <div className="hv-field">
             <label htmlFor="dt-detalhe">Detalhe e anotações</label>
-            <textarea id="dt-detalhe" className="hv-input textarea" rows={4} maxLength={2000} value={r.detalhe} disabled={!podeEditar} onChange={(e) => setR({ ...r, detalhe: e.target.value })} />
+            <textarea id="dt-detalhe" className="hv-input textarea" rows={9} maxLength={2000} value={r.detalhe} disabled={!podeEditar} onChange={(e) => setR({ ...r, detalhe: e.target.value })} />
           </div>
           {erro && !erro.campo && <p className="hv-error" role="alert">{erro.mensagem}</p>}
           {confirmar ? (
