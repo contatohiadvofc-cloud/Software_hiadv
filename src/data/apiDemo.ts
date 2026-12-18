@@ -60,6 +60,7 @@ const HORAS: (RegistroHoras & { cliente: string })[] = [
 const PORTAIS = new Map<string, { cliente: string; expira: string; acessos: number }>()
 let contatoDemo = { cidade: 'Capinzal' as string | null, whatsapp: '49999990000' as string | null }
 let agendaDemo = false
+const googleDemo = { conectado: false, googleEmail: null as string | null, ultimoEnvioEm: null as string | null, ultimoErro: null as string | null, nivel: 'iniciais' as 'iniciais' | 'nome', equipeTudo: false, souAdm: true }
 const ADESOES: Adesao[] = []
 const VAGAS: Vaga[] = [{ id: 'vg1', slug: 'assistente-de-triagem-documental', escritorioSlug: 'silva-prado-advocacia', status: 'aberta', total: 3, novos: 1, criadoEm: '2026-11-20T10:00:00Z',
   funcao: 'triagem', titulo: 'Assistente de triagem documental', regime: 'CLT', modalidade: 'Remoto', jornada: 'Seg. a sex., 8h às 17h', cidade: '', salario: 2300, salarioObs: '+ bonificação por meta',
@@ -1005,6 +1006,10 @@ export function criarApiDemo(): Api {
     },
     async agendaLinkGerar() { agendaDemo = true; return `https://exemplo.supabase.co/functions/v1/agenda?t=${'d'.repeat(64)}` },
     async agendaLinkExiste() { return agendaDemo },
+    async googleAgenda() { return { ...googleDemo } },
+    async googleAgendaConectar() { throw new Error('Na demonstração não dá para conectar uma conta Google.') },
+    async googleAgendaDesligar() { Object.assign(googleDemo, { conectado: false, googleEmail: null }) },
+    async googleAgendaAjustar(nivel, equipeTudo) { Object.assign(googleDemo, { nivel, equipeTudo }) },
     async vagas() { return VAGAS.map((v) => ({ ...v })) },
     async vagaSalvar(v) {
       const m = validarVaga(v); if (m) throw new Error(m)

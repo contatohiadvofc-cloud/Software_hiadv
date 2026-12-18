@@ -15,6 +15,7 @@ export type Cenario = {
   escritorios?: Array<{ id: string; nome: string; atual: boolean }>
   areasPorEscritorio?: Record<string, Array<{ area: string; nome: string; ordem: number }>>
   tarefas?: Array<Record<string, unknown>>
+  googleAgenda?: Record<string, unknown> | null
   falharSeuDia?: number // quantas vezes a lista de tarefas responde 500 antes de funcionar
   expirarEm?: string // nome da RPC que responde 401
   busca?: Array<Record<string, unknown>>
@@ -114,6 +115,11 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
       return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
+    }
+    if (p.endsWith('/functions/v1/google-agenda')) {
+      const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
+      estado.rpcs.push({ nome: 'fn:google-agenda', corpo: b })
+      return json(r, { ok: true })
     }
     if (p.endsWith('/functions/v1/cobranca')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
@@ -313,6 +319,8 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_escritorio_contato') return json(r, { nome: 'Silva & Prado Advocacia', cidade: 'Joinville', whatsapp: '4733330000' })
       if (nome === 'hiadv_escritorio_contato_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_agenda_link_existe') return json(r, false)
+      if (nome === 'google_agenda_estado') return c.googleAgenda ? json(r, c.googleAgenda) : json(r, { code: 'PGRST202', message: 'Could not find the function public.google_agenda_estado' }, 404)
+      if (nome === 'google_agenda_ajustar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_agenda_link_gerar') { registrar(); return json(r, { ok: true, token: 'e'.repeat(64) }) }
       if (nome === 'hiadv_adesao_vagas') return json(r, c.vagas ?? 20)
       if (nome === 'hiadv_adesao_enviar') { const b = registrar() as { p: { plano: string; consentimento: boolean } }; return json(r, b.p.consentimento ? { ok: true, id: 'ad-1', lista: b.p.plano === 'supremo' || b.p.plano === 'senior' } : { ok: false, erro: 'Marque que concorda com o uso dos dados para o contato.' }) }

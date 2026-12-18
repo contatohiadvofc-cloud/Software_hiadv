@@ -8,7 +8,7 @@ import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, NovaTarefa, Pessoa, Tarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
-import type { Compromisso } from './agenda'
+import type { Compromisso, GoogleAgenda } from './agenda'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
 import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
@@ -249,6 +249,13 @@ export interface Api {
   /** Gera (ou troca) o link pessoal da agenda; o anterior deixa de funcionar. Devolve o endereço para o Google Agenda. */
   agendaLinkGerar(): Promise<string>
   agendaLinkExiste(): Promise<boolean>
+  /** null quando a conexão com o Google ainda não está ativa no servidor. */
+  googleAgenda(): Promise<GoogleAgenda | null>
+  /** Devolve o endereço do consentimento do Google. */
+  googleAgendaConectar(): Promise<string>
+  googleAgendaDesligar(removerAgenda: boolean): Promise<void>
+  /** Só o ADM: iniciais ou nome completo do cliente, e se cada pessoa recebe o escritório inteiro. */
+  googleAgendaAjustar(nivel: GoogleAgenda['nivel'], equipeTudo: boolean): Promise<void>
   /** Público: vagas de fundador que restam (de 20). */
   adesaoVagas(): Promise<number>
   /** Público: pedido de adesão. lista = entrou na lista de interesse (Sênior). */
