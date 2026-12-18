@@ -50,3 +50,11 @@ describe('largura do menu da esquerda', async () => {
     expect(limitarMenu(300)).toBe(300)
   })
 })
+
+describe('link de um item', async () => {
+  const { linkInterno } = await import('../../src/shell/Abas')
+  it('usa o endereço do HiAdv e, na prévia, o #', () => {
+    expect(linkInterno('/clientes/c1', { origin: 'https://hiadv.com.br', hash: '' })).toBe('https://hiadv.com.br/clientes/c1')
+    expect(linkInterno('/tarefas?abrir=t1', { origin: 'https://x.pages.dev', hash: '#/seu-dia' })).toBe('https://x.pages.dev/#/tarefas?abrir=t1')
+  })
+})

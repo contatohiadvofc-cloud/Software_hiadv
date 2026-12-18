@@ -23,6 +23,7 @@ import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
 import { focarAoMontar } from '../lib/foco'
 import { PecasDoCaso } from './Pecas'
+import { BotaoCopiarLink } from '../shell/Abas'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -556,6 +557,7 @@ function PainelLado({ aberta, aoFechar, aoTrocar, aoAbrirCaso }: { aberta: Abert
         }} />
       <div className="hv-dialog-head ficha-lado-cabeca">
         <h2 id="ficha-lado-t">{titulo}</h2>
+        <BotaoCopiarLink caminho={caminhoDoCaso(aberta.id)} oQue="do caso" />
         <EscolhaModo atual="lado" aoEscolher={aoTrocar} />
         <button type="button" className="hv-btn hv-dialog-x" data-variant="ghost" data-size="sm" aria-label="Fechar" onClick={aoFechar}><span aria-hidden="true">×</span></button>
       </div>
@@ -600,7 +602,7 @@ function FichaJanela({ id, nome, variante, aoFechar, aoTrocar, aoAbrirCaso }: { 
   const q = useFicha(id)
   return (
     <Dialog open onOpenChange={(v) => !v && aoFechar()} title={separarCodigoNome(q.data?.cliente ?? nome).nome} variant={variante}
-      acoes={aoTrocar && <EscolhaModo atual={variante === 'cheia' ? 'cheia' : null} aoEscolher={aoTrocar} />}>
+      acoes={<><BotaoCopiarLink caminho={caminhoDoCaso(id)} oQue="do caso" />{aoTrocar && <EscolhaModo atual={variante === 'cheia' ? 'cheia' : null} aoEscolher={aoTrocar} />}</>}>
       <CorpoFicha id={id} aoAbrirCaso={aoAbrirCaso} aoFechar={aoFechar} />
     </Dialog>
   )
@@ -636,7 +638,7 @@ export function FichaCasoPagina() {
     <div className="pagina ficha-pagina">
       <div className="pagina-cabeca">
         <h1>{titulo}</h1>
-        <div className="ficha-pagina-modo"><span className="muted">Abrir as fichas em</span><EscolhaModo atual={modo} aoEscolher={(m) => { gravarModoFicha(m); setModo(m) }} /></div>
+        <div className="ficha-pagina-modo"><BotaoCopiarLink caminho={caminhoDoCaso(id)} oQue="do caso" /><span className="muted">Abrir as fichas em</span><EscolhaModo atual={modo} aoEscolher={(m) => { gravarModoFicha(m); setModo(m) }} /></div>
       </div>
       <div className="ficha-pagina-corpo">
         <CorpoFicha id={id} aoAbrirCaso={(outro) => void nav({ to: '/area/caso/$id', params: { id: outro } })} aoFechar={() => void nav({ to: '/seu-dia' })} />

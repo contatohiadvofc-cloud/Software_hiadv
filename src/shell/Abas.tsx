@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { ICONES, ITENS_NAV } from './navItens'
 import { Icone } from './Sidebar'
+import { copiarTexto } from '../data/processos'
+import { useToast } from '../design/components/Toast'
 
 /**
  * Abas internas do HiAdv (computador): várias telas abertas lado a lado, como no navegador.
@@ -226,5 +228,21 @@ export function BarraAbas({ abas, ativa, ativar, fechar, nova }: Pick<ReturnType
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </nav>
+  )
+}
+
+/** Endereço completo de uma tela do HiAdv, para colar em qualquer lugar (na prévia, com #). */
+export function linkInterno(caminho: string, loc: Pick<Location, 'origin' | 'hash'> = window.location): string {
+  return loc.origin + (loc.hash.startsWith('#/') ? '/#' : '') + caminho
+}
+
+/** "Copiar link" de um item (caso, tarefa, cliente, processo): quem abre o link cai direto nele. */
+export function BotaoCopiarLink({ caminho, oQue }: { caminho: string; oQue: string }) {
+  const toast = useToast()
+  return (
+    <button type="button" className="copiar-link" aria-label={`Copiar link ${oQue}`} title={`Copiar link ${oQue}`}
+      onClick={async () => { if (await copiarTexto(linkInterno(caminho))) toast('Link copiado.'); else toast('Não foi possível copiar o link.', 'danger') }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
+    </button>
   )
 }

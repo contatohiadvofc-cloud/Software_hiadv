@@ -248,3 +248,10 @@
   .lateral-divisor:focus-visible { outline: none; }
   .lateral-item, .lateral-rotulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* ---------- copiar link de um item ---------- */
+.com-link { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.copiar-link { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.copiar-link:hover { background: var(--surface-2); color: var(--ink); }
+.copiar-link:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (pointer: coarse) { .copiar-link { width: 44px; height: 44px; } }

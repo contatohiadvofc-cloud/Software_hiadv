@@ -9,6 +9,7 @@ import { useToast } from '../design/components/Toast'
 import { prazoAdiado, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
 import { dataBR } from '../data/datas'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
+import { BotaoCopiarLink } from '../shell/Abas'
 
 const CHAVES = ['tarefas', 'seu-dia', 'atencao', 'cliente']
 
@@ -73,7 +74,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar }: { tarefa: Tarefa | n
   }
 
   return (
-    <Dialog open={!!tarefa} onOpenChange={(v) => !v && aoFechar()} title={podeEditar ? 'Tarefa' : tarefa?.titulo ?? 'Tarefa'}>
+    <Dialog open={!!tarefa} onOpenChange={(v) => !v && aoFechar()} title={podeEditar ? 'Tarefa' : tarefa?.titulo ?? 'Tarefa'}
+      acoes={tarefa && <BotaoCopiarLink caminho={`/tarefas?abrir=${encodeURIComponent(tarefa.id)}`} oQue="da tarefa" />}>
       {tarefa && (
         <form className="hv-dialog-body catalogo-pilha" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); enviar() }}>
           {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: <span className="num">{dataBR(tarefa.prazo)}</span>. O prazo fatal não muda por aqui.</p>}

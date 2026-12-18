@@ -106,3 +106,23 @@ test('menu da esquerda: a divisória muda a largura e ela fica guardada', async 
   await page.reload()
   await expect.poll(async () => (await menu.boundingBox())!.width).toBe(antes + 72)
 })
+
+test('links: abrir o link de uma tarefa ou de uma perícia cai direto nela, e o botão copia o link', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'computador', 'um projeto basta')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const em = new Date(Date.now() + 2 * 86400_000).toISOString()
+  await simularSupabase(page, {
+    tarefas: [{ id: 't1', titulo: 'Pedir CTPS ao cliente', detalhe: null, prazo: '2026-01-02', prazo_fatal: null, responsavel: 'rafael@silvaprado.exemplo.br' }],
+    pericias: [{ id: 'p1', tipo: 'medica', status: 'agendada', data_hora: em, local: 'Central de Perícias', cliente: 'Rita Moura', cliente_id: 'c1', responsavel: 'Ana' }],
+  })
+  await entrar(page)
+  await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/tarefas?abrir=t1')
+  const t = page.getByRole('dialog', { name: 'Tarefa' })
+  await expect(t.getByRole('textbox', { name: 'O que precisa ser feito' })).toHaveValue('Pedir CTPS ao cliente')
+  await t.getByRole('button', { name: 'Copiar link da tarefa' }).click()
+  await expect(page.getByText('Link copiado.')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/tarefas\?abrir=t1$/)
+  await page.goto('/agenda?abrir=p:p1')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Copiar link da perícia' })).toBeVisible()
+})
