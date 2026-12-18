@@ -352,3 +352,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tarefas sugeridas (até 5) como rascunho: tipo do escritório, título, prazo e responsável editáveis, caixinha para tirar a que não servir, aviso "A IA pode errar" e só nascem no "Confirmar". O prazo sai da calculadora do HiAdv (`hiadv_prazo`), nunca da IA; só vira prazo fatal quando o número de dias está escrito na publicação. "Resumo em texto" continua disponível (assistente antigo). Se a publicação já virou tarefa aberta, a janela avisa e o prazo fatal sugerido vem desmarcado.
 - [x] Sem SQL novo. Sem a função `ia` nova publicada no Supabase, a janela avisa e oferece o resumo em texto.
 - [ ] Publicar a função `ia` no Supabase de teste, conferir com uma publicação real e só depois na produção, com o ok dos gestores.
+
+## Cantos retos, sem cara de IA (18/12/2026)
+
+- [x] Cantos discretos nos tokens (6/8/12 px), botões, filtros e abas sem pílula, selos com 4 px; pílula só em contadores, avatares, interruptores e barras.
+- [x] Item ativo do menu lateral discreto (fundo um tom acima do marinho, ícone em Azul Claro); ícones das telas vazias e dos contadores do Seu dia sem o quadrado colorido; faixas coloridas laterais trocadas por fundo ou borda inteira; `text-wrap: pretty` nos parágrafos.
+- [x] Conferido com o detector do Impeccable (github.com/pbakaus/impeccable): nas telas da prévia, de 9 achados para 1 (a Inter, mantida por escolha do Felipe).

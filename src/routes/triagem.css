@@ -21,6 +21,6 @@
 .tri-titulo, .tri-tipo { grid-column: 1 / -1; }
 @media (min-width: 640px) { .tri-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tri-tipo { grid-column: auto; } }
 .tri-nota { margin: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s-3); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; }
-.tri-selo { font-weight: 600; color: var(--check-ink); background: var(--check); border-radius: var(--r-pill); padding: 1px 10px; font-variant-numeric: tabular-nums; }
+.tri-selo { font-weight: 600; color: var(--check-ink); background: var(--check); border-radius: 4px; padding: 1px 10px; font-variant-numeric: tabular-nums; }
 .tri-rodape { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
 .tri-erro { display: grid; gap: var(--s-2); }
