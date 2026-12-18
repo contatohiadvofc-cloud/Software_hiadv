@@ -222,7 +222,7 @@ export function Tarefas() {
       )}
       <Panel>
         <div className="hv-barra">
-          <Filtros rotulo="Mostrar tarefas de" valor={quem} aoMudar={setQuem} opcoes={[
+          <Filtros listaNoCelular rotulo="Mostrar tarefas de" valor={quem} aoMudar={setQuem} opcoes={[
             { id: 'minhas', rotulo: 'Minhas' }, { id: 'todas', rotulo: gestor ? 'Toda a equipe' : 'Minhas e da equipe' },
             ...(gestor ? pessoas.filter((p) => p.email !== perfil?.email).map((p) => ({ id: p.email, rotulo: p.nome.split(' ')[0] })) : []),
           ]} />

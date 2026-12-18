@@ -398,3 +398,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Ao fechar uma janela ou a ficha ao lado, o foco volta para quem a abriu.
 - [x] Filtros de Conversas fora da lista, rótulos dos campos vazios da ficha com o nome do campo, horário das conversas legível.
 - [x] Teste novo `tests/e2e/foco.spec.ts` (contorno, volta do foco e axe no calendário).
+
+## Celular, lote 3 da crítica (18/12/2026)
+
+- [x] Abaixo de 600 px, os números do topo (Seu dia, Tarefas, Publicações e demais telas com indicadores) ficam numa faixa compacta, sem dica e sem ícone, e a lista aparece logo.
+- [x] Tarefas: a escolha de pessoa vira uma lista de escolha no celular (`Filtros listaNoCelular`).
+- [x] "Voltar" do topo só aparece no celular quando há tela anterior na aba.
+- [x] Toque: botões pequenos, filtros, setas do calendário e campos vazios da ficha com pelo menos 44 px.
