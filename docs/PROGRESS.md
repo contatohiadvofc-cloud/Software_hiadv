@@ -399,6 +399,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Filtros de Conversas fora da lista, rótulos dos campos vazios da ficha com o nome do campo, horário das conversas legível.
 - [x] Teste novo `tests/e2e/foco.spec.ts` (contorno, volta do foco e axe no calendário).
 
+## Celular, lote 3 da crítica (18/12/2026)
+
+- [x] Abaixo de 600 px, os números do topo (Seu dia, Tarefas, Publicações e demais telas com indicadores) ficam numa faixa compacta, sem dica e sem ícone, e a lista aparece logo.
+- [x] Tarefas: a escolha de pessoa vira uma lista de escolha no celular (`Filtros listaNoCelular`).
+- [x] "Voltar" do topo só aparece no celular quando há tela anterior na aba.
+- [x] Toque: botões pequenos, filtros, setas do calendário e campos vazios da ficha com pelo menos 44 px.
+
 ## Carteira de processos em tabela (18/12/2026)
 
 - [x] `docs/sql/hiadv77-carteira-processos.sql`: função só de leitura `hiadv_carteira_processos()` com os processos do escritório, cliente, casos ligados (área, etapa, se a etapa é final, valor da causa do campo personalizado), responsáveis, próximo prazo em aberto e último movimento. Quem tem Casos com escopo "meus" vê só os processos dos seus casos ou com tarefa sua.
