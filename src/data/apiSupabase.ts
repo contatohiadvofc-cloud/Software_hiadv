@@ -224,7 +224,13 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return (verificar(r) as Area[] | null) ?? []
     },
     async busca(q): Promise<Achado[]> {
-      const r = (verificar(await sb.rpc('busca_geral', { p_q: q })) as Array<Record<string, unknown>> | null) ?? []
+      // hiadv54 (fase 2 do buscador): publicações, documentos e casos. Enquanto o script não for aplicado
+      // (ou se falhar), a busca segue só com clientes e processos, sem erro na tela.
+      const [geral, tudo] = await Promise.all([
+        sb.rpc('busca_geral', { p_q: q }),
+        Promise.resolve(sb.rpc('hiadv_busca_tudo', { p_q: q })).then((x) => (x.error ? [] : (x.data as Array<Record<string, unknown>> | null) ?? []), () => []),
+      ])
+      const r = [...((verificar(geral) as Array<Record<string, unknown>> | null) ?? []), ...(Array.isArray(tudo) ? tudo : [])]
       return r.map((x) => ({
         tipo: String(x.tipo ?? ''), titulo: String(x.titulo ?? ''), trecho: String(x.trecho ?? ''),
         clienteId: (x.cliente_id as string) ?? null, processoId: (x.processo_id as string) ?? null,

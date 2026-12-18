@@ -21,6 +21,7 @@ import { Badge } from '../design/components/Badge'
 import { Abas } from '../design/components/Padrao'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
+import { BotaoCopiarLink } from '../shell/Abas'
 import { FichaCaso } from './FichaCaso'
 import { CamposCliente, NovoCasoDialog, errosCliente, focarPrimeiroErro } from './Cadastro'
 import { HonorariosCliente } from './HonorariosCliente'
@@ -127,7 +128,7 @@ export function Cliente() {
       <p className="migalha"><Link to="/clientes">Clientes</Link></p>
       <div className="pagina-cabeca">
         <div>
-          <h1 data-selecionavel="sim">{nomeC}</h1>
+          <div className="com-link"><h1 data-selecionavel="sim">{nomeC}</h1><BotaoCopiarLink caminho={`/clientes/${c.id}`} oQue="do cliente" /></div>
           <dl className="cliente-dados-topo" data-selecionavel="sim">
             <div><dt>Código da pasta</dt><dd>{codigo ? <><span className="hv-badge">Pasta {codigo}</span><Copiar texto={codigo} rotulo="código" /></> : 'Sem código'}</dd></div>
             <div><dt>Telefone</dt><dd>{c.telefone ? <>{telefoneTela(c.telefone)}<Copiar texto={telefoneTela(c.telefone)} rotulo="telefone" /></> : 'Sem telefone'}</dd></div>

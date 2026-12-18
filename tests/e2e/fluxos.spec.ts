@@ -84,11 +84,47 @@ test('busca: Ctrl+K abre, 1 letra não busca, setas e Enter abrem', async ({ pag
   await expect(campo).toHaveCount(0)
 })
 
+test('buscador geral: agrupa clientes, processos, tarefas e telas, filtra e abre o lugar certo', async ({ page }) => {
+  await simularSupabase(page, {
+    busca: [{ tipo: 'cliente', titulo: 'Rita Moura', trecho: 'Previdenciário', cliente_id: 'c1' }, { tipo: 'processo', titulo: 'Rita Moura x INSS', trecho: 'TRF4', cliente_id: 'c1', processo_id: 'p1' }],
+    tarefas: [{ id: 't9', titulo: 'Réplica da Rita', detalhe: 'Rita Moura x INSS', prazo_fatal: '2026-12-21', status: 'aberta', responsavel: 'outra@exemplo.br' }],
+  })
+  await entrar(page)
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
+  const campo = page.getByRole('combobox')
+  await campo.fill('rita')
+  await expect(page.getByRole('group', { name: 'Clientes' }).getByRole('option')).toHaveCount(1)
+  await expect(page.getByRole('group', { name: 'Casos e processos' }).getByRole('option')).toHaveCount(1)
+  await expect(page.getByRole('group', { name: 'Tarefas e prazos' }).getByRole('option', { name: /Réplica da Rita/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Casos e processos/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.getByRole('option', { name: /Rita Moura x INSS/ }).click()
+  await expect(page).toHaveURL(/\/processos\/p1$/)
+  // sem termo, o que foi aberto por último aparece primeiro
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
+  await expect(page.getByRole('group', { name: 'Abertos por último' }).getByRole('option', { name: /Rita Moura x INSS/ })).toBeVisible()
+  // telas: "tare" acha a tela e o atalho Nova tarefa
+  await page.getByRole('combobox').fill('nova tarefa')
+  await page.getByRole('option', { name: /Nova tarefa/ }).click()
+  await expect(page).toHaveURL(/\/tarefas/)
+  await expect(page.getByRole('dialog', { name: 'Nova tarefa' })).toBeVisible()
+})
+
+test('buscador geral: tarefa de outra pessoa abre o detalhe na tela de tarefas', async ({ page }) => {
+  await simularSupabase(page, { tarefas: [{ id: 't9', titulo: 'Réplica da Rita', detalhe: 'Rita Moura x INSS', prazo_fatal: '2026-12-21', status: 'aberta', responsavel: 'outra@exemplo.br' }] })
+  await entrar(page)
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
+  await page.getByRole('combobox').fill('replica')
+  await page.getByRole('option', { name: /Réplica da Rita/ }).click()
+  await expect(page).toHaveURL(/\/tarefas/)
+  await expect(page.getByRole('dialog', { name: /Tarefa|Réplica da Rita/ })).toBeVisible()
+})
+
 test('celular estreito: a busca fica visível acima da barra inferior', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 400 })
   await simularSupabase(page, { busca: [{ tipo: 'cliente', titulo: 'Rita Moura', trecho: '' }] })
   await entrar(page)
-  await page.getByRole('button', { name: /Buscar cliente/ }).click()
+  await page.getByRole('button', { name: 'Buscar no sistema' }).click()
   const campo = page.getByRole('combobox')
   await campo.fill('rita')
   await expect(page.getByRole('option')).toBeVisible()
