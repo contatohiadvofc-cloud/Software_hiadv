@@ -6,7 +6,7 @@ import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { CampoData } from '../design/components/CampoData'
 import { useToast } from '../design/components/Toast'
-import { aplicarTipo, prazoAdiado, rotuloCaso, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
+import { aplicarTipo, prazoAdiado, rotuloCaso, validarInterno, validarTarefaCampo, type Pessoa, type Tarefa } from '../data/tarefas'
 import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { dataBR } from '../data/datas'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
@@ -41,7 +41,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
   const prazo = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (tarefa) { setR({ titulo: tarefa.titulo, detalhe: tarefa.detalhe ?? '', prazo: tarefa.prazo ?? '', responsavel: tarefa.responsavel ?? '' }); setTipoId(tarefa.tipoId ?? null); setErro(null); setConfirmar(false) }
+    // prazo fatal: o campo de data é o do prazo interno (o fatal fica fixo)
+    if (tarefa) { setR({ titulo: tarefa.titulo, detalhe: tarefa.detalhe ?? '', prazo: (tarefa.fatal ? tarefa.interno ?? tarefa.prazo : tarefa.prazo) ?? '', responsavel: tarefa.responsavel ?? '' }); setTipoId(tarefa.tipoId ?? null); setErro(null); setConfirmar(false) }
   }, [tarefa])
 
   const atualizar = () => { for (const k of CHAVES) qc.invalidateQueries({ queryKey: [k] }) }
@@ -50,7 +51,7 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
       if (tipoId !== (tarefa!.tipoId ?? null)) await api.definirTipoTarefa(tarefa!.id, tipoId)
       await api.editarTarefa(tarefa!.id, d)
     },
-    onSuccess: (_x, d) => { atualizar(); toast(d.prazo !== (tarefa?.prazo ?? '') && d.titulo === tarefa?.titulo && d.responsavel === (tarefa?.responsavel ?? '') ? `Prazo mudado para ${dataBR(d.prazo) || 'sem data'}.` : 'Tarefa salva.'); aoFechar() },
+    onSuccess: (_x, d) => { atualizar(); toast(tarefa?.fatal && d.prazo !== (tarefa.interno ?? tarefa.prazo ?? '') ? `Prazo interno mudado para ${dataBR(d.prazo)}.` : d.prazo !== (tarefa?.prazo ?? '') && d.titulo === tarefa?.titulo && d.responsavel === (tarefa?.responsavel ?? '') ? `Prazo mudado para ${dataBR(d.prazo) || 'sem data'}.` : 'Tarefa salva.'); aoFechar() },
     onError: (e) => setErro({ campo: null, mensagem: (e as Error).message }),
   })
   const status = useMutation({
@@ -67,6 +68,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
   function enviar(d = r) {
     const e = validarTarefaCampo({ titulo: d.titulo, responsavel: d.responsavel, prazo: d.prazo, detalhe: d.detalhe })
     if (e) { setErro(e); (e.campo === 'prazo' ? prazo : titulo).current?.focus(); return }
+    const i = tarefa?.fatal ? validarInterno(d.prazo, tarefa.prazo) : null
+    if (i) { setErro({ campo: 'prazo', mensagem: i }); prazo.current?.focus(); return }
     if (d.detalhe.length > 2000) { setErro({ campo: null, mensagem: 'O detalhe passou de 2000 caracteres.' }); return }
     salvar.mutate(d)
   }
@@ -88,7 +91,7 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
     <Dialog open={!!tarefa} onOpenChange={(v) => !v && aoFechar()} title={podeEditar ? 'Tarefa' : tarefa?.titulo ?? 'Tarefa'}>
       {tarefa && (
         <form className="hv-dialog-body catalogo-pilha" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); enviar() }}>
-          {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: <span className="num">{dataBR(tarefa.prazo)}</span>. O prazo fatal não muda por aqui.</p>}
+          {tarefa.fatal && <p className="tarefa-aviso-fatal">Prazo fatal: <span className="num">{dataBR(tarefa.prazo)}</span>{tarefa.interno && <> · interno: <span className="num">{dataBR(tarefa.interno)}</span></>}. O fatal não muda por aqui.</p>}
           {tarefa.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe} />}
           <CasoDaTarefa tarefaId={tarefa.id} podeEditar={podeEditar} dentroDoCaso={dentroDoCaso} aoAbrir={(id, nome) => { aoFechar(); setFichaAberta({ id, nome }) }} />
           <CampoTipoTarefa id="dt-tipo" valor={tipoId} desabilitado={!podeEditar} aoEscolher={(t) => {
@@ -111,8 +114,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
               </select>
             </div>
             <div className="hv-field">
-              <label htmlFor="dt-prazo">Prazo</label>
-              {podeEditar && !tarefa.fatal
+              <label htmlFor="dt-prazo">{tarefa.fatal ? 'Prazo interno' : 'Prazo'}</label>
+              {podeEditar
                 ? <CampoData ref={prazo} id="dt-prazo" valor={r.prazo} aoMudar={(v) => { setR({ ...r, prazo: v }); if (erro?.campo === 'prazo') setErro(null) }} invalido={erro?.campo === 'prazo'} descritoPor={erro?.campo === 'prazo' ? 'dt-erro-p' : undefined} />
                 : <input id="dt-prazo" className="hv-input" value={dataBR(r.prazo) || 'Sem data'} disabled />}
               {erro?.campo === 'prazo' && <p id="dt-erro-p" className="hv-error" role="alert">{erro.mensagem}</p>}

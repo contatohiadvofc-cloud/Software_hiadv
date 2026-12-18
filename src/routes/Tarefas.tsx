@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparTarefas, aplicarTipo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { agruparTarefas, aplicarTipo, datasDoPrazo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
 import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { diaSP } from '../data/seuDia'
 import { diaSemanaBR, mesBR, semanasDoMes } from '../data/datas'
@@ -33,6 +33,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
       <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
         <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
+        {t.fatal && <span className="sub num tarefa-datas">{datasDoPrazo(t)}</span>}
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
       </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>
@@ -42,6 +43,16 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
 }
 
 type VisaoTarefas = 'lista' | 'quadro' | 'calendario'
+
+/** No calendário, o prazo fatal aparece no dia do interno (marcado "Interno") e no dia do fatal. */
+function ItemDoDia({ t, dia, aoAbrir }: { t: Tarefa; dia: string; aoAbrir: (t: Tarefa) => void }) {
+  const interno = t.fatal && t.interno === dia && t.prazo !== dia
+  return (
+    <button type="button" className="tcal-item" data-fatal={(t.fatal && !interno) || undefined} data-interno={interno || undefined} onClick={() => aoAbrir(t)} title={`${t.titulo} · ${datasDoPrazo(t) || 'Prazo'}`}>
+      {interno ? <b>Interno · </b> : t.fatal ? <b>Fatal · </b> : null}{t.titulo}
+    </button>
+  )
+}
 
 function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t: Tarefa) => void; hoje: string }) {
   const [mes, setMes] = useState(() => ({ ano: Number(hoje.slice(0, 4)), mes: Number(hoje.slice(5, 7)) }))
@@ -66,7 +77,7 @@ function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t
                 return (
                   <td key={d.iso} data-fora={d.fora || undefined} data-hoje={d.iso === hoje || undefined}>
                     <span className="tcal-n">{Number(d.iso.slice(8))}</span>
-                    {itens.slice(0, 3).map((t) => <button key={t.id} type="button" className="tcal-item" data-fatal={t.fatal || undefined} onClick={() => aoAbrir(t)} title={t.titulo}>{t.titulo}</button>)}
+                    {itens.slice(0, 3).map((t) => <ItemDoDia key={t.id} t={t} dia={d.iso} aoAbrir={aoAbrir} />)}
                     {itens.length > 3 && <span className="tcal-mais">+{itens.length - 3}</span>}
                   </td>
                 )
@@ -81,7 +92,7 @@ function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t
         {doMes.map((d) => (
           <li key={d.iso}>
             <b>{diaSemanaBR(d.iso)}</b>
-            {(por.get(d.iso) ?? []).map((t) => <button key={t.id} type="button" className="tcal-item" data-fatal={t.fatal || undefined} onClick={() => aoAbrir(t)}>{t.titulo}</button>)}
+            {(por.get(d.iso) ?? []).map((t) => <ItemDoDia key={t.id} t={t} dia={d.iso} aoAbrir={aoAbrir} />)}
           </li>
         ))}
       </ul>
@@ -233,7 +244,7 @@ export function Tarefas() {
                     <li key={t.id} className="cartao">
                       <button type="button" className="cartao-nome" onClick={() => setAberta(t)}>{t.titulo}</button>
                       {t.detalhe && <span className="cartao-sub">{t.detalhe}</span>}
-                      <span className="cartao-meta"><span data-parado={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span><span>{nomeDe(t.responsavel, pessoas)}</span>{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}</span>
+                      <span className="cartao-meta"><span data-parado={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span><span>{nomeDe(t.responsavel, pessoas)}</span>{t.fatal && <span className="tarefa-fatal num">{datasDoPrazo(t)}</span>}</span>
                     </li>
                   ))}
                 </ul>

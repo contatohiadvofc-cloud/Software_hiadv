@@ -46,6 +46,7 @@ span.tarefa-check-44 { width: 44px; }
 .tcal-n { display: inline-block; font-size: var(--fs-xs); font-weight: 600; margin-bottom: 2px; }
 .tcal-item { display: block; width: 100%; margin-top: 2px; padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .tcal-item[data-fatal] { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.tcal-item[data-interno] { background: var(--warning-soft); color: var(--warning); font-weight: 600; }
 .tcal-mais { font-size: var(--fs-xs); color: var(--ink-3); }
 .tcal-lista { display: none; list-style: none; margin: 0; padding: 0; }
 @media (max-width: 720px) {

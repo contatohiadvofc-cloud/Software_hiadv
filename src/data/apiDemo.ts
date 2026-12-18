@@ -32,7 +32,7 @@ import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
-import { nomeTipo, validarCompromisso, type Compromisso } from './agenda'
+import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
 import { validarLead, type Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
@@ -271,7 +271,11 @@ function tarefasDemo() {
     { id: 't9', titulo: 'Conferir CNIS · Rita Moura', detalhe: null, prazo: dia(-8), fatal: false, responsavel: EQUIPE[2].email, status: 'feita' },
     { id: 't10', titulo: 'Decisão: analisar e avisar a cliente · Rita Moura', detalhe: 'Lançada antes de ligar ao caso: abra e use "Ligar a um caso".', prazo: dia(3), fatal: false, responsavel: EQUIPE[0].email, status: 'aberta' },
   ]
-  for (const t of TAREFAS) { t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null }
+  for (const t of TAREFAS) {
+    t.casoId ??= CASO_DA_TAREFA[t.id] ?? null; t.tipoId ??= TIPO_DA_TAREFA[t.id] ?? null
+    // prazos fatais da demonstração com o prazo interno padrão (2 dias úteis antes); t3 fica só com o fatal
+    if (t.fatal && t.prazo && t.interno === undefined) t.interno = t.id === 't3' ? null : prazoInterno(t.prazo, 2, '0000-01-01')
+  }
   return TAREFAS
 }
 
@@ -406,7 +410,7 @@ export function criarApiDemo(): Api {
       return [
         // tarefas e prazos vêm da lista viva: criar, concluir e desfazer aparecem aqui na hora
         ...tarefasDemo().filter((t) => t.status === 'aberta').map((t): ItemDia => ({
-          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: SUB_DEMO[t.id] ?? t.detalhe ?? '', dia: t.prazo, hora: null,
+          id: `t:${t.id}`, tipo: t.fatal ? 'prazo' : 'tarefa', titulo: t.titulo, sub: [t.interno ? `Interno ${t.interno.slice(8, 10)}/${t.interno.slice(5, 7)}` : '', SUB_DEMO[t.id] ?? t.detalhe ?? ''].filter(Boolean).join(' · '), dia: t.prazo, hora: null,
           quem: t.responsavel ? (EQUIPE.find((p) => p.email === t.responsavel)?.nome.split(' ')[0] ?? '') : 'Equipe',
         })),
         { id: 'd3', tipo: 'pericia', titulo: 'Perícia médica', sub: 'Previdenciário · Rita Moura · auxílio-acidente', dia: dia(0), hora: '09:30', quem: 'Ana' },
@@ -427,7 +431,7 @@ export function criarApiDemo(): Api {
       const cli = CLIENTES.find((c) => c.id === p.clienteId)
       const andamentos = PUBLICACOES.filter((x) => x.processoId === id).sort((a, b) => b.quando.localeCompare(a.quando))
         .map((x) => ({ id: x.id, quando: x.quando, publicacao: x.publicacao, titulo: x.titulo, texto: x.texto, grau: 'G1', fonte: (x.publicacao ? 'DJEN' : 'Tribunal') as 'DJEN' | 'Tribunal', tarefa: x.tarefa ? { id: x.tarefa.id, prazo: x.tarefa.prazo, status: x.tarefa.feita ? 'feita' : 'aberta' } : null }))
-      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
+      const tarefas = tarefasDemo().filter((t) => t.clienteId === p.clienteId).map((t) => ({ id: t.id, titulo: t.titulo, tipo: null, prazo: t.fatal ? t.interno ?? null : t.prazo, prazoFatal: t.fatal ? t.prazo : null, status: t.status, responsavel: t.responsavel ?? null, conferido: !!t.conferidoEm }))
       const casos = CASOS.filter((k) => k.numeroCnj && digitosCnj(k.numeroCnj) === p.numeroCnj).map((k) => ({ id: k.id, produto: k.produto ?? null, status: k.status }))
       return {
         processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
@@ -567,7 +571,7 @@ export function criarApiDemo(): Api {
       const erro = validarExigencia(e, hoje)
       if (erro) throw new Error(erro)
       const interno = prazoInterno(e.prazoFatal, e.folga, hoje)
-      tarefasDemo().push({ id: `t${Date.now()}`, titulo: `Cumprir exigência: ${c.cliente}`, detalhe: e.descricao.trim(), prazo: interno, fatal: true, responsavel: e.responsavel || 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
+      tarefasDemo().push({ id: `t${Date.now()}`, titulo: `Cumprir exigência: ${c.cliente}`, detalhe: e.descricao.trim(), prazo: e.prazoFatal, interno: interno < e.prazoFatal ? interno : null, fatal: true, responsavel: e.responsavel || 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
       const h = (HIST[id] ??= [])
       h.unshift({ evento: 'exigencia', de: null, para: e.prazoFatal, detalhe: e.descricao.trim(), quem: 'Ana Prado', em: new Date().toISOString() })
       const etapas = ETAPAS[AREA_DO_CASO[id]] ?? []
@@ -608,7 +612,7 @@ export function criarApiDemo(): Api {
       if (igual) { igual.detalhe = juntarDetalhe(igual.detalhe, n.detalhe) || null; return { juntada: true } }
       const pub = n.processoId ? PUBLICACOES.find((p) => p.processoId === n.processoId && !p.tarefa) : undefined
       if (pub) pub.tarefa = { id: `t${Date.now()}`, prazo: n.prazo || null, feita: false }
-      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
+      const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
     },
@@ -654,7 +658,10 @@ export function criarApiDemo(): Api {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
       if (d.titulo.trim().length < 2) throw new Error('Escreva o que precisa ser feito.')
-      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.prazo = d.prazo || null; t.responsavel = d.responsavel || null
+      t.titulo = d.titulo.trim(); t.detalhe = d.detalhe.trim() || null; t.responsavel = d.responsavel || null
+      // prazo fatal: a data editada é a do prazo interno; o fatal fica
+      if (t.fatal && t.prazo) { if (d.prazo && d.prazo > t.prazo) throw new Error('O prazo interno não pode passar da data do prazo fatal.'); t.interno = d.prazo && d.prazo < t.prazo ? d.prazo : null }
+      else t.prazo = d.prazo || null
     },
     async clientes(termo) {
       const t = termo.trim().toLowerCase()
@@ -679,7 +686,7 @@ export function criarApiDemo(): Api {
         x('p2', 'pericia', 'Perícia médica', 'c3', 3, '13:15', 'JEF · sala 2', 'Ana'),
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
-        { ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' },
+        ...marcosDoPrazo({ ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' }, prazoInterno(dia(9), 2, '0000-01-01')),
         ...COMPROMISSOS_DEMO,
       ]
     },

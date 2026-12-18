@@ -85,7 +85,7 @@ export function Processo() {
 
   const tp = tarefa ? tarefas.find((t) => t.id === tarefa) : undefined
   const tarefaAberta: Tarefa | null = !tarefa ? null : ficha.data?.tarefas.find((t) => t.id === tarefa)
-    ?? (tp ? { id: tp.id, titulo: tp.titulo, detalhe: null, prazo: tp.prazoFatal ?? tp.prazo, fatal: !!tp.prazoFatal, responsavel: tp.responsavel, clienteId: cliente?.id ?? null } : null)
+    ?? (tp ? { id: tp.id, titulo: tp.titulo, detalhe: null, prazo: tp.prazoFatal ?? tp.prazo, fatal: !!tp.prazoFatal, interno: tp.prazo && tp.prazoFatal && tp.prazo < tp.prazoFatal ? tp.prazo : null, responsavel: tp.responsavel, clienteId: cliente?.id ?? null } : null)
 
   function abrirPrazo(a: AndamentoProcesso) {
     setPrazo({ inicio: diaSP(new Date(a.quando)), dias: prazoNoTexto(a.texto), disponibilizacao: a.publicacao, titulo: `${a.titulo}${cliente ? ` · ${nomeLimpo(cliente.nome)}` : ''}`.slice(0, 160), detalhe: (a.texto ?? '').slice(0, 900), processoId: p.id })
@@ -147,7 +147,7 @@ export function Processo() {
                   <li key={t.id}>
                     <button type="button" className="hv-row cliente-caso" onClick={() => setTarefa(t.id)}>
                       <span className="texto"><span className="titulo">{t.titulo}</span>
-                        <span className="sub num">{t.prazoFatal ? `Fatal ${dataTela(t.prazoFatal)}${t.conferido ? ' · conferido' : ' · conferir'}` : t.prazo ? `Prazo ${dataTela(t.prazo)}` : 'Sem prazo'}</span></span>
+                        <span className="sub num">{t.prazoFatal ? `${t.prazo && t.prazo < t.prazoFatal ? `Interno ${dataTela(t.prazo)} · ` : ''}Fatal ${dataTela(t.prazoFatal)}${t.conferido ? ' · conferido' : ' · conferir'}` : t.prazo ? `Prazo ${dataTela(t.prazo)}` : 'Sem prazo'}</span></span>
                       <Badge tone={t.status === 'aberta' ? (t.prazoFatal && !t.conferido ? 'warning' : 'info') : 'neutral'}>{t.status === 'aberta' ? 'Aberta' : 'Concluída'}</Badge>
                     </button>
                   </li>
