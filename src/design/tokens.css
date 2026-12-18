@@ -3,8 +3,8 @@
    Trocar a identidade visual = mudar só este arquivo. */
 :root,
 [data-theme='light'] {
-  --font: 'Inter Tight', 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-marca: 'Inter Tight', 'Public Sans', system-ui, sans-serif; /* títulos: sem serifa, firmes e modernos */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-marca: var(--font); /* uma família só no sistema inteiro: títulos usam a mesma Inter, só mudam o peso */
 
   /* Paleta do site felipelanhi.com.br: Névoa no fundo, Marinho na navegação,
      Azul Real nas ações e Azul Claro só em destaques (item ativo, selos). */

@@ -278,6 +278,7 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
+- [x] Fonte única (pedido do Felipe, 18/12, referência ADVBOX): Inter em todo o app, Meu Processo, site, páginas de SEO e extensão do INSS. Saíram Inter Tight, Public Sans, Fraunces e Source Serif (pacotes e pré-carga). Só a prévia de documento e o .docx seguem em Cambria, porque imitam a peça impressa.
 - [x] Ficha do caso mais legível (pedido do Felipe, 18/12): cada seção é um cartão com faixa em degradê Azul Real → Azul Claro no título; cada campo fica numa caixinha (rótulo pequeno em cima, valor forte embaixo); campo vazio mostra "Não informado" e um toque abre a edição; Dados do benefício agrupados em Benefício, Acidente e Sequela (também na edição). Campos de digitação de todo o app com fundo névoa e borda azul em foco. Colunas do quadro com a mesma faixa no título.
 ## Buscador geral no Ctrl K (18/12/2026)
 
