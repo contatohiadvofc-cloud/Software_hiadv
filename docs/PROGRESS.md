@@ -358,3 +358,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Cantos discretos nos tokens (6/8/12 px), botões, filtros e abas sem pílula, selos com 4 px; pílula só em contadores, avatares, interruptores e barras.
 - [x] Item ativo do menu lateral discreto (fundo um tom acima do marinho, ícone em Azul Claro); ícones das telas vazias e dos contadores do Seu dia sem o quadrado colorido; faixas coloridas laterais trocadas por fundo ou borda inteira; `text-wrap: pretty` nos parágrafos.
 - [x] Conferido com o detector do Impeccable (github.com/pbakaus/impeccable): nas telas da prévia, de 9 achados para 1 (a Inter, mantida por escolha do Felipe).
+
+## Lote 1 da crítica: prazos e confiança (18/12/2026)
+
+- [x] Prazos da prévia contam como a lei: sem fim de semana, feriados nacionais, Carnaval, Sexta-feira Santa, Corpus Christi e recesso forense de 20/12 a 20/01 (CPC, art. 220). O prazo de 15 dias da Rita Moura não cai mais em 01/01. A calculadora da prévia usa a mesma regra.
+- [x] Seu dia: prazo fatal com data passada aparece como "Prazo vencido", em vermelho; fundo de alerta só em prazo (caso parado ficou sem).
+- [x] Ficha do caso: em "Protocolado" sem número, aparece "Falta o número do protocolo." e o botão "Registrar protocolo".
+- [x] Tarefas: o subtítulo diz de quem são os números ("4 abertas, só as suas").
+- [x] Já existiam e ficaram: concluir tarefa tem "Desfazer"; arquivar caso pede confirmação e tem "Desfazer".
