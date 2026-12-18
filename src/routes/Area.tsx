@@ -18,6 +18,8 @@ import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
 import { FichaCaso } from './FichaCaso'
 import { NovoCasoDialog } from './Cadastro'
+import { nomeProduto } from '../data/cadastro'
+import { numeroProcessoTela } from '../data/processos'
 
 type Pedido = { caso: CasoCard; destino: Etapa }
 const PARADO_DIAS = 15
@@ -27,7 +29,8 @@ function Cartao({ c, etapas, aoMover, aoAbrir, arrasto, engolirClique }: { c: Ca
     <li className="cartao" {...arrasto} title="Segure e arraste para outra etapa, ou use “Mover para”">
       <button type="button" className="cartao-nome" onClick={() => { if (!engolirClique()) aoAbrir(c) }}>{nomeLimpo(c.cliente)}</button>
       {separarCodigoNome(c.cliente).codigo && <span className="cartao-sub cartao-pasta">Pasta {separarCodigoNome(c.cliente).codigo}</span>}
-      {c.produto && <span className="cartao-sub">{c.produto}</span>}
+      {nomeProduto(c.produto) && <span className="cartao-produto">{nomeProduto(c.produto)}</span>}
+      {c.numeroCnj && <span className="cartao-processo">{numeroProcessoTela(c.numeroCnj)}</span>}
       {!!c.destaques?.length && (
         <dl className="cartao-destaques">
           {c.destaques.map((d) => <div key={d.rotulo}><dt>{d.rotulo}</dt><dd>{d.valor}</dd></div>)}

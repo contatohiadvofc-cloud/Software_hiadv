@@ -160,7 +160,7 @@ h3.hv-group-title { margin: 0; font-weight: 600; letter-spacing: 0; }
 .segmentos button[aria-pressed='true'] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .segmentos button:focus-visible { box-shadow: var(--focus); outline: none; }
 .quadro { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 280px); gap: var(--s-3); overflow-x: auto; padding-bottom: var(--s-3); align-items: start; scroll-snap-type: x proximity; }
-.coluna { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-2); scroll-snap-align: start; min-height: 120px; transition: border-color var(--dur) var(--ease); }
+.coluna { background: var(--surface-2); border: 1px solid transparent; border-radius: var(--r-lg); padding: var(--s-2); scroll-snap-align: start; min-height: 120px; transition: border-color var(--dur) var(--ease); }
 .coluna[data-alvo='true'] { border-color: var(--accent-text); border-style: dashed; }
 .coluna[data-final='true'] { opacity: 0.85; }
 .coluna-titulo { display: flex; justify-content: space-between; align-items: center; padding: var(--s-2) var(--s-2) var(--s-3); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; }
@@ -170,11 +170,16 @@ h3.hv-group-title { margin: 0; font-weight: 600; letter-spacing: 0; }
 .cartao-destaques div { display: flex; gap: var(--s-2); min-width: 0; }
 .cartao-destaques dt { color: var(--ink-3); flex: none; }
 .cartao-destaques dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cartao:hover { border-color: var(--accent-text); }
-.cartao { display: flex; flex-direction: column; gap: 4px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); cursor: grab; }
+.cartao { display: flex; flex-direction: column; gap: 6px; padding: var(--s-3) var(--s-3) var(--s-2); background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--r-lg); cursor: pointer; box-shadow: var(--shadow-card); transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.cartao:hover { box-shadow: var(--shadow-pop); transform: translateY(-1px); }
 .cartao:active { cursor: grabbing; }
-.cartao-nome { font-weight: 600; font: inherit; font-weight: 600; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
-.cartao-nome:hover, .link-botao:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cartao-nome { font: inherit; font-family: var(--font-marca); font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.cartao:hover .cartao-nome, .cartao-nome:hover, .link-botao:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Cartão inteiro clicável: o botão do nome se estende por todo o cartão; "Mover para" e WhatsApp ficam por cima, com a própria ação. */
+.cartao { position: relative; }
+.cartao-nome::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.cartao .menu-mover, .cartao .lead-acoes { position: relative; } /* sem z-index: vêm depois do nome, então ficam por cima do nome */
+.cartao:focus-within { z-index: 2; } /* com o "Mover para" aberto, o cartão (e a lista) passa por cima dos vizinhos, mesmo durante o efeito de toque */
 .link-botao { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
 
 /* ---------- ficha do caso ---------- */
@@ -198,6 +203,12 @@ h3.hv-group-title { margin: 0; font-weight: 600; letter-spacing: 0; }
 .ficha-hist .muted { font-size: 0.8rem; }
 @media (max-width: 520px) { .ficha-campos { grid-template-columns: 1fr; } }
 .cartao-sub { font-size: var(--fs-sm); color: var(--ink-2); }
+.cartao-produto { align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: var(--fs-xs); font-weight: 600; }
+.cartao-processo { font-size: var(--fs-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* "Mover para" compacto no cartão: botão pequeno, sem ocupar a largura toda */
+.cartao .menu-mover { align-self: flex-start; margin-top: 2px; }
+.cartao .menu-mover-bt { width: auto; min-height: 32px; padding: 0 var(--s-3); border-radius: 999px; font-size: var(--fs-xs); gap: var(--s-2); }
+.cartao .menu-mover-lista { min-width: 200px; right: auto; }
 .cartao-meta { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--fs-xs); color: var(--ink-3); font-weight: 500; }
 [data-parado='true'] { color: var(--warning); font-weight: 600; }
 .cartao-mover select { width: 100%; min-height: 36px; margin-top: var(--s-1); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); padding: 0 var(--s-2); }
