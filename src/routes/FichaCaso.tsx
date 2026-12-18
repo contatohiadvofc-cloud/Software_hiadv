@@ -23,6 +23,7 @@ import { focarAoMontar } from '../lib/foco'
 import { PecasDoCaso } from './Pecas'
 import { mascaraCep, mascaraCnpj, mascaraCpf, mascaraDocumento, mascaraNb, mascaraTelefone } from '../data/mascaras'
 import { nomeProduto } from '../data/cadastro'
+import { Link } from '@tanstack/react-router'
 
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -460,6 +461,7 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
         {separarCodigoNome(f.cliente).codigo && <span className="hv-badge" title="Código da pasta no escritório">Pasta {separarCodigoNome(f.cliente).codigo}</span>}
         {f.numeroCnj && <span className="muted processo-cnj">Processo {numeroProcessoTela(f.numeroCnj)}</span>}
         {f.numeroCnj && <BotaoCopiar texto={numeroProcessoTela(f.numeroCnj)} />}
+        {f.clienteId && <Link to="/clientes/$id" params={{ id: f.clienteId }} className="ficha-cliente-link">Editar cliente</Link>}
       </div>
 
       <Passagem key={`pb-${f.id}-${f.status}`} f={f} aoMudar={atualizar} aoFechar={aoFechar} />

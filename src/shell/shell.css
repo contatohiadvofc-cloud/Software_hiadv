@@ -1859,3 +1859,5 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .sd-lateral .hv-row .quem { grid-area: quem; text-align: left; }
 .sd-lateral .hv-barra { flex-wrap: wrap; }
 .sh-campo, .fl-campo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; min-width: 0; }
+.ficha-cliente-link { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); text-decoration: none; padding: 4px 10px; border-radius: var(--r-pill); }
+.ficha-cliente-link:hover { background: var(--accent-soft); }

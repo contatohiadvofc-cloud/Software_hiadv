@@ -304,10 +304,12 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const c = d?.caso as Record<string, any> | null
       if (!c) throw new Error('Caso não encontrado.')
       const area = String(c.via ?? '')
+      let clienteId = (c.cliente_id as string | undefined) ?? null
+      if (!clienteId) { const r = await sb.from('casos').select('cliente_id').eq('id', id).limit(1); clienteId = (r.data?.[0]?.cliente_id as string | undefined) ?? null }
       const defs = (verificar(await sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true).order('ordem')) ?? [])
         .map((x): CampoDef => ({ chave: x.chave as string, rotulo: x.rotulo as string, tipo: x.tipo as TipoCampo, opcoes: (x.opcoes as string[] | null) ?? null, ordem: Number(x.ordem), noCartao: !!x.no_cartao }))
       return {
-        id, area, cliente: String(c.cliente ?? ''), status: String(c.status ?? ''),
+        id, area, cliente: String(c.cliente ?? ''), clienteId, status: String(c.status ?? ''),
         produto: (c.produto as string) ?? null, numeroCnj: (c.numero_cnj as string) ?? null,
         campos: (c.campos as Record<string, unknown>) ?? {}, defs,
         relato: (c.relato as string) ?? null,

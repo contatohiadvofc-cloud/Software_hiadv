@@ -420,7 +420,7 @@ export function criarApiDemo(): Api {
       const area = AREA_DO_CASO[id]
       const n = c.gateTotal
       return {
-        id, area, cliente: c.cliente, status: c.status, produto: c.produto, numeroCnj: c.numeroCnj,
+        id, area, cliente: c.cliente, clienteId: CLIENTES.find((x) => x.nome === c.cliente)?.id ?? null, status: c.status, produto: c.produto, numeroCnj: c.numeroCnj,
         campos: { ...(CAMPOS[id] ?? {}) }, defs: DEFS[area] ?? [],
         relato: RELATOS[id] ?? null,
         beneficio: AREAS_PREVIDENCIARIAS.includes(area) ? Object.fromEntries(BENEFICIO_DEFS.map((b) => [b.chave, BENEF[id]?.[b.chave] ?? null])) : null,

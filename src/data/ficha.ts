@@ -6,6 +6,8 @@ export type EventoHistorico = { evento: string; de: string | null; para: string 
 export type Ficha = {
   id: string
   cliente: string
+  /** Para abrir a ficha do cliente e editar o nome. */
+  clienteId?: string | null
   status: string
   area: string
   produto: string | null
