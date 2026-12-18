@@ -1983,3 +1983,29 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .sh-campo, .fl-campo { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; min-width: 0; }
 .ficha-cliente-link { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--accent-text); text-decoration: none; padding: 4px 10px; border-radius: var(--r-sm); }
 .ficha-cliente-link:hover { background: var(--accent-soft); }
+
+/* ---- Celular (lote 3 da crítica): a lista vem logo, sem os números empurrando para baixo ---- */
+.hv-chips-lista { display: none; }
+@media (max-width: 600px) {
+  /* números do topo numa faixa só, todos visíveis, sem rolagem de lado */
+  .hv-kpis, .pagina-larga .hv-kpis, .sd-contadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); overflow: visible; gap: var(--s-2); margin-bottom: var(--s-3); }
+  .hv-kpi strong { overflow-wrap: anywhere; }
+  .pagina-larga .hv-kpis > * { min-width: 0; }
+  .hv-kpi, .sd-contador { min-height: 0; padding: var(--s-2); gap: 0; box-shadow: none; flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; }
+  .sd-contador { flex-direction: row; }
+  .hv-kpi strong, .sd-contador strong { font-size: var(--fs-lg); line-height: 1.2; }
+  .hv-kpi-rot, .sd-contador-rot { font-size: var(--fs-xs); line-height: 1.25; }
+  .hv-kpi small, .sd-contador small, .sd-contador .sd-icone { display: none; }
+  .sd-contador-txt { flex-direction: column-reverse; }
+  /* muitas pessoas: uma lista de escolha no lugar dos botões */
+  .hv-chips[data-some-no-celular] { display: none; }
+  .hv-chips-lista { display: block; width: 100%; }
+  /* Voltar só quando há para onde voltar: no celular a barra de baixo já leva às telas principais */
+  .topo-voltar:not([data-pilha]) { display: none; }
+}
+/* dedo: alvos de toque de pelo menos 44 px */
+@media (pointer: coarse) {
+  .hv-btn[data-size='sm'], .hv-chip, .sd-cal-nav button, .ficha-campo-vazio { min-height: 44px; }
+  .sd-cal-nav button { min-width: 44px; }
+  .ficha-campo-vazio { display: inline-flex; align-items: center; }
+}
