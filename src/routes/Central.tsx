@@ -1,15 +1,16 @@
 import { EquipeAcessos } from './EquipeAcessos'
 import { Carregando } from '../design/components/Carregando'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useApi, useSessao } from '../lib/contexto'
 import { PLANOS, type PlanoId } from '../data/adesao'
-import { NOMES_SITUACAO, acimaDoLimite, dataIso, faixaSaude, isoParaTela, mascaraData, nomeRecurso, validarNovo, type AssinaturaForm, type EscritorioCentral, type NovoEscritorio, type Situacao } from '../data/central'
+import { NOMES_SITUACAO, acimaDoLimite, dataIso, faixaSaude, isoParaTela, nomeRecurso, validarNovo, type AssinaturaForm, type EscritorioCentral, type NovoEscritorio, type Situacao } from '../data/central'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { Badge } from '../design/components/Badge'
+import { CampoData as Calendario } from '../design/components/CampoData'
 import { Button } from '../design/components/Button'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
@@ -23,6 +24,7 @@ const hojeIso = () => new Date().toLocaleDateString('sv-SE')
 
 /** Campo de data com as barras fixas: a pessoa digita só os números. Hora é opcional. */
 export function CampoData({ rotulo, valor, aoMudar, comHora }: { rotulo: string; valor: string; aoMudar: (iso: string) => void; comHora?: boolean }) {
+  const id = useId()
   const [txt, setTxt] = useState(() => isoParaTela(valor))
   const [hora, setHora] = useState(() => (valor.length > 10 ? valor.slice(11, 16) : ''))
   useEffect(() => { setTxt(isoParaTela(valor)); setHora(valor.length > 10 ? valor.slice(11, 16) : '') }, [valor])
@@ -30,9 +32,8 @@ export function CampoData({ rotulo, valor, aoMudar, comHora }: { rotulo: string;
   const emitir = (t: string, h: string) => { const iso = dataIso(t); if (iso) aoMudar(h && /^\d{2}:\d{2}$/.test(h) ? `${iso}T${h}` : iso); else if (!t) aoMudar('') }
   return (
     <span className="ct-data">
-      <label className="adm-campo"><span>{rotulo}</span>
-        <input className="hv-input" inputMode="numeric" placeholder="dd/mm/aaaa" maxLength={10} value={txt} aria-invalid={invalida || undefined}
-          onChange={(e) => { const t = mascaraData(e.target.value); setTxt(t); emitir(t, hora) }} /></label>
+      <span className="adm-campo"><label htmlFor={id}>{rotulo}</label>
+        <Calendario id={id} valor={dataIso(txt) ?? ''} invalido={invalida} aoMudar={(iso) => { const t = isoParaTela(iso); setTxt(t); emitir(t, hora) }} /></span>
       {comHora && <label className="adm-campo ct-hora"><span>Hora (opcional)</span>
         <input className="hv-input" inputMode="numeric" placeholder="hh:mm" maxLength={5} value={hora}
           onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 4); const h = d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d; setHora(h); emitir(txt, h) }} /></label>}

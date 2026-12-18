@@ -32,6 +32,25 @@ test('ficha mostra campos da área, checklist e histórico', async ({ page }) =>
   await expect(f.getByText('Entrou em “pendente”')).toBeVisible()
 })
 
+test('linha do tempo: próximos compromissos em cima e o mais recente primeiro (hiadv51)', async ({ page }) => {
+  const amanha = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const linhaDoTempo = { caso: 'k1', processo: 'p1', eventos: [
+    { id: 't:1', tarefa_id: 'ta1', tipo: 'prazo', titulo: 'Réplica · Bruno Teixeira', situacao: 'aberta', prazo: amanha, criada_em: '2026-11-10T12:00:00Z', tipo_nome: 'Manifestação' },
+    { id: 'm:1', tipo: 'publicacao', quando: '2026-11-12T12:00:00Z', titulo: 'Intimação', detalhe: 'Fica a parte intimada.', processo_id: 'p1', fonte: 'DJEN' },
+    { id: 'h:1', tipo: 'caso', quando: '2026-11-01T12:00:00Z', evento: 'status', de: null, para: 'pendente', quem: 'Ana' },
+  ] }
+  await simularSupabase(page, { etapas, casos, detalhe, camposArea, linhaDoTempo })
+  const f = await abrirFicha(page)
+  const proximos = f.getByRole('list', { name: 'Próximos compromissos' })
+  await expect(proximos.getByText('Réplica · Bruno Teixeira')).toBeVisible()
+  await expect(proximos.getByText('Prazo fatal')).toBeVisible()
+  const itens = f.locator('.linha-tempo .linha-titulo')
+  await expect(itens.first()).toHaveText('Intimação')
+  await expect(itens.last()).toHaveText('Entrou em “pendente”')
+  await f.getByRole('button', { name: 'Publicações' }).click()
+  await expect(itens).toHaveCount(1)
+})
+
 test('clicar em qualquer parte do cartão abre o caso; "Mover para" não abre', async ({ page }) => {
   await simularSupabase(page, { etapas, casos, detalhe, camposArea })
   await entrar(page)
@@ -45,6 +64,15 @@ test('clicar em qualquer parte do cartão abre o caso; "Mover para" não abre', 
   const caixa = await page.locator('.cartao').filter({ hasText: 'Bruno Teixeira' }).getByText('Checklist 1/2').boundingBox()
   await page.mouse.click(caixa!.x + caixa!.width / 2, caixa!.y + caixa!.height / 2)
   await expect(page.getByRole('dialog', { name: 'Bruno Teixeira' })).toBeVisible()
+})
+
+test('campo vazio mostra "Não informado" e um toque abre a edição', async ({ page }) => {
+  await simularSupabase(page, { etapas, casos, detalhe, camposArea })
+  const f = await abrirFicha(page)
+  const vazio = f.getByRole('button', { name: 'Preencher Fase' })
+  await expect(vazio).toHaveText('Não informado')
+  await vazio.click()
+  await expect(f.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible()
 })
 
 test('editar manda só o que mudou e confere o valor antes', async ({ page }) => {
@@ -84,7 +112,7 @@ test('cartão mostra os campos marcados para o quadro', async ({ page }) => {
 })
 
 const detalhePrev = {
-  caso: { id: 'k9', via: 'judicial', status: 'pendente', produto: 'Auxílio-acidente', cliente: 'Rita Moura', campos: {}, nb: '712.345.678-9', dib: null, sequela: 'Limitação do punho' },
+  caso: { id: 'k9', via: 'judicial', status: 'pendente', produto: 'auxilio_acidente', cliente: 'Rita Moura', cliente_id: 'c9', campos: {}, nb: '712.345.678-9', dib: null, sequela: 'Limitação do punho' },
   checklist: [{ item: 'procuracao', rotulo: 'Procuração assinada', data: null }],
   historico: [], pericias: [], status: etapas,
 }
@@ -99,16 +127,25 @@ test('previdenciário: dados do benefício editáveis e checklist com data do do
   const f = page.getByRole('dialog', { name: 'Rita Moura' })
   await expect(f.getByText('712.345.678-9')).toBeVisible()
   await expect(f.getByText('Limitação do punho')).toBeVisible()
+  await expect(f.getByText('Auxílio-acidente', { exact: true })).toBeVisible()
+  await expect(f.getByRole('link', { name: 'Editar cliente' })).toHaveAttribute('href', '/clientes/c9')
   await expect(f.getByRole('heading', { name: 'Dados da área' })).toHaveCount(0)
   await f.getByRole('button', { name: 'Editar dados do benefício' }).click()
-  await f.getByLabel('DIB').fill('2024-03-01')
+  // Um clique no campo abre o calendário; a data é escolhida sem digitar.
+  await f.getByLabel('DIB').click()
+  const cal = f.getByRole('dialog', { name: 'Escolher data' })
+  await cal.getByLabel('Ano', { exact: true }).selectOption('2024')
+  await cal.getByLabel('Mês', { exact: true }).selectOption({ label: 'março' })
+  await cal.getByRole('button', { name: '1 de março de 2024', exact: true }).click()
+  await expect(cal).toHaveCount(0)
+  await expect(f.getByLabel('DIB')).toHaveValue('01/03/2024')
   await f.getByLabel('UF').selectOption('SC')
   await f.getByRole('button', { name: 'Salvar', exact: true }).click()
   await expect(page.getByText('2 campos salvos.')).toBeVisible()
   expect(est.beneficios[0]).toEqual({ p_caso: 'k9', p: { dib: '2024-03-01', uf: 'SC' } })
 
   await f.getByRole('button', { name: 'Marcar Procuração assinada' }).click()
-  await f.getByLabel('Data do documento').fill('2026-11-10')
+  await f.getByLabel('Data do documento').fill('10/11/2026')
   await f.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText('Item marcado.')).toBeVisible()
   expect(est.gates[0]).toEqual({ p_caso: 'k9', p_item: 'procuracao', p_data: '2026-11-10' })

@@ -11,6 +11,9 @@ import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { Filtros } from '../design/components/Padrao'
 import { DetalheDia } from './DetalheDia'
+import { NovoNoDia } from './NovoNoDia'
+import { Button } from '../design/components/Button'
+import { dataBR } from '../data/seuDia'
 
 type Tipo = Compromisso['tipo']
 type Visao = 'mes' | 'semana' | 'lista'
@@ -53,8 +56,8 @@ function ListaDoDia({ itens, aoAbrir, vazio }: { itens: Compromisso[]; aoAbrir: 
 }
 
 /** Mês inteiro: no computador cada dia mostra os primeiros compromissos; no celular, pontos. Tocar num dia mostra a lista dele embaixo. */
-function Mes({ ano, mes, hoje, mapa, escolhido, aoEscolher, aoAbrir }: {
-  ano: number; mes: number; hoje: string; mapa: Map<string, Compromisso[]>; escolhido: string; aoEscolher: (d: string) => void; aoAbrir: (c: Compromisso) => void
+function Mes({ ano, mes, hoje, mapa, escolhido, aoEscolher, aoAbrir, aoNovo }: {
+  ano: number; mes: number; hoje: string; mapa: Map<string, Compromisso[]>; escolhido: string; aoEscolher: (d: string) => void; aoAbrir: (c: Compromisso) => void; aoNovo: (d: string) => void
 }) {
   const dias = useMemo(() => diasDoCalendario(ano, mes), [ano, mes])
   const doDia = mapa.get(escolhido) ?? []
@@ -68,7 +71,7 @@ function Mes({ ano, mes, hoje, mapa, escolhido, aoEscolher, aoAbrir }: {
           return (
             <button key={d.iso} type="button" role="gridcell" className="ag-dia" data-fora={!d.doMes || undefined} data-hoje={d.iso === hoje || undefined}
               aria-selected={escolhido === d.iso} aria-label={`${d.dia}${itens.length ? `, ${itens.length} ${itens.length === 1 ? 'compromisso' : 'compromissos'}` : ''}`}
-              onClick={() => aoEscolher(d.iso)}>
+              onClick={() => aoEscolher(d.iso)} onDoubleClick={() => aoNovo(d.iso)}>
               <span className="ag-num num">{d.dia}</span>
               {itens.length > 0 && <span className="ag-pontos" aria-hidden="true">{tipos.map((t) => <span key={t} className="hv-dot" style={{ background: COR[t] }} />)}</span>}
               <span className="ag-chips" aria-hidden="true">
@@ -83,21 +86,27 @@ function Mes({ ano, mes, hoje, mapa, escolhido, aoEscolher, aoAbrir }: {
           )
         })}
       </div>
-      <h3 className="hv-group-title" data-hoje={escolhido === hoje ? 'true' : undefined}><span>{rotuloDia(escolhido, hoje)}</span><span>{doDia.length}</span></h3>
+      <div className="ag-dia-cabeca">
+        <h3 className="hv-group-title" data-hoje={escolhido === hoje ? 'true' : undefined}><span>{rotuloDia(escolhido, hoje)}</span><span>{doDia.length}</span></h3>
+        <Button size="sm" onClick={() => aoNovo(escolhido)}>+ Novo em {dataBR(escolhido).slice(0, 5)}</Button>
+      </div>
       <ListaDoDia itens={doDia} aoAbrir={aoAbrir} vazio="Nada marcado neste dia." />
     </>
   )
 }
 
 /** Semana: sete colunas no computador; no celular, um dia embaixo do outro. */
-function Semana({ dias, hoje, mapa, aoAbrir }: { dias: string[]; hoje: string; mapa: Map<string, Compromisso[]>; aoAbrir: (c: Compromisso) => void }) {
+function Semana({ dias, hoje, mapa, aoAbrir, aoNovo }: { dias: string[]; hoje: string; mapa: Map<string, Compromisso[]>; aoAbrir: (c: Compromisso) => void; aoNovo: (d: string) => void }) {
   return (
     <div className="ag-semana">
       {dias.map((d, i) => {
         const itens = mapa.get(d) ?? []
         return (
           <section key={d} className="ag-col" data-hoje={d === hoje || undefined} aria-label={rotuloDia(d, hoje)}>
-            <h3 className="ag-col-topo"><span>{SEMANA_CURTA[i]}</span> <b className="num">{Number(d.slice(8))}</b></h3>
+            <div className="ag-col-cabeca">
+              <h3 className="ag-col-topo"><span>{SEMANA_CURTA[i]}</span> <b className="num">{Number(d.slice(8))}</b></h3>
+              <button type="button" className="ag-novo" aria-label={`Novo em ${dataBR(d)}`} onClick={() => aoNovo(d)}>+</button>
+            </div>
             {itens.length ? (
               <ul className="ag-col-lista">
                 {itens.map((c) => (
@@ -124,6 +133,7 @@ export function Agenda() {
   const [tipo, setTipo] = useState<'todos' | Tipo>('todos')
   const [visao, setVisao] = useState<Visao>('mes')
   const [aberto, setAberto] = useState<AlvoDia | null>(null)
+  const [novo, setNovo] = useState<string | null>(null)
   const q = useQuery({ queryKey: ['agenda', perfil?.escritorioId], queryFn: () => api.agenda(), enabled: !!perfil, refetchInterval: 5 * 60_000 })
   const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const hoje = diaSP(agora)
@@ -176,8 +186,8 @@ export function Agenda() {
             <button type="button" className="sd-cal-seta" aria-label={visao === 'mes' ? 'Próximo mês' : 'Próxima semana'} onClick={() => andar(1)}>›</button>
           </div>
         )}
-        {q.isSuccess && visao === 'mes' && <Mes ano={ano} mes={mes} hoje={hoje} mapa={mapa} escolhido={dia} aoEscolher={setRef} aoAbrir={abrir} />}
-        {q.isSuccess && visao === 'semana' && <Semana dias={semana} hoje={hoje} mapa={mapa} aoAbrir={abrir} />}
+        {q.isSuccess && visao === 'mes' && <Mes ano={ano} mes={mes} hoje={hoje} mapa={mapa} escolhido={dia} aoEscolher={setRef} aoAbrir={abrir} aoNovo={setNovo} />}
+        {q.isSuccess && visao === 'semana' && <Semana dias={semana} hoje={hoje} mapa={mapa} aoAbrir={abrir} aoNovo={setNovo} />}
         {q.isSuccess && visao === 'lista' && total === 0 && <Empty title="Nada marcado nos próximos 30 dias.">Prazos, perícias e audiências aparecem aqui sozinhos quando são lançados nos casos ou chegam pelas publicações.</Empty>}
         {q.isSuccess && visao === 'lista' && lista.map((d) => (
           <div key={d.dia}>
@@ -187,6 +197,7 @@ export function Agenda() {
         ))}
       </Panel>
       <DetalheDia alvo={aberto} aoFechar={() => setAberto(null)} />
+      <NovoNoDia dia={novo} aoFechar={() => setNovo(null)} />
     </div>
   )
 }

@@ -14,6 +14,7 @@ import { Carregando } from '../design/components/Carregando'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
 import { ChecklistImplantacao, CobrancaLinha, ConversaChamado } from './SeuHiadv'
+import { CampoData } from '../design/components/CampoData'
 
 type Aba = 'escritorios' | 'chamados' | 'cobrancas' | 'asaas'
 const ABAS: [Aba, string][] = [['escritorios', 'Escritórios'], ['chamados', 'Chamados'], ['cobrancas', 'Cobranças'], ['asaas', 'Conta do Asaas']]
@@ -81,7 +82,7 @@ function DialogoImplantacao({ e, aoFechar }: { e: PosVendaEscritorio | null; aoF
     <Dialog open={!!e} onOpenChange={(v) => { if (!v) aoFechar() }} title={e ? `Implantação · ${e.nome}` : 'Implantação'}>
       {e && <>
         <form className="sh-form" onSubmit={(x: FormEvent) => { x.preventDefault(); salvar.mutate() }}>
-          <label>Início<input className="hv-input" type="date" value={inicio} onChange={(x) => setInicio(x.target.value)} /></label>
+          <div className="sh-campo"><label htmlFor="sh-inicio">Início</label><CampoData id="sh-inicio" valor={inicio} aoMudar={setInicio} /></div>
           <label>Fundador<select className="hv-input" value={fundador} onChange={(x) => setFundador(x.target.value)}><option>Deividy</option><option>Felipe</option></select></label>
           <label className="sh-largo">Observações<textarea className="hv-input" rows={2} maxLength={1000} value={obs} onChange={(x) => setObs(x.target.value)} /></label>
           <label className="sh-item sh-largo"><input type="checkbox" checked={concluida} onChange={(x) => setConcluida(x.target.checked)} /><span>Implantação concluída</span></label>
@@ -115,7 +116,7 @@ function DialogoCobranca({ e, aoFechar }: { e: PosVendaEscritorio | null; aoFech
       <form className="sh-form" onSubmit={enviar} noValidate>
         <label className="sh-largo">Descrição (aparece no boleto)<input className="hv-input" maxLength={300} value={descricao} onChange={(x) => setDescricao(x.target.value)} placeholder="Ex.: Implantação assistida · parcela 1 de 3" /></label>
         <label>Valor (R$)<input className="hv-input num" inputMode="decimal" value={valor} onChange={(x) => setValor(x.target.value)} placeholder="800,00" /></label>
-        <label>Vencimento<input className="hv-input" type="date" value={venc} onChange={(x) => setVenc(x.target.value)} /></label>
+        <div className="sh-campo"><label htmlFor="sh-venc">Vencimento</label><CampoData id="sh-venc" valor={venc} aoMudar={setVenc} /></div>
         <label>Tipo<select className="hv-input" value={ref} onChange={(x) => setRef(x.target.value)}><option value="avulsa">Avulsa</option><option value="implantacao">Implantação</option><option value={`plano:${venc.slice(0, 7)}`}>Mensalidade (estende o pago até)</option></select></label>
         {erro && <p className="hv-error sh-largo" role="alert">{erro}</p>}
         <div className="sh-acoes sh-largo"><Button type="submit" disabled={criar.isPending}>Criar cobrança</Button></div>

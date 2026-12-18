@@ -48,7 +48,7 @@ export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="hv-overlay" />
-        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onEscapeKeyDown={(e) => { if (aoEsc?.()) e.preventDefault() }}>
+        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onEscapeKeyDown={(e) => { if (conteudo.current?.querySelector('.hv-cal') || aoEsc?.()) e.preventDefault() }}>
           {celular === 'folha' && <div className="hv-dialog-alca" aria-hidden="true" {...alca}><i /></div>}
           {hideTitle ? <D.Title className="sr-only">{title}</D.Title> : (
             <div className="hv-dialog-head" {...alca}>

@@ -8,6 +8,7 @@ import { useToast } from '../design/components/Toast'
 import { PreferenciasConversa } from './PreferenciasConversa'
 import './conversas.css'
 import { focarAoMontar } from '../lib/foco'
+import { mascaraTelefone } from '../data/mascaras'
 
 /** Dados do contato de uma conversa direta: apelido, telefone, e-mail e observações (valem para o escritório), mais as preferências de quem vê. */
 export function ContatoDialog({ conversa, pessoa, contato, nomes, aberto, aoFechar, aoApagar }: {
@@ -44,7 +45,7 @@ export function ContatoDialog({ conversa, pessoa, contato, nomes, aberto, aoFech
           {editando ? (
             <form className="cd-form" noValidate onSubmit={enviar}>
               <label className="adm-campo"><span>Nome que a equipe vê</span><input className="hv-input" maxLength={LIMITE_APELIDO} ref={foco === 'nome' ? focarAoMontar : undefined} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder={pessoa.nome} /></label>
-              <label className="adm-campo"><span>Telefone (opcional)</span><input className="hv-input" inputMode="tel" autoComplete="off" ref={foco === 'telefone' ? focarAoMontar : undefined} value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} placeholder="(49) 99999-0000" /></label>
+              <label className="adm-campo"><span>Telefone (opcional)</span><input className="hv-input" inputMode="tel" autoComplete="off" ref={foco === 'telefone' ? focarAoMontar : undefined} value={f.telefone} maxLength={16} onChange={(e) => setF({ ...f, telefone: mascaraTelefone(e.target.value) })} placeholder="(49) 99999-0000" /></label>
               <label className="adm-campo"><span>E-mail de contato (opcional)</span><input className="hv-input" type="email" ref={foco === 'emailContato' ? focarAoMontar : undefined} maxLength={LIMITE_EMAIL} value={f.emailContato} onChange={(e) => setF({ ...f, emailContato: e.target.value })} /></label>
               <label className="adm-campo"><span>Observações (opcional)</span><textarea className="hv-input" rows={3} ref={foco === 'obs' ? focarAoMontar : undefined} maxLength={LIMITE_OBS_CONTATO} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} /><span className="gp-contador">{f.obs.length}/{LIMITE_OBS_CONTATO}</span></label>
               <p className="muted">O nome vale para toda a equipe do escritório. O cadastro original ({pessoa.nome}) continua igual.</p>
