@@ -846,9 +846,13 @@ button.hv-kpi:focus-visible { outline: 2px solid var(--focus-cor); outline-offse
 .hv-kpi[data-tom="atencao"] strong { color: var(--ink); }
 .hv-kpi[data-tom="risco"] strong { color: var(--danger); }
 .hv-kpi[data-tom="ok"] strong { color: var(--success); }
-.hv-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.hv-chip { border: 1px solid var(--card-line); background: var(--surface); color: var(--ink-2); border-radius: var(--r-sm); padding: 6px 12px; min-height: 36px; font: 600 var(--fs-sm)/1 var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--shadow-card); }
-.hv-chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+/* filtros como seletor segmentado: faixa cinza, a opção escolhida em branco; sem sombra e sem bloco azul */
+.hv-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); max-width: 100%; }
+.hv-chip { border: 0; background: transparent; color: var(--ink-2); border-radius: 4px; padding: 6px 12px; min-height: 32px; font: 500 var(--fs-sm)/1 var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: none; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.hv-chip:hover { color: var(--ink); }
+/* celular: quando as opções quebram linha, sem a faixa cinza; só a escolhida ganha o fundo branco */
+@media (max-width: 600px) { .hv-chips { background: none; box-shadow: none; padding: 0; gap: 4px; } .hv-chip { padding: 6px 10px; } }
+.hv-chip[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgb(11 27 51 / .06); }
 .hv-chip:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .hv-chip-qtd { font-variant-numeric: tabular-nums; opacity: .75; }
 .hv-chip[aria-pressed="true"] .hv-chip-qtd { opacity: 1; }
