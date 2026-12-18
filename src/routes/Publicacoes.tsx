@@ -104,7 +104,7 @@ function Item({ p, aoPrazo, aoResumir, triagem }: { p: Publicacao; aoPrazo: (p: 
         {p.clienteId ? <Link to="/clientes/$id" params={{ id: p.clienteId }}>{nomeLimpo(p.cliente)}</Link> : <span>Processo sem cliente vinculado</span>}
         {p.numeroCnj && <span className="pub-cnj"><Link to="/processos/$id" params={{ id: p.processoId }} aria-label={`Abrir o processo ${cnjTela(p.numeroCnj)}`}>{cnjTela(p.numeroCnj)}</Link><Copiar texto={cnjTela(p.numeroCnj)} rotulo="número do processo" /></span>}
       </p>
-      {resumo && <p className="pub-resumo"><strong>O que pede:</strong> {resumo}</p>}
+      {resumo && <p className="pub-resumo"><strong>O que pede:</strong> {repete ? <ComPrazo texto={teor} /> : resumo}</p>}
       {teor && !repete && (
         <p className="pub-texto"><ComPrazo texto={longo && !aberto ? `${teor.slice(0, 220).trimEnd()}…` : teor} />
           {longo && <button type="button" className="pub-mais" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : 'Ler tudo'}</button>}

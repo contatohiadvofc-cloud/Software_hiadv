@@ -893,11 +893,8 @@ button.hv-kpi:focus-visible { box-shadow: var(--focus); }
 .marca-pingo { fill:var(--brand-tab) }
 .marca-nome { font-weight:800; font-size:calc(var(--marca-h) * .9); letter-spacing:-0.05em; line-height:1; margin-top:-.12em }
 h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-spacing:-0.02em }
-/* abas em forma de pasta */
-.hv-abas, .ct-abas, .etapas-abas { gap:4px !important; border-bottom:0 !important }
-.hv-abas > *, .ct-abas > *, .etapas-abas > * { border-radius:var(--r) var(--r) 0 0 !important; background:var(--surface-2); color:var(--ink-3); border:0 !important }
-.hv-abas > [aria-selected="true"], .ct-abas > [aria-selected="true"], .etapas-abas > [aria-selected="true"],
-.hv-abas > .ativo, .ct-abas > .ativo, .etapas-abas > .ativo { background:var(--surface); color:var(--ink); font-weight:700; }
+/* abas: sublinhado discreto na ativa, sem forma de pasta nem faixa em cima */
+.hv-abas > .ativo, .ct-abas > .ativo, .etapas-abas > .ativo { color:var(--ink); font-weight:700; }
 
 /* escritório em uso: cartão com iniciais e lista própria (sem o select nativo) */
 .escritorio { display:flex; flex-direction:row; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface-2); color:var(--ink); font:inherit }
