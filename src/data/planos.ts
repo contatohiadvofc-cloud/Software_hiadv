@@ -10,8 +10,8 @@ export const RECURSOS_POR_PLANO: Record<PlanoId, string[]> = {
   senior: [],
   supremo: [],
 }
-// Júnior também tem o financeiro básico (honorário fixo e parcelas) e os andamentos pelo Escavador ou JUDIT (chave do escritório).
-// Pleno: WhatsApp vinculado (o contato que chama vira card), equipe, honorários de êxito e mistos, calculadoras, webhook, ZapSign, Asaas, Leitor do INSS e IA própria (a chave que o escritório já usa).
+// Júnior também tem o financeiro básico (honorário fixo e parcelas, com boleto e Pix pelo Asaas do escritório) e os andamentos pelo Escavador ou JUDIT (chave do escritório).
+// Pleno: WhatsApp vinculado (o contato que chama vira card), equipe, honorários de êxito e mistos, calculadoras, webhook, ZapSign, Leitor do INSS e IA própria (a chave que o escritório já usa).
 RECURSOS_POR_PLANO.premium = [...RECURSOS_POR_PLANO.pro, 'whatsapp', 'financeiro_exito', 'relatorios', 'horas', 'atencao',
   'calculadoras', 'assinatura', 'cobranca', 'recrutamento', 'webhook', 'leitor_inss', 'ia']
 // Sênior: todas as integrações, captação unificada, chatbot de primeiro atendimento e fluxos de agentes sem limite.
@@ -46,7 +46,7 @@ export function ondeEsta(recurso: string): string | null {
 /** Recurso de cada conector da tela Integrações. */
 export const RECURSO_DO_CONECTOR: Record<string, string> = {
   cnj: 'publicacoes', djen_oab: 'publicacoes', email_intimacoes: 'intimacoes_conectadas', csv_intimacoes: 'intimacoes_conectadas', google_agenda: 'agenda',
-  escavador: 'intimacoes_avancadas', judit: 'intimacoes_avancadas', webhook_intimacoes: 'webhook', zapsign: 'assinatura', asaas: 'cobranca',
+  escavador: 'intimacoes_avancadas', judit: 'intimacoes_avancadas', webhook_intimacoes: 'webhook', zapsign: 'assinatura', asaas: 'financeiro',
   clicksign: 'assinatura_plus', d4sign: 'assinatura_plus', google_drive: 'drive',
   claude: 'ia', ia_openai: 'ia', ia_gemini: 'ia', ia_compat: 'ia', ia_anthropic: 'sara', whatsapp: 'whatsapp', captacao: 'captacao', gmail: 'sara', meta_ads: 'api',
 }

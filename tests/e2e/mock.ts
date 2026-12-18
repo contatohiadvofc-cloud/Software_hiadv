@@ -11,6 +11,14 @@ export type Cenario = {
   decisoesPub?: Array<Record<string, unknown>>
   oabs?: string[]
   lancamentos?: Array<Record<string, unknown>>
+  /** Resposta de hiadv_fin_cobrancas (Asaas do escritório). Sem ela, o banco responde vazio. */
+  finCobrancas?: Record<string, unknown>
+  /** hiadv70: categorias, DRE, meses fechados, notas e exportação. Sem eles, o banco responde vazio. */
+  finCategorias?: Array<Record<string, unknown>> | 'sem-funcao'
+  finDre?: Array<Record<string, unknown>>
+  finFechamentos?: Array<Record<string, unknown>>
+  finNotas?: Record<string, unknown>
+  finExportar?: Array<Record<string, unknown>>
   documento?: Record<string, unknown>
   relatorio?: Record<string, unknown>
   honorarios?: Array<Record<string, unknown>>
@@ -33,6 +41,9 @@ export type Cenario = {
   clientes?: Array<Record<string, unknown>>
   /** Resposta do RPC hiadv_clientes_buscar (hiadv28); sem ela o RPC "não existe". */
   clientesBusca?: Array<Record<string, unknown>>
+  /** hiadv64: itens de hiadv_lixeira e resposta de hiadv_auditoria; sem lixeira as RPCs "não existem". */
+  lixeira?: Array<Record<string, unknown>>
+  auditoria?: Record<string, unknown>
   casosArquivados?: Array<Record<string, unknown>>
   casosCliente?: Array<Record<string, unknown>>
   processos?: Array<Record<string, unknown>>
@@ -90,7 +101,7 @@ const TOKEN = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: 'u1', ema
 const USER = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'ana@silvaprado.exemplo.br', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
 
 export async function simularSupabase(page: Page, c: Cenario = {}) {
-  const estado = { funcao: [] as Array<Record<string, unknown>>, senhaCriada: false, atual: c.escritorios?.find((e) => e.atual)?.id ?? 'esc-1', falhas: c.falharSeuDia ?? 0, chamadasBusca: 0, movidos: [] as Array<Record<string, unknown>>, salvos: [] as Array<Record<string, unknown>>, tarefasMudadas: [] as Array<Record<string, unknown>>, tarefasCriadas: [] as Array<Record<string, unknown>>, beneficios: [] as Array<Record<string, unknown>>, gates: [] as Array<Record<string, unknown>>, rpcs: [] as Array<{ nome: string; corpo: Record<string, unknown> }>, uploads: [] as string[] }
+  const estado = { funcao: [] as Array<Record<string, unknown>>, senhaCriada: false, atual: c.escritorios?.find((e) => e.atual)?.id ?? 'esc-1', falhas: c.falharSeuDia ?? 0, chamadasBusca: 0, movidos: [] as Array<Record<string, unknown>>, salvos: [] as Array<Record<string, unknown>>, tarefasMudadas: [] as Array<Record<string, unknown>>, tarefasCriadas: [] as Array<Record<string, unknown>>, beneficios: [] as Array<Record<string, unknown>>, gates: [] as Array<Record<string, unknown>>, rpcs: [] as Array<{ nome: string; corpo: Record<string, unknown> }>, uploads: [] as string[], lotes: undefined as Array<Record<string, unknown> & { id: string; pode_desfazer: boolean; desfeito_em: string | null }> | undefined }
   const feitas = new Set<string>()
   const pv = { chamados: [] as Record<string, unknown>[], feitos: {} as Record<string, { em: string; por: string }>, cobrancas: [] as Record<string, unknown>[] }
   const json = (r: Route, corpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) })
@@ -122,6 +133,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
     if (p.endsWith('/functions/v1/conectores')) {
       const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
       estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
+      if (b.acao === 'asaas_cobrar') return json(r, { ok: true, mensagem: 'Boleto e Pix gerados no Asaas.' })
+      if (b.acao === 'asaas_cancelar') return json(r, { ok: true, mensagem: 'Boleto cancelado no Asaas.' })
+      if (b.acao === 'asaas_nota') return json(r, { ok: true, mensagem: 'Nota agendada no Asaas. O número chega quando a prefeitura autorizar.' })
+      if (b.acao === 'asaas_nota_cancelar') return json(r, { ok: true, mensagem: 'Cancelamento pedido. A prefeitura confirma em seguida.' })
       return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
     }
     if (p.endsWith('/functions/v1/cobranca')) {
@@ -265,6 +280,14 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_documento_dados') { registrar(); return json(r, c.documento ?? { cliente: { nome: 'Bruno Teixeira', cpf: '52998224725' }, caso: null, escritorio: { nome: 'Silva & Prado', cidade: 'Joinville/SC', oabs: [] }, advogado: { nome: 'Ana Prado', oab: 'OAB/SC 00.101' } }) }
       if (nome === 'hiadv_cliente_dados_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_lista') { registrar(); return json(r, c.lancamentos ?? []) }
+      if (nome === 'hiadv_fin_cobrancas') { registrar(); return json(r, c.finCobrancas ?? null) }
+      if (nome === 'hiadv_fin_categorias') return c.finCategorias === 'sem-funcao' ? json(r, { code: 'PGRST202', message: 'Could not find the function public.hiadv_fin_categorias' }, 404) : json(r, c.finCategorias ?? [])
+      if (nome === 'hiadv_fin_dre') { registrar(); return json(r, c.finDre ?? []) }
+      if (nome === 'hiadv_fin_fechamentos') return json(r, c.finFechamentos ?? [])
+      if (nome === 'hiadv_fin_notas') return json(r, c.finNotas ?? null)
+      if (nome === 'hiadv_fin_exportar') { registrar(); return json(r, c.finExportar ?? []) }
+      if (nome === 'hiadv_fin_fechar_previa') { registrar(); return json(r, { recebido: 1500, pago: 920, pendentes: 1, fechado: false, pode: true }) }
+      if (nome === 'hiadv_fin_fechar' || nome === 'hiadv_fin_reabrir' || nome === 'hiadv_fin_categoria_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_baixar' || nome === 'hiadv_fin_lancar' || nome === 'hiadv_honorario_criar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'hiadv_honorario_exito') { const b = registrar() as { p_valor_recebido: number }; return json(r, { ok: true, valor: Math.round(b.p_valor_recebido * 30) / 100 }) }
       if (nome === 'hiadv_honorarios_cliente') { registrar(); return json(r, c.honorarios ?? []) }
@@ -291,6 +314,20 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       }
       if (nome === 'hiadv_cliente_criar') { const b = registrar() as { p: { cpf?: string } }; return json(r, { ok: true, id: b.p.cpf === '529.982.247-25' ? 'c1' : 'c-novo', ja: b.p.cpf === '529.982.247-25' }) }
       if (nome === 'hiadv_caso_criar') { registrar(); return json(r, { ok: true, id: 'k-novo' }) }
+      if (nome === 'hiadv_migracao_importar') {
+        const b = registrar() as { p_tipo: string; p_itens: Array<Record<string, string>>; p_simular: boolean }
+        const linhas = b.p_itens.map((x) => ({ linha: Number(x.linha), nome: x.nome ?? x.titulo ?? '', resultado: x.erro ? 'erro' : 'novo', motivo: x.erro ?? null }))
+        const erros = linhas.filter((l) => l.resultado === 'erro').length
+        const lote = b.p_simular || erros === linhas.length ? null : `lote-${(estado.lotes ??= []).length + 1}`
+        if (lote) estado.lotes!.unshift({ id: lote, tipo: b.p_tipo, quem: 'ana@silvaprado.exemplo.br', criado_em: '2026-12-18T12:00:00Z', desfeito_em: null, criados: linhas.length - erros, pode_desfazer: true })
+        return json(r, { ok: true, simulado: b.p_simular, novos: linhas.length - erros, existentes: 0, erros, linhas, lote })
+      }
+      if (nome === 'hiadv_migracao_lotes') return json(r, estado.lotes ?? [])
+      if (nome === 'hiadv_migracao_desfazer') {
+        const b = registrar() as { p_lote: string }
+        const l = (estado.lotes ?? []).find((x) => x.id === b.p_lote); if (l) { l.pode_desfazer = false; l.desfeito_em = '2026-12-18T12:05:00Z' }
+        return json(r, { ok: true })
+      }
       if (nome === 'hiadv_clientes_importar') {
         const b = registrar() as { p_itens: Array<{ nome: string }>; p_simular: boolean }
         const linhas = b.p_itens.map((x, i) => ({ linha: i + 1, nome: x.nome, resultado: x.nome.length < 2 ? 'erro' : 'novo', motivo: x.nome.length < 2 ? 'Nome em branco ou curto demais.' : null }))
@@ -365,6 +402,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
       if (nome === 'tarefa_definir_tipo' || nome === 'tarefa_vincular_caso' || nome === 'tarefa_tipo_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
+      if (nome === 'hiadv_lixeira' || nome === 'hiadv_lixeira_restaurar' || nome === 'hiadv_auditoria') {
+        if (!c.lixeira) return json(r, { code: 'PGRST202', message: `Could not find the function public.${nome}` }, 404)
+        const corpo = registrar()
+        if (nome === 'hiadv_lixeira') return json(r, c.lixeira)
+        if (nome === 'hiadv_lixeira_restaurar') { c.lixeira = c.lixeira.filter((i) => !(i.tipo === corpo.p_tipo && i.id === corpo.p_id)); return json(r, { ok: true }) }
+        return json(r, c.auditoria ?? { ok: true, itens: [], pessoas: [], tipos: [] })
+      }
       if (nome === 'caso_campos_salvar') {
         const corpo = req.postDataJSON() as Record<string, unknown>
         if (c.recusarCampos) return json(r, { ok: false, erro: c.recusarCampos })

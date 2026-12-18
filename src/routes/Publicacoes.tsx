@@ -18,6 +18,7 @@ import { useToast } from '../design/components/Toast'
 import { quandoConferido } from './ConferenciaPrazo'
 import { PrazoDialog, type PrazoInicial } from './Prazo'
 import { AssistenteIA } from './AssistenteIA'
+import { TriagemPublicacaoDialog } from './TriagemPublicacao'
 import { useRecursos } from '../data/consultas'
 
 const PERIODOS = [{ dias: 7, nome: '7 dias' }, { dias: 30, nome: '30 dias' }, { dias: 90, nome: '90 dias' }]
@@ -157,6 +158,7 @@ export function Publicacoes() {
   const [fila, setFila] = useState<number | null>(null)
   const [voltarFila, setVoltarFila] = useState<number | null>(null)
   const [pulados, setPulados] = useState<Set<number>>(new Set())
+  const [emTexto, setEmTexto] = useState(false)
   const recursos = useRecursos()
   const q = useQuery({ queryKey: ['publicacoes', perfil?.escritorioId, dias, so], queryFn: () => api.publicacoes(dias, so), enabled: !!perfil })
   const dec = useQuery({ queryKey: ['publicacoes-decisoes', perfil?.escritorioId, dias], queryFn: () => api.decisoesPublicacoes(dias), enabled: !!perfil, retry: false })
@@ -218,7 +220,8 @@ export function Publicacoes() {
 
   return (
     <div className="pagina">
-      {resumir && <AssistenteIA open onOpenChange={(v) => { if (!v) setResumir(null) }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', teorDaPublicacao(resumir.texto)].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
+      {resumir && !emTexto && <TriagemPublicacaoDialog p={resumir} aoFechar={() => setResumir(null)} aoTexto={() => setEmTexto(true)} />}
+      {resumir && emTexto && <AssistenteIA open onOpenChange={(v) => { if (!v) { setResumir(null); setEmTexto(false) } }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', teorDaPublicacao(resumir.texto)].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
       <div className="pagina-cabeca">
         <div>
           <h1>Publicações</h1>
@@ -258,7 +261,7 @@ export function Publicacoes() {
         {grupos.map((g) => (
           <div key={g.dia}>
             <h3 className="hv-group-title"><span>{rotuloDia(g.dia, hoje)}</span><span>{g.itens.length}</span></h3>
-            <ul className="pub-lista">{g.itens.map((p) => <Item key={p.id} p={p} aoPrazo={(x) => abrirPrazo(x)} aoResumir={recursos.pode('ia') ? setResumir : undefined}
+            <ul className="pub-lista">{g.itens.map((p) => <Item key={p.id} p={p} aoPrazo={(x) => abrirPrazo(x)} aoResumir={recursos.pode('ia') ? (x) => { setEmTexto(!x.publicacao); setResumir(x) } : undefined}
               triagem={comTriagem && p.publicacao ? { decisao: decisoes.get(p.id), aoDecidir, ocupado: decidir.isPending } : undefined} />)}</ul>
           </div>
         ))}
