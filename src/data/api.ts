@@ -15,7 +15,7 @@ import type { DadosCliente, DadosDocumento } from './modelos'
 import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
 import type { CategoriaFin, FechamentoMes, LinhaContador, LinhaDre, NotasFin, PreviaFechamento, SentidoFin, GrupoDre } from './financeiroContabil'
 import type { ProcessoCompleto } from './processos'
-import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
+import type { Decisao, DecisaoPublicacao, Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
@@ -71,6 +71,10 @@ export interface Api {
   areas(): Promise<Area[]>
   /** Publicações (DJEN) e andamentos (DataJud) dos processos do escritório, com a tarefa gerada. */
   publicacoes(dias: number, soPublicacoes: boolean): Promise<Publicacao[]>
+  /** Decisões da fila de triagem no mesmo período (hiadv76). */
+  decisoesPublicacoes(dias: number): Promise<DecisaoPublicacao[]>
+  /** Grava a decisão; `null` desfaz. */
+  decidirPublicacao(id: number, decisao: Decisao | null, motivo?: string): Promise<void>
   oabs(): Promise<Oabs>
   /** Só o Gestor. Devolve as OABs normalizadas. */
   salvarOabs(oabs: string[]): Promise<string[]>
