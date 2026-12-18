@@ -1,0 +1,23 @@
+name: Testes
+# A publicação do hiadv.com.br é feita pelo Cloudflare Pages (projeto "hiadv"), a cada push na main.
+# Este fluxo só confere testes e build nos PRs e na main; não publica nada.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
