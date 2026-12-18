@@ -2,6 +2,8 @@
 .tri { display: grid; gap: var(--s-4); }
 .tri-origem { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .tri-aviso { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--warning-soft); color: var(--warning); font-size: var(--fs-sm); font-weight: 600; }
+.tri-ja { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--info-soft); color: var(--ink); font-size: var(--fs-sm); line-height: 1.5; }
+.tri-ja a { color: var(--accent-text); font-weight: 600; }
 .tri-blocos { display: grid; gap: var(--s-3); }
 .tri-bloco { padding: var(--s-3); border-radius: var(--r); background: var(--surface-2); }
 .tri-bloco[data-destaque] { background: var(--accent-soft); }

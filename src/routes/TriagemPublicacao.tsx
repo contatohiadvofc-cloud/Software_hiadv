@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useApi, useSessao } from '../lib/contexto'
 import { nomeLimpo } from '../data/clientes'
 import { cnjTela, dataTela, teorDaPublicacao, type Publicacao } from '../data/publicacoes'
@@ -25,6 +26,7 @@ export function TriagemPublicacaoDialog({ p, aoFechar, aoTexto }: { p: Publicaca
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const listaTipos = (tipos.data ?? []).filter((t) => t.ativo)
   const cliente = p.cliente ? nomeLimpo(p.cliente) : null
+  const jaTemTarefa = !!p.tarefa && !p.tarefa.feita
 
   // Uma chamada por publicação: reabrir a janela não gasta a IA de novo (fica na memória da tela por 30 min).
   const q = useQuery({
@@ -61,7 +63,8 @@ export function TriagemPublicacaoDialog({ p, aoFechar, aoTexto }: { p: Publicaca
       } catch { return '' }
     }
     void Promise.all(q.data.tarefas.map(async (t): Promise<RascunhoTarefa> => ({
-      ...t, incluir: true, prazo: await prazo(t), responsavel: perfil?.email ?? '',
+      // a publicação já virou tarefa aberta: o prazo fatal sugerido começa desmarcado para não duplicar
+      ...t, incluir: !(t.fatal && jaTemTarefa), prazo: await prazo(t), responsavel: perfil?.email ?? '',
       tipoId: listaTipos.find((x) => x.nome === t.tipo)?.id ?? null,
     }))).then((r) => { if (vivo) setRascunhos(r) })
     return () => { vivo = false }
@@ -121,6 +124,11 @@ export function TriagemPublicacaoDialog({ p, aoFechar, aoTexto }: { p: Publicaca
         {q.data && (
           <>
             <p className="tri-aviso" role="note">A IA pode errar. Confira com o texto da publicação antes de confirmar.</p>
+            {jaTemTarefa && (
+              <p className="tri-ja" role="note">
+                Esta publicação já virou tarefa{p.tarefa!.prazo ? ` (prazo ${dataTela(p.tarefa!.prazo)})` : ''}. <Link to="/tarefas" onClick={aoFechar}>Ver em Tarefas</Link>. O prazo fatal sugerido vem desmarcado para não duplicar.
+              </p>
+            )}
             <section className="tri-blocos" aria-label="Resumo em três blocos">
               <div className="tri-bloco"><h3>O que aconteceu</h3><p>{q.data.aconteceu}</p></div>
               {q.data.importa && <div className="tri-bloco"><h3>O que importa</h3><p>{q.data.importa}</p></div>}

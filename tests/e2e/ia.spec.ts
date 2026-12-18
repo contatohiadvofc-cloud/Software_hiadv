@@ -156,3 +156,26 @@ test('publicação: resumo em três blocos e tarefas sugeridas só nascem no Con
   expect(String(estado.tarefasCriadas[1].p_detalhe)).toContain('Próximo passo: Ler o laudo')
   expect(estado.rpcs.filter((x) => x.nome === 'tarefa_definir_tipo').map((x) => x.corpo.p_tipo)).toEqual(['tt1', 'tt2'])
 })
+
+test('publicação que já virou tarefa: avisa e deixa o prazo fatal sugerido desmarcado', async ({ page }) => {
+  const hoje = new Date().toISOString().slice(0, 10)
+  const estado = await simularSupabase(page, {
+    meusRecursos: { plano: 'supremo', situacao: 'ativo', recursos: TUDO },
+    publicacoes: [{ id: 1, data_hora: `${hoje}T13:00:00Z`, publicacao: true, titulo: 'Intimação', texto: 'Fica a parte autora intimada para, no prazo de 15 (quinze) dias, manifestar-se sobre o laudo pericial.', processo_id: 'p1', numero_cnj: '50012345620264047212', cliente_id: 'c1', cliente: 'Rita Moura', tarefa_id: 't9', tarefa_prazo: '2027-01-11', tarefa_status: 'aberta' }],
+    ia: { ok: true, triagem: { aconteceu: 'Intimou para falar do laudo.', importa: '', proximo: 'Ler o laudo.', tarefas: [
+      { tipo: null, titulo: 'Ler o laudo pericial', detalhe: '', prazo_dias: 2, contagem: 'uteis', fatal: false },
+      { tipo: null, titulo: 'Manifestação sobre o laudo', detalhe: '', prazo_dias: 15, contagem: 'uteis', fatal: true },
+    ] } },
+  })
+  await entrar(page)
+  await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/publicacoes')
+  await page.getByRole('button', { name: 'Resumir com IA' }).click()
+  const d = page.getByRole('dialog', { name: 'Resumo da publicação' })
+  await expect(d.getByText('Esta publicação já virou tarefa (prazo 11/01/2027).', { exact: false })).toBeVisible()
+  await expect(d.getByRole('checkbox', { name: 'Criar esta tarefa' }).nth(1)).not.toBeChecked()
+  await d.getByRole('button', { name: 'Confirmar 1 tarefa' }).click()
+  await expect(d).toBeHidden()
+  expect(estado.tarefasCriadas).toHaveLength(1)
+  expect(estado.tarefasCriadas[0]).toMatchObject({ p_titulo: 'Ler o laudo pericial · Rita Moura' })
+})
