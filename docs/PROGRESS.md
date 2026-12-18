@@ -353,4 +353,4 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Componente `Marca` (menu, login, adesão, página não encontrada, catálogo) e a tela estática do login em `app.html`; no menu Marinho o quadrado fica Azul Real.
 - [x] Ícones do app, maskable, Apple, favicon (16/32/48 no .ico), imagem de compartilhamento e ícone da extensão gerados por `node scripts/marca.mjs`; extensão reempacotada com `scripts/extensao.py`.
 - [x] Site: marca do topo com o mesmo desenho (o traço continua se desenhando ao abrir).
-- [x] Testes: tsc, lint, Vitest 733/733, Playwright 676 passando (o teste de acessibilidade da home falhou uma vez no fade das legendas e passou nas 3 repetições).
+- [x] Testes: tsc, lint, Vitest 782/782, Playwright 733 passando depois do rebase sobre a fonte Inter (um teste de acessibilidade do site falhou uma vez no contraste de um botão em transição e passou nas 3 repetições).
