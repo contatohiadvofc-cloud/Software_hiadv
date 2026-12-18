@@ -9,7 +9,7 @@ import { Badge } from '../design/components/Badge'
 import { ErrorState } from '../design/components/ErrorState'
 import { useToast } from '../design/components/Toast'
 import { validarCampo, valorParaTela, type CampoDef } from '../data/campos'
-import { BENEFICIO_DEFS, diferencas, etapaDeExigencia, prazoInterno, protocoloDoCaso, proximaEtapa, resumoPassagem, textoEvento, validarExigencia, validarProtocolo, valorParaEdicao, type Ficha } from '../data/ficha'
+import { BENEFICIO_DEFS, diferencas, etapaDeExigencia, prazoInterno, protocoloDoCaso, proximaEtapa, resumoPassagem, validarExigencia, validarProtocolo, valorParaEdicao, type Ficha } from '../data/ficha'
 import { exigenciaDaMudanca } from '../data/quadro'
 import { CampoData } from '../design/components/CampoData'
 import { usePodeTela } from '../lib/podeTela'
@@ -21,11 +21,11 @@ import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
 import { focarAoMontar } from '../lib/foco'
 import { PecasDoCaso } from './Pecas'
+import { LinhaDoTempoCaso } from './LinhaDoTempoCaso'
 import { mascaraCep, mascaraCnpj, mascaraCpf, mascaraDocumento, mascaraNb, mascaraTelefone } from '../data/mascaras'
 import { nomeProduto } from '../data/cadastro'
 import { Link } from '@tanstack/react-router'
 
-const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
 /** Campos de código com máscara, pela chave do campo. */
 const MASCARAS: Record<string, [(v: string) => string, string]> = {
@@ -486,16 +486,8 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
 
       {f.beneficio && <InssLinhaCaso casoId={f.id} />}
 
-      <section aria-labelledby="ficha-hist">
-        <h3 id="ficha-hist">Histórico</h3>
-        {f.historico.length === 0 ? <p className="muted">Nada registrado ainda.</p> : (
-          <ol className="ficha-hist">
-            {f.historico.map((h, i) => (
-              <li key={i}><span>{textoEvento(h)}</span><span className="muted">{h.em ? quando.format(new Date(h.em)) : ''}{h.quem ? ` · ${h.quem}` : ''}</span></li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {/* hiadv51: tarefas, prazos, publicações, andamentos, perícias, audiências, honorários e o histórico do caso */}
+      <LinhaDoTempoCaso key={`lt-${f.id}`} f={f} />
     </div>
   )
 }

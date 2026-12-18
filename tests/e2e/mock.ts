@@ -22,6 +22,9 @@ export type Cenario = {
   casos?: Array<Record<string, unknown>>
   recusarMover?: boolean
   detalhe?: Record<string, unknown>
+  /** hiadv51: resposta de caso_linha_do_tempo e de tarefa_tipos_lista */
+  linhaDoTempo?: Record<string, unknown>
+  tiposTarefa?: Array<Record<string, unknown>>
   camposArea?: Array<Record<string, unknown>>
   recusarCampos?: string
   camposCasos?: Array<{ id: string; campos: Record<string, unknown> }>
@@ -338,6 +341,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_central_novo') { registrar(); return json(r, { ok: true, id: 'esc-novo' }) }
       if (nome === 'hiadv_adesao_atualizar' || nome === 'hiadv_adesao_plano') { registrar(); return json(r, { ok: true }) }
       if (nome === 'caso_detalhe') return json(r, c.detalhe ?? null)
+      if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
+      if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
+      if (nome === 'tarefa_definir_tipo' || nome === 'tarefa_vincular_caso' || nome === 'tarefa_tipo_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
       if (nome === 'caso_campos_salvar') {
         const corpo = req.postDataJSON() as Record<string, unknown>
         if (c.recusarCampos) return json(r, { ok: false, erro: c.recusarCampos })
