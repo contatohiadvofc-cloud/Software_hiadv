@@ -7,6 +7,8 @@ export type Cenario = {
   papel?: string
   areas?: Array<{ area: string; nome: string; ordem: number }> | 'sem-funcao'
   publicacoes?: Array<Record<string, unknown> & { publicacao: boolean }>
+  /** Decisões da fila de triagem (hiadv76); sem a chave, a RPC responde como se o script não tivesse rodado. */
+  decisoesPub?: Array<Record<string, unknown>>
   oabs?: string[]
   lancamentos?: Array<Record<string, unknown>>
   documento?: Record<string, unknown>
@@ -268,6 +270,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_honorarios_cliente') { registrar(); return json(r, c.honorarios ?? []) }
       if (nome === 'hiadv_processo') { registrar(); return c.processo ? json(r, c.processo) : r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Processo não encontrado.' }) }) }
       if (nome === 'hiadv_publicacoes') { const b = registrar() as { p_so_publicacoes: boolean }; return json(r, (c.publicacoes ?? []).filter((x) => !b.p_so_publicacoes || x.publicacao)) }
+      if (nome === 'hiadv_publicacoes_decisoes') { registrar(); return c.decisoesPub ? json(r, c.decisoesPub) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'function not found' }) }) }
+      if (nome === 'hiadv_publicacao_decidir') {
+        const b = registrar() as { p_id: number; p_decisao: string | null; p_motivo: string | null }
+        c.decisoesPub = (c.decisoesPub ?? []).filter((d) => d.id !== b.p_id)
+        if (b.p_decisao) c.decisoesPub.push({ id: b.p_id, decisao: b.p_decisao, motivo: b.p_motivo, decidido_por: 'ana@silvaprado.exemplo.br', decidido_por_nome: 'Ana Prado', decidido_em: new Date().toISOString() })
+        return json(r, { ok: true })
+      }
       if (nome === 'hiadv_oabs') return json(r, { oabs: c.oabs ?? [], da_equipe: [] })
       if (nome === 'hiadv_oabs_salvar') { const b = registrar() as { p_oabs: string[] }; c.oabs = b.p_oabs; return json(r, { ok: true, oabs: b.p_oabs }) }
       if (nome === 'hiadv_prazo') { registrar(); return json(r, { ok: true, publicacao: '2026-11-23', fim: '2026-12-15', cobertura_ate: '2028-01-20', pulados: [{ dia: '2026-12-08', nome: 'Dia da Justiça' }] }) }

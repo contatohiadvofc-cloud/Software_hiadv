@@ -301,3 +301,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
 - [x] Tabela "Quanto custa cada pessoa da equipe" depois dos planos, com o HiAdv e dois sistemas sem nome (Sistema A e B), preços públicos conferidos em 18/12/2026. No celular, a tabela vira lista.
 - [x] Testes: a mensagem aparece, o preço por pessoa bate com `PLANOS` e o site não cita concorrente pelo nome.
+
+## Publicações em fila de triagem (18/12/2026)
+
+- [x] `docs/sql/hiadv76-publicacoes-triagem.sql`: tabela `publicacao_decisoes` (sem acesso direto) e as funções `hiadv_publicacoes_decisoes(dias)` e `hiadv_publicacao_decidir(id, decisao, motivo)`, com auditoria de cada decisão e de cada "desfazer". A função `hiadv_publicacoes` não muda.
+- [x] Tela: filtro A triar / Decididas / Todas, decisão em cada publicação (Cumprir, Recorrer, Não recorrer, Apenas ciência, Descartar com motivo), selo com quem decidiu e quando, Desfazer, prazo grifado no texto e "Triar em sequência" (uma por vez, Pular, e Cumprir/Recorrer abrem a calculadora e a fila continua depois).
+- [x] Sem o script no banco, a tela continua a lista simples de antes.
+- [ ] Rodar o hiadv76 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+- [x] Testes: tests/unit/publicacoes-fila.test.ts e tests/e2e/publicacoes-fila.spec.ts; nucleo-prazo.spec.ts passou a usar "Cumprir".

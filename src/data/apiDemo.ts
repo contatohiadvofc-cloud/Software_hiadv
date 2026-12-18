@@ -19,7 +19,7 @@ import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
 import { lerValor, previaParcelas, validarHonorario, validarLancamento, type Honorario, type Lancamento } from './financeiro'
-import { juntarDetalhe, oabTela, validarPrazo, type Publicacao } from './publicacoes'
+import { juntarDetalhe, oabTela, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
 import { digitosCnj, type ProcessoCompleto } from './processos'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -211,6 +211,8 @@ const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { cli
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
 const haDias = (n: number, h = 13) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10) + `T${String(h).padStart(2, '0')}:00:00Z`
+/** Decisões da fila de triagem na demonstração (somem ao recarregar). */
+const DECISOES_DEMO = new Map<number, DecisaoPublicacao>()
 const PUBLICACOES: Publicacao[] = [
   { id: 1, quando: haDias(0), publicacao: true, titulo: 'Intimação', texto: 'Fica a parte autora intimada para, no prazo de 15 (quinze) dias, manifestar-se sobre o laudo pericial juntado no evento 32.', processoId: 'p1', numeroCnj: '50012345620264047212', clienteId: 'c1', cliente: 'Rita Moura', tarefa: { id: 'tp1', prazo: null, feita: false } },
   { id: 2, quando: haDias(1), publicacao: false, titulo: 'Juntada de laudo pericial', texto: null, processoId: 'p1', numeroCnj: '50012345620264047212', clienteId: 'c1', cliente: 'Rita Moura', tarefa: null },
@@ -865,6 +867,12 @@ export function criarApiDemo(): Api {
     async publicacoes(dias, soPublicacoes) {
       const desde = Date.now() - dias * 864e5
       return PUBLICACOES.filter((p) => Date.parse(p.quando) >= desde && (!soPublicacoes || p.publicacao)).map((p) => ({ ...p }))
+    },
+    async decisoesPublicacoes() { return [...DECISOES_DEMO.values()].map((d) => ({ ...d })) },
+    async decidirPublicacao(id, decisao, motivo) {
+      if (!decisao) { DECISOES_DEMO.delete(id); return }
+      if (decisao === 'descartar' && !motivo?.trim()) throw new Error('Diga o motivo do descarte.')
+      DECISOES_DEMO.set(id, { id, decisao, motivo: motivo?.trim() || null, porEmail: 'ana@silvaprado.exemplo.br', porNome: 'Ana Prado', em: new Date().toISOString() })
     },
     async oabs() { return { oabs: [...OABS_DEMO], daEquipe: [{ nome: 'Ana Prado', oab: 'OAB/SP 123.456' }] } },
     async salvarOabs(oabs) {
