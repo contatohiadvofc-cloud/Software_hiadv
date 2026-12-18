@@ -26,3 +26,11 @@ test('resumo por e-mail: liga o diário, vê a prévia, manda teste e define met
   await page.getByRole('button', { name: 'Salvar' }).nth(1).click()
   await expect.poll(() => est.rpcs.find((x) => x.nome === 'hiadv_meta_salvar')?.corpo).toEqual({ p_email: 'rafael@silvaprado.exemplo.br', p_tarefas_semana: 12, p_no_prazo_pct: 90 })
 })
+
+test('resumo por e-mail: sem o hiadv66 no banco, a tela avisa sem erro', async ({ page }) => {
+  await simularSupabase(page, { papel: 'master' })
+  await page.route('**/rest/v1/rpc/hiadv_resumo_config', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.hiadv_resumo_config' }) }))
+  await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/configuracoes#resumo-email')
+  await expect(page.getByText('O envio por e-mail não está ligado neste servidor.')).toBeVisible()
+})

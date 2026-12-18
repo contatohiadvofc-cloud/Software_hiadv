@@ -264,8 +264,8 @@ export interface Api {
   /** Gera (ou troca) o link pessoal da agenda; o anterior deixa de funcionar. Devolve o endereço para o Google Agenda. */
   agendaLinkGerar(): Promise<string>
   agendaLinkExiste(): Promise<boolean>
-  /** Resumo por e-mail (hiadv66): o que a pessoa ligou e, para o Gestor, as metas da equipe. */
-  resumoConfig(): Promise<ConfigResumo>
+  /** Resumo por e-mail (hiadv66): o que a pessoa ligou e, para o Gestor, as metas da equipe. null = banco sem o hiadv66. */
+  resumoConfig(): Promise<ConfigResumo | null>
   /** Liga ou desliga os e-mails da própria pessoa. O semanal só fica ligado para o Gestor. */
   resumoPrefsSalvar(diario: boolean, semanal: boolean): Promise<{ semanal: boolean }>
   /** Só o Gestor. null = sem meta. */

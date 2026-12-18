@@ -25,7 +25,8 @@ export function ResumoPorEmail() {
     onError: (e) => { setMarcado(null); toast((e as Error).message) },
   })
   if (q.isLoading) return <Carregando painel texto="Carregando…" />
-  if (q.isError || !q.data) return <ErrorState onRetry={() => q.refetch()} />
+  if (q.isError) return <ErrorState onRetry={() => q.refetch()} />
+  if (!q.data) return <div className="hv-panel-body"><p className="muted">O envio por e-mail não está ligado neste servidor.</p></div>
   const c = { ...q.data, ...(marcado ?? {}) }
   return (
     <div className="hv-panel-body catalogo-pilha">
@@ -77,7 +78,8 @@ export function MetasDaEquipe() {
   const { perfil } = useSessao()
   const q = useQuery({ queryKey: ['resumo-email', perfil?.email], queryFn: () => api.resumoConfig(), enabled: !!perfil })
   if (q.isLoading) return <Carregando painel texto="Carregando…" />
-  if (q.isError || !q.data) return <ErrorState onRetry={() => q.refetch()} />
+  if (q.isError) return <ErrorState onRetry={() => q.refetch()} />
+  if (!q.data) return <div className="hv-panel-body"><p className="muted">As metas dependem do envio por e-mail, que não está ligado neste servidor.</p></div>
   const metas = q.data.metas ?? []
   return (
     <div className="hv-panel-body">

@@ -938,7 +938,9 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return verificar(await sb.rpc('hiadv_agenda_link_existe')) === true
     },
     async resumoConfig() {
-      return lerConfigResumo(verificar(await sb.rpc('hiadv_resumo_config')))
+      const r = await sb.rpc('hiadv_resumo_config')
+      if (faltaNoBanco(r.error)) return null
+      return lerConfigResumo(verificar(r))
     },
     async resumoPrefsSalvar(diario, semanal) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_resumo_prefs_salvar', { p_diario: diario, p_semanal: semanal })))
