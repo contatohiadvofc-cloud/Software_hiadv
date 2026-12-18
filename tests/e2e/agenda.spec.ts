@@ -16,6 +16,7 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
   await entrar(page)
   await expect(page).toHaveURL(/\/seu-dia$/)
   await page.goto('/agenda')
+  await page.getByRole('button', { name: 'Lista' }).click()
   await expect(page.getByText('Perícia médica · Rita Moura')).toBeVisible()
   await expect(page.getByText('Audiência inicial · Bruno Teixeira')).toBeVisible()
   await expect(page.getByText('Virtual · 1ª Vara')).toBeVisible()
@@ -28,4 +29,33 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
   await page.getByText('Perícia médica · Rita Moura').click()
   await page.getByRole('dialog').getByRole('link', { name: 'Rita Moura' }).click()
   await expect(page).toHaveURL(/\/clientes\/c1$/)
+})
+
+test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => {
+  const daqui = (n: number) => { const d = new Date(Date.now() + n * 86400000); d.setUTCHours(15, 30, 0, 0); return d }
+  const diaBR = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+  await simularSupabase(page, {
+    pericias: [{ id: 'p1', tipo: 'medica', status: 'agendada', data_hora: daqui(0).toISOString(), local: 'Central de Perícias', cliente: 'Rita Moura', cliente_id: 'c1', responsavel: 'Ana' }],
+    audienciasLista: [],
+    tarefas: [{ id: 't1', titulo: 'Prazo: réplica', detalhe: '1ª Vara', prazo_fatal: diaBR(daqui(0)), responsavel: 'ana@exemplo.br', status: 'aberta', cliente_id: null }],
+  })
+  await entrar(page)
+  await page.goto('/agenda')
+  // abre no mês, com o dia de hoje escolhido e a lista dele embaixo
+  await expect(page.getByRole('grid')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Prazos' }).click()
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tudo' }).click()
+  await page.getByRole('button', { name: 'Semana', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Próxima semana' }).click()
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Hoje' }).click()
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
+  // sem rolagem lateral no celular
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.getByRole('button', { name: 'Mês', exact: true }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })

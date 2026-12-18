@@ -427,17 +427,30 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }
     },
     async agenda(): Promise<Compromisso[]> {
-      const [pe, au] = await Promise.all([sb.rpc('pericias_lista', { p_dias: 1 }), sb.rpc('audiencias_lista', { p_dias: 1 })])
+      // 45 dias para trás: o calendário do mês mostra também o que já passou
+      const desde = diaSP(new Date(Date.now() - 45 * 86400000))
+      const [pe, au, ta] = await Promise.all([
+        sb.rpc('pericias_lista', { p_dias: 45 }),
+        sb.rpc('audiencias_lista', { p_dias: 45 }),
+        sb.from('tarefas').select('id, titulo, detalhe, prazo_fatal, responsavel, cliente_id, status').eq('status', 'aberta').not('prazo_fatal', 'is', null).gte('prazo_fatal', desde).limit(500),
+      ])
       const fora: Compromisso[] = []
-      const ok = (x: Record<string, unknown>) => x.data_hora && x.status !== 'cancelada' && x.status !== 'realizada'
+      const ok = (x: Record<string, unknown>) => x.data_hora && x.status !== 'cancelada'
       for (const p of ((verificar(pe) as Array<Record<string, unknown>> | null) ?? []).filter(ok)) {
         const d = new Date(p.data_hora as string)
-        fora.push({ id: `p:${p.id}`, tipo: 'pericia', titulo: `Perícia ${nomeTipo(p.tipo as string, '').toLowerCase()}`.trim(), cliente: String(p.cliente ?? ''), clienteId: (p.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local: String(p.local ?? ''), quem: String(p.responsavel ?? '') })
+        fora.push({ id: `p:${p.id}`, tipo: 'pericia', titulo: `Perícia ${nomeTipo(p.tipo as string, '').toLowerCase()}`.trim(), cliente: String(p.cliente ?? ''), clienteId: (p.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local: String(p.local ?? ''), quem: String(p.responsavel ?? ''), feito: p.status === 'realizada' })
       }
       for (const a of ((verificar(au) as Array<Record<string, unknown>> | null) ?? []).filter(ok)) {
         const d = new Date(a.data_hora as string)
         const local = [a.modo === 'virtual' ? 'Virtual' : null, a.local].filter(Boolean).join(' · ')
-        fora.push({ id: `a:${a.id}`, tipo: 'audiencia', titulo: `Audiência ${nomeTipo(a.tipo as string, '').toLowerCase()}`.trim(), cliente: String(a.cliente ?? ''), clienteId: (a.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local, quem: String(a.responsavel ?? '') })
+        fora.push({ id: `a:${a.id}`, tipo: 'audiencia', titulo: `Audiência ${nomeTipo(a.tipo as string, '').toLowerCase()}`.trim(), cliente: String(a.cliente ?? ''), clienteId: (a.cliente_id as string) ?? null, dia: diaSP(d), hora: horaSP(d), local, quem: String(a.responsavel ?? ''), feito: a.status === 'realizada' })
+      }
+      // a lista de tarefas é opcional: se falhar, a agenda mostra ao menos perícias e audiências
+      for (const t of ta.error ? [] : (ta.data ?? []) as Array<Record<string, unknown>>) {
+        const dia = typeof t.prazo_fatal === 'string' ? t.prazo_fatal.slice(0, 10) : ''
+        if (t.status !== 'aberta' || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) continue
+        const quem = String(t.responsavel ?? '').split('@')[0].split(/[._-]/)[0]
+        fora.push({ id: `t:${t.id}`, tipo: 'prazo', titulo: String(t.titulo ?? 'Prazo'), cliente: '', clienteId: (t.cliente_id as string) ?? null, dia, hora: '', local: String(t.detalhe ?? ''), quem: quem ? quem.charAt(0).toUpperCase() + quem.slice(1) : '' })
       }
       return fora
     },

@@ -3,60 +3,175 @@ import { useMemo, useState } from 'react'
 import { nomeLimpo } from '../data/clientes'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparAgenda, type Compromisso } from '../data/agenda'
+import { agruparAgenda, diasDoCalendario, porDia, rotuloDia, semanaDe, somaDias, tituloMes, tituloSemana, type Compromisso } from '../data/agenda'
+import { diaSP, type AlvoDia } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { Filtros } from '../design/components/Padrao'
 import { DetalheDia } from './DetalheDia'
-import type { AlvoDia } from '../data/seuDia'
 
-const COR = { pericia: 'var(--t-pericia)', audiencia: 'var(--t-audiencia)' }
+type Tipo = Compromisso['tipo']
+type Visao = 'mes' | 'semana' | 'lista'
+
+const COR: Record<Tipo, string> = { pericia: 'var(--t-pericia)', audiencia: 'var(--t-audiencia)', prazo: 'var(--t-prazo)' }
+const ROTULO: Record<Tipo, string> = { pericia: 'Perícia', audiencia: 'Audiência', prazo: 'Prazo' }
+const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
+const SEMANA_CURTA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+
+function nomeDe(c: Compromisso) {
+  return c.cliente ? `${c.titulo} · ${nomeLimpo(c.cliente)}` : c.titulo
+}
 
 function alvoDe(c: Compromisso): AlvoDia {
-  return { origem: c.tipo, refId: c.id.replace(/^[pa]:/, ''), titulo: `${c.titulo} · ${nomeLimpo(c.cliente)}`, sub: c.local, dia: c.dia, hora: c.hora, quem: c.quem, tipoRotulo: c.tipo === 'pericia' ? 'Perícia' : 'Audiência', clienteId: c.clienteId }
+  return {
+    origem: c.tipo === 'prazo' ? 'tarefa' : c.tipo, refId: c.id.replace(/^[pat]:/, ''), titulo: nomeDe(c), sub: c.local, dia: c.dia, hora: c.hora || null,
+    quem: c.quem, tipoRotulo: ROTULO[c.tipo], clienteId: c.clienteId,
+  }
 }
 
 function Item({ c, aoAbrir }: { c: Compromisso; aoAbrir: (c: Compromisso) => void }) {
-  const corpo = (
+  return (
+    <li>
+      <button type="button" className="hv-row agenda-item hv-row-botao" data-feito={c.feito || undefined} onClick={() => aoAbrir(c)}>
+        <span className="agenda-hora">{c.hora || 'Prazo'}</span>
+        <span className="texto">
+          <span className="titulo"><span className="hv-dot" style={{ background: COR[c.tipo] }} aria-hidden="true" /> {nomeDe(c)}</span>
+          {c.local && <span className="sub">{c.local}</span>}
+        </span>
+        <span className="quem">{c.quem}</span>
+      </button>
+    </li>
+  )
+}
+
+function ListaDoDia({ itens, aoAbrir, vazio }: { itens: Compromisso[]; aoAbrir: (c: Compromisso) => void; vazio: string }) {
+  if (!itens.length) return <p className="muted agenda-vazio">{vazio}</p>
+  return <ul className="seu-dia-lista">{itens.map((c) => <Item key={c.id} c={c} aoAbrir={aoAbrir} />)}</ul>
+}
+
+/** Mês inteiro: no computador cada dia mostra os primeiros compromissos; no celular, pontos. Tocar num dia mostra a lista dele embaixo. */
+function Mes({ ano, mes, hoje, mapa, escolhido, aoEscolher, aoAbrir }: {
+  ano: number; mes: number; hoje: string; mapa: Map<string, Compromisso[]>; escolhido: string; aoEscolher: (d: string) => void; aoAbrir: (c: Compromisso) => void
+}) {
+  const dias = useMemo(() => diasDoCalendario(ano, mes), [ano, mes])
+  const doDia = mapa.get(escolhido) ?? []
+  return (
     <>
-      <span className="agenda-hora">{c.hora}</span>
-      <span className="texto">
-        <span className="titulo"><span className="hv-dot" style={{ background: COR[c.tipo] }} aria-hidden="true" /> {c.titulo} · {nomeLimpo(c.cliente)}</span>
-        {c.local && <span className="sub">{c.local}</span>}
-      </span>
-      <span className="quem">{c.quem}</span>
+      <div className="ag-mes" role="grid" aria-label={tituloMes(ano, mes)}>
+        {SEMANA.map((s, i) => <span key={i} className="ag-sem" role="columnheader" aria-label={SEMANA_LONGA[i]}><span className="ag-sem-curta">{s}</span><span className="ag-sem-longa">{SEMANA_CURTA[i]}</span></span>)}
+        {dias.map((d) => {
+          const itens = mapa.get(d.iso) ?? []
+          const tipos = [...new Set(itens.map((c) => c.tipo))]
+          return (
+            <button key={d.iso} type="button" role="gridcell" className="ag-dia" data-fora={!d.doMes || undefined} data-hoje={d.iso === hoje || undefined}
+              aria-selected={escolhido === d.iso} aria-label={`${d.dia}${itens.length ? `, ${itens.length} ${itens.length === 1 ? 'compromisso' : 'compromissos'}` : ''}`}
+              onClick={() => aoEscolher(d.iso)}>
+              <span className="ag-num num">{d.dia}</span>
+              {itens.length > 0 && <span className="ag-pontos" aria-hidden="true">{tipos.map((t) => <span key={t} className="hv-dot" style={{ background: COR[t] }} />)}</span>}
+              <span className="ag-chips" aria-hidden="true">
+                {itens.slice(0, 3).map((c) => (
+                  <span key={c.id} className="ag-chip" data-feito={c.feito || undefined} style={{ ['--cor' as string]: COR[c.tipo] }}>
+                    {c.hora && <b className="num">{c.hora}</b>} {c.titulo}
+                  </span>
+                ))}
+                {itens.length > 3 && <span className="ag-mais">+{itens.length - 3}</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <h3 className="hv-group-title" data-hoje={escolhido === hoje ? 'true' : undefined}><span>{rotuloDia(escolhido, hoje)}</span><span>{doDia.length}</span></h3>
+      <ListaDoDia itens={doDia} aoAbrir={aoAbrir} vazio="Nada marcado neste dia." />
     </>
   )
-  return <li><button type="button" className="hv-row agenda-item hv-row-botao" onClick={() => aoAbrir(c)}>{corpo}</button></li>
+}
+
+/** Semana: sete colunas no computador; no celular, um dia embaixo do outro. */
+function Semana({ dias, hoje, mapa, aoAbrir }: { dias: string[]; hoje: string; mapa: Map<string, Compromisso[]>; aoAbrir: (c: Compromisso) => void }) {
+  return (
+    <div className="ag-semana">
+      {dias.map((d, i) => {
+        const itens = mapa.get(d) ?? []
+        return (
+          <section key={d} className="ag-col" data-hoje={d === hoje || undefined} aria-label={rotuloDia(d, hoje)}>
+            <h3 className="ag-col-topo"><span>{SEMANA_CURTA[i]}</span> <b className="num">{Number(d.slice(8))}</b></h3>
+            {itens.length ? (
+              <ul className="ag-col-lista">
+                {itens.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" className="ag-evento" data-feito={c.feito || undefined} style={{ ['--cor' as string]: COR[c.tipo] }} onClick={() => aoAbrir(c)}>
+                      <span className="ag-evento-hora num">{c.hora || 'Prazo'}</span>
+                      <span className="ag-evento-titulo">{nomeDe(c)}</span>
+                      {c.local && <span className="ag-evento-sub">{c.local}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="ag-col-vazio">Livre</p>}
+          </section>
+        )
+      })}
+    </div>
+  )
 }
 
 export function Agenda() {
   const api = useApi()
   const { perfil } = useSessao()
-  const [tipo, setTipo] = useState<'todos' | Compromisso['tipo']>('todos')
+  const [tipo, setTipo] = useState<'todos' | Tipo>('todos')
+  const [visao, setVisao] = useState<Visao>('mes')
   const [aberto, setAberto] = useState<AlvoDia | null>(null)
   const q = useQuery({ queryKey: ['agenda', perfil?.escritorioId], queryFn: () => api.agenda(), enabled: !!perfil, refetchInterval: 5 * 60_000 })
   const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
-  const dias = useMemo(() => agruparAgenda((q.data ?? []).filter((c) => tipo === 'todos' || c.tipo === tipo), agora), [q.data, tipo, agora])
-  const total = dias.reduce((n, d) => n + d.itens.length, 0)
+  const hoje = diaSP(agora)
+  // dia de referência: o escolhido no mês e o que define a semana mostrada
+  const [ref, setRef] = useState<string | null>(null)
+  const dia = ref ?? hoje
+  const ano = Number(dia.slice(0, 4)), mes = Number(dia.slice(5, 7)) - 1
+
+  const filtrados = useMemo(() => (q.data ?? []).filter((c) => tipo === 'todos' || c.tipo === tipo), [q.data, tipo])
+  const mapa = useMemo(() => porDia(filtrados), [filtrados])
+  const lista = useMemo(() => agruparAgenda(filtrados, agora), [filtrados, agora])
+  const semana = useMemo(() => semanaDe(dia), [dia])
+  const total = lista.reduce((n, d) => n + d.itens.length, 0)
+  const abrir = (c: Compromisso) => setAberto(alvoDe(c))
+
+  function andar(n: number) {
+    if (visao === 'semana') { setRef(somaDias(dia, 7 * n)); return }
+    const d = new Date(Date.UTC(ano, mes + n, 1))
+    setRef(d.toISOString().slice(0, 10))
+  }
+
+  const titulo = visao === 'mes' ? tituloMes(ano, mes) : visao === 'semana' ? tituloSemana(semana) : 'Próximos 30 dias'
 
   return (
     <div className="pagina">
       <div className="pagina-cabeca">
-        <div><h1>Agenda</h1><p className="muted">Próximos 30 dias</p></div>
+        <div><h1>Agenda</h1><p className="muted">{titulo}</p></div>
         <div className="pagina-acoes">
-          <Filtros rotulo="Mostrar" valor={tipo} aoMudar={setTipo} opcoes={[{ id: 'todos', rotulo: 'Tudo' }, { id: 'pericia', rotulo: 'Perícias' }, { id: 'audiencia', rotulo: 'Audiências' }]} />
+          <Filtros rotulo="Forma de ver" valor={visao} aoMudar={setVisao} opcoes={[{ id: 'mes', rotulo: 'Mês' }, { id: 'semana', rotulo: 'Semana' }, { id: 'lista', rotulo: 'Lista' }]} />
+          <Filtros rotulo="Mostrar" valor={tipo} aoMudar={setTipo} opcoes={[{ id: 'todos', rotulo: 'Tudo' }, { id: 'prazo', rotulo: 'Prazos' }, { id: 'pericia', rotulo: 'Perícias' }, { id: 'audiencia', rotulo: 'Audiências' }]} />
         </div>
       </div>
       <Panel>
         {q.isLoading && <Carregando painel texto="Carregando…" />}
         {q.isError && <ErrorState onRetry={() => q.refetch()} />}
-        {q.isSuccess && total === 0 && <Empty title="Nada marcado nos próximos 30 dias.">Perícias, audiências e prazos aparecem aqui sozinhos quando são lançados nos casos ou chegam pelas publicações.</Empty>}
-        {q.isSuccess && dias.map((d) => (
+        {q.isSuccess && visao !== 'lista' && (
+          <div className="ag-nav">
+            <button type="button" className="sd-cal-seta" aria-label={visao === 'mes' ? 'Mês anterior' : 'Semana anterior'} onClick={() => andar(-1)}>‹</button>
+            <button type="button" className="hv-chip" onClick={() => setRef(null)}>Hoje</button>
+            <button type="button" className="sd-cal-seta" aria-label={visao === 'mes' ? 'Próximo mês' : 'Próxima semana'} onClick={() => andar(1)}>›</button>
+          </div>
+        )}
+        {q.isSuccess && visao === 'mes' && <Mes ano={ano} mes={mes} hoje={hoje} mapa={mapa} escolhido={dia} aoEscolher={setRef} aoAbrir={abrir} />}
+        {q.isSuccess && visao === 'semana' && <Semana dias={semana} hoje={hoje} mapa={mapa} aoAbrir={abrir} />}
+        {q.isSuccess && visao === 'lista' && total === 0 && <Empty title="Nada marcado nos próximos 30 dias.">Prazos, perícias e audiências aparecem aqui sozinhos quando são lançados nos casos ou chegam pelas publicações.</Empty>}
+        {q.isSuccess && visao === 'lista' && lista.map((d) => (
           <div key={d.dia}>
             <h3 className="hv-group-title" data-hoje={d.rotulo === 'Hoje' ? 'true' : undefined}><span>{d.rotulo}</span><span>{d.itens.length}</span></h3>
-            <ul className="seu-dia-lista">{d.itens.map((c) => <Item key={c.id} c={c} aoAbrir={(x) => setAberto(alvoDe(x))} />)}</ul>
+            <ul className="seu-dia-lista">{d.itens.map((c) => <Item key={c.id} c={c} aoAbrir={abrir} />)}</ul>
           </div>
         ))}
       </Panel>
