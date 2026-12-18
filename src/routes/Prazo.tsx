@@ -6,6 +6,7 @@ import { diaSP } from '../data/seuDia'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
+import { CampoData } from '../design/components/CampoData'
 
 export type PrazoInicial = { inicio?: string; dias?: number | null; disponibilizacao?: boolean; titulo?: string; detalhe?: string; processoId?: string | null }
 
@@ -61,7 +62,7 @@ export function PrazoDialog({ aberto, aoFechar, inicial }: { aberto: boolean; ao
         <div className="ficha-campos">
           <div className="hv-field">
             <label htmlFor="pz-inicio">{p.disponibilizacao ? 'Disponibilizada no DJEN em' : 'Intimado(a) em'}</label>
-            <input id="pz-inicio" className="hv-input" type="date" value={p.inicio} onChange={(e) => mudar({ inicio: e.target.value })} />
+            <CampoData id="pz-inicio" valor={p.inicio} aoMudar={(v) => mudar({ inicio: v })} />
           </div>
           <div className="hv-field">
             <label htmlFor="pz-dias">Prazo (dias)</label>

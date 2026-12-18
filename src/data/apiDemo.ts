@@ -420,7 +420,7 @@ export function criarApiDemo(): Api {
       const area = AREA_DO_CASO[id]
       const n = c.gateTotal
       return {
-        id, area, cliente: c.cliente, status: c.status, produto: c.produto, numeroCnj: c.numeroCnj,
+        id, area, cliente: c.cliente, clienteId: CLIENTES.find((x) => x.nome === c.cliente)?.id ?? null, status: c.status, produto: c.produto, numeroCnj: c.numeroCnj,
         campos: { ...(CAMPOS[id] ?? {}) }, defs: DEFS[area] ?? [],
         relato: RELATOS[id] ?? null,
         beneficio: AREAS_PREVIDENCIARIAS.includes(area) ? Object.fromEntries(BENEFICIO_DEFS.map((b) => [b.chave, BENEF[id]?.[b.chave] ?? null])) : null,
@@ -900,7 +900,7 @@ export function criarApiDemo(): Api {
       const cli = CLIENTES.find((x) => x.id === c.cliente); if (!cli) throw new Error('Cliente não encontrado.')
       const etapas = ETAPAS[c.area]; if (!etapas?.length) throw new Error('Essa área não está ativa no escritório.')
       const id = `k${CASOS.length + 1}-${Date.now() % 100000}`
-      const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.nome ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
+      const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.doc ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
       CASOS.push({ id, cliente: cli.nome, status: etapas[0].status, dias: 0, produto: prod, numeroCnj: null, gateOk: 0, gateTotal: 5 })
       AREA_DO_CASO[id] = c.area; CLIENTE_DO_CASO[id] = cli.id
       if (c.relato.trim()) RELATOS[id] = c.relato.trim()
