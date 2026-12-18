@@ -27,7 +27,10 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
 - [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
+- [x] Indicadores do funil (18/12, publicado): em Atendimentos, "Como o funil está indo" com % que seguiu adiante e tempo típico (mediana) em cada etapa, quem está parado nela e quantos viraram clientes, em 30/90 dias ou 12 meses. SQL `docs/sql/hiadv67-funil-indicadores.sql` (histórico lead_etapas por gatilho + hiadv_funil_indicadores), a aplicar no teste. Atendimentos de antes do script entram com data aproximada.
+- [ ] Prazo interno ao lado do fatal (18/12, PR aberto): cartões, lista, calendário de Tarefas, Agenda, tarefa, processo e Seu dia mostram "Interno dd/mm · Fatal dd/mm". A calculadora (publicações) sugere o interno N dias úteis antes do fatal, pulando os feriados da contagem (N nas Regras de atenção, padrão 2) e deixa mudar; na tarefa, o campo de data do prazo fatal passa a ser o do interno. N fica em `docs/sql/hiadv60-prazo-interno.sql` (AGUARDA teste); sem ele vale 2.
 - [ ] Novo no dia (18/12, PR aberto): na Agenda, "+ Novo em dd/mm" (mês) e "+" em cada dia (semana) abrem tarefa/diligência, prazo fatal, perícia, audiência ou honorário com a data do dia e a busca do caso (cliente e depois o caso; um caso só já vem escolhido). Perícia e audiência usam `docs/sql/hiadv56-agenda-criar-compromisso.sql` (AGUARDA teste); tarefa e prazo dependem do hiadv51 (#7) para o vínculo com o caso.
+- [ ] Horário de acesso da equipe (18/12, PR aberto): em Configurações › Equipe e acessos o ADM liga o horário, marca os dias e as horas (hora de Brasília; fim antes do início = turno da noite) e libera pessoas com "Pode entrar fora do horário". ADM e fundadores ficam livres. Fora do horário, `meu_escritorio()` e `is_equipe()` não reconhecem a pessoa (nada sai do servidor), o login mostra quando o acesso volta e quem está dentro recebe aviso 10 min antes e é desconectado. Regra em `src/data/horario.ts`, SQL `docs/sql/hiadv65-horario-acesso.sql` (AGUARDA teste; começa desligado). A distribuição de conversas (hiadv68) usa a mesma tabela `escritorio_expediente`.
 - [x] Ficha: dados do benefício nas áreas previdenciárias (caso_beneficio_salvar) e checklist marcável com data (caso_gate).
 - [x] caso_beneficio_salvar aplicado no oficial (OK do Felipe em 21/11).
 - [x] Relato do cliente na ficha; Biblioteca (modelos, jurisprudência, referências, teses, com arquivo); Configurações do escritório (Integrações Claude/ZapSign/Drive com chave no cofre; Agentes com etapas e modelo).
@@ -275,6 +278,7 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - Testes: 635 de lógica (3 novos: calendário, casos por área, conversão) e 630 de tela passando; build, typecheck e lint sem erros.
 - [ ] Publicar, com o "pode publicar" do Felipe.
 - [x] Visual moderno em todas as telas (pedido do Felipe, 18/12): cantos fixos em px viraram os tokens (`--r-sm`, `--r`, `--r-lg`) em shell.css, navegacao.css, routes/*.css e components.css; painéis e cartões de fundo branco usam `--card-line` e `--shadow-card` (sem borda no claro). Meu Processo: Inter Tight no lugar de Fraunces e Public Sans, cantos 14/22 px, botões em pílula e cartões sem borda no claro. O site de vendas não mudou.
+- [x] Fonte única (pedido do Felipe, 18/12, referência ADVBOX): Inter em todo o app, Meu Processo, site, páginas de SEO e extensão do INSS. Saíram Inter Tight, Public Sans, Fraunces e Source Serif (pacotes e pré-carga). Só a prévia de documento e o .docx seguem em Cambria, porque imitam a peça impressa.
 - [x] Ficha do caso mais legível (pedido do Felipe, 18/12): cada seção é um cartão com faixa em degradê Azul Real → Azul Claro no título; cada campo fica numa caixinha (rótulo pequeno em cima, valor forte embaixo); campo vazio mostra "Não informado" e um toque abre a edição; Dados do benefício agrupados em Benefício, Acidente e Sequela (também na edição). Campos de digitação de todo o app com fundo névoa e borda azul em foco. Colunas do quadro com a mesma faixa no título.
 ## Buscador geral no Ctrl K (18/12/2026)
 
@@ -291,7 +295,43 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Janela da tarefa: o caso aparece, abre a ficha e pode ser trocado (`tarefa_vinculo` e `tarefa_vincular_caso`, com registro no histórico do caso). "Nova tarefa neste caso" na ficha.
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
+
+## Migração assistida e importação de planilha · hiadv71 (18/12/2026)
+
+- [x] Importação de clientes refeita (Clientes › Importar planilha): aceita o arquivo do Excel (.xlsx, lido com o pizzip que já era dependência), CSV em UTF-8 ou Windows-1252 (acentos certos) e células coladas. Prévia com as primeiras linhas e um seletor por coluna ("Ignorar", "Nome", "CPF"...), reconhecendo cabeçalhos comuns de outros sistemas; "Baixar modelo" e "Baixar linhas com problema" (a linha como veio, com a coluna Problema). Os erros citam a linha da planilha.
+- [x] Configurações › Rotina da equipe › Migração de dados (só o gestor), em 3 passos: Clientes, Casos (cliente pelo CPF, código da pasta ou nome único; área por nome ou sinônimo; benefício pela espécie B36/B94...; número do processo conferido pelo dígito do CNJ; responsável pelo e-mail ou nome) e Prazos (viram tarefas com prazo fatal e interno, ligadas ao processo ou ao caso). Cada passo confere no servidor antes de gravar; prazo fatal já passado é avisado.
+- [x] Cada importação gravada vira um lote (`hiadv_importacoes`) com a lista do que criou; "Desfazer" por 7 dias arquiva só aquilo (nada é apagado) e fica na auditoria.
+- [x] `docs/sql/hiadv71-migracao-assistida.sql`: `hiadv_migracao_importar` (a conferência roda tudo de verdade e desfaz no fim, então mostra exatamente o que a gravação faria), `hiadv_migracao_lotes` e `hiadv_migracao_desfazer`, todas presas ao escritório e só para o gestor. Testado num Postgres 16 local com as funções do app simuladas: simular não grava nada, não duplica CPF, caso ou prazo, escritório não vê lote de outro, desfazer só uma vez e só até 7 dias. Sem o SQL no banco, a importação de clientes segue pela função antiga e casos e prazos avisam que não estão ativados.
+- Testes: 19 novos de lógica (colunas, datas, área, benefício, responsável, .xlsx, CSV) e 3 de tela (importar clientes, migração de casos com desfazer, acessibilidade).
+- [ ] Aplicar o hiadv71 no Supabase de teste (conferir as colunas listadas no topo do script), testar com planilha fictícia e só depois na produção, com o ok dos gestores.
+
 - 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
+
+## Site de vendas: mensagem sem custo e preço por pessoa (18/12/2026)
+
+- [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
+- [x] Tabela "Quanto custa cada pessoa da equipe" depois dos planos, com o HiAdv e dois sistemas sem nome (Sistema A e B), preços públicos conferidos em 18/12/2026. No celular, a tabela vira lista.
+- [x] Testes: a mensagem aparece, o preço por pessoa bate com `PLANOS` e o site não cita concorrente pelo nome.
+
+
+## Asaas do escritório para cobrar honorários (18/12/2026)
+
+- Decisão do Felipe (18/12): o escritório cobra as parcelas de honorários pela própria conta Asaas, liberado a partir do Júnior (recurso `financeiro`). É diferente da função `cobranca`, que é a conta do HiAdv cobrando a mensalidade.
+- [x] SQL `hiadv50-asaas-honorarios.sql` (depende do hiadv45): conector `asaas` (chave `$aact_` no cofre, ambiente sandbox ou producao, endereço do aviso), tabelas `fin_cobrancas_asaas` (uma cobrança viva por parcela) e `cliente_asaas`, RPCs `hiadv_fin_cobrancas`, `hiadv_fin_asaas_preparar` e `hiadv_fin_asaas_cancelar_preparar`, e as do servidor (`conector_asaas_contexto`, `_gravar`, `_evento`, `_cancelado`, só service_role). Conferência: `select * from hiadv50_conferir();`. Testado em um Postgres local com tabelas de mentira (salvar chave, ambiente, webhook, preparar, duplicidade, CPF ausente, gravar, pago, vencido, outro escritório, permissão).
+- [x] Função `conectores`: testar (consulta o saldo), `asaas_cobrar` (cliente + cobrança UNDEFINED, linha digitável e Pix), `asaas_cancelar` (DELETE no Asaas) e o aviso `?w=` com o cabeçalho `asaas-access-token` igual ao token. O Asaas não avisa o cliente sozinho (`notificationDisabled`).
+- [x] Telas: cartão Asaas em Integrações → Financeiro; no Financeiro, "Gerar boleto/Pix" com confirmação (cliente, valor, vencimento no boleto, conta), "Abrir boleto", "Copiar Pix", "Cancelar boleto" e o lembrete do WhatsApp com o link. Pago pelo Asaas dá baixa sozinho; a baixa manual prevalece.
+- [ ] Aplicar o hiadv50 no TESTE e publicar a função `conectores` (com autorização), cadastrar uma conta sandbox do Asaas e testar uma emissão e um pagamento simulado.
+- [ ] Produção só com autorização dos gestores.
+
+## DRE, fechamento mensal, planilha do contador e NFS-e (18/12/2026)
+
+- Plano aprovado pelo Felipe (18/12). Tudo a partir do Júnior (recurso `financeiro`), em cima do PR do Asaas do escritório (hiadv50).
+- [x] SQL `hiadv70-financeiro-dre-fechamento-nfse.sql`: `fin_categorias` (lista sugerida no primeiro uso; a etiqueta do lançamento casa pelo nome; renomear leva os lançamentos junto), `hiadv_fin_dre` (regime de caixa, por mês e categoria), `fin_fechamentos` + gatilho `hiadv70_trava_mes` (nada recebido ou pago em mês fechado entra, muda ou sai; o servidor passa e fica na auditoria), `hiadv_fin_fechar`/`_fechar_previa`/`_reabrir` (só ADM, com motivo), `hiadv_fin_exportar` (exige `exportar`, registra na auditoria), `fin_notas` e as RPCs da nota (`hiadv_fin_notas`, `_nota_preparar`, `_nota_cancelar_preparar` e as do servidor `conector_nota_*`). Campos da nota no conector asaas: serviço municipal (ID ou código), nome, ISS, descrição padrão e NBS. Conferência: `select * from hiadv70_conferir();`. Testado num Postgres 16 local com tabelas de mentira (categorias, DRE, fechar, trava em valor/baixa retroativa/apagar/inserir, outro escritório, renomear, servidor, reabrir, exportar com e sem permissão, nota: sem serviço, sem CPF, saída, descrição curta, duplicidade, gravar, avisos fora de ordem, link não https, cancelar, outro escritório, sem plano).
+- [x] Função `conectores`: `asaas_nota` (POST /invoices ligada à cobrança paga no Asaas ou ao cliente) e `asaas_nota_cancelar` (POST /invoices/{id}/cancel); o aviso `?w=` do Asaas agora lê também os eventos `INVOICE_*`.
+- [x] Telas: aba "DRE e fechamento" no Financeiro (DRE do mês ou do ano, resultado por mês, Fechar o mês com conferência, Reabrir com motivo, Planilha do contador em CSV para Excel, Categorias), categoria em lista no "Nova entrada ou saída", selo "Fechado", "Emitir nota" com confirmação e descrição, número e PDF da nota na parcela, "Cancelar nota".
+- Testes: 14 de lógica novos (DRE, CSV, categorias, nota, corpo e aviso do Asaas) e 8 de tela novos em 3 tamanhos.
+- [ ] Aplicar o hiadv50 e o hiadv70 no TESTE, publicar a função `conectores` (com autorização) e emitir uma nota no sandbox do Asaas.
+- [ ] Produção só com autorização dos gestores.
 
 ## Lembretes de perícia e audiência ao cliente · hiadv63 (18/12/2026)
 
