@@ -11,6 +11,12 @@ export type Cenario = {
   lancamentos?: Array<Record<string, unknown>>
   /** Resposta de hiadv_fin_cobrancas (Asaas do escritório). Sem ela, o banco responde vazio. */
   finCobrancas?: Record<string, unknown>
+  /** hiadv70: categorias, DRE, meses fechados, notas e exportação. Sem eles, o banco responde vazio. */
+  finCategorias?: Array<Record<string, unknown>>
+  finDre?: Array<Record<string, unknown>>
+  finFechamentos?: Array<Record<string, unknown>>
+  finNotas?: Record<string, unknown>
+  finExportar?: Array<Record<string, unknown>>
   documento?: Record<string, unknown>
   relatorio?: Record<string, unknown>
   honorarios?: Array<Record<string, unknown>>
@@ -117,6 +123,8 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       estado.rpcs.push({ nome: 'fn:conectores', corpo: b })
       if (b.acao === 'asaas_cobrar') return json(r, { ok: true, mensagem: 'Boleto e Pix gerados no Asaas.' })
       if (b.acao === 'asaas_cancelar') return json(r, { ok: true, mensagem: 'Boleto cancelado no Asaas.' })
+      if (b.acao === 'asaas_nota') return json(r, { ok: true, mensagem: 'Nota agendada no Asaas. O número chega quando a prefeitura autorizar.' })
+      if (b.acao === 'asaas_nota_cancelar') return json(r, { ok: true, mensagem: 'Cancelamento pedido. A prefeitura confirma em seguida.' })
       return json(r, b.acao === 'testar' ? { ok: false, mensagem: 'A chave foi recusada pelo provedor.' } : { ok: true, inseridas: 1, sem_processo: 0, duplicadas: 0 })
     }
     if (p.endsWith('/functions/v1/cobranca')) {
@@ -261,6 +269,13 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_cliente_dados_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_lista') { registrar(); return json(r, c.lancamentos ?? []) }
       if (nome === 'hiadv_fin_cobrancas') { registrar(); return json(r, c.finCobrancas ?? null) }
+      if (nome === 'hiadv_fin_categorias') return json(r, c.finCategorias ?? [])
+      if (nome === 'hiadv_fin_dre') { registrar(); return json(r, c.finDre ?? []) }
+      if (nome === 'hiadv_fin_fechamentos') return json(r, c.finFechamentos ?? [])
+      if (nome === 'hiadv_fin_notas') return json(r, c.finNotas ?? null)
+      if (nome === 'hiadv_fin_exportar') { registrar(); return json(r, c.finExportar ?? []) }
+      if (nome === 'hiadv_fin_fechar_previa') { registrar(); return json(r, { recebido: 1500, pago: 920, pendentes: 1, fechado: false, pode: true }) }
+      if (nome === 'hiadv_fin_fechar' || nome === 'hiadv_fin_reabrir' || nome === 'hiadv_fin_categoria_salvar') { registrar(); return json(r, { ok: true }) }
       if (nome === 'hiadv_fin_baixar' || nome === 'hiadv_fin_lancar' || nome === 'hiadv_honorario_criar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'hiadv_honorario_exito') { const b = registrar() as { p_valor_recebido: number }; return json(r, { ok: true, valor: Math.round(b.p_valor_recebido * 30) / 100 }) }
       if (nome === 'hiadv_honorarios_cliente') { registrar(); return json(r, c.honorarios ?? []) }

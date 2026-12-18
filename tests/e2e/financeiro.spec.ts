@@ -128,3 +128,117 @@ test('Asaas desligado: sem botão de boleto', async ({ page }) => {
   await abrir(page, '/financeiro')
   await expect(page.getByRole('button', { name: /^Gerar boleto\/Pix/ })).toHaveCount(0)
 })
+
+// ---------------------------------------------------------------- hiadv70: DRE, fechamento, contador e nota fiscal
+const anterior = (() => { const d = new Date(`${mes}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7) })()
+const categorias = [
+  { id: 'k1', nome: 'Honorários', sentido: 'entrada', grupo: 'receita', ativo: true },
+  { id: 'k2', nome: 'Aluguel', sentido: 'saida', grupo: 'despesa', ativo: true },
+  { id: 'k3', nome: 'Impostos e taxas', sentido: 'saida', grupo: 'imposto', ativo: true },
+]
+const dre = [
+  { mes, sentido: 'entrada', categoria: 'Honorários', grupo: 'receita', total: 2000, qtd: 2 },
+  { mes, sentido: 'saida', categoria: 'Impostos e taxas', grupo: 'imposto', total: 120, qtd: 1 },
+  { mes, sentido: 'saida', categoria: 'Aluguel', grupo: 'despesa', total: 800, qtd: 1 },
+]
+
+test('DRE do mês: receitas, impostos, despesas e resultado', async ({ page }) => {
+  await simularSupabase(page, { lancamentos, finCategorias: categorias, finDre: dre })
+  await abrir(page, '/financeiro')
+  await page.getByRole('button', { name: 'DRE e fechamento' }).click()
+  const t = page.getByRole('table', { name: /DRE de/ })
+  await expect(t.getByRole('row', { name: /Receitas/ })).toContainText('2.000,00')
+  await expect(t.getByRole('row', { name: /Receita líquida/ })).toContainText('1.880,00')
+  await expect(t.getByRole('row', { name: /Resultado/ })).toContainText('1.080,00')
+  await expect(t.getByRole('row', { name: /Resultado/ })).toContainText('54% da receita')
+  await expect(page.getByRole('button', { name: 'Fechar o mês' })).toHaveCount(0) // mês corrente ainda não terminou
+})
+
+test('fechar o mês anterior mostra a conferência e envia o mês', async ({ page }) => {
+  const estado = await simularSupabase(page, { lancamentos, finCategorias: categorias })
+  await abrir(page, '/financeiro')
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await page.getByRole('button', { name: 'DRE e fechamento' }).click()
+  await page.getByRole('button', { name: 'Fechar o mês' }).click()
+  const d = page.getByRole('dialog', { name: /^Fechar / })
+  await expect(d.getByText('1 lançamento do mês ficou sem baixa.', { exact: false })).toBeVisible()
+  await expect(d.getByText('R$ 580,00')).toBeVisible()
+  await d.getByRole('button', { name: 'Fechar o mês' }).click()
+  await expect(d).toBeHidden()
+  expect(estado.rpcs.find((x) => x.nome === 'hiadv_fin_fechar')?.corpo).toEqual({ p_mes: `${anterior}-01` })
+})
+
+test('mês fechado: selo, sem baixa nos lançamentos pagos e ADM reabre com motivo', async ({ page }) => {
+  const estado = await simularSupabase(page, { lancamentos, finFechamentos: [{ mes, fechado_por: 'ana@silvaprado.exemplo.br', fechado_em: `${mes}-02T12:00:00Z`, recebido: 0, pago: 120, pendentes: 0 }] })
+  await abrir(page, '/financeiro')
+  await expect(page.locator('.fin-selo')).toHaveText('Fechado')
+  await expect(page.getByRole('button', { name: 'Desfazer baixa: Internet' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'DRE e fechamento' }).click()
+  await page.getByRole('button', { name: 'Reabrir' }).click()
+  const d = page.getByRole('dialog', { name: /^Reabrir / })
+  await d.getByLabel('Motivo').fill('corrigir o valor da internet')
+  await d.getByRole('button', { name: 'Reabrir' }).click()
+  await expect(d).toBeHidden()
+  expect(estado.rpcs.find((x) => x.nome === 'hiadv_fin_reabrir')?.corpo).toEqual({ p_mes: `${mes}-01`, p_motivo: 'corrigir o valor da internet' })
+})
+
+test('planilha do contador baixa CSV com CPF e valor brasileiro', async ({ page }) => {
+  await simularSupabase(page, { lancamentos, finExportar: [{ data: `${mes}-01`, vencimento: `${mes}-01`, sentido: 'entrada', categoria: 'Honorários', grupo: 'receita', descricao: 'Parcela 1/3', cliente: 'Bruno Teixeira', documento: '12345678909', valor: 800, forma: 'Asaas', nota: '42' }] })
+  await abrir(page, '/financeiro')
+  await page.getByRole('button', { name: 'DRE e fechamento' }).click()
+  const baixa = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Planilha do contador (mês)' }).click()
+  const arq = await baixa
+  expect(arq.suggestedFilename()).toMatch(/^financeiro-silva-prado-advocacia-.*\.csv$/)
+  const texto = (await import('node:fs')).readFileSync((await arq.path())!, 'utf8')
+  expect(texto).toContain('Entrada;Receitas;Honorários;Parcela 1/3;Bruno Teixeira;123.456.789-09;800,00;Asaas;42')
+  await expect(page.getByText('Planilha baixada com 1 lançamento.')).toBeVisible()
+})
+
+test('nova saída escolhe a categoria da lista', async ({ page }) => {
+  const estado = await simularSupabase(page, { lancamentos: [], finCategorias: categorias })
+  await abrir(page, '/financeiro')
+  await page.getByRole('button', { name: 'Nova entrada ou saída' }).click()
+  const d = page.getByRole('dialog', { name: 'Nova entrada ou saída' })
+  await d.getByLabel('Descrição').fill('Aluguel de dezembro')
+  await d.getByLabel('Valor (R$)').fill('800')
+  await d.getByLabel('Categoria').selectOption('Aluguel')
+  await d.getByRole('button', { name: 'Lançar' }).click()
+  await expect(d).toBeHidden()
+  expect(estado.rpcs.find((x) => x.nome === 'hiadv_fin_lancar')?.corpo).toMatchObject({ p: { etiqueta: 'Aluguel', sentido: 'saida' } })
+})
+
+test('nota fiscal: parcela recebida, confirmação com serviço e ISS, descrição enviada', async ({ page }) => {
+  const recebida = [{ ...lancamentos[1], id: 'b', pago_em: hoje }]
+  const estado = await simularSupabase(page, { lancamentos: recebida, clientes, finNotas: { ligado: true, servico: 'Advocacia', descricao: 'Serviços advocatícios', iss: '5', ambiente: 'sandbox', itens: [] } })
+  await abrir(page, '/financeiro')
+  await page.getByRole('button', { name: 'Emitir nota: Parcela 2/3 · Bruno Teixeira' }).click()
+  const d = page.getByRole('dialog', { name: 'Emitir nota fiscal no Asaas' })
+  await expect(d.getByText('Advocacia')).toBeVisible()
+  await expect(d.getByText('5%')).toBeVisible()
+  await expect(d.getByText('Asaas sandbox (teste, não vale como nota)')).toBeVisible()
+  await expect(d.getByLabel('Descrição do serviço')).toHaveValue('Serviços advocatícios')
+  await d.getByRole('button', { name: 'Emitir nota' }).click()
+  await expect(page.getByText('Nota agendada no Asaas.', { exact: false })).toBeVisible()
+  expect(estado.rpcs.find((x) => x.nome === 'fn:conectores')?.corpo).toEqual({ acao: 'asaas_nota', lancamento: 'b', descricao: 'Serviços advocatícios', confirmo: true })
+})
+
+test('nota emitida mostra número e PDF; parcela em aberto não tem botão de nota', async ({ page }) => {
+  const recebida = [{ ...lancamentos[1], id: 'b', pago_em: hoje }, lancamentos[0]]
+  await simularSupabase(page, { lancamentos: recebida, clientes, finNotas: { ligado: true, servico: 'Advocacia', descricao: null, iss: null, ambiente: 'producao',
+    itens: [{ id: 'n1', lancamento: 'b', ambiente: 'producao', status: 'emitida', valor: 800, descricao: 'x', numero: '1234', link_pdf: 'https://www.asaas.com/nf/1.pdf', link_xml: null, erro: null }] } })
+  await abrir(page, '/financeiro')
+  await expect(page.getByText('Nota emitida nº 1234')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'PDF da nota' })).toHaveAttribute('href', 'https://www.asaas.com/nf/1.pdf')
+  await expect(page.getByRole('button', { name: /^Emitir nota/ })).toHaveCount(0)
+})
+
+test('DRE e fechamento sem violações sérias de acessibilidade', async ({ page }) => {
+  const { default: AxeBuilder } = await import('@axe-core/playwright')
+  await simularSupabase(page, { lancamentos, finCategorias: categorias, finDre: dre })
+  await abrir(page, '/financeiro')
+  await page.getByRole('button', { name: 'DRE e fechamento' }).click()
+  await expect(page.getByRole('table', { name: /DRE de/ })).toBeVisible()
+  const r = await new AxeBuilder({ page }).include('main').analyze()
+  expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
+})

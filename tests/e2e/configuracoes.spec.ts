@@ -209,7 +209,7 @@ test('conectores: Asaas do escritório pede chave $aact_ e ambiente, e gera ende
   await expect(d.getByText('Chave da API do Asaas: formato inválido.')).toBeVisible()
   await d.getByRole('textbox', { name: 'Chave da API do Asaas' }).fill('$aact_ficticia0123456789')
   await d.getByRole('button', { name: 'Salvar' }).click()
-  await expect.poll(() => est.rpcs.find((x) => x.nome === 'conector_salvar')?.corpo).toEqual({ p_conector: 'asaas', p_config: { ambiente: 'sandbox' }, p_segredo: '$aact_ficticia0123456789' })
+  await expect.poll(() => est.rpcs.find((x) => x.nome === 'conector_salvar')?.corpo).toEqual({ p_conector: 'asaas', p_config: { ambiente: 'sandbox', nfse_servico_id: '', nfse_servico_codigo: '', nfse_servico_nome: '', nfse_iss: '', nfse_descricao: '', nfse_nbs: '' }, p_segredo: '$aact_ficticia0123456789' })
   await d.getByRole('button', { name: 'Gerar endereço' }).click()
   await expect(d.getByText('Token de autenticação:')).toBeVisible()
 })

@@ -737,3 +737,50 @@ export async function testarAsaas(busca: Busca, chave: string, ambiente: string 
   if (!r.ok) return { ok: false, mensagem: `O Asaas respondeu ${r.status}.` }
   return { ok: true, mensagem: `Chave aceita pelo Asaas (${ambiente === 'producao' ? 'produção' : 'sandbox'}).` }
 }
+
+// ---------------------------------------------------------------- NFS-e da parcela recebida (hiadv70)
+export type NotaAsaas = {
+  nota: string; valor: number; descricao: string; iss: number; titulo: string; hoje: string
+  pagamento?: string | null
+  config: { nfse_servico_id?: string; nfse_servico_codigo?: string; nfse_servico_nome?: string; nfse_nbs?: string }
+}
+
+/** Corpo do agendamento da nota (POST /invoices). Com cobrança paga no Asaas a nota vai ligada a ela; sem, vai para o cliente. */
+export function corpoNotaEscritorio(n: NotaAsaas, cliente: string | null) {
+  const pagamento = /^pay_[A-Za-z0-9]{6,60}$/.test(n.pagamento ?? '') ? n.pagamento! : null
+  if (!pagamento && !/^cus_[A-Za-z0-9]{6,60}$/.test(cliente ?? '')) throw new Error('Cliente do Asaas inválido.')
+  const id = (n.config.nfse_servico_id ?? '').trim(), codigo = (n.config.nfse_servico_codigo ?? '').trim(), nome = (n.config.nfse_servico_nome ?? '').trim()
+  if (!nome || (!id && !codigo)) throw new Error('Preencha o serviço municipal da nota no Asaas, em Integrações.')
+  if (!(n.valor > 0)) throw new Error('Valor inválido.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(n.hoje)) throw new Error('Data inválida.')
+  const descricao = n.descricao.trim().slice(0, 1000)
+  if (descricao.length < 5) throw new Error('Descreva o serviço.')
+  const iss = Number.isFinite(n.iss) && n.iss >= 0 && n.iss <= 100 ? Math.round(n.iss * 100) / 100 : 0
+  const nbs = (n.config.nfse_nbs ?? '').replace(/\D/g, '')
+  return {
+    ...(pagamento ? { payment: pagamento } : { customer: cliente }),
+    serviceDescription: descricao, observations: n.titulo.trim().slice(0, 250) || 'Honorários advocatícios', externalReference: n.nota,
+    value: Math.round(n.valor * 100) / 100, deductions: 0, effectiveDate: n.hoje,
+    ...(id ? { municipalServiceId: id } : { municipalServiceCode: codigo }), municipalServiceName: nome.slice(0, 250),
+    ...(pagamento ? { updatePayment: false } : {}),
+    taxes: { retainIss: false, iss, cofins: 0, csll: 0, inss: 0, ir: 0, pis: 0, ...(nbs ? { nbsCode: nbs } : {}) },
+  }
+}
+
+export function lerNota(d: unknown): { asaas_id: string } | null {
+  const id = String(((d ?? {}) as { id?: unknown }).id ?? '')
+  return /^inv_[A-Za-z0-9]{6,60}$/.test(id) ? { asaas_id: id } : null
+}
+
+export const EVENTOS_NOTA_ESCRITORIO = new Set(['INVOICE_SYNCHRONIZED', 'INVOICE_AUTHORIZED', 'INVOICE_ERROR', 'INVOICE_PROCESSING_CANCELLATION', 'INVOICE_CANCELED', 'INVOICE_CANCELLATION_DENIED'])
+
+/** Aviso de nota do Asaas: evento, id da nota, número, PDF, XML e o motivo do erro. Campos desconhecidos são ignorados. */
+export function lerEventoNota(d: unknown): { evento: string; asaas_id: string; dados: { numero: string | null; link_pdf: string | null; link_xml: string | null; erro: string | null } } | null {
+  const o = (d ?? {}) as { event?: unknown; invoice?: Record<string, unknown> }
+  const evento = String(o.event ?? ''), inv = o.invoice ?? {}, id = String(inv.id ?? '')
+  if (!EVENTOS_NOTA_ESCRITORIO.has(evento) || !/^inv_[A-Za-z0-9]{6,60}$/.test(id)) return null
+  const url = (v: unknown) => typeof v === 'string' && /^https:\/\//.test(v) ? v.slice(0, 500) : null
+  const numero = inv.number == null || inv.number === '' ? null : String(inv.number).slice(0, 40)
+  const erro = evento === 'INVOICE_ERROR' && typeof inv.statusDescription === 'string' ? inv.statusDescription.slice(0, 300) : null
+  return { evento, asaas_id: id, dados: { numero, link_pdf: url(inv.pdfUrl), link_xml: url(inv.xmlUrl), erro } }
+}

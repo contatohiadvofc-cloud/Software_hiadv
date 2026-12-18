@@ -11,12 +11,15 @@
 //   POST ?w=<token> (aviso do Asaas)          pagamento das parcelas; o cabeçalho asaas-access-token precisa ser o mesmo token
 //   POST {acao:'asaas_cobrar', lancamento}    quem pode editar o Financeiro: boleto + Pix da parcela no Asaas do escritório
 //   POST {acao:'asaas_cancelar', cobranca}    quem pode editar o Financeiro: cancela no Asaas o boleto em aberto
+//   POST {acao:'asaas_nota', lancamento}      quem pode editar o Financeiro: agenda a NFS-e da parcela recebida (hiadv70)
+//   POST {acao:'asaas_nota_cancelar', nota}   quem pode editar o Financeiro: pede ao Asaas o cancelamento da nota
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import {
   buscarDjen, buscarEscavador, buscarJudit, chamadaIA, contextoSeguro, lerCsv, lerOab, mensagemConversa, normalizarEmail,
   normalizarWebhook, normalizarWhatsapp, normalizarCaptacao, envioWhatsapp, idEnviado, passoChatbot, type EstadoBot, type RoteiroBot, assinaturaMetaValida, REGRAS_IA, testarDjen, testarEscavador, testarIA, testarJudit, textoDaIA,
   type ItemPublicacao, type ProvedorIA, type ResultadoTeste, REGRAS_REDATORA, mensagemRedatora, assinarCorpo, numeroProtocolo, urlBaseSegura, ordenarJuntada, preferenciasProtocolo,
   baseAsaas, corpoClienteEscritorio, corpoCobrancaEscritorio, erroAsaasEscritorio, lerEventoAsaas, lerPagamento, testarAsaas, tokenAsaasConfere, type PagadorEscritorio,
+  corpoNotaEscritorio, lerNota, lerEventoNota, type NotaAsaas,
 } from './nucleo.ts'
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!
@@ -107,6 +110,38 @@ async function emitirAsaas(sb: ReturnType<typeof adm>, cobranca: string) {
     pix_copia: String((pix.dados as { payload?: string } | null)?.payload ?? '').slice(0, 600) || null }
   await sb.rpc('conector_asaas_gravar', { p_cobranca: cobranca, p_ok: true, p_dados: dados, p_erro: null })
   return { ok: true, mensagem: 'Boleto e Pix gerados no Asaas.', link_fatura: pg.link_fatura }
+}
+
+/** NFS-e da parcela recebida no Asaas do escritório. A nota já foi travada pelo banco ("agendando"), com permissão, plano e tomador conferidos. */
+async function emitirNota(sb: ReturnType<typeof adm>, nota: string) {
+  const ctx = await sb.rpc('conector_nota_contexto', { p_nota: nota })
+  const d = ctx.data as { nota: string; escritorio: string; ambiente: string; status: string; valor: number; descricao: string; iss: number; titulo: string;
+    config: NotaAsaas['config'] & { ambiente?: string }; pagamento: string | null; tomador: PagadorEscritorio } | null
+  if (ctx.error || !d?.nota || d.status !== 'agendando') return { ok: false, erro: 'Nota não encontrada.' }
+  const falhar = async (erro: string, extra: Record<string, string> = {}) => { await sb.rpc('conector_nota_gravar', { p_nota: nota, p_ok: false, p_dados: extra, p_erro: erro }); return { ok: false, erro } }
+  const c = await credencial(sb, d.escritorio, 'asaas')
+  const chave = c?.segredo.chave ?? ''
+  if (!chave) return falhar('Cadastre a chave do Asaas em Integrações.')
+  if ((c?.config.ambiente ?? '') !== d.ambiente) return falhar('O ambiente do Asaas mudou. Emita a nota de novo.')
+  const extra: Record<string, string> = {}
+  let cliente: string | null = d.tomador.asaas_cliente ?? null
+  if (!d.pagamento && !/^cus_[A-Za-z0-9]{6,60}$/.test(cliente ?? '')) {
+    let corpoCli
+    try { corpoCli = corpoClienteEscritorio(d.tomador) } catch (e) { return falhar((e as Error).message) }
+    const r = await asaas(d.ambiente, chave, '/customers', 'POST', corpoCli)
+    const id = (r.dados as { id?: string } | null)?.id
+    if (!r.ok || !id) return falhar(erroAsaasEscritorio(r.dados, r.status))
+    cliente = id; extra.asaas_cliente = id
+  }
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+  let corpoNf
+  try { corpoNf = corpoNotaEscritorio({ nota, valor: Number(d.valor), descricao: d.descricao, iss: Number(d.iss), titulo: d.titulo, hoje, pagamento: d.pagamento, config: d.config ?? {} }, cliente) }
+  catch (e) { return falhar((e as Error).message, extra) }
+  const r = await asaas(d.ambiente, chave, '/invoices', 'POST', corpoNf)
+  const nf = lerNota(r.dados)
+  if (!r.ok || !nf) return falhar(erroAsaasEscritorio(r.dados, r.status), extra)
+  await sb.rpc('conector_nota_gravar', { p_nota: nota, p_ok: true, p_dados: { ...extra, asaas_id: nf.asaas_id }, p_erro: null })
+  return { ok: true, mensagem: 'Nota agendada no Asaas. O número chega quando a prefeitura autorizar.' }
 }
 
 /** Chatbot de primeiro atendimento: só para contato novo, com o roteiro ligado e o token cadastrado. */
@@ -243,8 +278,14 @@ Deno.serve(async (req) => {
     if (a.conector === 'asaas') {
       // O Asaas manda o token de autenticação do webhook no cabeçalho: cadastre lá o mesmo código que vem depois de "w=".
       if (!tokenAsaasConfere(w, req.headers.get('asaas-access-token'))) return resp({ ok: false }, 401)
-      const ev = lerEventoAsaas(await req.json().catch(() => null))
-      if (!ev) return resp({ ok: true, ignorado: true })
+      const corpoA = await req.json().catch(() => null)
+      const ev = lerEventoAsaas(corpoA)
+      if (!ev) {
+        const nf = lerEventoNota(corpoA)
+        if (!nf) return resp({ ok: true, ignorado: true })
+        const gn = await sb.rpc('conector_nota_evento', { p_escritorio: a.escritorio, p_asaas_id: nf.asaas_id, p_evento: nf.evento, p_dados: nf.dados })
+        return resp({ ok: !gn.error }, gn.error ? 500 : 200)
+      }
       const g = await sb.rpc('conector_asaas_evento', { p_escritorio: a.escritorio, p_asaas_id: ev.asaas_id, p_evento: ev.evento, p_data: ev.data })
       return resp({ ok: !g.error }, g.error ? 500 : 200)
     }
@@ -346,6 +387,28 @@ Deno.serve(async (req) => {
     const quem = await usr.auth.getUser().then((u) => u.data.user?.email ?? null, () => null)
     await sb.rpc('conector_asaas_cancelado', { p_escritorio: pd.escritorio, p_asaas_id: pd.asaas_id, p_quem: quem })
     return resp({ ok: true, mensagem: 'Boleto cancelado no Asaas.' })
+  }
+
+  // NFS-e da parcela recebida: o banco confere permissão (Financeiro, editar), plano, Asaas ligado com o serviço municipal, baixa e CPF/CNPJ.
+  if (acao === 'asaas_nota') {
+    if (corpo.confirmo !== true) return resp({ ok: false, erro: 'Confirme a emissão da nota.' })
+    const p = await usr.rpc('hiadv_fin_nota_preparar', { p_lancamento: String(corpo.lancamento ?? ''), p_descricao: String(corpo.descricao ?? '') })
+    const pd = p.data as { ok: boolean; erro?: string; nota?: string } | null
+    if (p.error || !pd?.ok || !pd.nota) return resp({ ok: false, erro: pd?.erro ?? p.error?.message ?? 'Sem acesso.' })
+    return resp(await emitirNota(sb, pd.nota))
+  }
+  if (acao === 'asaas_nota_cancelar') {
+    if (corpo.confirmo !== true) return resp({ ok: false, erro: 'Confirme o cancelamento da nota.' })
+    const p = await usr.rpc('hiadv_fin_nota_cancelar_preparar', { p_nota: String(corpo.nota ?? '') })
+    const pd = p.data as { ok: boolean; erro?: string; escritorio?: string; asaas_id?: string; ambiente?: string } | null
+    if (p.error || !pd?.ok || !pd.escritorio || !pd.asaas_id) return resp({ ok: false, erro: pd?.erro ?? p.error?.message ?? 'Sem acesso.' })
+    const c = await credencial(sb, pd.escritorio, 'asaas')
+    if (!c?.segredo.chave) return resp({ ok: false, erro: 'Cadastre a chave do Asaas em Integrações.' })
+    const r = await asaas(pd.ambiente ?? 'sandbox', c.segredo.chave, `/invoices/${pd.asaas_id}/cancel`, 'POST', {})
+    if (!r.ok) return resp({ ok: false, erro: erroAsaasEscritorio(r.dados, r.status) })
+    const quem = await usr.auth.getUser().then((u) => u.data.user?.email ?? null, () => null)
+    await sb.rpc('conector_nota_cancelando', { p_escritorio: pd.escritorio, p_asaas_id: pd.asaas_id, p_quem: quem })
+    return resp({ ok: true, mensagem: 'Cancelamento pedido. A prefeitura confirma em seguida.' })
   }
 
   // "Gerar peça agora": o banco confere permissão, plano, Redatora ligada, modelo, IA e dados completos.

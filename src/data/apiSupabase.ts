@@ -24,6 +24,7 @@ import { configCompleta } from '../lib/drive'
 import { nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
 import { lerValor, type CobrancaParcela, type SituacaoCobranca } from './financeiro'
+import { SEM_NOTAS, type GrupoDre, type SentidoFin, type SituacaoNota } from './financeiroContabil'
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { Lead } from './atendimentos'
@@ -711,6 +712,54 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async finAsaasCobrar(lancamentoId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_cobrar', lancamento: lancamentoId, confirmo: true })) },
     async finAsaasCancelar(cobrancaId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_cancelar', cobranca: cobrancaId, confirmo: true })) },
+    async finCategorias() {
+      const r = await sb.rpc('hiadv_fin_categorias')
+      // Banco ainda sem o hiadv70: o formulário segue com a etiqueta livre.
+      if (r.error && /hiadv_fin_categorias|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return null
+      const d = (verificar(r) ?? []) as Record<string, unknown>[]
+      return d.map((c) => ({ id: String(c.id), nome: String(c.nome), sentido: c.sentido as SentidoFin, grupo: c.grupo as GrupoDre, ativo: c.ativo !== false }))
+    },
+    async finCategoriaSalvar(c) {
+      okOuErro(verificar(await sb.rpc('hiadv_fin_categoria_salvar', { p: { id: c.id ?? null, nome: c.nome.trim(), sentido: c.sentido ?? null, grupo: c.grupo ?? null, ativo: c.ativo ?? null } })))
+    },
+    async finDre(de, ate) {
+      const d = (verificar(await sb.rpc('hiadv_fin_dre', { p_de: de, p_ate: ate })) ?? []) as Record<string, unknown>[]
+      return d.map((x) => ({ mes: String(x.mes), sentido: x.sentido as SentidoFin, categoria: String(x.categoria), grupo: x.grupo as GrupoDre, total: Number(x.total), qtd: Number(x.qtd) }))
+    },
+    async finFechamentos(de, ate) {
+      const r = await sb.rpc('hiadv_fin_fechamentos', { p_de: de, p_ate: ate })
+      if (r.error && /hiadv_fin_fechamentos|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []
+      const d = (verificar(r) ?? []) as Record<string, unknown>[]
+      return d.map((f) => ({ mes: String(f.mes), fechadoPor: String(f.fechado_por ?? ''), fechadoEm: String(f.fechado_em ?? ''), recebido: Number(f.recebido), pago: Number(f.pago), pendentes: Number(f.pendentes) }))
+    },
+    async finFecharPrevia(mes) {
+      const d = (verificar(await sb.rpc('hiadv_fin_fechar_previa', { p_mes: `${mes}-01` })) ?? {}) as Record<string, unknown>
+      return { recebido: Number(d.recebido ?? 0), pago: Number(d.pago ?? 0), pendentes: Number(d.pendentes ?? 0), fechado: d.fechado === true, pode: d.pode === true }
+    },
+    async finFechar(mes) { okOuErro(verificar(await sb.rpc('hiadv_fin_fechar', { p_mes: `${mes}-01` }))) },
+    async finReabrir(mes, motivo) { okOuErro(verificar(await sb.rpc('hiadv_fin_reabrir', { p_mes: `${mes}-01`, p_motivo: motivo.trim() }))) },
+    async finExportar(de, ate) {
+      const d = (verificar(await sb.rpc('hiadv_fin_exportar', { p_de: de, p_ate: ate })) ?? []) as Record<string, unknown>[]
+      return d.map((x) => ({
+        data: String(x.data), vencimento: String(x.vencimento ?? ''), sentido: x.sentido as SentidoFin, categoria: String(x.categoria ?? ''), grupo: x.grupo as GrupoDre,
+        descricao: String(x.descricao ?? ''), cliente: (x.cliente as string) ?? null, documento: (x.documento as string) ?? null, valor: Number(x.valor), forma: String(x.forma ?? ''), nota: (x.nota as string) ?? null,
+      }))
+    },
+    async finNotas(de, ate) {
+      const r = await sb.rpc('hiadv_fin_notas', { p_de: de, p_ate: ate })
+      if (r.error && /hiadv_fin_notas|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return SEM_NOTAS
+      const d = (verificar(r) ?? {}) as { ligado?: boolean; servico?: string | null; descricao?: string | null; iss?: string | null; ambiente?: string | null; itens?: Record<string, unknown>[] }
+      return {
+        ligado: d.ligado === true, servico: d.servico ?? null, descricao: d.descricao ?? null, iss: d.iss ?? null,
+        ambiente: d.ambiente === 'producao' || d.ambiente === 'sandbox' ? d.ambiente : null,
+        itens: (d.itens ?? []).map((n) => ({
+          id: String(n.id), lancamentoId: String(n.lancamento), ambiente: n.ambiente === 'producao' ? 'producao' as const : 'sandbox' as const, status: n.status as SituacaoNota,
+          valor: Number(n.valor), descricao: String(n.descricao ?? ''), numero: (n.numero as string) ?? null, linkPdf: (n.link_pdf as string) ?? null, linkXml: (n.link_xml as string) ?? null, erro: (n.erro as string) ?? null,
+        })),
+      }
+    },
+    async finAsaasNota(lancamentoId, descricao) { return respostaAcao(await funcaoConectores({ acao: 'asaas_nota', lancamento: lancamentoId, descricao, confirmo: true })) },
+    async finAsaasNotaCancelar(notaId) { return respostaAcao(await funcaoConectores({ acao: 'asaas_nota_cancelar', nota: notaId, confirmo: true })) },
     async honorarioCriar(h) {
       okOuErro(verificar(await sb.rpc('hiadv_honorario_criar', { p: {
         cliente: h.cliente, caso: h.caso, tipo: h.tipo, descricao: h.descricao.trim() || null,
