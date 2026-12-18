@@ -20,6 +20,7 @@ import type { ProcessoCompleto } from './processos'
 import type { Situacao } from './central'
 import { lerMinuta } from './minutas'
 import type { Matriz, PresetId } from './permissoes'
+import { EXPEDIENTE_PADRAO, FUSO_PADRAO, type DiaSemana, type Expediente } from './horario'
 import { configCompleta } from '../lib/drive'
 import { isoDeBrasilia, marcosDoPrazo, nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
@@ -98,6 +99,16 @@ function verificar<T>(r: { data: T; error: PostgrestError | null; status?: numbe
 }
 
 const PAPEIS: Papel[] = ['code', 'master', 'colaborador', 'parceiro']
+
+function lerExpediente(x: Record<string, unknown>): Expediente {
+  return {
+    ligado: !!x.ligado,
+    dias: Array.isArray(x.dias) ? (x.dias as unknown[]).map(Number).filter((n): n is DiaSemana => n >= 1 && n <= 7) : [...EXPEDIENTE_PADRAO.dias],
+    inicio: typeof x.inicio === 'string' ? x.inicio.slice(0, 5) : EXPEDIENTE_PADRAO.inicio,
+    fim: typeof x.fim === 'string' ? x.fim.slice(0, 5) : EXPEDIENTE_PADRAO.fim,
+    fuso: typeof x.fuso === 'string' && x.fuso ? x.fuso : FUSO_PADRAO,
+  }
+}
 
 /** As funções do servidor devolvem {ok, erro}; erro vira mensagem na tela. */
 /** Funções novas do hiadv29: enquanto o SQL não for aplicado, avisa em português em vez de mostrar o erro técnico. */
@@ -1074,6 +1085,23 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async acessoAtivo(email, ativo, escritorioId) {
       okOuErro(verificar(await sb.rpc('hiadv_acesso_ativo', { p_email: email, p_ativo: ativo, p_escritorio: escritorioId ?? null })))
+    },
+    async meuHorario() {
+      const r = await sb.rpc('hiadv_meu_horario')
+      if (r.error && /hiadv_meu_horario|PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return null
+      const d = verificar(r) as { sujeito?: boolean; expediente?: Record<string, unknown> | null } | null
+      if (!d) return null
+      return { sujeito: !!d.sujeito, expediente: d.expediente ? lerExpediente(d.expediente) : null }
+    },
+    async expedienteVer(escritorioId) {
+      const d = verificar(await sb.rpc('hiadv_expediente_ver', { p_escritorio: escritorioId ?? null })) as { expediente?: Record<string, unknown>; livres?: string[] } | null
+      return { expediente: d?.expediente ? lerExpediente(d.expediente) : { ...EXPEDIENTE_PADRAO }, livres: d?.livres ?? [] }
+    },
+    async expedienteSalvar(e, escritorioId) {
+      okOuErro(verificar(await sb.rpc('hiadv_expediente_salvar', { p_ligado: e.ligado, p_dias: e.dias, p_inicio: e.inicio, p_fim: e.fim, p_escritorio: escritorioId ?? null })))
+    },
+    async acessoLivreHorario(email, livre, escritorioId) {
+      okOuErro(verificar(await sb.rpc('hiadv_acesso_livre_horario', { p_email: email, p_livre: livre, p_escritorio: escritorioId ?? null })))
     },
     async centralEscritorios() {
       const d = (verificar(await sb.rpc('hiadv_central_escritorios')) ?? []) as Record<string, any>[]
