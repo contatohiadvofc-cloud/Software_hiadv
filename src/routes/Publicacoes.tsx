@@ -15,6 +15,7 @@ import { Filtros, Indicadores } from '../design/components/Padrao'
 import { Button } from '../design/components/Button'
 import { PrazoDialog, type PrazoInicial } from './Prazo'
 import { AssistenteIA } from './AssistenteIA'
+import { TriagemPublicacaoDialog } from './TriagemPublicacao'
 import { useRecursos } from '../data/consultas'
 
 const PERIODOS = [{ dias: 7, nome: '7 dias' }, { dias: 30, nome: '30 dias' }, { dias: 90, nome: '90 dias' }]
@@ -67,6 +68,7 @@ export function Publicacoes() {
   const [so, setSo] = useState(true)
   const [prazo, setPrazo] = useState<PrazoInicial | null>(null)
   const [resumir, setResumir] = useState<Publicacao | null>(null)
+  const [emTexto, setEmTexto] = useState(false)
   const recursos = useRecursos()
   const q = useQuery({ queryKey: ['publicacoes', perfil?.escritorioId, dias, so], queryFn: () => api.publicacoes(dias, so), enabled: !!perfil })
   const oabs = useQuery({ queryKey: ['oabs', perfil?.escritorioId], queryFn: () => api.oabs(), enabled: !!perfil, staleTime: 10 * 60_000 })
@@ -81,7 +83,8 @@ export function Publicacoes() {
 
   return (
     <div className="pagina">
-      {resumir && <AssistenteIA open onOpenChange={(v) => { if (!v) setResumir(null) }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', teorDaPublicacao(resumir.texto)].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
+      {resumir && !emTexto && <TriagemPublicacaoDialog p={resumir} aoFechar={() => setResumir(null)} aoTexto={() => setEmTexto(true)} />}
+      {resumir && emTexto && <AssistenteIA open onOpenChange={(v) => { if (!v) { setResumir(null); setEmTexto(false) } }} ctx={{ acao: 'resumo_intimacao', texto: [resumir.titulo, resumir.numeroCnj ? `Processo ${cnjTela(resumir.numeroCnj)}` : '', teorDaPublicacao(resumir.texto)].filter(Boolean).join('\n'), cliente: resumir.clienteId ? { id: resumir.clienteId, nome: nomeLimpo(resumir.cliente) } : undefined }} />}
       <div className="pagina-cabeca">
         <div>
           <h1>Publicações</h1>
@@ -120,7 +123,7 @@ export function Publicacoes() {
         {grupos.map((g) => (
           <div key={g.dia}>
             <h3 className="hv-group-title"><span>{rotuloDia(g.dia, hoje)}</span><span>{g.itens.length}</span></h3>
-            <ul className="pub-lista">{g.itens.map((p) => <Item key={p.id} p={p} aoPrazo={abrirPrazo} aoResumir={recursos.pode('ia') ? setResumir : undefined} />)}</ul>
+            <ul className="pub-lista">{g.itens.map((p) => <Item key={p.id} p={p} aoPrazo={abrirPrazo} aoResumir={recursos.pode('ia') ? (x) => { setEmTexto(!x.publicacao); setResumir(x) } : undefined} />)}</ul>
           </div>
         ))}
       </Panel>

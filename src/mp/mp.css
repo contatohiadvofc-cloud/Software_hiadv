@@ -1,6 +1,6 @@
-@import '@fontsource/inter-tight/latin-400.css';
-@import '@fontsource/inter-tight/latin-600.css';
-@import '@fontsource/inter-tight/latin-700.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
 
 /* Meu Processo: calmo, legível e direto. Uma coisa marcante: o caminho do caso, com a etapa atual em destaque. */
 :root {
@@ -8,7 +8,7 @@
   --acc: #1d4ed8; --acc-soft: #e6edfd; --acc-ink: #ffffff; --ouro: #0b7a4b; --ouro-soft: #e3f8ee; --check: #6f9bff;
   --ok: #0b7a4b; --alerta: #9a5b00; --alerta-soft: #fff3dc; --erro: #c8243a;
   --r: 22px; --r-sm: 14px; /* visual moderno do HiAdv (12/2026): cantos grandes, sem serifa */
-  --serif: 'Inter Tight', system-ui, -apple-system, sans-serif; --sans: 'Inter Tight', system-ui, -apple-system, sans-serif;
+  --serif: 'Inter', system-ui, -apple-system, sans-serif; --sans: 'Inter', system-ui, -apple-system, sans-serif;
   --card-line: transparent; --shadow-card: 0 1px 2px rgb(11 27 51 / 0.04), 0 4px 14px -8px rgb(11 27 51 / 0.12);
   --barra: 64px; --foco: 0 0 0 3px rgb(29 78 216 / 0.4);
   color-scheme: light;
@@ -188,3 +188,15 @@ button { font: inherit; }
 
 /* títulos sem serifa: um pouco mais firmes e apertados */
 .mp-ola, .mp-fase, .mp-titulo-tela, .mp-fora h1, .mp-dia b { letter-spacing: -0.02em; font-weight: 700; }
+
+/* Lembrete do compromisso (7 dias, véspera e no dia) */
+.mp-lembrete { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: var(--r); background: var(--acc-soft); box-shadow: inset 4px 0 0 var(--acc); }
+.mp-lembrete[data-marco='hoje'], .mp-lembrete[data-marco='amanha'] { background: var(--alerta-soft); box-shadow: inset 4px 0 0 var(--alerta); }
+.mp-lembrete h2 { margin: 0; font-size: 20px; line-height: 1.25; }
+.mp-lem-quando { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mp-lem-texto { margin: 4px 0 0; }
+.mp-lem-levar-t { margin: 6px 0 0; font-weight: 700; font-size: 15px; }
+.mp-lem-levar { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.mp-lembrete .mp-comp-acoes .mp-btn { text-decoration: none; }
+.mp-chave { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.mp-chave input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--acc); }

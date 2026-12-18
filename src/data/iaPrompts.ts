@@ -1,3 +1,5 @@
+import { INSTRUCAO_TRIAGEM } from './triagemPublicacao'
+
 /** Pedidos à IA (usados no servidor, na função "ia"). A IA só escreve rascunhos para o advogado revisar. */
 
 export type AcaoIA = 'resumo_intimacao' | 'quesitos' | 'minuta' | 'resumo_documento'
@@ -17,6 +19,10 @@ export type PedidoIA = {
   /** Dados do caso já conhecidos pelo HiAdv (benefício, área, etapa, nome do cliente). */
   caso?: Record<string, string | null | undefined>
   arquivos?: { nome: string; texto: string }[]
+  /** "blocos": o resumo de intimação volta em três blocos e com tarefas sugeridas (dados, não texto) */
+  formato?: 'blocos'
+  /** nomes dos tipos de tarefa do escritório, para a IA escolher um */
+  tipos?: string[]
 }
 
 export const LIMITE_TEXTO = 60_000
@@ -48,7 +54,10 @@ export function montarPedidoIA(p: PedidoIA): { sistema: string; mensagem: string
   const arquivos = (p.arquivos ?? []).filter((a) => a.texto?.trim())
   if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
   if (p.acao === 'minuta' && !instrucao) throw new Error('Diga qual peça você quer e o que ela precisa conter.')
-  const partes: string[] = [`TAREFA: ${TAREFA[p.acao]}`]
+  const blocos = p.acao === 'resumo_intimacao' && p.formato === 'blocos'
+  const partes: string[] = [`TAREFA: ${blocos ? INSTRUCAO_TRIAGEM : TAREFA[p.acao]}`]
+  const tipos = blocos ? (p.tipos ?? []).map((t) => String(t).replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 40) : []
+  if (tipos.length) partes.push('TIPOS DE TAREFA DO ESCRITÓRIO:\n' + tipos.map((t) => `- ${t}`).join('\n'))
   const caso = Object.entries(p.caso ?? {}).filter(([, v]) => v && String(v).trim())
   if (caso.length) partes.push('DADOS DO CASO NO HIADV:\n' + caso.map(([k, v]) => `- ${k}: ${String(v).trim()}`).join('\n'))
   if (instrucao) partes.push('INSTRUÇÃO DO ADVOGADO:\n' + cortar(instrucao, 4000))
