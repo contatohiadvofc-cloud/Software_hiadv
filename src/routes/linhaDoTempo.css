@@ -21,7 +21,7 @@
 .linha-item[data-atrasado] .linha-corpo { background: var(--danger-soft); }
 .linha-clica { cursor: pointer; }
 .linha-clica:hover { background: var(--accent-soft); }
-.linha-clica:focus-visible { box-shadow: var(--focus); outline: none; }
+.linha-clica:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .linha-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fs-xs); color: var(--ink-2); }
 .linha-tipo { font-weight: 700; color: var(--cor); }
 .linha-item[data-tipo='andamento'] .linha-tipo, .linha-item[data-tipo='caso'] .linha-tipo { color: var(--ink-2); }

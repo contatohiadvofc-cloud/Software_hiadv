@@ -121,7 +121,7 @@ function SecaoCampos({ id, titulo, defs, valores, vazio, aoSalvar, grupos }: {
                   <div key={d.chave} className="ficha-campo" data-largo={d.tipo === 'texto_longo' ? 'true' : undefined} data-vazio={vazioAqui ? 'true' : undefined}>
                     <dt>{d.rotulo}</dt>
                     <dd>{vazioAqui
-                      ? <button type="button" className="ficha-campo-vazio" onClick={abrir} aria-label={`Preencher ${d.rotulo}`}>Não informado</button>
+                      ? <button type="button" className="ficha-campo-vazio" onClick={abrir} aria-label={`${d.rotulo}: não informado`}>Não informado</button>
                       : valorParaTela(d, valores[d.chave])}</dd>
                   </div>
                 )
@@ -567,6 +567,10 @@ function PainelLado({ aberta, aoFechar, aoTrocar, aoAbrirCaso }: { aberta: Abert
     try { localStorage.setItem(CHAVE_LARGURA, String(largura)) } catch { /* sem armazenamento */ }
   }, [largura])
   useEffect(() => () => { document.documentElement.style.removeProperty('--painel-lado') }, [])
+  // Quem abriu a ficha: ao fechar, o foco volta para ele.
+  const origem = useRef<HTMLElement | null>(null)
+  if (origem.current === null && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) origem.current = document.activeElement
+  useEffect(() => () => { const el = origem.current; if (el?.isConnected && !el.closest('.ficha-lado')) el.focus({ preventScroll: true }) }, [])
   useEffect(() => { caixa.current?.focus() }, [aberta.id])
   // Esc fecha quando o foco está na ficha (e não num campo sendo preenchido).
   useEffect(() => {

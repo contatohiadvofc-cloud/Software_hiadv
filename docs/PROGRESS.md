@@ -389,3 +389,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Ficha do caso: em "Protocolado" sem número, aparece "Falta o número do protocolo." e o botão "Registrar protocolo".
 - [x] Tarefas: o subtítulo diz de quem são os números ("4 abertas, só as suas").
 - [x] Já existiam e ficaram: concluir tarefa tem "Desfazer"; arquivar caso pede confirmação e tem "Desfazer".
+
+## Acessibilidade e teclado, lote 2 da crítica (18/12/2026)
+
+- [x] Contorno de foco sólido de 2 px (`--focus-cor`), em Azul Real no claro, azul claro no escuro e Azul Claro sobre o marinho do menu, topo e barra inferior; o foco não some mais no item ativo.
+- [x] Campos com borda mais escura (`--line-campo`, contraste 3:1) e fundo de janela um pouco mais claro.
+- [x] Calendário do Seu dia sem ARIA de grade incompleta: botões com `aria-pressed` e data por extenso.
+- [x] Ao fechar uma janela ou a ficha ao lado, o foco volta para quem a abriu.
+- [x] Filtros de Conversas fora da lista, rótulos dos campos vazios da ficha com o nome do campo, horário das conversas legível.
+- [x] Teste novo `tests/e2e/foco.spec.ts` (contorno, volta do foco e axe no calendário).
