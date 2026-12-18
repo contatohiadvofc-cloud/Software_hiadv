@@ -19,6 +19,10 @@ describe('distribuição das conversas', () => {
     // sexta 19h: próximo começo é segunda 8h
     expect(minutosAteInicio(EXPEDIENTE_PADRAO, sex19h)).toBe(5 * 60 + 24 * 60 * 2 + 8 * 60)
     expect(minutosAteInicio({ dias: [], inicio: '08:00', fim: '18:00' }, qua10h)).toBeNull()
+    // turno de terça 22h às 6h: quarta 5h ainda conta; quarta 7h não
+    const noite = { dias: [2], inicio: '22:00', fim: '06:00' }
+    expect(noHorario(noite, new Date('2026-12-16T08:00:00Z'))).toBe(true)
+    expect(noHorario(noite, new Date('2026-12-16T10:00:00Z'))).toBe(false)
   })
 
   it('um de cada vez segue a ordem e volta ao começo', () => {
@@ -54,7 +58,8 @@ describe('distribuição das conversas', () => {
     expect(validarDistribuicao(base)).toBeNull()
     expect(validarDistribuicao({ ...base, retornoDias: 400 })).toMatch(/0 a 365/)
     expect(validarDistribuicao({ ...base, expediente: { dias: [], inicio: '08:00', fim: '18:00' } })).toMatch(/ao menos um dia/)
-    expect(validarDistribuicao({ ...base, expediente: { dias: [1], inicio: '18:00', fim: '08:00' } })).toMatch(/terminar depois/)
+    expect(validarDistribuicao({ ...base, expediente: { dias: [1], inicio: '08:00', fim: '08:00' } })).toMatch(/diferentes/)
+    expect(validarDistribuicao({ ...base, expediente: { dias: [1], inicio: '22:00', fim: '06:00' } })).toBeNull()
     expect(validarDistribuicao({ ...base, pessoas: base.pessoas.map((x) => ({ ...x, incluida: false })) })).toMatch(/ao menos uma pessoa/)
     expect(validarDistribuicao({ ...base, pessoas: [p('ana@x.br', 0, { dias: [1], inicio: '8h', fim: '18:00' })] })).toMatch(/ana: use horas/)
   })

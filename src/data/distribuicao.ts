@@ -37,7 +37,7 @@ function validarHorario(h: Horario, quem: string): string | null {
   if (!h.dias.length) return `${quem}: marque ao menos um dia.`
   if (h.dias.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) return `${quem}: dia inválido.`
   if (!HORA.test(h.inicio) || !HORA.test(h.fim)) return `${quem}: use horas como 08:00.`
-  if (h.inicio >= h.fim) return `${quem}: o horário precisa terminar depois de começar.`
+  if (h.inicio === h.fim) return `${quem}: o começo e o fim precisam ser diferentes.`
   return null
 }
 
@@ -92,7 +92,10 @@ function partesSP(agora: Date): { dia: number; hora: string; data: string } {
 
 export function noHorario(h: Horario, agora: Date): boolean {
   const { dia, hora } = partesSP(agora)
-  return h.dias.includes(dia) && hora >= h.inicio && hora < h.fim
+  if (h.inicio < h.fim) return h.dias.includes(dia) && hora >= h.inicio && hora < h.fim
+  // Turno que vira a meia-noite: a parte da madrugada conta para o dia anterior.
+  const ontem = ((dia + 5) % 7) + 1
+  return (h.dias.includes(dia) && hora >= h.inicio) || (h.dias.includes(ontem) && hora < h.fim)
 }
 
 /** Minutos até o próximo começo de expediente (nos próximos 7 dias); null se não houver dia marcado. */

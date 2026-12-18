@@ -15,12 +15,15 @@ create table if not exists public.escritorio_expediente (
   fim time not null default '18:00',
   fuso text not null default 'America/Sao_Paulo',
   atualizado_em timestamptz not null default now(),
-  atualizado_por text
+  atualizado_por text,
+  constraint escritorio_expediente_dias check (dias <@ '{1,2,3,4,5,6,7}'::smallint[]),
+  constraint escritorio_expediente_horas check (inicio <> fim)
 );
 alter table public.escritorio_expediente enable row level security;
+-- Igual ao hiadv65: leitura pela equipe do escritório; escrita só por RPC.
 drop policy if exists escritorio_expediente_ler on public.escritorio_expediente;
 create policy escritorio_expediente_ler on public.escritorio_expediente for select to authenticated
-  using (escritorio_id = public.meu_escritorio());
+  using (escritorio_id = public.meu_escritorio() or public.hiadv_sou_code());
 
 create table if not exists public.atendimento_distribuicao (
   escritorio_id uuid primary key references public.escritorios(id) on delete cascade,
@@ -44,7 +47,7 @@ create table if not exists public.atendimento_distribuicao_pessoas (
   inicio time,
   fim time,
   primary key (escritorio_id, email),
-  check ((dias is null and inicio is null and fim is null) or (dias is not null and inicio is not null and fim is not null and inicio < fim))
+  check ((dias is null and inicio is null and fim is null) or (dias is not null and inicio is not null and fim is not null and inicio <> fim))
 );
 alter table public.atendimento_distribuicao_pessoas enable row level security;
 drop policy if exists atendimento_distribuicao_pessoas_ler on public.atendimento_distribuicao_pessoas;
@@ -54,11 +57,15 @@ create policy atendimento_distribuicao_pessoas_ler on public.atendimento_distrib
 -- Por que o atendimento foi para aquela pessoa (aparece em uma linha no card).
 alter table public.leads add column if not exists distribuicao text;
 
--- Está dentro do horário? (dias: 1 = segunda ... 7 = domingo)
+-- Está dentro do horário? (dias: 1 = segunda ... 7 = domingo). Fim antes do início = turno que vira a meia-noite (como no hiadv65).
 create or replace function public.hiadv68_no_horario(p_quando timestamptz, p_dias smallint[], p_inicio time, p_fim time, p_fuso text)
 returns boolean language sql immutable as $$
-  select coalesce(extract(isodow from (p_quando at time zone p_fuso))::smallint = any (p_dias)
-     and (p_quando at time zone p_fuso)::time >= p_inicio and (p_quando at time zone p_fuso)::time < p_fim, false)
+  with l as (select (p_quando at time zone p_fuso) as t)
+  select coalesce(case
+    when p_inicio < p_fim then extract(isodow from l.t)::smallint = any (p_dias) and l.t::time >= p_inicio and l.t::time < p_fim
+    else (extract(isodow from l.t)::smallint = any (p_dias) and l.t::time >= p_inicio)
+      or ((extract(isodow from l.t)::int + 5) % 7 + 1)::smallint = any (p_dias) and l.t::time < p_fim
+  end, false) from l
 $$;
 
 -- Quando começa o próximo expediente (nos próximos 7 dias), contando de p_quando.
@@ -205,7 +212,7 @@ begin
   exception when others then return json_build_object('ok', false, 'erro', 'Dados inválidos.'); end;
   if v_ret is null or v_ret < 0 or v_ret > 365 then return json_build_object('ok', false, 'erro', 'Cliente que volta: use de 0 a 365 dias.'); end if;
   if cardinality(v_dias) = 0 or exists (select 1 from unnest(v_dias) d where d < 1 or d > 7) then return json_build_object('ok', false, 'erro', 'Marque ao menos um dia do expediente.'); end if;
-  if v_ini is null or v_fim is null or v_ini >= v_fim then return json_build_object('ok', false, 'erro', 'O expediente precisa terminar depois de começar.'); end if;
+  if v_ini is null or v_fim is null or v_ini = v_fim then return json_build_object('ok', false, 'erro', 'O expediente precisa ter começo e fim diferentes.'); end if;
   if jsonb_typeof(p -> 'pessoas') <> 'array' or jsonb_array_length(p -> 'pessoas') = 0 then return json_build_object('ok', false, 'erro', 'Escolha ao menos uma pessoa.'); end if;
   if jsonb_array_length(p -> 'pessoas') > 60 then return json_build_object('ok', false, 'erro', 'Pessoas demais.'); end if;
 
@@ -227,7 +234,7 @@ begin
         v_pd := array(select distinct d::smallint from jsonb_array_elements_text(e -> 'dias') d order by 1);
         v_pi := (e ->> 'inicio')::time; v_pf := (e ->> 'fim')::time;
       exception when others then raise exception 'Horário inválido para %', e ->> 'email' using errcode = 'P0001'; end;
-      if cardinality(v_pd) = 0 or exists (select 1 from unnest(v_pd) d where d < 1 or d > 7) or v_pi is null or v_pf is null or v_pi >= v_pf then
+      if cardinality(v_pd) = 0 or exists (select 1 from unnest(v_pd) d where d < 1 or d > 7) or v_pi is null or v_pf is null or v_pi = v_pf then
         raise exception 'Horário inválido para %', e ->> 'email' using errcode = 'P0001';
       end if;
     end if;
