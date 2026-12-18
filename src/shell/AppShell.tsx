@@ -22,6 +22,8 @@ import { SemAcesso, usePermissoes } from '../lib/acessos'
 import { Atalhos, IR_PARA } from './Atalhos'
 import { AvisoSemInternet } from './SemInternet'
 import { PuxarParaAtualizar } from './PuxarParaAtualizar'
+import { BarraAbas, useAbas } from './Abas'
+import { FichaGlobal } from '../routes/FichaCaso'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const sessao = useSessao()
@@ -34,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [livre, setLivre] = useState(false)
   const recursos = useRecursos()
   const permissoes = usePermissoes()
+  const abas = useAbas(`hiadv-abas:${sessao.perfil?.email ?? '-'}:${sessao.perfil?.escritorioId ?? '-'}`)
 
   // Sem sessão: vai ao login uma única vez, guardando para onde voltar.
   useEffect(() => {
@@ -81,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const aviso = gestor ? avisoAssinatura(recursos.meus) : null
 
   return (
+    <FichaGlobal abrirEmAba={(c) => abas.nova(c, true)}>
     <div className="app">
       <a className="pular-conteudo" href="#conteudo" onClick={(e) => { e.preventDefault(); const m = document.getElementById('conteudo'); m?.focus(); m?.scrollIntoView() }}>Pular para o conteúdo</a>
       <Sidebar />
@@ -88,9 +92,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BarraPrevia />
         <div className="topo-pilha">
         <AvisoSemInternet />
+        <BarraAbas abas={abas.abas} ativa={abas.ativa} ativar={abas.ativar} fechar={abas.fechar} nova={abas.nova} />
         <header className="topo">
-          {loc.pathname !== '/seu-dia' && (
-            <button type="button" className="topo-voltar" aria-label="Voltar para a tela anterior" title="Voltar" onClick={() => voltar(nav)}>
+          {(abas.podeVoltar || loc.pathname !== '/seu-dia') && (
+            <button type="button" className="topo-voltar" aria-label="Voltar para a tela anterior" title="Voltar" onClick={abas.voltar}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               <span>Voltar</span>
             </button>
@@ -119,14 +124,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {atalhos && <Atalhos aoFechar={() => setAtalhos(false)} />}
       <CommandSearch open={buscando} onOpenChange={setBuscando} />
     </div>
+    </FichaGlobal>
   )
-}
-
-/** Volta à tela anterior dentro do HiAdv; se a pessoa chegou direto (link, app recém-aberto), vai para "Seu dia". */
-function voltar(nav: ReturnType<typeof useNavigate>) {
-  const indice = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index
-  if (typeof indice === 'number' && indice > 0) window.history.back()
-  else nav({ to: '/seu-dia' })
 }
 
 /** Casca com as páginas internas dentro (carregada à parte, depois do login). */

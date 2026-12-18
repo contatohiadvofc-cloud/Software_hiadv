@@ -115,6 +115,9 @@ export function Tarefas() {
   const podeCriar = pode('tarefas', 'criar')
   const podeConcluir = pode('tarefas', 'editar')
 
+  // Link de uma tarefa (/tarefas?abrir=ID): procura em todas as tarefas que a pessoa vê e abre o detalhe.
+  const [abrirId, setAbrirId] = useState(() => new URLSearchParams(window.location.search || window.location.hash.split('?')[1] || '').get('abrir'))
+  useEffect(() => { if (abrirId) setQuem('todas') }, [abrirId])
   const pessoa = quem === 'minhas' ? perfil?.email ?? null : quem === 'todas' ? null : quem
   const chave = ['tarefas', perfil?.escritorioId, pessoa]
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
@@ -131,6 +134,13 @@ export function Tarefas() {
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
   const total = q.data?.length ?? 0
   const pessoas = equipe.data ?? []
+  useEffect(() => {
+    if (!abrirId || pessoa !== null || !q.isSuccess) return
+    const t = q.data.find((x) => x.id === abrirId)
+    setAbrirId(null)
+    if (t) setAberta(t)
+    else toast('Não encontrei essa tarefa. Ela pode ter sido concluída ou excluída.', 'danger')
+  }, [abrirId, pessoa, q.isSuccess, q.data, toast])
 
   const atualizarListas = () => { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }) }
 
