@@ -16,7 +16,7 @@ import { TIPOS_AUDIENCIA, TIPOS_PERICIA, validarCompromisso, type NovoCompromiss
 
 export type TipoNovo = 'tarefa' | 'prazo' | 'pericia' | 'audiencia' | 'honorario'
 const TIPOS: { id: TipoNovo; rotulo: string }[] = [
-  { id: 'tarefa', rotulo: 'Tarefa ou diligência' }, { id: 'prazo', rotulo: 'Prazo fatal' },
+  { id: 'tarefa', rotulo: 'Tarefa ou diligência' }, { id: 'prazo', rotulo: 'Prazo' },
   { id: 'pericia', rotulo: 'Perícia' }, { id: 'audiencia', rotulo: 'Audiência' }, { id: 'honorario', rotulo: 'Honorário' },
 ]
 export type CasoEscolhido = { id: string; rotulo: string; cliente: { id: string; nome: string } }
@@ -61,12 +61,13 @@ export function NovoNoDia({ dia, aoFechar, tipoInicial = 'tarefa', titulo }: { d
   const [c, setC] = useState({ tipo: '', hora: '09:00', local: '', modo: 'presencial' as NovoCompromisso['modo'] })
   const [erro, setErro] = useState<string | null>(null)
   const [honorario, setHonorario] = useState(false)
+  const [fatal, setFatal] = useState(false)
   // muda a cada abertura: a busca do caso começa do zero mesmo quando o dia é o mesmo
   const [abertura, setAbertura] = useState(0)
 
   useEffect(() => {
     if (!dia) return
-    setTipo(tipoInicial); setCaso(null); setData(dia); setErro(null); setAbertura((n) => n + 1)
+    setTipo(tipoInicial); setFatal(false); setCaso(null); setData(dia); setErro(null); setAbertura((n) => n + 1)
     setT({ titulo: '', responsavel: perfil?.email ?? '', prazo: dia, detalhe: '' })
     setC({ tipo: '', hora: '09:00', local: '', modo: 'presencial' })
   }, [dia, tipoInicial]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,7 +76,7 @@ export function NovoNoDia({ dia, aoFechar, tipoInicial = 'tarefa', titulo }: { d
     for (const k of ['agenda', 'tarefas', 'seu-dia', 'atencao', 'linha-do-tempo', 'financeiro']) qc.invalidateQueries({ queryKey: [k] })
   }
   const criarTarefa = useMutation({
-    mutationFn: () => api.criarTarefa({ ...t, prazo: data, fatal: tipo === 'prazo', casoId: caso?.id ?? null }),
+    mutationFn: () => api.criarTarefa({ ...t, prazo: data, fatal: tipo === 'prazo' && fatal, casoId: caso?.id ?? null }),
     onSuccess: () => { toast(tipo === 'prazo' ? 'Prazo lançado.' : 'Tarefa criada.'); atualizar(); aoFechar() },
     onError: (e) => setErro((e as Error).message),
   })
@@ -92,7 +93,7 @@ export function NovoNoDia({ dia, aoFechar, tipoInicial = 'tarefa', titulo }: { d
       setHonorario(true); return
     }
     if (tipo === 'tarefa' || tipo === 'prazo') {
-      const m = validarTarefaCampo({ ...t, prazo: data, fatal: tipo === 'prazo' })
+      const m = validarTarefaCampo({ ...t, prazo: data, fatal: tipo === 'prazo' && fatal })
       setErro(m?.mensagem ?? null)
       if (!m) criarTarefa.mutate()
       return
@@ -142,6 +143,7 @@ export function NovoNoDia({ dia, aoFechar, tipoInicial = 'tarefa', titulo }: { d
               {(tipo === 'pericia' || tipo === 'audiencia') && <Field label="Hora" type="time" value={c.hora} onChange={(e) => setC({ ...c, hora: e.target.value })} />}
             </div>
           )}
+          {tipo === 'prazo' && <label className="hv-check"><input type="checkbox" checked={fatal} onChange={(e) => setFatal(e.target.checked)} /><span>É prazo fatal</span></label>}
           {(tipo === 'pericia' || tipo === 'audiencia') && <Field label="Local (opcional)" maxLength={200} value={c.local} placeholder={tipo === 'pericia' ? 'Ex.: Central de Perícias · Joaçaba' : 'Ex.: 1ª Vara Federal'} onChange={(e) => setC({ ...c, local: e.target.value })} />}
 
           {tipo !== 'honorario' && pessoas.length > 1 && (

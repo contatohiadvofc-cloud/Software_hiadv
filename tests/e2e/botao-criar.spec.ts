@@ -23,11 +23,12 @@ test('+ Criar no topo abre o formulário certo, e o menu mostra os números de T
   }
   await page.getByRole('button', { name: 'Criar' }).click()
   const menu = page.getByRole('menu', { name: 'Criar' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['Caso', 'Tarefa ou diligência', 'Prazo fatal', 'Perícia', 'Audiência', 'Honorário', 'Cliente'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Caso', 'Tarefa ou diligência', 'Prazo', 'Perícia', 'Audiência', 'Lançamento', 'Cliente'])
   if (FOTOS) { await page.waitForTimeout(400); await page.screenshot({ path: `${FOTOS}/menu-${info.project.name}.png` }) }
-  await menu.getByRole('menuitem', { name: 'Prazo fatal' }).click()
+  await menu.getByRole('menuitem', { name: 'Prazo', exact: true }).click()
   const dialogo = page.getByRole('dialog', { name: 'Criar' })
-  await expect(dialogo.getByRole('button', { name: 'Prazo fatal' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialogo.getByRole('button', { name: 'Prazo', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialogo.getByRole('checkbox', { name: 'É prazo fatal' })).not.toBeChecked()
   await expect(dialogo.getByLabel('Vence em')).toHaveValue(hoje)
   if (FOTOS) { await page.waitForTimeout(400); await page.screenshot({ path: `${FOTOS}/prazo-${info.project.name}.png` }) }
   await page.keyboard.press('Escape')
@@ -38,4 +39,10 @@ test('+ Criar no topo abre o formulário certo, e o menu mostra os números de T
   await page.getByRole('button', { name: 'Criar' }).click()
   await page.getByRole('menuitem', { name: 'Caso' }).click()
   await expect(page.getByRole('dialog', { name: 'Novo caso' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Criar' }).click()
+  await page.getByRole('menuitem', { name: 'Lançamento' }).click()
+  const lanc = page.getByRole('dialog', { name: 'Nova entrada ou saída' })
+  await expect(lanc.getByRole('button', { name: 'Entrada' })).toBeVisible()
+  await expect(lanc.getByRole('button', { name: 'Saída' })).toBeVisible()
 })

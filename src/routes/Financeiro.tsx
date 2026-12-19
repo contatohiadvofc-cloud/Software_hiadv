@@ -83,7 +83,7 @@ export function NovoHonorarioDialog({ aberto, aoFechar, cliente, caso, venciment
   )
 }
 
-function NovoLancamentoDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+export function NovoLancamentoDialog({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
   const api = useApi()
   const { perfil } = useSessao()
   const cats = useQuery({ queryKey: ['fin-categorias', perfil?.escritorioId], queryFn: () => api.finCategorias(), enabled: aberto && !!perfil })

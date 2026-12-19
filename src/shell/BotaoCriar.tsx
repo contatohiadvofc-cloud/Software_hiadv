@@ -2,19 +2,20 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { NovoNoDia, type TipoNovo } from '../routes/NovoNoDia'
 import { NovoCasoDialog, NovoClienteDialog } from '../routes/Cadastro'
+import { NovoLancamentoDialog } from '../routes/Financeiro'
 import { diaSP } from '../data/seuDia'
 import { usePermissoes } from '../lib/acessos'
 import { useRecursos } from '../data/consultas'
 
-export type OpcaoCriar = { id: TipoNovo | 'cliente' | 'caso'; rotulo: string }
+export type OpcaoCriar = { id: Exclude<TipoNovo, 'honorario'> | 'cliente' | 'caso' | 'lancamento'; rotulo: string }
 
 /** O que o "+ Criar" oferece para esta pessoa (puro, para testar). */
 export function opcoesCriar(pode: { casos?: boolean; tarefas: boolean; agenda: boolean; financeiro: boolean; clientes: boolean }): OpcaoCriar[] {
   return [
     ...(pode.casos ? [{ id: 'caso', rotulo: 'Caso' }] as OpcaoCriar[] : []),
-    ...(pode.tarefas ? [{ id: 'tarefa', rotulo: 'Tarefa ou diligência' }, { id: 'prazo', rotulo: 'Prazo fatal' }] as OpcaoCriar[] : []),
+    ...(pode.tarefas ? [{ id: 'tarefa', rotulo: 'Tarefa ou diligência' }, { id: 'prazo', rotulo: 'Prazo' }] as OpcaoCriar[] : []),
     ...(pode.agenda ? [{ id: 'pericia', rotulo: 'Perícia' }, { id: 'audiencia', rotulo: 'Audiência' }] as OpcaoCriar[] : []),
-    ...(pode.financeiro ? [{ id: 'honorario', rotulo: 'Honorário' }] as OpcaoCriar[] : []),
+    ...(pode.financeiro ? [{ id: 'lancamento', rotulo: 'Lançamento' }] as OpcaoCriar[] : []),
     ...(pode.clientes ? [{ id: 'cliente', rotulo: 'Cliente' }] as OpcaoCriar[] : []),
   ]
 }
@@ -28,6 +29,7 @@ export function BotaoCriar() {
   const [novo, setNovo] = useState<TipoNovo | null>(null)
   const [cliente, setCliente] = useState(false)
   const [caso, setCaso] = useState(false)
+  const [lancamento, setLancamento] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
   const botao = useRef<HTMLButtonElement>(null)
   const idMenu = useId()
@@ -60,6 +62,7 @@ export function BotaoCriar() {
     setAberto(false)
     if (id === 'cliente') setCliente(true)
     else if (id === 'caso') setCaso(true)
+    else if (id === 'lancamento') setLancamento(true)
     else setNovo(id)
   }
 
@@ -76,6 +79,7 @@ export function BotaoCriar() {
       )}
       <NovoNoDia dia={novo ? diaSP(new Date()) : null} tipoInicial={novo ?? 'tarefa'} titulo="Criar" aoFechar={() => setNovo(null)} />
       <NovoCasoDialog aberto={caso} aoFechar={() => setCaso(false)} aoCriar={(_id, area) => { setCaso(false); void nav({ to: '/area/$slug', params: { slug: area } }) }} />
+      <NovoLancamentoDialog aberto={lancamento} aoFechar={() => setLancamento(false)} />
       <NovoClienteDialog aberto={cliente} aoFechar={() => setCliente(false)} aoCriar={(id) => { setCliente(false); void nav({ to: '/clientes/$id', params: { id } }) }} />
     </div>
   )
