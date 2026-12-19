@@ -41,6 +41,7 @@ export const ICONES = {
   mais: 'M4 6h16M4 12h16M4 18h16',
   caixa: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z',
   pecas: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+  processos: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 12h10M7 16h6',
   inss: 'M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6z',
 } as const
 
@@ -52,6 +53,7 @@ const TODOS_ITENS: ItemNav[] = [
   { id: 'clientes', rota: '/clientes', rotulo: 'Clientes', grupo: 'principal', icone: ICONES.clientes },
   { id: 'conversas', rota: '/conversas', rotulo: 'Conversas', grupo: 'principal', icone: ICONES.conversas },
   { id: 'caixa', rota: '/caixa', rotulo: 'Caixa de entrada', descricao: 'Caixa de entrada (tudo o que chegou)', grupo: 'escritorio', icone: ICONES.caixa },
+  { id: 'processos', rota: '/processos', rotulo: 'Processos', descricao: 'Carteira de processos (todos numa tabela)', grupo: 'escritorio', icone: ICONES.processos },
   { id: 'publicacoes', rota: '/publicacoes', rotulo: 'Publicações', descricao: 'Publicações e intimações', grupo: 'escritorio', icone: ICONES.publicacoes, exige: { recurso: 'publicacoes' } },
   { id: 'pecas', rota: '/pecas', rotulo: 'Peças', descricao: 'Peças para revisar e protocolar', grupo: 'escritorio', icone: ICONES.pecas, exige: { recurso: 'redatora' } },
   { id: 'inss', rota: '/inss', rotulo: 'Painel do INSS', grupo: 'escritorio', icone: ICONES.inss, exige: { recurso: 'leitor_inss' } },

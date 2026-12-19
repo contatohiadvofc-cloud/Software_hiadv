@@ -1,9 +1,10 @@
 import * as D from '@radix-ui/react-dialog'
-import { useRef, type PointerEvent as PE, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type PointerEvent as PE, type ReactNode } from 'react'
 import { useVoltarFecha } from '../../lib/historicoDialogo'
 
 type Props = {
-  open: boolean; onOpenChange: (v: boolean) => void; title: string; hideTitle?: boolean; variant?: 'centro' | 'painel'
+  open: boolean; onOpenChange: (v: boolean) => void; title: string; hideTitle?: boolean; variant?: 'centro' | 'painel' | 'cheia'
+  /** Botões extras no cabeçalho, antes do fechar. */ acoes?: ReactNode
   /** No celular: folha inferior que fecha arrastando (padrão) ou tela cheia (busca). */
   celular?: 'folha' | 'tela'
   /** Esc: devolva true se já tratou (ex.: voltar da edição) e o diálogo deve continuar aberto. */ aoEsc?: () => boolean
@@ -13,10 +14,18 @@ type Props = {
 /** Quanto arrastar para baixo (px) para fechar a folha. */
 export const ARRASTE_FECHA = 90
 
-export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro', celular = 'folha', aoEsc, children }: Props) {
+export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro', celular = 'folha', aoEsc, acoes, children }: Props) {
   // Botão Voltar do aparelho fecha só esta janela.
   useVoltarFecha(open, () => onOpenChange(false))
   const conteudo = useRef<HTMLDivElement>(null)
+  // Quem abriu a janela: ao fechar, o foco volta para ele (sem um Trigger do Radix, iria para o topo da página).
+  const origem = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => { if (open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) origem.current = document.activeElement }, [open])
+  function devolverFoco(e: Event) {
+    const el = origem.current
+    origem.current = null
+    if (el && el.isConnected) { e.preventDefault(); el.focus({ preventScroll: true }) }
+  }
   const arraste = useRef<{ y0: number; dy: number; id: number } | null>(null)
 
   function inicio(e: PE<HTMLDivElement>) {
@@ -47,11 +56,12 @@ export function Dialog({ open, onOpenChange, title, hideTitle, variant = 'centro
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="hv-overlay" />
-        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onEscapeKeyDown={(e) => { if (conteudo.current?.querySelector('.hv-cal') || aoEsc?.()) e.preventDefault() }}>
+        <D.Content ref={conteudo} className="hv-dialog" data-variant={variant} data-celular={celular} aria-describedby={undefined} onCloseAutoFocus={devolverFoco} onEscapeKeyDown={(e) => { if (conteudo.current?.querySelector('.hv-cal') || aoEsc?.()) e.preventDefault() }}>
           {celular === 'folha' && <div className="hv-dialog-alca" aria-hidden="true" {...alca}><i /></div>}
           {hideTitle ? <D.Title className="sr-only">{title}</D.Title> : (
             <div className="hv-dialog-head" {...alca}>
               <D.Title asChild><h2>{title}</h2></D.Title>
+              {acoes}
               <D.Close className="hv-btn hv-dialog-x" data-variant="ghost" data-size="sm" aria-label="Fechar"><span aria-hidden="true">×</span></D.Close>
             </div>
           )}

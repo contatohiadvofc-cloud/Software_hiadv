@@ -1,6 +1,6 @@
 /**
- * Compromisso do cliente (perícia, audiência) como arquivo de agenda (.ics) com DOIS alarmes:
- * um na véspera e outro 3 horas antes. A agenda do celular toca mesmo sem internet e sem permissão de notificação.
+ * Compromisso do cliente (perícia, audiência) como arquivo de agenda (.ics) com TRÊS alarmes:
+ * 7 dias antes, na véspera e 3 horas antes. A agenda do celular toca mesmo sem internet e sem permissão de notificação.
  */
 const doisDig = (n: number) => String(n).padStart(2, '0')
 function utc(d: Date): string {
@@ -22,6 +22,7 @@ export function icsCompromisso(c: { tipo: string; quando: string; local: string 
     `SUMMARY:${escaparIcs(titulo)}`,
     ...(c.local ? [`LOCATION:${escaparIcs(c.local)}`] : []),
     `DESCRIPTION:${escaparIcs(`Leve documento com foto e os exames. Dúvidas: fale com ${escritorio} pelo Meu Processo.`)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escaparIcs(`Daqui a 7 dias: ${c.tipo}`)}`, 'TRIGGER:-P7D', 'END:VALARM',
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escaparIcs(`Amanhã: ${c.tipo}`)}`, 'TRIGGER:-P1D', 'END:VALARM',
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escaparIcs(`Daqui a 3 horas: ${c.tipo}`)}`, 'TRIGGER:-PT3H', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',

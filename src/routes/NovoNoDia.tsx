@@ -14,8 +14,8 @@ import { dataBR } from '../data/seuDia'
 import { aplicarTipo, validarTarefaCampo, type NovaTarefa } from '../data/tarefas'
 import { TIPOS_AUDIENCIA, TIPOS_PERICIA, validarCompromisso, type NovoCompromisso } from '../data/agenda'
 
-type Tipo = 'tarefa' | 'prazo' | 'pericia' | 'audiencia' | 'honorario'
-const TIPOS: { id: Tipo; rotulo: string }[] = [
+export type TipoNovo = 'tarefa' | 'prazo' | 'pericia' | 'audiencia' | 'honorario'
+const TIPOS: { id: TipoNovo; rotulo: string }[] = [
   { id: 'tarefa', rotulo: 'Tarefa ou diligência' }, { id: 'prazo', rotulo: 'Prazo fatal' },
   { id: 'pericia', rotulo: 'Perícia' }, { id: 'audiencia', rotulo: 'Audiência' }, { id: 'honorario', rotulo: 'Honorário' },
 ]
@@ -47,14 +47,14 @@ export function EscolherCaso({ valor, aoEscolher, opcional }: { valor: CasoEscol
 }
 
 /** "Novo neste dia": tarefa, diligência, prazo, perícia, audiência ou honorário, com a data do dia e o caso buscado na hora. */
-export function NovoNoDia({ dia, aoFechar }: { dia: string | null; aoFechar: () => void }) {
+export function NovoNoDia({ dia, aoFechar, tipoInicial = 'tarefa', titulo }: { dia: string | null; aoFechar: () => void; tipoInicial?: TipoNovo; titulo?: string }) {
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
   const { perfil } = useSessao()
   const tipos = useTiposTarefa().data
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil && !!dia, staleTime: 10 * 60_000 })
-  const [tipo, setTipo] = useState<Tipo>('tarefa')
+  const [tipo, setTipo] = useState<TipoNovo>(tipoInicial)
   const [caso, setCaso] = useState<CasoEscolhido | null>(null)
   const [data, setData] = useState('')
   const [t, setT] = useState<NovaTarefa>({ titulo: '', responsavel: '', prazo: '', detalhe: '' })
@@ -66,10 +66,10 @@ export function NovoNoDia({ dia, aoFechar }: { dia: string | null; aoFechar: () 
 
   useEffect(() => {
     if (!dia) return
-    setTipo('tarefa'); setCaso(null); setData(dia); setErro(null); setAbertura((n) => n + 1)
+    setTipo(tipoInicial); setCaso(null); setData(dia); setErro(null); setAbertura((n) => n + 1)
     setT({ titulo: '', responsavel: perfil?.email ?? '', prazo: dia, detalhe: '' })
     setC({ tipo: '', hora: '09:00', local: '', modo: 'presencial' })
-  }, [dia]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dia, tipoInicial]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const atualizar = () => {
     for (const k of ['agenda', 'tarefas', 'seu-dia', 'atencao', 'linha-do-tempo', 'financeiro']) qc.invalidateQueries({ queryKey: [k] })
@@ -110,7 +110,7 @@ export function NovoNoDia({ dia, aoFechar }: { dia: string | null; aoFechar: () 
 
   return (
     <>
-      <Dialog open={!!dia && !honorario} onOpenChange={(o) => { if (!o) aoFechar() }} title={dia ? `Novo em ${dataBR(dia)}` : 'Novo'}>
+      <Dialog open={!!dia && !honorario} onOpenChange={(o) => { if (!o) aoFechar() }} title={titulo ?? (dia ? `Novo em ${dataBR(dia)}` : 'Novo')}>
         <form className="hv-dialog-body ficha-form" onSubmit={enviar} noValidate>
           <div className="segmentos" role="group" aria-label="O que lançar">
             {TIPOS.map((x) => <button key={x.id} type="button" aria-pressed={tipo === x.id} onClick={() => { setTipo(x.id); setErro(null) }}>{x.rotulo}</button>)}

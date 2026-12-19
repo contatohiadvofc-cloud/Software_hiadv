@@ -1,9 +1,9 @@
 import { Carregando } from '../design/components/Carregando'
-import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparTarefas, aplicarTipo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { agruparTarefas, aplicarTipo, datasDoPrazo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
 import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { diaSP } from '../data/seuDia'
 import { diaSemanaBR, mesBR, semanasDoMes } from '../data/datas'
@@ -31,8 +31,9 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
           <span className="tarefa-check-bola"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg></span>
         </button>
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
-      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)} aria-label={`Abrir tarefa: ${t.titulo}`}>
+      <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)}>
         <span className="titulo">{t.titulo}{t.prioridade === 'alta' && <span className="tarefa-fatal tarefa-prioridade">Prioridade alta</span>}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
+        {t.fatal && <span className="sub num tarefa-datas">{datasDoPrazo(t)}</span>}
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
       </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>
@@ -42,6 +43,16 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
 }
 
 type VisaoTarefas = 'lista' | 'quadro' | 'calendario'
+
+/** No calendário, o prazo fatal aparece no dia do interno (marcado "Interno") e no dia do fatal. */
+function ItemDoDia({ t, dia, aoAbrir }: { t: Tarefa; dia: string; aoAbrir: (t: Tarefa) => void }) {
+  const interno = t.fatal && t.interno === dia && t.prazo !== dia
+  return (
+    <button type="button" className="tcal-item" data-fatal={(t.fatal && !interno) || undefined} data-interno={interno || undefined} onClick={() => aoAbrir(t)} title={`${t.titulo} · ${datasDoPrazo(t) || 'Prazo'}`}>
+      {interno ? <b>Interno · </b> : t.fatal ? <b>Fatal · </b> : null}{t.titulo}
+    </button>
+  )
+}
 
 function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t: Tarefa) => void; hoje: string }) {
   const [mes, setMes] = useState(() => ({ ano: Number(hoje.slice(0, 4)), mes: Number(hoje.slice(5, 7)) }))
@@ -66,7 +77,7 @@ function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t
                 return (
                   <td key={d.iso} data-fora={d.fora || undefined} data-hoje={d.iso === hoje || undefined}>
                     <span className="tcal-n">{Number(d.iso.slice(8))}</span>
-                    {itens.slice(0, 3).map((t) => <button key={t.id} type="button" className="tcal-item" data-fatal={t.fatal || undefined} onClick={() => aoAbrir(t)} title={t.titulo}>{t.titulo}</button>)}
+                    {itens.slice(0, 3).map((t) => <ItemDoDia key={t.id} t={t} dia={d.iso} aoAbrir={aoAbrir} />)}
                     {itens.length > 3 && <span className="tcal-mais">+{itens.length - 3}</span>}
                   </td>
                 )
@@ -81,7 +92,7 @@ function Calendario({ tarefas, aoAbrir, hoje }: { tarefas: Tarefa[]; aoAbrir: (t
         {doMes.map((d) => (
           <li key={d.iso}>
             <b>{diaSemanaBR(d.iso)}</b>
-            {(por.get(d.iso) ?? []).map((t) => <button key={t.id} type="button" className="tcal-item" data-fatal={t.fatal || undefined} onClick={() => aoAbrir(t)}>{t.titulo}</button>)}
+            {(por.get(d.iso) ?? []).map((t) => <ItemDoDia key={t.id} t={t} dia={d.iso} aoAbrir={aoAbrir} />)}
           </li>
         ))}
       </ul>
@@ -95,11 +106,13 @@ export function Tarefas() {
   const qc = useQueryClient()
   const toast = useToast()
   const gestor = perfil?.papel === 'master' || !!perfil?.code
-  const [quem, setQuem] = useState<string>('minhas')
+  // vindo do buscador geral: ?t=<id> abre a tarefa (olhando a lista de todos) e ?nova=sim abre "Nova tarefa"
+  const [vindo] = useState(() => { const p = new URLSearchParams(location.search); return { t: p.get('t')?.replace(/^"|"$/g, '') ?? null, nova: p.get('nova') === 'sim' } })
+  const [quem, setQuem] = useState<string>(() => (vindo.t ? 'todas' : 'minhas'))
   const [grupo, setGrupo] = useState<string | null>(null)
-  const [novaAberta, setNovaAberta] = useState(false)
+  const [novaAberta, setNovaAberta] = useState(vindo.nova)
   const [prazoAberto, setPrazoAberto] = useState(false)
-  const [nova, setNova] = useState<NovaTarefa>(VAZIA)
+  const [nova, setNova] = useState<NovaTarefa>(() => (vindo.nova ? { ...VAZIA, responsavel: perfil?.email ?? '' } : VAZIA))
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo'; mensagem: string } | null>(null)
   const [busca, setBusca] = useState('')
   const [tipoFiltro, setTipoFiltro] = useState('')
@@ -113,15 +126,32 @@ export function Tarefas() {
   const podeCriar = pode('tarefas', 'criar')
   const podeConcluir = pode('tarefas', 'editar')
 
+  // Link de uma tarefa (/tarefas?abrir=ID): procura em todas as tarefas que a pessoa vê e abre o detalhe.
+  const [abrirId, setAbrirId] = useState(() => new URLSearchParams(window.location.search || window.location.hash.split('?')[1] || '').get('abrir'))
+  useEffect(() => { if (abrirId) setQuem('todas') }, [abrirId])
   const pessoa = quem === 'minhas' ? perfil?.email ?? null : quem === 'todas' ? null : quem
   const chave = ['tarefas', perfil?.escritorioId, pessoa]
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const q = useQuery({ queryKey: chave, queryFn: () => api.tarefas(pessoa), enabled: !!perfil })
+  const [abriuVindo, setAbriuVindo] = useState(false)
+  useEffect(() => {
+    if (!vindo.t || abriuVindo || !q.data) return
+    setAbriuVindo(true)
+    const t = q.data.find((x) => x.id === vindo.t)
+    if (t) setAberta(t)
+  }, [vindo.t, abriuVindo, q.data])
   const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca).filter((t) => !tipoFiltro || (tipoFiltro === 'sem' ? !t.tipoId : t.tipoId === tipoFiltro)), [q.data, busca, tipoFiltro])
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
   const total = q.data?.length ?? 0
   const pessoas = equipe.data ?? []
+  useEffect(() => {
+    if (!abrirId || pessoa !== null || !q.isSuccess) return
+    const t = q.data.find((x) => x.id === abrirId)
+    setAbrirId(null)
+    if (t) setAberta(t)
+    else toast('Não encontrei essa tarefa. Ela pode ter sido concluída ou excluída.', 'danger')
+  }, [abrirId, pessoa, q.isSuccess, q.data, toast])
 
   const atualizarListas = () => { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }) }
 
@@ -174,7 +204,7 @@ export function Tarefas() {
       <div className="pagina-cabeca">
         <div>
           <h1>Tarefas</h1>
-          {q.isSuccess && <p className="muted">{total} {total === 1 ? 'aberta' : 'abertas'}</p>}
+          {q.isSuccess && <p className="muted">{total} {total === 1 ? 'aberta' : 'abertas'}{quem === 'minhas' ? ', só as suas' : quem === 'todas' ? (gestor ? ', de toda a equipe' : ', suas e da equipe') : `, de ${pessoas.find((p) => p.email === quem)?.nome.split(' ')[0] ?? 'outra pessoa'}`}</p>}
         </div>
         <div className="pagina-acoes">
           <Button variant="secondary" onClick={() => setPrazoAberto(true)}>Calcular prazo</Button>
@@ -192,7 +222,7 @@ export function Tarefas() {
       )}
       <Panel>
         <div className="hv-barra">
-          <Filtros rotulo="Mostrar tarefas de" valor={quem} aoMudar={setQuem} opcoes={[
+          <Filtros listaNoCelular rotulo="Mostrar tarefas de" valor={quem} aoMudar={setQuem} opcoes={[
             { id: 'minhas', rotulo: 'Minhas' }, { id: 'todas', rotulo: gestor ? 'Toda a equipe' : 'Minhas e da equipe' },
             ...(gestor ? pessoas.filter((p) => p.email !== perfil?.email).map((p) => ({ id: p.email, rotulo: p.nome.split(' ')[0] })) : []),
           ]} />
@@ -233,7 +263,7 @@ export function Tarefas() {
                     <li key={t.id} className="cartao">
                       <button type="button" className="cartao-nome" onClick={() => setAberta(t)}>{t.titulo}</button>
                       {t.detalhe && <span className="cartao-sub">{t.detalhe}</span>}
-                      <span className="cartao-meta"><span data-parado={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span><span>{nomeDe(t.responsavel, pessoas)}</span>{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}</span>
+                      <span className="cartao-meta"><span data-parado={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span><span>{nomeDe(t.responsavel, pessoas)}</span>{t.fatal && <span className="tarefa-fatal num">{datasDoPrazo(t)}</span>}</span>
                     </li>
                   ))}
                 </ul>
@@ -247,7 +277,7 @@ export function Tarefas() {
 
       <DetalheTarefa tarefa={aberta} equipe={pessoas} aoFechar={() => setAberta(null)} />
       <PrazoDialog aberto={prazoAberto} aoFechar={() => setPrazoAberto(false)} />
-      <Dialog open={novaAberta} onOpenChange={setNovaAberta} title="Nova tarefa">
+      <Dialog open={novaAberta && podeCriar} onOpenChange={setNovaAberta} title="Nova tarefa">
         <form className="hv-dialog-body catalogo-pilha" onSubmit={enviar} noValidate>
           <CampoTipoTarefa id="nt-tipo" valor={nova.tipoId ?? null} aoEscolher={(t) => { setNova({ ...aplicarTipo(nova, t, tipos?.find((x) => x.id === nova.tipoId) ?? null), tipoId: t?.id ?? null }); setErro(null) }} />
           <div className="hv-field">

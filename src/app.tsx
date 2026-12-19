@@ -19,6 +19,7 @@ const LTarefas = lazyRouteComponent(() => import('./routes/Tarefas'), 'Tarefas')
 const LClientes = lazyRouteComponent(() => import('./routes/Clientes'), 'Clientes')
 const LCliente = lazyRouteComponent(() => import('./routes/Cliente'), 'Cliente')
 const LProcesso = lazyRouteComponent(() => import('./routes/Processo'), 'Processo')
+const LCarteira = lazyRouteComponent(() => import('./routes/Carteira'), 'Carteira')
 const LAgenda = lazyRouteComponent(() => import('./routes/Agenda'), 'Agenda')
 const LConversas = lazyRouteComponent(() => import('./routes/Conversas'), 'Conversas')
 const LBiblioteca = lazyRouteComponent(() => import('./routes/Biblioteca'), 'Biblioteca')
@@ -44,6 +45,7 @@ const LResposta = lazyRouteComponent(() => import('./routes/RespostaCandidato'),
 const LManualCoder = lazyRouteComponent(() => import('./routes/ManualCoder'), 'ManualCoder')
 const LSeuHiadv = lazyRouteComponent(() => import('./routes/SeuHiadv'), 'SeuHiadv')
 const LCentralPosVenda = lazyRouteComponent(() => import('./routes/CentralPosVenda'), 'CentralPosVenda')
+const LFichaCasoPagina = lazyRouteComponent(() => import('./routes/FichaCaso'), 'FichaCasoPagina')
 const LAppShell = lazyRouteComponent(() => import('./shell/AppShell'), 'AppShellRota')
 
 // Sem sessão salva no aparelho, as páginas internas mandam direto para o login (sem baixar a casca do app).
@@ -78,10 +80,13 @@ const dentro = createRoute({
 })
 const seuDia = createRoute({ getParentRoute: () => dentro, path: '/seu-dia', component: LSeuDia, head: () => ({ meta: [{ title: 'Seu dia · HiAdv' }] }) })
 const area = createRoute({ getParentRoute: () => dentro, path: '/area/$slug', component: LArea, head: () => ({ meta: [{ title: 'Área · HiAdv' }] }) })
+// Ficha do caso aberta numa aba (fica sob /area/ para seguir as mesmas regras de plano e acesso dos casos).
+const fichaCaso = createRoute({ getParentRoute: () => dentro, path: '/area/caso/$id', component: LFichaCasoPagina, head: () => ({ meta: [{ title: 'Caso · HiAdv' }] }) })
 const listaAreas = createRoute({ getParentRoute: () => dentro, path: '/areas', component: LAreas, head: () => ({ meta: [{ title: 'Mais · HiAdv' }] }) })
 const tarefas = createRoute({ getParentRoute: () => dentro, path: '/tarefas', component: LTarefas, head: () => ({ meta: [{ title: 'Tarefas · HiAdv' }] }) })
 const clientes = createRoute({ getParentRoute: () => dentro, path: '/clientes', component: LClientes, head: () => ({ meta: [{ title: 'Clientes · HiAdv' }] }) })
 const cliente = createRoute({ getParentRoute: () => dentro, path: '/clientes/$id', component: LCliente, head: () => ({ meta: [{ title: 'Cliente · HiAdv' }] }) })
+const carteira = createRoute({ getParentRoute: () => dentro, path: '/processos', component: LCarteira, head: () => ({ meta: [{ title: 'Processos · HiAdv' }] }) })
 const processo = createRoute({ getParentRoute: () => dentro, path: '/processos/$id', component: LProcesso, head: () => ({ meta: [{ title: 'Processo · HiAdv' }] }) })
 const conversas = createRoute({ getParentRoute: () => dentro, path: '/conversas', component: LConversas, head: () => ({ meta: [{ title: 'Conversas · HiAdv' }] }) })
 const agenda = createRoute({ getParentRoute: () => dentro, path: '/agenda', component: LAgenda, head: () => ({ meta: [{ title: 'Agenda · HiAdv' }] }) })
@@ -116,7 +121,7 @@ const naoEncontrada = createRoute({ getParentRoute: () => raiz, path: '$', compo
 
 // Recursos congelados (src/lib/recursos.ts): fora da árvore, o endereço cai na página 404.
 const rotasRecrutamento = RECURSO_RECRUTAMENTO ? { publicas: [vagaPublica, resposta], internas: [recrutamento] } : { publicas: [], internas: [] }
-const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, centralPosVenda, seuHiadv, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, processo, biblioteca, publicacoes, financeiro, relatorios, integracoes, painelInss, pecas, caixa, configuracoes, manual, area, listaAreas]), naoEncontrada])
+const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, centralPosVenda, seuHiadv, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, carteira, processo, biblioteca, publicacoes, financeiro, relatorios, integracoes, painelInss, pecas, caixa, configuracoes, manual, area, fichaCaso, listaAreas]), naoEncontrada])
 
 export function criarRouter() {
   // A prévia de demonstração roda dentro de uma página hospedada: usa endereços com # para não depender do servidor.

@@ -221,3 +221,20 @@ test('workflows de tarefas: lista os modelos e cria um novo com prazo antes da r
   expect(est.rpcs.find((x) => x.nome === 'tarefa_sequencia_salvar')?.corpo).toEqual({ p: { id: null, nome: 'Audiência', referencia: 'Data da audiência', ativo: true,
     passos: [{ tipo_id: null, titulo: 'Orientar as testemunhas', dias: -3, prioridade: 'alta', responsavel: null, detalhe: null }] } })
 })
+
+test('conectores: Asaas do escritório pede chave $aact_ e ambiente, e gera endereço com token de autenticação', async ({ page }) => {
+  const est = await simularSupabase(page, { integracoes, agentes, conectores: [] })
+  await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/); await page.goto('/integracoes')
+  await page.getByRole('button', { name: 'Financeiro', exact: true }).click()
+  await page.getByRole('button', { name: /^Asaas/ }).click()
+  const d = page.getByRole('dialog', { name: 'Asaas' })
+  await d.getByRole('textbox', { name: 'Chave da API do Asaas' }).fill('chave-errada-0123456789')
+  await d.getByRole('textbox', { name: 'Ambiente' }).fill('sandbox')
+  await d.getByRole('button', { name: 'Salvar' }).click()
+  await expect(d.getByText('Chave da API do Asaas: formato inválido.')).toBeVisible()
+  await d.getByRole('textbox', { name: 'Chave da API do Asaas' }).fill('$aact_ficticia0123456789')
+  await d.getByRole('button', { name: 'Salvar' }).click()
+  await expect.poll(() => est.rpcs.find((x) => x.nome === 'conector_salvar')?.corpo).toEqual({ p_conector: 'asaas', p_config: { ambiente: 'sandbox', nfse_servico_id: '', nfse_servico_codigo: '', nfse_servico_nome: '', nfse_iss: '', nfse_descricao: '', nfse_nbs: '' }, p_segredo: '$aact_ficticia0123456789' })
+  await d.getByRole('button', { name: 'Gerar endereço' }).click()
+  await expect(d.getByText('Token de autenticação:')).toBeVisible()
+})
