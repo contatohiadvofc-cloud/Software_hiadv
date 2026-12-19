@@ -14,8 +14,8 @@ function iguais(a: string, b: string) {
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0
 }
 
-async function asaas(base: string, chave: string, caminho: string, corpo?: unknown) {
-  const r = await fetch(`${base}${caminho}`, { method: corpo ? 'POST' : 'GET', headers: { access_token: chave, 'Content-Type': 'application/json', 'User-Agent': 'HiAdv' }, body: corpo ? JSON.stringify(corpo) : undefined }).catch(() => null)
+async function asaas(base: string, chave: string, caminho: string, corpo?: unknown, metodo?: 'DELETE') {
+  const r = await fetch(`${base}${caminho}`, { method: metodo ?? (corpo ? 'POST' : 'GET'), headers: { access_token: chave, 'Content-Type': 'application/json', 'User-Agent': 'HiAdv' }, body: corpo ? JSON.stringify(corpo) : undefined }).catch(() => null)
   if (!r) return { ok: false, status: 0, dados: null as unknown }
   return { ok: r.ok, status: r.status, dados: await r.json().catch(() => null) as unknown }
 }
@@ -40,7 +40,30 @@ Deno.serve(async (req) => {
   const auth = req.headers.get('Authorization') || ''
   if (!auth.startsWith('Bearer ')) return resp({ ok: false, erro: 'Entre no HiAdv.' }, 401)
   const usr = createClient(URL_SB, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
-  const corpo = await req.json().catch(() => ({})) as { acao?: string; cobranca?: string }
+  const corpo = await req.json().catch(() => ({})) as { acao?: string; cobranca?: string; escritorio?: string }
+
+  // Escritório de teste excluído na Central (hiadv85): cancela no Asaas as cobranças que já tinham sido emitidas.
+  if (corpo.acao === 'cancelar_escritorio') {
+    if (!/^[0-9a-f-]{36}$/.test(String(corpo.escritorio ?? ''))) return resp({ ok: false, erro: 'Pedido inválido.' }, 400)
+    const cfgF = await usr.rpc('hiadv_cobranca_config')
+    if (cfgF.error || cfgF.data == null) return resp({ ok: false, erro: 'Só a administração do HiAdv cancela cobranças.' }, 403)
+    const lista = await sb.rpc('cobranca_abertas_excluido', { p_esc: corpo.escritorio })
+    const abertas = (lista.data ?? []) as { id: string; asaas_id: string }[]
+    if (lista.error || abertas.length === 0) return resp({ ok: !lista.error, canceladas: 0, falhas: 0 })
+    const ctxC = await sb.rpc('cobranca_contexto', { p_id: abertas[0]!.id })
+    const dc = ctxC.data as { ambiente: string | null; chave: string | null } | null
+    if (ctxC.error || !dc?.chave) return resp({ ok: false, erro: 'A conta do Asaas do HiAdv ainda não foi cadastrada na Central.' })
+    const baseC = baseAsaas(dc.ambiente)
+    let canceladas = 0, falhas = 0
+    for (const c of abertas) {
+      if (!/^pay_[A-Za-z0-9]{6,60}$/.test(c.asaas_id)) { falhas++; continue }
+      const r = await asaas(baseC, dc.chave, `/payments/${c.asaas_id}`, undefined, 'DELETE')
+      // 404 = já não existe no Asaas: conta como cancelada.
+      if (r.ok || r.status === 404) { await sb.rpc('cobranca_marcar_cancelada', { p_id: c.id }); canceladas++ } else falhas++
+    }
+    return resp({ ok: falhas === 0, canceladas, falhas })
+  }
+
   if (corpo.acao !== 'emitir' || !/^[0-9a-f-]{36}$/.test(String(corpo.cobranca ?? ''))) return resp({ ok: false, erro: 'Pedido inválido.' }, 400)
   const id = String(corpo.cobranca)
 

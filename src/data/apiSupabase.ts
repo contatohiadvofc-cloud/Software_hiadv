@@ -37,6 +37,7 @@ import type { IndicadoresFunil, Lead } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import type { ItemLixeira, RegistroAuditoria, TipoLixeira } from './lixeira'
 import type { Portal } from './portal'
+import { nomeNaEquipe } from './exclusao'
 import type { GrupoAtualizacoes, MensagemCliente } from './suporte'
 import type { Adesao, Indicacao, PlanoId } from './adesao'
 import type { Candidatura, RespostaPublica, Vaga } from './recrutamento'
@@ -472,9 +473,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async equipe(): Promise<Pessoa[]> {
       // hiadv55: nome de usuário para o @; sem a coluna (ou sem a leitura liberada), cai no caminho antigo.
-      let r = await sb.from('equipe').select('email, nome, usuario, papel').order('nome')
+      // hiadv85: quem foi excluído continua aqui só para o nome aparecer no histórico.
+      let r = await sb.from('equipe').select('email, nome, usuario, papel, excluido_em').order('nome')
+      if (faltaNoBanco(r.error) || r.error?.code === '42501') r = await sb.from('equipe').select('email, nome, usuario, papel').order('nome') as unknown as typeof r
       if (faltaNoBanco(r.error) || r.error?.code === '42501') r = await sb.from('equipe').select('email, nome').order('nome') as unknown as typeof r
-      return ((verificar(r) ?? []) as Record<string, unknown>[]).map((p) => ({ email: String(p.email), nome: String(p.nome || p.email), usuario: (p.usuario as string) ?? null, papel: (p.papel as string) ?? null }))
+      return ((verificar(r) ?? []) as Record<string, unknown>[]).map((p) => ({ email: String(p.email), nome: nomeNaEquipe(String(p.nome || p.email), !!p.excluido_em), usuario: p.excluido_em ? null : (p.usuario as string) ?? null, papel: (p.papel as string) ?? null }))
     },
     async mencionar(n) {
       const r = await sb.rpc('mencao_registrar', { p_origem: n.origem, p_origem_id: n.origemId, p_titulo: n.titulo, p_texto: n.texto, p_antes: n.antes ?? null })
@@ -1346,6 +1349,18 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async acessoAtivo(email, ativo, escritorioId) {
       okOuErro(verificar(await sb.rpc('hiadv_acesso_ativo', { p_email: email, p_ativo: ativo, p_escritorio: escritorioId ?? null })))
     },
+    async acessoExclusaoPrevia(email, escritorioId) {
+      const r = await sb.rpc('hiadv_acesso_exclusao_previa', { p_email: email, p_escritorio: escritorioId ?? null })
+      if (faltaNoBanco(r.error)) return null
+      const d = verificar(r) as { tarefas?: number } | null
+      return { tarefas: Number(d?.tarefas ?? 0) }
+    },
+    async acessoExcluir(email, passarPara, escritorioId) {
+      const r = await sb.rpc('hiadv_acesso_excluir', { p_email: email, p_passar_para: passarPara, p_escritorio: escritorioId ?? null })
+      if (faltaNoBanco(r.error)) throw new Error('A exclusão de pessoas ainda não foi ligada no servidor (script hiadv85).')
+      const d = okOuErro(verificar(r)) as { tarefas?: number }
+      return { tarefas: Number(d?.tarefas ?? 0) }
+    },
     async meuHorario() {
       const r = await sb.rpc('hiadv_meu_horario')
       if (r.error && /hiadv_meu_horario|PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return null
@@ -1451,6 +1466,32 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async configGoogleSalvar(cfg) {
       okOuErro(verificar(await sb.rpc('hiadv_config_google_salvar', { p: { client_id: cfg.clientId.trim(), api_key: cfg.apiKey.trim(), app_id: cfg.appId.trim() } })))
+    },
+    async centralTestes() {
+      const r = await sb.rpc('hiadv_central_testes')
+      if (faltaNoBanco(r.error)) return null
+      const d = verificar(r) as { parados?: Record<string, any>[]; excluidos?: Record<string, any>[] } | null
+      return {
+        parados: (d?.parados ?? []).map((t) => ({ id: String(t.id), nome: String(t.nome ?? ''), cidade: t.cidade ?? null, situacao: t.situacao === 'suspenso' ? 'suspenso' as const : 'teste' as const,
+          testeAte: t.teste_ate ?? null, ultimoUso: t.ultimo_uso ?? null, pessoas: Number(t.pessoas ?? 0), clientes: Number(t.clientes ?? 0) })),
+        excluidos: (d?.excluidos ?? []).map((e) => ({ id: String(e.id), nome: String(e.nome ?? ''), cidade: e.cidade ?? null, excluidoEm: String(e.excluido_em), excluidoPor: e.excluido_por ?? null, apagarEm: String(e.apagar_em) })),
+      }
+    },
+    async centralExcluirTeste(id, nomeDigitado) {
+      const r = await sb.rpc('hiadv_central_excluir_teste', { p_id: id, p_nome: nomeDigitado })
+      if (faltaNoBanco(r.error)) throw new Error('A exclusão de escritórios ainda não foi ligada no servidor (script hiadv85).')
+      const d = okOuErro(verificar(r)) as { apagar_em?: string; cobrancas_asaas?: number }
+      return { apagarEm: String(d?.apagar_em ?? ''), cobrancasAsaas: Number(d?.cobrancas_asaas ?? 0) }
+    },
+    async centralRestaurarTeste(id) {
+      okOuErro(verificar(await sb.rpc('hiadv_central_restaurar_teste', { p_id: id })))
+    },
+    async centralCancelarAsaas(id) {
+      const r = await sb.functions.invoke('cobranca', { body: { acao: 'cancelar_escritorio', escritorio: id } })
+      const d = (r.data ?? null) as { ok?: boolean; canceladas?: number; falhas?: number; erro?: string } | null
+      if (r.error && !d) throw new Error('Não foi possível falar com o Asaas agora. Tente de novo pela lista de excluídos.')
+      if (d?.erro && !d.canceladas) throw new Error(d.erro)
+      return { canceladas: Number(d?.canceladas ?? 0), falhas: Number(d?.falhas ?? 0) }
     },
     async centralNovo(n) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_central_novo', { p: { nome: n.nome, cidade: n.cidade, oab: n.oab, master_nome: n.masterNome, master_email: n.masterEmail, plano: n.plano, fundador: n.fundador } })))
