@@ -158,7 +158,7 @@ function GeridCentral({ e }: { e: EscritorioCentral }) {
   return (
     <section aria-labelledby={`ct-gerid-${e.id}`}>
       <h3 id={`ct-gerid-${e.id}`}>Monitor GERID</h3>
-      <BarraCotaGerid c={q.data} />
+      <BarraCotaGerid c={q.data} semTitulo />
       <form className="ct-form" onSubmit={(ev) => { ev.preventDefault(); salvar.mutate() }}>
         <label className="adm-campo"><span>Faixa extra</span>
           <select className="hv-input" value={faixa ?? atual} onChange={(ev) => setFaixa(Number(ev.target.value))}>

@@ -234,7 +234,7 @@ function MonitorGerid({ aoCobrar }: { aoCobrar: (cobranca: string) => void }) {
   const opcoes: { protocolos: number; preco: number }[] = [{ protocolos: 0, preco: 0 }, ...COMPLEMENTO_GERID.faixas]
   return (
     <Panel title="Monitor GERID" labelId="sh-gerid">
-      <BarraCotaGerid c={q.data} />
+      <BarraCotaGerid c={q.data} semTitulo />
       <form className="hv-panel-body sh-form" onSubmit={(e) => { e.preventDefault(); trocar.mutate() }}>
         <div className="sh-planos sh-largo" role="radiogroup" aria-label="Faixa do Monitor GERID">
           {opcoes.map((o) => (

@@ -19,13 +19,13 @@ export function avisoCotaGerid(c: CotaGerid): string | null {
   return null
 }
 
-export function BarraCotaGerid({ c, dica }: { c: CotaGerid; dica?: string }) {
+export function BarraCotaGerid({ c, dica, semTitulo }: { c: CotaGerid; dica?: string; semTitulo?: boolean }) {
   if (c.cota == null) return null
   const e = estadoCotaGerid(c.usados, c.cota)
   const aviso = avisoCotaGerid(c)
   return (
     <div className="gerid-cota" data-estado={e}>
-      <p className="gerid-cota-topo"><b>Monitor GERID</b> <span><span className="num">{c.usados}</span> de <span className="num">{c.cota}</span> protocolos ativos</span></p>
+      <p className="gerid-cota-topo">{!semTitulo && <b>Monitor GERID</b>} <span><span className="num">{c.usados}</span> de <span className="num">{c.cota}</span> protocolos ativos</span></p>
       <div className="gerid-cota-barra" role="progressbar" aria-label="Protocolos ativos do Monitor GERID" aria-valuemin={0} aria-valuemax={c.cota} aria-valuenow={Math.min(c.usados, c.cota)}>
         <span style={{ width: `${Math.min(100, Math.round((c.usados / Math.max(1, c.cota)) * 100))}%` }} />
       </div>
