@@ -25,16 +25,18 @@ begin
   if p_origem = 'audiencia' and p_tipo not in ('inicial', 'instrucao', 'conciliacao', 'una') then return jsonb_build_object('ok', false, 'erro', 'Escolha o tipo da audiência.'); end if;
   if p_data_hora is null or p_data_hora < now() - interval '1 day' or p_data_hora > now() + interval '3 years' then
     return jsonb_build_object('ok', false, 'erro', 'Confira a data e a hora.'); end if;
+  if v_local is not null and length(v_local) < (case p_origem when 'pericia' then 5 else 3 end) then
+    return jsonb_build_object('ok', false, 'erro', 'Escreva o local com mais detalhe, ou deixe em branco.'); end if;
   select * into c from public.casos where id = p_caso and escritorio_id = esc and arquivado_em is null;
   if c.id is null then return jsonb_build_object('ok', false, 'erro', 'Escolha o caso.'); end if;
   if v_resp is not null and not exists (select 1 from public.equipe e where e.escritorio_id = esc and lower(e.email) = v_resp) then v_resp := eu; end if;
 
   if p_origem = 'pericia' then
     insert into public.pericias (escritorio_id, cliente_id, caso_id, tipo, data_hora, local, responsavel, status, criado_por)
-      values (esc, c.cliente_id, c.id, p_tipo, p_data_hora, v_local, coalesce(v_resp, eu), 'agendada', eu) returning id into v_id;
+      values (esc, c.cliente_id, c.id, p_tipo, p_data_hora, v_local, coalesce(v_resp, eu), 'ag. realização', eu) returning id into v_id;
   else
     insert into public.audiencias (escritorio_id, cliente_id, caso_id, tipo, modo, data_hora, local, responsavel, status, criado_por)
-      values (esc, c.cliente_id, c.id, p_tipo, case when p_modo = 'virtual' then 'virtual' else 'presencial' end, p_data_hora, v_local, coalesce(v_resp, eu), 'marcada', eu) returning id into v_id;
+      values (esc, c.cliente_id, c.id, p_tipo, case when p_modo = 'virtual' then 'virtual' else 'presencial' end, p_data_hora, v_local, coalesce(v_resp, eu), 'ag. realização', eu) returning id into v_id;
   end if;
   begin
     perform public.caso_log(c.id, p_origem, 'marcada', null, left(case p_origem when 'pericia' then 'Perícia marcada para ' else 'Audiência marcada para ' end
