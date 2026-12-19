@@ -13,7 +13,7 @@ export const PAGINAS: Pagina[] = [
   {
     slug: 'software-juridico',
     titulo: 'Software jurídico para escritório de advocacia | HiAdv',
-    descricao: 'Software jurídico online para escritórios de advocacia: prazos, publicações, casos por área, atendimentos, tarefas e financeiro no celular e no computador. Teste grátis por 14 dias.',
+    descricao: 'Software jurídico online para escritórios de advocacia: prazos, publicações, casos por área, atendimentos, tarefas e financeiro no celular e no computador. Teste grátis por 90 dias.',
     h1: 'Software jurídico para o escritório inteiro',
     abertura: 'O HiAdv é um software jurídico online feito por advogados. Ele junta num só lugar o que costuma ficar espalhado entre planilha, agenda, WhatsApp e pasta no Drive: os casos de cada área, os prazos, as publicações, os atendimentos e o financeiro.',
     blocos: [
@@ -23,8 +23,8 @@ export const PAGINAS: Pagina[] = [
       ['Sigilo e LGPD', 'Cada escritório só enxerga os próprios dados, o acesso é por pessoa com papéis definidos pelo Gestor e as ações importantes ficam registradas.'],
     ],
     perguntas: [
-      ['Quanto custa o HiAdv?', 'Os planos começam em R$ 119,90 por mês no Júnior. O Pleno custa R$ 197,90 e o Sênior R$ 397,50.'],
-      ['Tem teste grátis?', 'Sim, 14 dias com os dados do seu escritório.'],
+      ['Quanto custa o HiAdv?', 'Os planos começam em R$ 99,90 por mês no Júnior. O Pleno custa R$ 184,50 e o Sênior R$ 328,79.'],
+      ['Tem teste grátis?', 'Sim, 90 dias com os dados do seu escritório.'],
       ['Serve para escritório pequeno?', 'Sim. O Júnior foi pensado para o advogado autônomo, com ou sem um assistente.'],
     ],
   },
@@ -106,7 +106,7 @@ export const PAGINAS: Pagina[] = [
     ],
     perguntas: [
       ['Serve para escritório que atua em trabalhista e previdenciário?', 'Sim. O escritório liga as áreas que atende, e cada uma tem o seu quadro e as suas etapas.'],
-      ['Quanto custa?', 'A partir de R$ 119,90 por mês no plano Júnior, com teste grátis de 14 dias.'],
+      ['Quanto custa?', 'A partir de R$ 99,90 por mês no plano Júnior, com teste grátis de 90 dias.'],
     ],
   },
   {
@@ -119,7 +119,7 @@ export const PAGINAS: Pagina[] = [
       ['Sem instalação complicada', 'Abre no Chrome, Edge ou Safari e se instala como aplicativo em um toque. As atualizações chegam sozinhas.'],
       ['Toda a rotina num lugar', 'Atendimentos, clientes, casos por área, prazos, agenda, publicações, documentos, honorários e relatórios.'],
       ['Cada pessoa com o próprio acesso', 'O Gestor define quem vê o quê, e as ações importantes ficam registradas.'],
-      ['Preço por escritório', 'Planos mensais por escritório, de R$ 119,90 a R$ 524,50, com teste grátis de 14 dias.'],
+      ['Preço por escritório', 'Planos mensais por escritório, de R$ 99,90 a R$ 328,79, com teste grátis de 90 dias.'],
     ],
     perguntas: [
       ['Funciona sem internet?', 'Em parte. O que já foi aberto fica guardado no aparelho para consulta sem internet e é apagado ao sair da conta. Para salvar e ver informações atualizadas, é preciso conexão.'],
@@ -141,7 +141,7 @@ export const PAGINAS: Pagina[] = [
       ['Contratação organizada', 'Do Pleno em diante: vaga com página pública, inscrições, funil por etapa, convite para entrevista e proposta.'],
     ],
     perguntas: [
-      ['Os relatórios estão em qual plano?', 'Relatórios, financeiro e rodízio da equipe estão a partir do plano Pleno, de R$ 197,90 por mês.'],
+      ['Os relatórios estão em qual plano?', 'Relatórios e rodízio da equipe estão a partir do plano Pleno, de R$ 184,50 por mês. O financeiro básico já vem no Júnior.'],
     ],
   },
   {
@@ -210,7 +210,7 @@ function html(p: Pagina): string {
         <nav class="sv-seo-trilha" aria-label="Você está em"><a href="/">HiAdv</a> / <span>${esc(p.h1)}</span></nav>
         <h1>${esc(p.h1)}</h1>
         <p class="sv-heroi-sub">${esc(p.abertura)}</p>
-        <div class="sv-heroi-acoes"><a class="sv-btn sv-btn-claro sv-btn-grande" href="/aderir">Testar grátis por 14 dias</a><a class="sv-btn sv-btn-contorno sv-btn-grande" href="/experimentar">Ver o sistema por dentro</a></div>
+        <div class="sv-heroi-acoes"><a class="sv-btn sv-btn-claro sv-btn-grande" href="/aderir">Testar grátis por 90 dias</a><a class="sv-btn sv-btn-contorno sv-btn-grande" href="/experimentar">Ver o sistema por dentro</a></div>
       </section>
       <section class="sv-largura sv-seo-blocos">
         ${p.blocos.map(([t, d]) => `<article><h2>${esc(t)}</h2><p>${esc(d)}</p></article>`).join('\n        ')}
