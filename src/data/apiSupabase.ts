@@ -42,6 +42,7 @@ import type { Candidatura, RespostaPublica, Vaga } from './recrutamento'
 import { termoBusca, type ClienteFicha, type ClienteResumo } from './clientes'
 import { caminhoAnexo, type Anexo, type Comunidade, type Conversa, type Mensagem, type PedidoEntrada, type Contato, type ResultadoBusca, type ChamadaAtiva, type ReuniaoPassada, type Fala, type GrupoInfo, type Etiqueta, type NotaContato, type EventoContato } from './conversas'
 import { ICE, type Presenca, type Sinal } from './chamada'
+import { lerGaleria, lerSimulacao } from './automacoes'
 
 
 function lerDadosVaga(x: Record<string, unknown>) {
@@ -758,6 +759,27 @@ export function criarApiSupabase(url: string, chave: string): Api {
         parametros: (a.parametros as Record<string, unknown>) ?? {},
         modeloId: (a.modelo_id as string) ?? null, modeloTitulo: (a.modelo_titulo as string) ?? null,
       }))
+    },
+    async automacoes() {
+      const r = await sb.rpc('automacoes_listar')
+      if (faltaNoBanco(r.error)) return null
+      const d = verificar(r) as Record<string, unknown> | null
+      return d ? lerGaleria(d) : null
+    },
+    async simularAutomacao(modelo, parametros) {
+      const r = await sb.rpc('automacao_simular', { p_modelo: modelo, p_parametros: parametros })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      return lerSimulacao(okOuErro(verificar(r)))
+    },
+    async salvarAutomacao(modelo, ativo, parametros, confirmo) {
+      const r = await sb.rpc('automacao_salvar', { p_modelo: modelo, p_ativo: ativo, p_parametros: parametros, p_confirmo: confirmo === true })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async rodarAutomacoes(agora) {
+      const r = await sb.rpc('automacoes_rodar', { p_agora: agora === true })
+      if (r.error) return 0
+      return Number((r.data as Record<string, unknown> | null)?.criou ?? 0)
     },
     async agentesPorEtapa() {
       const r = await sb.rpc('hiadv_agentes_por_etapa')

@@ -93,6 +93,10 @@ export type Cenario = {
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
   acessosEquipe?: Array<Record<string, unknown>>
+  /** Galeria de automações prontas (hiadv72); undefined = servidor sem o SQL. */
+  automacoes?: Record<string, unknown>
+  simulacao?: Record<string, unknown>
+  recusarLigar?: string
   /** Horário de acesso (hiadv65): o que a pessoa logada recebe e a configuração do escritório. undefined = sem o SQL. */
   meuHorario?: Record<string, unknown> | null
   expediente?: Record<string, unknown>
@@ -415,6 +419,10 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         return json(r, { ok: true, criadas: corpo.p_passos?.length ?? 0, repetidas: 0 })
       }
       if (nome === 'tarefa_definir_tipo' || nome === 'tarefa_vincular_caso' || nome === 'tarefa_tipo_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
+      if (nome === 'automacoes_listar') return c.automacoes ? json(r, c.automacoes) : json(r, { code: 'PGRST202', message: 'Could not find the function public.automacoes_listar' }, 404)
+      if (nome === 'automacao_simular') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.simulacao ?? { ok: true, total: 0, itens: [], parametros: {} }) }
+      if (nome === 'automacao_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.recusarLigar ? { ok: false, erro: c.recusarLigar } : { ok: true }) }
+      if (nome === 'automacoes_rodar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, criou: 0 }) }
       if (nome === 'hiadv_lixeira' || nome === 'hiadv_lixeira_restaurar' || nome === 'hiadv_auditoria') {
         if (!c.lixeira) return json(r, { code: 'PGRST202', message: `Could not find the function public.${nome}` }, 404)
         const corpo = registrar()
