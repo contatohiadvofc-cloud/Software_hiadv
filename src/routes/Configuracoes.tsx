@@ -32,6 +32,7 @@ import { TiposDeTarefa } from './TipoTarefa'
 import { SequenciasDeTarefas } from './Sequencias'
 import { LembretesCliente } from './LembretesCliente'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
+import { AutomacoesProntas } from './AutomacoesProntas'
 import { Auditoria, Lixeira } from './Lixeira'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
@@ -522,11 +523,12 @@ export function Configuracoes() {
     ] },
     { id: 'rotina', titulo: 'Rotina da equipe', resumo: 'O que pede atenção e o que falhou', secoes: [
       { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
+      { id: 'automacoes-prontas', titulo: 'Automações prontas', dica: 'Receitas prontas que nascem pausadas. Simule antes de ligar; nada é enviado ao cliente.', corpo: <AutomacoesProntas /> },
       { id: 'workflows', titulo: 'Workflows de tarefas', dica: 'Várias tarefas de uma vez no caso: perícia, exigência do INSS, petição inicial.', corpo: <SequenciasDeTarefas /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
       ...(gestor ? [{ id: 'migracao', titulo: 'Migração de dados', dica: 'Traga clientes, casos e prazos da planilha ou do sistema anterior, conferindo antes de gravar.', corpo: <Migracao /> }] : []),
       ...(gestor ? [{ id: 'exportar', titulo: 'Exportar dados', dica: 'Baixe tudo o que é do escritório, quando quiser.', corpo: <ExportarDados /> }] : []),
-      { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir.', corpo: <Falhas /> },
+      { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir. A falha de uma automação pronta aparece no próprio cartão.', corpo: <Falhas /> },
     ] },
     { id: 'ia', titulo: 'IA e conexões', resumo: claude?.ativo ? 'IA ligada' : 'IA, agentes e integrações', secoes: [
       { id: 'integracoes', titulo: 'Integrações', dica: 'Chaves e contas ligadas ao escritório. Nenhuma chave é pedida por mensagem.', corpo: (

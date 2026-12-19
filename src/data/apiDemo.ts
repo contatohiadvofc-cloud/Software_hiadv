@@ -49,6 +49,7 @@ import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
+import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
@@ -353,6 +354,22 @@ const MENCOES_DEMO: Mencao[] = [
   { id: 'mc3', origem: 'conversa', origemId: 'cv-equipe', de: 'marcos@silvaprado.exemplo.br', deNome: 'Marcos Lima', titulo: 'Equipe Silva & Prado', trecho: '@anaprado a perícia do Paulo foi remarcada para quinta às 14h.', criadoEm: new Date(Date.now() - 2 * 864e5).toISOString(), lidaEm: new Date(Date.now() - 2 * 864e5).toISOString() },
 ]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
+
+// Automações prontas da demonstração: nascem pausadas; a simulação mostra exemplos fictícios e nada é criado.
+type EstadoAuto = { ativo: boolean; parametros: Parametros; simuladaEm: string | null; simuladaParametros: Parametros | null; simuladaTotal: number | null; ligadaEm: string | null; ligadaPor: string | null }
+const AUTOMACOES_DEMO: Record<string, EstadoAuto> = {}
+const EXEMPLOS_AUTO: Record<string, { titulo: string; detalhe: string }[]> = {
+  pericia_preparo: [{ titulo: 'Preparar a perícia · Rita Moura', detalhe: 'Preparo criado com o roteiro de sempre.' }],
+  audiencia_preparo: [{ titulo: 'Preparar a audiência · Bruno Teixeira', detalhe: 'Preparo criado com o roteiro de sempre.' }],
+  caso_parado: [{ titulo: 'Revisar caso parado · Paula Nunes', detalhe: 'O caso está em "Análise de documentos" sem movimento há 34 dias.' }],
+  prazo_fatal_perto: [{ titulo: 'Conferir prazo fatal · Contestação', detalhe: 'O prazo fatal é amanhã e a tarefa ainda está aberta (responsável: Rafael Souza).' }],
+  caso_novo_conferir: [{ titulo: 'Conferir dados e documentos · Lúcia Farias', detalhe: 'Caso novo em "Triagem". Confira os dados do cliente e os documentos antes de seguir.' }],
+  atendimento_sem_resposta: [{ titulo: 'Responder atendimento · Contato do site', detalhe: 'O contato espera resposta há 26 horas.' }],
+  honorario_vencido: [{ titulo: 'Cobrar parcela · Carla Mendes', detalhe: 'Mensagem pronta para revisar e enviar (nada é enviado sozinho): Olá, Carla! Lembramos que a parcela 2/6, de R$ 450,00, venceu há 4 dias. Se já pagou, desconsidere.' }],
+  cliente_sem_novidade: [{ titulo: 'Atualizar o cliente · José Lima', detalhe: 'Mensagem pronta para revisar e enviar (nada é enviado sozinho): Olá, José! Passando para contar que o seu caso segue na etapa "Aguardando perícia".' }],
+  beneficio_concedido: [{ titulo: 'Conferir implantação e cálculo · Rita Moura', detalhe: 'O caso chegou em "Concedido". Confira a implantação, a DIB e o cálculo dos atrasados.' }],
+  caso_concluido: [],
+}
 function tarefasDemo() {
   TAREFAS ??= [
     { id: 't1', titulo: 'Pedir CTPS ao cliente', detalhe: 'Carla Mendes · trabalhista', prazo: dia(-2), fatal: false, responsavel: EQUIPE[2].email, status: 'aberta' },
@@ -1022,6 +1039,46 @@ export function criarApiDemo(): Api {
       })
     },
     async agentesPorEtapa() { return null },
+    async automacoes(): Promise<GaleriaAutomacoes> {
+      const etapas = [...new Set((AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).map((e) => e.status)).concat('Concedido'))]
+      return {
+        limite: 10, gestor: true, equipe: EQUIPE.map((e) => ({ email: e.email, nome: e.nome })), etapas,
+        itens: CATALOGO_AUTOMACOES.map((c) => {
+          const e = AUTOMACOES_DEMO[`${atual}:${c.modelo}`]
+          return { ...c, ativo: e?.ativo ?? false, parametros: e?.parametros ?? {}, simuladaEm: e?.simuladaEm ?? null, simuladaParametros: e?.simuladaParametros ?? null,
+            simuladaTotal: e?.simuladaTotal ?? null, ligadaEm: e?.ligadaEm ?? null, ligadaPor: e?.ligadaPor ?? null, rodouEm: null, criouTotal: 0, ultimoErro: null }
+        }),
+      }
+    },
+    async simularAutomacao(modelo, parametros) {
+      const c = CATALOGO_AUTOMACOES.find((x) => x.modelo === modelo)
+      if (!c) throw new Error('Automação desconhecida.')
+      const g = await this.automacoes()
+      const erro = validarParametros(c.campos, parametros, { equipe: g!.equipe.map((e) => e.email), etapas: g!.etapas })
+      if (erro) throw new Error(erro)
+      const p = normalizarParametros(c.campos, parametros)
+      const itens = (EXEMPLOS_AUTO[modelo] ?? []).map((x) => ({ ...x, responsavel: EQUIPE[1].email, prazo: dia(0), quando: new Date(Date.now() - 3 * 86400000).toISOString(), ja: false }))
+      const k = `${atual}:${modelo}`
+      const e = AUTOMACOES_DEMO[k] ?? { ativo: false, parametros: p, simuladaEm: null, simuladaParametros: null, simuladaTotal: null, ligadaEm: null, ligadaPor: null }
+      AUTOMACOES_DEMO[k] = { ...e, parametros: e.ativo ? e.parametros : p, simuladaEm: new Date().toISOString(), simuladaParametros: p, simuladaTotal: itens.length }
+      return { total: itens.length, itens, parametros: p }
+    },
+    async salvarAutomacao(modelo, ativo, parametros, confirmo) {
+      const c = CATALOGO_AUTOMACOES.find((x) => x.modelo === modelo)
+      if (!c) throw new Error('Automação desconhecida.')
+      const k = `${atual}:${modelo}`
+      const e = AUTOMACOES_DEMO[k]
+      if (!ativo) { if (e) AUTOMACOES_DEMO[k] = { ...e, ativo: false }; return }
+      const g = (await this.automacoes())!
+      const erro = validarParametros(c.campos, parametros, { equipe: g.equipe.map((x) => x.email), etapas: g.etapas })
+      if (erro) throw new Error(erro)
+      const p = normalizarParametros(c.campos, parametros)
+      if (!confirmo) throw new Error('Confirme para ligar.')
+      if (!e || !simulacaoValida(e, p)) throw new Error('Simule com estes ajustes antes de ligar.')
+      if (!cabeNoPlano(g, modelo)) throw new Error(`Seu plano permite ${g.limite} automações ligadas. Pause uma para ligar esta.`)
+      AUTOMACOES_DEMO[k] = { ...e, ativo: true, parametros: p, ligadaEm: e.ativo ? e.ligadaEm : new Date().toISOString(), ligadaPor: EQUIPE[0].email }
+    },
+    async rodarAutomacoes() { return 0 },
     async chatbotRoteiro() { return ROTEIRO_DEMO.atual },
     async chatbotAtivar(ativo) {
       if (!ROTEIRO_DEMO.atual) throw new Error('Salve o roteiro antes de ligar.')

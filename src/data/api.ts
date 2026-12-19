@@ -35,6 +35,7 @@ import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Propos
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
+import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
@@ -263,6 +264,14 @@ export interface Api {
   conectorAcao(acao: AcaoConector, id: IdConector, extra?: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }>
   agentes(): Promise<Agente[]>
   configurarAgente(agente: string, ativo: boolean, etapas: string[], modeloId: string | null, parametros?: Record<string, unknown>): Promise<void>
+  /** Galeria de automações prontas (hiadv72). null = função ainda não ativada no servidor. */
+  automacoes(): Promise<GaleriaAutomacoes | null>
+  /** Só o gestor: o que a automação teria feito nos últimos 30 dias. Não cria nada. */
+  simularAutomacao(modelo: string, parametros: Parametros): Promise<Simulacao>
+  /** Só o gestor. Ligar exige confirmo = true e simulação com os mesmos ajustes nas últimas 24 horas. */
+  salvarAutomacao(modelo: string, ativo: boolean, parametros: Parametros, confirmo?: boolean): Promise<void>
+  /** Roda as ligadas do escritório (no máximo a cada 15 minutos; agora = true só para o gestor). Devolve quantas tarefas criou. */
+  rodarAutomacoes(agora?: boolean): Promise<number>
   /** Quantos agentes podem rodar na mesma etapa no plano atual (null = sem limite). */
   agentesPorEtapa(): Promise<number | null>
   /** Mensagens-padrão da Mensageira por etapa (só as que o escritório personalizou). */

@@ -432,6 +432,14 @@ li.hv-row.cliente-caso { cursor: default; }
 .agente-selo { display: inline-block; margin-left: var(--s-2); padding: 1px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: var(--fs-xs); font-weight: 600; vertical-align: 2px; }
 .agente-selo-breve { background: var(--surface-2); color: var(--ink-2); }
 .ficha-protocolo { margin: 0 0 var(--s-3); }
+.automacoes { padding-top: var(--s-2); }
+.automacoes-topo { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); padding: 0 var(--s-4); }
+.automacoes-topo p { margin: 0; }
+.automacao-simulacao { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-md, 10px); background: var(--surface-2); }
+.automacao-simulacao p { margin: 0; }
+.automacao-sim-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); max-height: 260px; overflow-y: auto; }
+.automacao-sim-lista li { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.automacao-sim-lista .titulo { font-weight: 600; }
 .ficha-falta { color: var(--warning); font-weight: 600; }
 
 /* ---------- Seu dia · Precisa de atenção ---------- */
