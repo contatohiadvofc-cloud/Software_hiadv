@@ -15,6 +15,8 @@ import { Button } from '../design/components/Button'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
 import { focarAoMontar } from '../lib/foco'
+import { COMPLEMENTO_GERID } from '../data/planos'
+import { BarraCotaGerid } from './CotaGerid'
 import { diasDesde, fraseApagar, fraseParado, nomeConfere, type TesteParado } from '../data/exclusao'
 
 const nomePlano = (id: PlanoId | null) => (id ? PLANOS.find((p) => p.id === id)?.nome ?? id : 'Sem plano (tudo aberto)')
@@ -136,7 +138,36 @@ function AbaAssinatura({ e }: { e: EscritorioCentral }) {
           <Button type="submit" loading={salvar.isPending}>Salvar plano</Button>
         </form>
       </section>
+      <GeridCentral e={e} />
     </div>
+  )
+}
+
+/** Monitor GERID na Central: uso, cota e a faixa do escritório (ajuste sem cobrança; a cobrança avulsa fica na aba de cobranças). */
+function GeridCentral({ e }: { e: EscritorioCentral }) {
+  const api = useApi(); const qc = useQueryClient(); const toast = useToast()
+  const q = useQuery({ queryKey: ['gerid-cota', 'central', e.id], queryFn: () => api.geridCota(e.id) })
+  const [faixa, setFaixa] = useState<number | null>(null)
+  const salvar = useMutation({
+    mutationFn: () => api.centralGeridFaixa(e.id, faixa ?? 0),
+    onSuccess: () => { toast('Faixa do Monitor GERID ajustada e registrada no histórico.'); setFaixa(null); qc.invalidateQueries({ queryKey: ['gerid-cota'] }) },
+    onError: (x) => toast((x as Error).message, 'danger'),
+  })
+  if (!q.data || q.data.cota == null) return null
+  const atual = q.data.faixa
+  return (
+    <section aria-labelledby={`ct-gerid-${e.id}`}>
+      <h3 id={`ct-gerid-${e.id}`}>Monitor GERID</h3>
+      <BarraCotaGerid c={q.data} />
+      <form className="ct-form" onSubmit={(ev) => { ev.preventDefault(); salvar.mutate() }}>
+        <label className="adm-campo"><span>Faixa extra</span>
+          <select className="hv-input" value={faixa ?? atual} onChange={(ev) => setFaixa(Number(ev.target.value))}>
+            <option value={0}>Só a do plano</option>
+            {COMPLEMENTO_GERID.faixas.map((f) => <option key={f.protocolos} value={f.protocolos}>+{f.protocolos.toLocaleString('pt-BR')} ({reais(f.preco)}/mês)</option>)}
+          </select></label>
+        <Button type="submit" disabled={faixa == null || faixa === atual} loading={salvar.isPending}>Salvar faixa</Button>
+      </form>
+    </section>
   )
 }
 

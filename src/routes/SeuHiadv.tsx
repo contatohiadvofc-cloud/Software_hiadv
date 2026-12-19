@@ -15,6 +15,8 @@ import { Carregando } from '../design/components/Carregando'
 import { Copiar } from '../design/components/Copiar'
 import { useToast } from '../design/components/Toast'
 import { mascaraCep, mascaraDocumento, mascaraTelefone, tipoDocumento } from '../data/mascaras'
+import { COMPLEMENTO_GERID } from '../data/planos'
+import { BarraCotaGerid } from './CotaGerid'
 
 type Aba = 'suporte' | 'implantacao' | 'plano'
 const ABAS: [Aba, string][] = [['suporte', 'Suporte'], ['implantacao', 'Implantação'], ['plano', 'Plano e pagamentos']]
@@ -185,6 +187,7 @@ function Plano() {
           <ul className="sh-cobs">{cobs.data?.map((c) => <CobrancaLinha key={c.id} c={c} extra={(c.status === 'rascunho' || c.status === 'erro') && <Button size="sm" disabled={emitir.isPending} onClick={() => emitir.mutate(c.id)}>Gerar boleto e Pix</Button>} />)}</ul>
         </div>
       </Panel>
+      <MonitorGerid aoCobrar={(id) => { atualizar(); emitir.mutate(id) }} />
       <Panel title="Contratar ou trocar o plano" labelId="sh-contratar">
         <form className="hv-panel-body sh-form" onSubmit={enviar} noValidate>
           <div className="sh-planos sh-largo" role="radiogroup" aria-label="Plano">
@@ -208,5 +211,44 @@ function Plano() {
         </form>
       </Panel>
     </>
+  )
+}
+
+/** Monitor GERID: a cota do plano e a troca de faixa (hiadv88). Faixa paga gera a cobrança, que segue com boleto e Pix. */
+function MonitorGerid({ aoCobrar }: { aoCobrar: (cobranca: string) => void }) {
+  const api = useApi(); const qc = useQueryClient(); const toast = useToast(); const { perfil } = useSessao()
+  const q = useQuery({ queryKey: ['gerid-cota', perfil?.escritorioId], queryFn: () => api.geridCota(), enabled: !!perfil })
+  const [faixa, setFaixa] = useState<number | null>(null)
+  const atual = q.data?.faixa ?? 0
+  const escolhida = faixa ?? atual
+  const trocar = useMutation({
+    mutationFn: () => api.geridContratar(escolhida),
+    onSuccess: (r) => {
+      toast(escolhida === 0 ? 'Faixa extra retirada. Vale a cota do plano.' : r.valor && r.vencimento ? `Faixa trocada. Cobrança de ${preco(r.valor)} vence em ${dataTela(r.vencimento)}.` : 'Faixa trocada.')
+      setFaixa(null); qc.invalidateQueries({ queryKey: ['gerid-cota'] })
+      if (r.cobranca) aoCobrar(r.cobranca)
+    },
+    onError: (e) => toast((e as Error).message, 'danger'),
+  })
+  if (!q.data || q.data.cota == null || q.data.base == null) return null
+  const opcoes: { protocolos: number; preco: number }[] = [{ protocolos: 0, preco: 0 }, ...COMPLEMENTO_GERID.faixas]
+  return (
+    <Panel title="Monitor GERID" labelId="sh-gerid">
+      <BarraCotaGerid c={q.data} />
+      <form className="hv-panel-body sh-form" onSubmit={(e) => { e.preventDefault(); trocar.mutate() }}>
+        <div className="sh-planos sh-largo" role="radiogroup" aria-label="Faixa do Monitor GERID">
+          {opcoes.map((o) => (
+            <label key={o.protocolos} className="sh-plano" data-ativo={escolhida === o.protocolos ? 'sim' : undefined}>
+              <input type="radio" name="gerid" value={o.protocolos} checked={escolhida === o.protocolos} onChange={() => setFaixa(o.protocolos)} />
+              <strong>{o.protocolos ? `+${o.protocolos.toLocaleString('pt-BR')} protocolos` : 'Só o do plano'}</strong>
+              <span className="num">{o.preco ? `${preco(o.preco)}/mês` : 'incluído'}</span>
+              <small className="muted"><span className="num">{(q.data!.base! + o.protocolos).toLocaleString('pt-BR')}</span> no total{o.protocolos === atual ? ' · atual' : ''}</small>
+            </label>
+          ))}
+        </div>
+        <div className="sh-acoes sh-largo"><Button type="submit" disabled={escolhida === atual || trocar.isPending}>Trocar a faixa</Button></div>
+        <p className="muted sh-largo">Conta o protocolo em andamento ou com novidade nos últimos {COMPLEMENTO_GERID.diasAtivo} dias. A leitura é sempre sua, na tela do INSS: o HiAdv nunca pede a senha do gov.br.</p>
+      </form>
+    </Panel>
   )
 }

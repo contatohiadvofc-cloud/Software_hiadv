@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Testa um script SQL do HiAdv num Postgres temporário, com tabelas de mentira e dados fictícios.
-# Uso: bash scripts/testar-sql.sh            (hoje: hiadv73)
+# Uso: bash scripts/testar-sql.sh [hiadvNN]   (sem nada: hiadv73). Precisa de tests/sql/hiadvNN-teste.sql e -verificar.sql.
 # Precisa do Postgres 16 instalado (initdb, pg_ctl, psql). Nada vai para o Supabase.
 set -euo pipefail
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,8 +13,10 @@ trap 'como "$bin/pg_ctl -D $tmp/dados -m immediate stop" >/dev/null 2>&1 || true
 como "$bin/initdb -D $tmp/dados -U postgres --auth=trust >/dev/null"
 como "$bin/pg_ctl -D $tmp/dados -o \"-k $tmp -c listen_addresses=''\" -l $tmp/log start -w >/dev/null"
 psql=(psql -h "$tmp" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
-"${psql[@]}" -f "$raiz/tests/sql/hiadv73-teste.sql"
-"${psql[@]}" -f "$raiz/docs/sql/hiadv73-api-publica.sql"
-"${psql[@]}" -f "$raiz/docs/sql/hiadv73-api-publica.sql"   # idempotente: roda de novo
-"${psql[@]}" -f "$raiz/tests/sql/hiadv73-verificar.sql"
-echo "hiadv73: tudo certo."
+alvo="${1:-hiadv73}"
+script="$(ls "$raiz"/docs/sql/"$alvo"-*.sql | head -1)"
+"${psql[@]}" -f "$raiz/tests/sql/$alvo-teste.sql"
+"${psql[@]}" -f "$script"
+"${psql[@]}" -f "$script"   # idempotente: roda de novo
+"${psql[@]}" -f "$raiz/tests/sql/$alvo-verificar.sql"
+echo "$alvo: tudo certo."
