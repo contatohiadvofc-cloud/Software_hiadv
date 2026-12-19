@@ -9,6 +9,8 @@ export type Tarefa = {
   /** AAAA-MM-DD; prazo fatal tem prioridade sobre o prazo comum */
   prazo: string | null
   fatal: boolean
+  /** Prazo interno (de segurança), só quando há prazo fatal e ele vem antes. AAAA-MM-DD. */
+  interno?: string | null
   responsavel: string | null
   clienteId?: string | null
   /** Caso a que a tarefa pertence (hiadv51). */
@@ -20,7 +22,7 @@ export type Tarefa = {
   conferidoEm?: string | null
 }
 export type EdicaoTarefa = { titulo: string; detalhe: string; prazo: string; responsavel: string }
-export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean; /** liga a tarefa a este caso (hiadv51) */ casoId?: string | null; /** tipo padronizado (hiadv51) */ tipoId?: string | null }
+export type NovaTarefa = { titulo: string; responsavel: string; prazo: string; detalhe: string; processoId?: string | null; /** o prazo é fatal (vem de intimação) */ fatal?: boolean; /** liga a tarefa a este caso (hiadv51) */ casoId?: string | null; /** tipo padronizado (hiadv51) */ tipoId?: string | null; /** prazo interno (antes do fatal); só vale com fatal */ interno?: string | null }
 export type GruposTarefas = { atrasadas: Tarefa[]; hoje: Tarefa[]; semana: Tarefa[]; depois: Tarefa[]; semData: Tarefa[] }
 
 function somaDias(dia: string, n: number): string {
@@ -80,10 +82,37 @@ export function filtrarTarefas(lista: Tarefa[], busca: string, responsavel: stri
 }
 
 /** Tarefas por dia (AAAA-MM-DD) para a visão calendário. */
+/** No calendário, o prazo fatal com prazo interno aparece nos dois dias. */
 export function tarefasPorDia(lista: Tarefa[]): Map<string, Tarefa[]> {
   const m = new Map<string, Tarefa[]>()
-  for (const t of lista) if (t.prazo) m.set(t.prazo, [...(m.get(t.prazo) ?? []), t].sort(ordem))
+  const pôr = (dia: string, t: Tarefa) => m.set(dia, [...(m.get(dia) ?? []), t].sort(ordem))
+  for (const t of lista) {
+    if (t.prazo) pôr(t.prazo, t)
+    if (t.fatal && t.interno && t.interno !== t.prazo) pôr(t.interno, t)
+  }
   return m
+}
+
+/** Prazo interno lido do banco: a coluna prazo, quando há fatal e ela vem antes dele. */
+export function internoDe(prazo: unknown, prazoFatal: unknown): string | null {
+  const p = typeof prazo === 'string' ? prazo.slice(0, 10) : null
+  const f = typeof prazoFatal === 'string' ? prazoFatal.slice(0, 10) : null
+  return p && f && p < f ? p : null
+}
+
+const curta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+
+/** "Interno 16/12 · Fatal 18/12" (ou só "Fatal 18/12"); vazio quando não é prazo fatal. */
+export function datasDoPrazo(t: Pick<Tarefa, 'prazo' | 'fatal' | 'interno'>): string {
+  if (!t.fatal || !t.prazo) return ''
+  return t.interno && t.interno < t.prazo ? `Interno ${curta(t.interno)} · Fatal ${curta(t.prazo)}` : `Fatal ${curta(t.prazo)}`
+}
+
+/** O prazo interno não pode passar do fatal. */
+export function validarInterno(interno: string, fatal: string | null): string | null {
+  if (!interno || !fatal) return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(interno)) return 'Informe uma data válida.'
+  return interno > fatal ? 'O prazo interno não pode passar da data do prazo fatal.' : null
 }
 
 /** Mesma validação da edição, com o campo que está errado (para marcar e focar). */

@@ -1,4 +1,4 @@
-import { lerItemAtencao, ordenarAtencao, rotuloAtencao, validarRegras, REGRAS_PADRAO, type ItemAtencao } from '../../src/data/atencao'
+import { lerItemAtencao, ordenarAtencao, prazoVencido, rotuloAtencao, validarRegras, REGRAS_PADRAO, type ItemAtencao } from '../../src/data/atencao'
 
 const base: ItemAtencao = { tipo: 'prazo', id: '1', evento: null, titulo: 'A', detalhe: '', dia: '2026-11-25', responsavel: null, clienteId: null, casoId: null, gravidade: 'media', escalado: false }
 
@@ -14,6 +14,9 @@ describe('precisa de atenção', () => {
   })
   it('nomeia cada tipo', () => {
     expect(rotuloAtencao({ tipo: 'prazo', evento: null })).toBe('Prazo fatal')
+    expect(rotuloAtencao({ tipo: 'prazo', evento: null, dia: '2026-12-17' }, '2026-12-18')).toBe('Prazo vencido')
+    expect(rotuloAtencao({ tipo: 'prazo', evento: null, dia: '2026-12-18' }, '2026-12-18')).toBe('Prazo fatal')
+    expect(prazoVencido({ tipo: 'parado', dia: '2026-12-01' }, '2026-12-18')).toBe(false)
     expect(rotuloAtencao({ tipo: 'parado', evento: null })).toBe('Caso parado')
     expect(rotuloAtencao({ tipo: 'preparo', evento: 'audiencia' })).toBe('Preparar audiência')
     expect(rotuloAtencao({ tipo: 'preparo', evento: 'pericia' })).toBe('Preparar perícia')

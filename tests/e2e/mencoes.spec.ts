@@ -6,7 +6,7 @@ const TAREFA = { id: 't1', titulo: 'Contestação', detalhe: 'Bruno Teixeira x M
 test('digitar @ na tarefa sugere a equipe, completa o nome e avisa quem foi mencionado', async ({ page }) => {
   const estado = await simularSupabase(page, { tarefas: [TAREFA] })
   await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/); await page.goto('/tarefas')
-  await page.getByRole('button', { name: 'Abrir tarefa: Contestação' }).click()
+  await page.getByRole('button', { name: /^Contestação/ }).click()
   const campo = page.getByRole('textbox', { name: 'Detalhe e anotações' })
   await campo.fill('Revisar com @raf')
   const lista = page.getByRole('listbox', { name: 'Pessoas da equipe' })

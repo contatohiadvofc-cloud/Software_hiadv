@@ -293,11 +293,11 @@ function ListaEquipe({ lista, eu, nomes, pessoas, abertaId, abrir, aoFechar, fil
           </span>
         </div></li>
       ) : !buscando && (
-        <li className="cv-filtros" role="group" aria-label="Filtrar conversas">
+        <li className="cv-filtros-li"><div className="cv-filtros" role="group" aria-label="Filtrar conversas">
           {FILTROS_CONVERSA.filter((f) => f.id !== 'arquivadas' || arquivadasN > 0 || filtro === 'arquivadas').map((f) => (
             <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.rotulo}{f.id === 'arquivadas' && arquivadasN > 0 ? ` (${arquivadasN})` : ''}</button>
           ))}
-        </li>
+        </div></li>
       )}
       {lista.map((c) => {
         const titulo = nomeDe(c)
