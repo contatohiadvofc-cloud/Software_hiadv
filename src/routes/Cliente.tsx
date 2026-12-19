@@ -108,7 +108,7 @@ export function Cliente() {
   })
 
   if (q.isLoading) return <div className="pagina"><Carregando texto="Carregando…" /></div>
-  if (q.isError) return <div className="pagina"><Panel><ErrorState onRetry={() => q.refetch()} /></Panel></div>
+  if (q.isError) return <div className="pagina"><Panel><ErrorState message={`Não foi possível abrir a ficha do cliente. ${(q.error as Error)?.message ?? ''}`.trim()} onRetry={() => q.refetch()} /></Panel></div>
   if (!q.data) return null
   const { cliente: c, casos, processos, tarefas } = q.data
   const wa = linkWhatsapp(c.telefone)
