@@ -14,6 +14,7 @@ import { BotaoCopiarLink } from '../shell/Abas'
 import { focarAoMontar } from '../lib/foco'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
 import { CampoData } from '../design/components/CampoData'
+import { PericiaMedica } from './PericiaMedica'
 
 /**
  * Detalhe de um item do "Seu dia" ou do "Precisa de atenção".
@@ -113,6 +114,7 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
             </dl>
 
             {tarefa?.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe.data ?? []} />}
+            {alvo.origem === 'pericia' && alvo.refId && <PericiaMedica key={alvo.refId} periciaId={alvo.refId} />}
             {alvo.origem === 'tarefa' && alvo.refId && tarefas.isLoading && <p className="muted" role="status">Carregando a tarefa…</p>}
             {clienteId && cliente.isError && <p className="hv-error" role="alert">Não deu para carregar o cliente desta tarefa. {(cliente.error as Error)?.message}</p>}
 

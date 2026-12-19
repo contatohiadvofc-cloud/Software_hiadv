@@ -53,6 +53,7 @@ import { nomeConfere, nomeNaEquipe, type TestesCentral } from './exclusao'
 import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
 import { validarNovaChave, type ChaveApi } from './apiPublica'
+import { validarPerito, type LinhaPerito, type PericiaFicha, type Perito } from './pericias'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 /** Horário de acesso da demonstração: começa desligado, como no servidor. */
@@ -473,6 +474,36 @@ export function diasUteisDemo(inicio: string, n: number): string {
   let k = 0
   while (k < n) { d.setUTCDate(d.getUTCDate() + 1); if (!naoContaDemo(d)) k++ }
   return d.toISOString().slice(0, 10)
+}
+
+// Peritos da prévia: nomes, CRMs e varas FICTÍCIOS (marcados "Demo"); nada de perito real.
+const PERITOS_DEMO: Perito[] = [
+  { id: 'pe1', nome: 'Carla Demo Ribas', crm: '90001', crmUf: 'SC', rqe: '90011', especialidades: ['ortopedia'], atuacao: '1ª Vara Federal de Joaçaba', observacao: null, ativo: true, pericias: 0 },
+  { id: 'pe2', nome: 'Bruno Demo Faria', crm: '90002', crmUf: 'SC', rqe: null, especialidades: ['medicina_trabalho'], atuacao: '1ª Vara Federal de Joaçaba; Vara Única de Capinzal', observacao: 'Costuma marcar perícias às 8h.', ativo: true, pericias: 0 },
+  { id: 'pe3', nome: 'Sílvia Demo Prates', crm: '90003', crmUf: 'SC', rqe: '90033', especialidades: ['psiquiatria'], atuacao: 'Vara Única de Capinzal', observacao: null, ativo: true, pericias: 0 },
+]
+const V1 = '1ª Vara Federal de Joaçaba', V2 = 'Vara Única de Capinzal'
+/** Histórico fictício para o painel: perícias antigas com laudo. */
+const HIST_PERITOS: LinhaPerito[] = [
+  { id: 'h1', peritoId: 'pe1', vara: V1, dataHora: `${dia(-160)}T12:00:00Z`, casoId: null, cliente: 'Carla Mendes', cids: ['S82.1'], entregueEm: dia(-139), conclusao: 'favoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: true, considerou_exames: true, analisou_profissao: true }, impugnacao: 'nao_impugnado' },
+  { id: 'h2', peritoId: 'pe1', vara: V1, dataHora: `${dia(-120)}T12:00:00Z`, casoId: null, cliente: 'Diego Alves', cids: ['S62.3'], entregueEm: dia(-101), conclusao: 'parcial', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: false, considerou_exames: true, analisou_profissao: false }, impugnacao: 'rejeitada' },
+  { id: 'h3', peritoId: 'pe1', vara: V1, dataHora: `${dia(-70)}T12:00:00Z`, casoId: null, cliente: 'Lúcia Farias', cids: ['M75.1'], entregueEm: dia(-48), conclusao: 'favoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: true, considerou_exames: true, analisou_profissao: true }, impugnacao: 'nao_impugnado' },
+  { id: 'h4', peritoId: 'pe2', vara: V1, dataHora: `${dia(-150)}T12:00:00Z`, casoId: null, cliente: 'Ana Ribeiro', cids: ['S82.1'], entregueEm: dia(-105), conclusao: 'desfavoravel', avaliacao: { respondeu_quesitos: false, examinou_membro: false, conclusao_coerente: false, considerou_exames: false, analisou_profissao: true }, impugnacao: 'acolhida' },
+  { id: 'h5', peritoId: 'pe2', vara: V2, dataHora: `${dia(-100)}T12:00:00Z`, casoId: null, cliente: 'Paula Nunes', cids: ['M54.5'], entregueEm: dia(-62), conclusao: 'desfavoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: false, conclusao_coerente: false, considerou_exames: true, analisou_profissao: false }, impugnacao: 'rejeitada' },
+  { id: 'h6', peritoId: 'pe2', vara: V2, dataHora: `${dia(-45)}T12:00:00Z`, casoId: null, cliente: 'Carla Mendes', cids: ['S92.0'], entregueEm: dia(-10), conclusao: 'parcial', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: false, considerou_exames: false, analisou_profissao: false }, impugnacao: 'pendente' },
+  { id: 'h7', peritoId: 'pe3', vara: V2, dataHora: `${dia(-90)}T12:00:00Z`, casoId: null, cliente: 'Diego Alves', cids: ['F32.2'], entregueEm: dia(-76), conclusao: 'favoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: true, considerou_exames: true, analisou_profissao: true }, impugnacao: 'nao_impugnado' },
+]
+/** Fichas das perícias da Agenda da prévia (p2 judicial com perito do trabalho e CID ortopédico: mostra o aviso). */
+const FICHAS_PERICIA: Record<string, PericiaFicha> = {
+  p1: { id: 'p1', tipo: 'medica', dataHora: `${dia(0)}T12:30:00Z`, status: 'agendada', casoId: 'k6', area: 'administrativo', peritoId: null, vara: null, justica: null, cids: ['S82.1'], cidsSugeridos: [], nomeacaoIntimadaEm: null, preparo: { orientado: true, exames: true }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p2: { id: 'p2', tipo: 'medica', dataHora: `${dia(3)}T16:15:00Z`, status: 'agendada', casoId: 'k8', area: 'judicial', peritoId: 'pe2', vara: V1, justica: 'federal', cids: ['S82.1', 'M23.2'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-4), preparo: { quesitos: true }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p0: { id: 'p0', tipo: 'medica', dataHora: `${dia(-5)}T13:00:00Z`, status: 'realizada', casoId: 'k1', area: 'judicial', peritoId: 'pe1', vara: V1, justica: 'federal', cids: ['S62.3'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-40), preparo: { quesitos: true, assistente: true, orientado: true, exames: true, laudos: true, receitas: true, cat: true }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+}
+const CLIENTE_PERICIA: Record<string, string> = { p0: 'Bruno Teixeira', p1: 'Rita Moura', p2: 'José Lima' }
+const fichaDemo = (id: string): PericiaFicha => {
+  const f = FICHAS_PERICIA[id]
+  if (!f) throw new Error('Perícia não encontrada.')
+  return f
 }
 
 function ler(): boolean { try { return sessionStorage.getItem('hiadv-demo') === '1' } catch { return false } }
@@ -987,6 +1018,70 @@ export function criarApiDemo(): Api {
       const m = validarCompromisso(c)
       if (m) throw new Error(m)
       COMPROMISSOS_DEMO.push({ id: `${c.origem === 'pericia' ? 'p' : 'a'}n${Date.now()}`, tipo: c.origem, titulo: `${c.origem === 'pericia' ? 'Perícia' : 'Audiência'} ${nomeTipo(c.tipo, '').toLowerCase()}`.trim(), cliente: '', clienteId: null, dia: c.dia, hora: c.hora, local: [c.modo === 'virtual' && c.origem === 'audiencia' ? 'Virtual' : null, c.local.trim()].filter(Boolean).join(' · '), quem: 'Ana' })
+    },
+    async peritos() {
+      const contas = new Map<string, number>()
+      for (const l of [...HIST_PERITOS, ...Object.values(FICHAS_PERICIA)]) if (l.peritoId) contas.set(l.peritoId, (contas.get(l.peritoId) ?? 0) + 1)
+      return PERITOS_DEMO.map((p) => ({ ...p, especialidades: [...p.especialidades], pericias: contas.get(p.id) ?? 0 }))
+        .sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome))
+    },
+    async salvarPerito(r) {
+      const m = validarPerito(r)
+      if (m) throw new Error(m)
+      const crm = r.crm.replace(/\D/g, '').replace(/^0+/, '') || null
+      if (crm && PERITOS_DEMO.some((p) => p.crm === crm && p.crmUf === r.crmUf.toUpperCase() && p.id !== r.id)) throw new Error('Já existe um perito com este CRM.')
+      const dados = { nome: r.nome.trim(), crm, crmUf: crm ? r.crmUf.toUpperCase() : null, rqe: r.rqe.trim() || null, especialidades: [...new Set(r.especialidades)], atuacao: r.atuacao.trim() || null, observacao: r.observacao.trim() || null }
+      if (r.id) {
+        const p = PERITOS_DEMO.find((x) => x.id === r.id)
+        if (!p) throw new Error('Perito não encontrado.')
+        Object.assign(p, dados, { ativo: r.ativo ?? p.ativo })
+        return p.id
+      }
+      const id = `pe${Date.now()}`
+      PERITOS_DEMO.push({ id, ...dados, ativo: true, pericias: 0 })
+      return id
+    },
+    async periciaFicha(id) {
+      const f = FICHAS_PERICIA[id]
+      if (!f) return null
+      return { ...f, cids: [...f.cids], preparo: { ...f.preparo }, avaliacao: { ...f.avaliacao }, tarefas: f.tarefas.map((t) => ({ ...t })) }
+    },
+    async salvarPericiaPerito(id, d) {
+      const f = fichaDemo(id)
+      if (d.peritoId && !PERITOS_DEMO.some((p) => p.id === d.peritoId)) throw new Error('Perito não encontrado.')
+      if (d.cids.length > 12) throw new Error('Confira os CIDs (ex.: S82.1, M75).')
+      Object.assign(f, { peritoId: d.peritoId, vara: d.vara.trim() || null, justica: d.justica, cids: [...d.cids], nomeacaoIntimadaEm: d.nomeacaoIntimadaEm })
+    },
+    async salvarPreparoPericia(id, preparo) { fichaDemo(id).preparo = { ...preparo } },
+    async avaliarLaudo(id, d) {
+      const f = fichaDemo(id)
+      if (!d.entregueEm) throw new Error('Informe quando o laudo foi entregue.')
+      if (d.entregueEm < f.dataHora.slice(0, 10)) throw new Error('O laudo não pode ser anterior à perícia.')
+      if (d.intimadoEm && d.intimadoEm < d.entregueEm) throw new Error('A intimação não pode ser antes da entrega do laudo.')
+      Object.assign(f, { conclusao: d.conclusao, laudoEntregueEm: d.entregueEm, laudoIntimadoEm: d.intimadoEm, avaliacao: { ...d.respostas, nota: d.nota.trim() || null },
+        impugnacao: f.impugnacao ?? (d.conclusao === 'favoravel' ? 'nao_impugnado' : 'pendente') })
+    },
+    async salvarImpugnacaoLaudo(id, r) { fichaDemo(id).impugnacao = r },
+    async criarTarefaPericia(id, tipo, inicio, dias) {
+      const f = fichaDemo(id)
+      if (!inicio) throw new Error('Informe a data da intimação.')
+      if (!Number.isInteger(dias) || dias < 1 || dias > 60) throw new Error('Use de 1 a 60 dias úteis.')
+      const ja = f.tarefas.find((t) => t.tipo === tipo)
+      if (ja) return { ja: true, prazo: ja.prazo ?? '' }
+      const prazo = diasUteisDemo(inicio, dias)
+      const titulo = { impugnar_nomeacao: 'Avaliar impugnação da nomeação do perito', quesitos: 'Apresentar quesitos da perícia', assistente: 'Indicar assistente técnico', manifestar_laudo: 'Manifestar sobre o laudo pericial' }[tipo]
+      const tid = `t-per-${id}-${tipo}`
+      f.tarefas.push({ tipo, id: tid, prazo, status: 'aberta' })
+      if (tipo === 'manifestar_laudo') f.laudoIntimadoEm ??= inicio
+      else f.nomeacaoIntimadaEm ??= inicio
+      tarefasDemo().push({ id: tid, titulo: `${titulo} · ${CLIENTE_PERICIA[id] ?? ''}`.replace(/ · $/, ''), detalhe: `Contagem: ${dias} dias úteis a partir de ${inicio.split('-').reverse().join('/')}.`, prazo, fatal: true, responsavel: 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
+      return { ja: false, prazo }
+    },
+    async periciasDePeritos() {
+      const atuais: LinhaPerito[] = Object.values(FICHAS_PERICIA).filter((f) => f.peritoId).map((f) => ({
+        id: f.id, peritoId: f.peritoId!, vara: f.vara, dataHora: f.dataHora, casoId: f.casoId, cliente: CLIENTE_PERICIA[f.id] ?? null, cids: [...f.cids],
+        entregueEm: f.laudoEntregueEm, conclusao: f.conclusao, avaliacao: f.conclusao ? { ...f.avaliacao } : null, impugnacao: f.impugnacao }))
+      return [...atuais, ...HIST_PERITOS.map((l) => ({ ...l }))].sort((a, b) => b.dataHora.localeCompare(a.dataHora))
     },
     async salvarRelato(id, relato) {
       if (relato.length > 20000) throw new Error('O relato passa de 20 mil caracteres.')

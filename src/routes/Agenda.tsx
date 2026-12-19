@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { Carregando } from '../design/components/Carregando'
 import { useEffect, useMemo, useState } from 'react'
 import { useToast } from '../design/components/Toast'
@@ -200,6 +201,7 @@ export function Agenda() {
       <div className="pagina-cabeca">
         <div><h1>Agenda</h1><p className="muted">{titulo}</p></div>
         <div className="pagina-acoes">
+          <Link to="/agenda/peritos" className="hv-link">Peritos</Link>
           <Filtros rotulo="Forma de ver" valor={visao} aoMudar={setVisao} opcoes={[{ id: 'mes', rotulo: 'Mês' }, { id: 'semana', rotulo: 'Semana' }, { id: 'lista', rotulo: 'Lista' }]} />
         </div>
       </div>
