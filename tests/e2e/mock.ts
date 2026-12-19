@@ -37,6 +37,8 @@ export type Cenario = {
   /** hiadv51: resposta de caso_linha_do_tempo e de tarefa_tipos_lista */
   linhaDoTempo?: Record<string, unknown>
   tiposTarefa?: Array<Record<string, unknown>>
+  /** hiadv62: resposta de tarefa_sequencias_lista */
+  sequencias?: Array<Record<string, unknown>>
   camposArea?: Array<Record<string, unknown>>
   recusarCampos?: string
   camposCasos?: Array<{ id: string; campos: Record<string, unknown> }>
@@ -91,6 +93,10 @@ export type Cenario = {
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
   acessosEquipe?: Array<Record<string, unknown>>
+  /** Galeria de automações prontas (hiadv72); undefined = servidor sem o SQL. */
+  automacoes?: Record<string, unknown>
+  simulacao?: Record<string, unknown>
+  recusarLigar?: string
   /** Horário de acesso (hiadv65): o que a pessoa logada recebe e a configuração do escritório. undefined = sem o SQL. */
   meuHorario?: Record<string, unknown> | null
   expediente?: Record<string, unknown>
@@ -419,8 +425,20 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_adesao_atualizar' || nome === 'hiadv_adesao_plano') { registrar(); return json(r, { ok: true }) }
       if (nome === 'caso_detalhe') return json(r, c.detalhe ?? null)
       if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
+      if (nome === 'hiadv_caso_contrato_fechar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, mudou: true }) }
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
+      if (nome === 'tarefa_sequencias_lista') return json(r, c.sequencias ?? null)
+      if (nome === 'tarefa_sequencia_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 'sq-novo' }) }
+      if (nome === 'caso_aplicar_sequencia') {
+        const corpo = (req.postDataJSON() ?? {}) as { p_passos?: unknown[] }
+        estado.rpcs.push({ nome, corpo: corpo as Record<string, unknown> })
+        return json(r, { ok: true, criadas: corpo.p_passos?.length ?? 0, repetidas: 0 })
+      }
       if (nome === 'tarefa_definir_tipo' || nome === 'tarefa_vincular_caso' || nome === 'tarefa_tipo_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
+      if (nome === 'automacoes_listar') return c.automacoes ? json(r, c.automacoes) : json(r, { code: 'PGRST202', message: 'Could not find the function public.automacoes_listar' }, 404)
+      if (nome === 'automacao_simular') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.simulacao ?? { ok: true, total: 0, itens: [], parametros: {} }) }
+      if (nome === 'automacao_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.recusarLigar ? { ok: false, erro: c.recusarLigar } : { ok: true }) }
+      if (nome === 'automacoes_rodar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, criou: 0 }) }
       if (nome === 'hiadv_lixeira' || nome === 'hiadv_lixeira_restaurar' || nome === 'hiadv_auditoria') {
         if (!c.lixeira) return json(r, { code: 'PGRST202', message: `Could not find the function public.${nome}` }, 404)
         const corpo = registrar()

@@ -197,6 +197,31 @@ test('chatbot: edita o roteiro, mostra o erro de promessa, testa a conversa e sa
   await expect(page.getByRole('button', { name: 'Desligar no WhatsApp' })).toBeVisible()
 })
 
+test('workflows de tarefas: lista os modelos e cria um novo com prazo antes da referência (hiadv62)', async ({ page }) => {
+  const tiposTarefa = [{ id: 'tt1', nome: 'Conferir', prazo_dias: 1, ativo: true, ordem: 10 }]
+  const sequencias = [{ id: 'sq1', nome: 'Perícia', referencia: 'Data da perícia', ativo: true, ordem: 10, passos: [{ tipo_id: 'tt1', titulo: null, dias: -5, prioridade: 'alta' }] }]
+  const est = await simularSupabase(page, { tiposTarefa, sequencias })
+  await entrar(page)
+  await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/configuracoes#workflows')
+  const bloco = page.locator('#workflows')
+  await expect(bloco.getByText('1 tarefa · a partir de: data da perícia')).toBeVisible()
+  await bloco.getByRole('button', { name: 'Novo workflow' }).click()
+  const form = bloco.getByRole('form', { name: 'Editar workflow' })
+  await form.getByLabel('Nome do workflow').fill('Audiência')
+  await form.getByLabel('Contar a partir de').fill('Data da audiência')
+  await form.getByRole('button', { name: 'Criar workflow' }).click()
+  await expect(form.getByText('Tarefa 1: escolha o tipo ou escreva o que fazer.')).toBeVisible()
+  await form.getByLabel('O que fazer').fill('Orientar as testemunhas')
+  await form.getByLabel('Quando').selectOption('antes')
+  await form.getByLabel('Prazo (dias)').fill('3')
+  await form.getByLabel('Prioridade').selectOption('alta')
+  await form.getByRole('button', { name: 'Criar workflow' }).click()
+  await expect(page.getByText('Workflow criado.')).toBeVisible()
+  expect(est.rpcs.find((x) => x.nome === 'tarefa_sequencia_salvar')?.corpo).toEqual({ p: { id: null, nome: 'Audiência', referencia: 'Data da audiência', ativo: true,
+    passos: [{ tipo_id: null, titulo: 'Orientar as testemunhas', dias: -3, prioridade: 'alta', responsavel: null, detalhe: null }] } })
+})
+
 test('conectores: Asaas do escritório pede chave $aact_ e ambiente, e gera endereço com token de autenticação', async ({ page }) => {
   const est = await simularSupabase(page, { integracoes, agentes, conectores: [] })
   await entrar(page); await expect(page).toHaveURL(/\/seu-dia$/); await page.goto('/integracoes')

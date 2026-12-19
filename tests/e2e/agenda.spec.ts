@@ -22,9 +22,16 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
   await expect(page.getByText('Virtual · 1ª Vara')).toBeVisible()
   await expect(page.getByText(/Cancelado/)).toHaveCount(0)
   await expect(page.getByText('12:30')).toBeVisible()
-  await page.getByRole('button', { name: 'Audiências' }).click()
+  // tipos marcáveis: desmarcar Perícias tira as perícias e deixa o resto
+  await page.getByRole('group', { name: 'Mostrar' }).getByLabel('Perícias').click()
   await expect(page.getByText('Perícia médica · Rita Moura')).toBeHidden()
-  await page.getByRole('button', { name: 'Tudo' }).click()
+  await expect(page.getByText('Audiência inicial · Bruno Teixeira')).toBeVisible()
+  await page.getByRole('group', { name: 'Mostrar' }).getByLabel('Perícias').click()
+  // filtro por pessoa
+  await page.getByLabel('Pessoa').selectOption({ label: 'Rafael' })
+  await expect(page.getByText('Perícia médica · Rita Moura')).toBeHidden()
+  await expect(page.getByText('Audiência inicial · Bruno Teixeira')).toBeVisible()
+  await page.getByLabel('Pessoa').selectOption({ label: 'Todas as pessoas' })
   // tocar no compromisso abre o detalhe do dia; o nome do cliente leva à ficha dele
   await page.getByText('Perícia médica · Rita Moura').click()
   await page.getByRole('dialog').getByRole('link', { name: 'Rita Moura' }).click()
@@ -32,8 +39,9 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
 })
 
 test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => {
-  const daqui = (n: number) => { const d = new Date(Date.now() + n * 86400000); d.setUTCHours(15, 30, 0, 0); return d }
   const diaBR = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+  // dia de Brasília (depois das 21h o dia em UTC já virou), às 12h30 de lá
+  const daqui = (n: number) => new Date(`${diaBR(new Date(Date.now() + n * 86400000))}T15:30:00Z`)
   await simularSupabase(page, {
     pericias: [{ id: 'p1', tipo: 'medica', status: 'agendada', data_hora: daqui(0).toISOString(), local: 'Central de Perícias', cliente: 'Rita Moura', cliente_id: 'c1', responsavel: 'Ana' }],
     audienciasLista: [],
@@ -45,9 +53,13 @@ test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => 
   await expect(page.getByRole('grid')).toBeVisible()
   await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Prazos' }).click()
+  const mostrar = page.getByRole('group', { name: 'Mostrar' })
+  await mostrar.getByLabel('Perícias').click()
+  await mostrar.getByLabel('Audiências').click()
   await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Tudo' }).click()
+  await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toBeVisible()
+  await mostrar.getByLabel('Perícias').click()
+  await mostrar.getByLabel('Audiências').click()
   await page.getByRole('button', { name: 'Semana', exact: true }).click()
   await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
   await page.getByRole('button', { name: 'Próxima semana' }).click()
@@ -95,4 +107,34 @@ test('agenda: tocar no dia e lançar perícia ou tarefa já ligada ao caso', asy
   await page.getByRole('dialog').getByRole('button', { name: 'Criar tarefa' }).click()
   await expect.poll(() => estado.tarefasCriadas[0]?.p_titulo).toBe('Diligência no fórum')
   expect(estado.tarefasCriadas[0].p_prazo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+test('agenda: concluídos aparecem apagados e somem com o filtro; feriado e recesso no calendário', async ({ page }, info) => {
+  const ontem = new Date(Date.now() - 86400000); ontem.setUTCHours(15, 0, 0, 0)
+  const diaBR = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+  await simularSupabase(page, {
+    pericias: [{ id: 'p1', tipo: 'medica', status: 'realizada', data_hora: ontem.toISOString(), local: '', cliente: 'Rita Moura', cliente_id: 'c1', responsavel: 'Ana' }],
+    audienciasLista: [],
+    tarefas: [{ id: 't1', titulo: 'Prazo: réplica', detalhe: '', prazo_fatal: diaBR(ontem), responsavel: 'ana@exemplo.br', status: 'feita', cliente_id: null }],
+  })
+  await entrar(page)
+  await page.goto('/agenda')
+  await page.getByRole('button', { name: 'Semana', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toHaveAttribute('data-feito', 'true')
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toHaveAttribute('data-feito', 'true')
+  await page.getByLabel('Mostrar concluídos').uncheck()
+  await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toHaveCount(0)
+  // Natal de 2026 no mês de dezembro: nome do feriado no dia e recesso marcado
+  await page.getByRole('button', { name: 'Mês', exact: true }).click()
+  const alvo = '2026-12-25'
+  const hoje = diaBR(new Date())
+  const meses = (Number(alvo.slice(0, 4)) - Number(hoje.slice(0, 4))) * 12 + Number(alvo.slice(5, 7)) - Number(hoje.slice(5, 7))
+  for (let i = 0; i < Math.abs(meses); i++) await page.getByRole('button', { name: meses > 0 ? 'Próximo mês' : 'Mês anterior' }).click()
+  const natal = page.getByRole('gridcell', { name: /^25, Natal/ })
+  await expect(natal).toHaveAttribute('data-feriado', 'true')
+  await expect(natal).toHaveAttribute('data-recesso', 'true')
+  await natal.click()
+  await expect(page.locator('.ag-dia-cabeca')).toContainText('Natal · recesso')
+  if (process.env.HIADV_FOTOS) { await page.getByLabel('Mostrar concluídos').check(); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.HIADV_FOTOS}/agenda-${info.project.name}.png`, fullPage: true }) }
 })

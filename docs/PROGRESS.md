@@ -31,6 +31,7 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Indicadores do funil (18/12, publicado): em Atendimentos, "Como o funil está indo" com % que seguiu adiante e tempo típico (mediana) em cada etapa, quem está parado nela e quantos viraram clientes, em 30/90 dias ou 12 meses. SQL `docs/sql/hiadv67-funil-indicadores.sql` (histórico lead_etapas por gatilho + hiadv_funil_indicadores), a aplicar no teste. Atendimentos de antes do script entram com data aproximada.
 - [ ] Prazo interno ao lado do fatal (18/12, PR aberto): cartões, lista, calendário de Tarefas, Agenda, tarefa, processo e Seu dia mostram "Interno dd/mm · Fatal dd/mm". A calculadora (publicações) sugere o interno N dias úteis antes do fatal, pulando os feriados da contagem (N nas Regras de atenção, padrão 2) e deixa mudar; na tarefa, o campo de data do prazo fatal passa a ser o do interno. N fica em `docs/sql/hiadv60-prazo-interno.sql` (AGUARDA teste); sem ele vale 2.
 - [ ] Novo no dia (18/12, PR aberto): na Agenda, "+ Novo em dd/mm" (mês) e "+" em cada dia (semana) abrem tarefa/diligência, prazo fatal, perícia, audiência ou honorário com a data do dia e a busca do caso (cliente e depois o caso; um caso só já vem escolhido). Perícia e audiência usam `docs/sql/hiadv56-agenda-criar-compromisso.sql` (AGUARDA teste); tarefa e prazo dependem do hiadv51 (#7) para o vínculo com o caso.
+- [ ] Workflows de tarefas (18/12, PR aberto; o Felipe pediu o nome "workflow" para as sequências): modelos com várias tarefas (tipo, título, responsável, prioridade e prazo relativo em dias antes/depois de uma data de referência), em Configurações › Rotina da equipe. Na ficha do caso, "Aplicar workflow" mostra a prévia (desmarcar, trocar data e responsável) e só cria ao confirmar; as tarefas nascem ligadas ao caso. Modelos padrão: Perícia, Exigência do INSS e Petição inicial. Prioridade alta aparece na lista de Tarefas. SQL `docs/sql/hiadv62-sequencias-tarefas.sql` (APLICADO no teste em 18/12; produção pendente).
 - [ ] Horário de acesso da equipe (18/12, PR aberto): em Configurações › Equipe e acessos o ADM liga o horário, marca os dias e as horas (hora de Brasília; fim antes do início = turno da noite) e libera pessoas com "Pode entrar fora do horário". ADM e fundadores ficam livres. Fora do horário, `meu_escritorio()` e `is_equipe()` não reconhecem a pessoa (nada sai do servidor), o login mostra quando o acesso volta e quem está dentro recebe aviso 10 min antes e é desconectado. Regra em `src/data/horario.ts`, SQL `docs/sql/hiadv65-horario-acesso.sql` (AGUARDA teste; começa desligado). A distribuição de conversas (hiadv68) usa a mesma tabela `escritorio_expediente`.
 - [x] Ficha: dados do benefício nas áreas previdenciárias (caso_beneficio_salvar) e checklist marcável com data (caso_gate).
 - [x] caso_beneficio_salvar aplicado no oficial (OK do Felipe em 21/11).
@@ -297,6 +298,25 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 
+## Galeria de automações prontas · hiadv72 (18/12/2026)
+
+- [x] Configurações › Rotina da equipe › "Automações prontas": 10 receitas do HiAdv (preparo de perícia e de audiência, caso parado, prazo fatal chegando, caso novo, atendimento sem resposta, honorário vencido, cliente sem novidade, benefício concedido e caso concluído). O catálogo fica em `automacoes_catalogo` e em `src/data/automacoes.ts`, e um teste confere que os dois são iguais.
+- [x] Toda automação nasce pausada. Para ligar, o gestor simula (`automacao_simular`: o que teria acontecido nos últimos 30 dias, sem gravar nada) e confirma. O servidor só aceita ligar com uma simulação das últimas 24 horas com os mesmos ajustes. Ligar, mudar os ajustes e pausar ficam na auditoria.
+- [x] Os ajustes são declarativos e validados por schema, no aparelho e no servidor (`hiadv_automacao_parametros`): campo desconhecido, número fora do limite, pessoa de fora da equipe ou etapa inexistente são recusados.
+- [x] As ações são só internas: tarefa (com a mensagem pronta para revisar, quando for o caso) ou o preparo de perícia e audiência que já existe (`preparo_criar`). Nada é enviado ao cliente e a fase do caso não muda.
+- [x] Limite por plano (decisão do Felipe em 18/12): Júnior até 3 ligadas, Pleno até 10 e Sênior sem limite.
+- [x] Roda quando alguém da equipe abre o app (`automacoes_rodar`, no máximo a cada 15 minutos por escritório) e pelo botão "Rodar agora" do gestor. Cada tarefa tem uma chave própria, então nada se repete. Os eventos (perícia marcada, caso novo, etapa) só contam a partir do momento em que a automação foi ligada. Se uma automação falhar, a falha aparece no próprio cartão e não para as outras.
+- [x] SQL testado num Postgres 16 local, com as tabelas mínimas e dados fictícios: aplica duas vezes seguidas, as 10 receitas simulam, a validação recusa ajustes errados, o limite e a confirmação funcionam e a segunda rodada não cria nada repetido.
+- [ ] Aplicar o `docs/sql/hiadv72-automacoes-prontas.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores. Ele depende do hiadv51 (caso_id nas tarefas, perícias, audiências e honorários).
+
+## Fechar contrato na ficha do caso · hiadv69 (18/12/2026)
+
+- [x] Botão "Fechar contrato" no topo da ficha do caso abre três passos: gerar o contrato do modelo da Biblioteca (caso já escolhido, modelos com "contrato" ou "honorário" primeiro), lançar o honorário já ligado ao caso e registrar a data da assinatura. Depois de registrado, o topo mostra "Contrato fechado em dd/mm/aaaa", que reabre os passos e permite desfazer.
+- [x] `docs/sql/hiadv69-fechar-contrato.sql`: coluna `casos.contrato_fechado_em`, função `hiadv_caso_contrato_fechar` (escritório, permissão de editar casos, "só meus casos", data não futura), evento "contrato" no histórico e auditoria. Testado em Postgres local com tabelas de mentira.
+- [x] hiadv69 aplicado no lanhi-teste em 18/12 às 21h (conferido: função, coluna, só `authenticated` executa, recusa sem login).
+- [ ] Produção: rodar o hiadv69 só com o ok dos gestores. Sem ele, o botão "Contrato fechado" mostra o erro do servidor; gerar o contrato e lançar o honorário funcionam.
+- Fora deste lote: mudar o atendimento do funil para "Virou cliente" e enviar direto para a ZapSign (ela já envia ao passar o caso para "Aguardando assinatura" no modo automático).
+
 ## Migração assistida e importação de planilha · hiadv71 (18/12/2026)
 
 - [x] Importação de clientes refeita (Clientes › Importar planilha): aceita o arquivo do Excel (.xlsx, lido com o pizzip que já era dependência), CSV em UTF-8 ou Windows-1252 (acentos certos) e células coladas. Prévia com as primeiras linhas e um seletor por coluna ("Ignorar", "Nome", "CPF"...), reconhecendo cabeçalhos comuns de outros sistemas; "Baixar modelo" e "Baixar linhas com problema" (a linha como veio, com a coluna Problema). Os erros citam a linha da planilha.
@@ -433,10 +453,23 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte; API + MCP R$ 198,90 em qualquer plano; a versão 1 já escreve).
 - [x] 19/12: hiadv73 aplicado no TESTE (lanhi-teste), `hiadv73_conferir` 6/6 ok. Função `api` publicada no teste com Verify JWT desligado (arquivo único: index.ts + nucleo.ts). Testado com chave temporária, depois apagada: leitura das 7 listas, criação de tarefa, 401 sem chave e com chave errada, 403 por escopo. Ajuste: `tarefas.origem` só aceita 'auto' e 'equipe', então a tarefa da API entra como 'equipe' com `criado_por` 'api:<prefixo>'.
-- [ ] hiadv73 e função `api` na produção (precisa de autorização dos gestores).
+- [x] 19/12 (BRT 18/12 21h40): com o ok do Felipe, hiadv73 aplicado na PRODUÇÃO ntcoww (`hiadv73_conferir` 6/6 ok) e função `api` publicada lá com Verify JWT desligado (sem chave: 401; índice e openapi: 200). Aplicar também no hiadv-producao novo na migração.
 - [x] `docs/sql/hiadv73-api-publica.sql`: tabelas `api_chaves` (só o hash SHA-256 da chave), `api_registro` (12 meses) e `api_uso` (60 por minuto e 10 mil por dia por escritório); funções do ADM `api_chave_criar`, `api_chaves_listar`, `api_chave_revogar` e `api_registro_listar`; funções do servidor `api_contexto`, `api_ler` e `api_escrever` (só `service_role`). O escritório sai sempre da chave. CPF mascarado e campos da ficha só com o escopo `dados_sensiveis`.
 - [x] Função `supabase/functions/api` (publicar com Verify JWT desligado): GET `/v1/casos`, `/v1/casos/{id}`, `/v1/clientes`, `/v1/prazos`, `/v1/tarefas`, `/v1/publicacoes`, `/v1/agenda`, `/v1/financeiro/lancamentos`; POST `/v1/tarefas` e `/v1/casos/{id}/anotacoes`; documentação em `/v1/openapi.json`. Nada apaga, nada fala com o cliente.
 - [x] Integrações › API do escritório (só ADM): criar chave com permissões e validade, ver a chave uma vez só, revogar com confirmação, último uso e últimas chamadas. Sem o SQL no servidor, a seção não aparece.
 - [x] Testes: `bash scripts/testar-sql.sh` (Postgres temporário com dados fictícios: isolamento entre escritórios, escopos, CPF, revogação, validade, plano, limite de 60 por minuto, auditoria), `tests/unit/api-publica-nucleo.test.ts`, `tests/unit/apiPublica.test.ts` e `tests/e2e/api-publica.spec.ts`.
-- [ ] Rodar o hiadv73 no Supabase de teste, publicar a função `api` lá e testar com uma chave de verdade. Produção só com o ok dos gestores.
 - [ ] Etapa 2: servidor MCP (chave e OAuth do Supabase) com propostas de tarefas para confirmar. Etapa 3: página para desenvolvedores e texto de venda.
+
+## Ficha do cliente que não abria (19/12/2026)
+
+- [x] Causa: na produção, `clientes` tem permissão por coluna para `authenticated`, e `codigo` (hiadv28) ficou de fora. O select da ficha pedia `codigo` e o banco devolvia 42501 "permission denied for table clientes" para qualquer cliente.
+- [x] `api.cliente`: em 42501, lê de novo sem `codigo`; casos, processos e tarefas com falha viram lista vazia (com aviso no console) e não derrubam a ficha. A tela de erro e a janela da tarefa mostram o motivo.
+- [x] `docs/sql/hiadv79-clientes-codigo-leitura.sql`: `grant select (codigo) on public.clientes to authenticated`. Aplicado no teste e na produção (ntcoww) em 19/12, com o ok do Felipe; conferido (equipe lê, anon não).
+
+## Agenda: pessoa, tipos marcáveis, feriados e concluídos (18/12/2026)
+
+- [x] Tipos marcáveis (Prazos, Perícias, Audiências): cada um liga e desliga; pelo menos um fica marcado.
+- [x] Filtro por pessoa ("Só os meus" e cada responsável que aparece na agenda); some quando só há uma pessoa.
+- [x] "Mostrar concluídos": prazos de tarefas feitas passam a vir (apagados), junto com perícias e audiências realizadas; desmarcar esconde tudo o que já foi feito.
+- [x] Feriados nacionais (fixos, Carnaval, Sexta-feira Santa, Corpus Christi) e os do escritório aparecem no calendário (número em vermelho, nome no computador e no título do dia); recesso forense de 20/12 a 20/01 com fundo mais escuro. A contagem de prazo continua no servidor. Lógica única em `src/data/feriados.ts`, usada também pela prévia.
+- [x] Sem SQL novo. Testes: tests/unit/agenda-filtros.test.ts e agenda.spec.ts.

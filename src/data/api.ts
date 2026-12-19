@@ -7,6 +7,7 @@ import type { Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
+import type { EdicaoSequencia, Sequencia, TarefaPrevista } from './sequencias'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
 import type { FiltroAuditoria, ItemLixeira, PaginaAuditoria, TipoLixeira } from './lixeira'
@@ -33,6 +34,7 @@ import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Propos
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
+import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
@@ -164,6 +166,12 @@ export interface Api {
   tarefaTipos(): Promise<TipoTarefa[] | null>
   /** Cria (sem id) ou altera um tipo de tarefa. */
   salvarTarefaTipo(t: EdicaoTipoTarefa): Promise<void>
+  /** Workflows (sequências de tarefas) do escritório (hiadv62; na primeira vez, cria os modelos padrão); null quando a função ainda não foi ativada no servidor. */
+  tarefaSequencias(): Promise<Sequencia[] | null>
+  /** Cria (sem id) ou altera uma sequência. */
+  salvarSequencia(s: EdicaoSequencia): Promise<void>
+  /** Cria no caso as tarefas conferidas na prévia. Fica no histórico do caso. */
+  aplicarSequencia(casoId: string, sequenciaId: string, base: string, tarefas: TarefaPrevista[]): Promise<{ criadas: number; repetidas: number }>
   /** Lembretes de perícia e audiência ao cliente (hiadv63); null quando a função ainda não foi ativada no servidor. */
   lembretesConfig(): Promise<ConfigLembretes | null>
   /** Liga ou desliga os lembretes pelo WhatsApp (só o Gestor; ligar exige a confirmação do modelo aprovado). */
@@ -209,6 +217,8 @@ export interface Api {
   arquivarCliente(id: string, desfazer?: boolean): Promise<void>
   /** Arquiva o caso (sai do quadro; histórico fica guardado). desfazer = true traz de volta. */
   arquivarCaso(id: string, desfazer?: boolean): Promise<void>
+  /** hiadv69: registra a data em que o contrato do caso foi fechado (vai para o histórico). data null desfaz. */
+  fecharContratoCaso(id: string, data: string | null): Promise<void>
   /** Clientes, casos e tarefas excluídos (hiadv64). Gestor vê os do escritório; a equipe, os que ela excluiu.
    *  antigos = true (só fundador) traz também os de mais de 90 dias. */
   lixeira(antigos?: boolean): Promise<ItemLixeira[]>
@@ -246,6 +256,14 @@ export interface Api {
   conectorAcao(acao: AcaoConector, id: IdConector, extra?: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }>
   agentes(): Promise<Agente[]>
   configurarAgente(agente: string, ativo: boolean, etapas: string[], modeloId: string | null, parametros?: Record<string, unknown>): Promise<void>
+  /** Galeria de automações prontas (hiadv72). null = função ainda não ativada no servidor. */
+  automacoes(): Promise<GaleriaAutomacoes | null>
+  /** Só o gestor: o que a automação teria feito nos últimos 30 dias. Não cria nada. */
+  simularAutomacao(modelo: string, parametros: Parametros): Promise<Simulacao>
+  /** Só o gestor. Ligar exige confirmo = true e simulação com os mesmos ajustes nas últimas 24 horas. */
+  salvarAutomacao(modelo: string, ativo: boolean, parametros: Parametros, confirmo?: boolean): Promise<void>
+  /** Roda as ligadas do escritório (no máximo a cada 15 minutos; agora = true só para o gestor). Devolve quantas tarefas criou. */
+  rodarAutomacoes(agora?: boolean): Promise<number>
   /** Quantos agentes podem rodar na mesma etapa no plano atual (null = sem limite). */
   agentesPorEtapa(): Promise<number | null>
   /** Mensagens-padrão da Mensageira por etapa (só as que o escritório personalizou). */
