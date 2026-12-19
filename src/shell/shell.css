@@ -2087,3 +2087,13 @@ div.proc-captura { border-radius: 0; }
   .sd-cal-nav button { min-width: 44px; }
   .ficha-campo-vazio { display: inline-flex; align-items: center; }
 }
+
+/* Central: testes que não seguiram (hiadv85) */
+.ct-testes { display: grid; gap: var(--s-5); }
+.ct-testes h3 { margin: 0 0 var(--s-1); font-size: 1rem; }
+.ct-teste-lista { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: grid; gap: var(--s-2); }
+.ct-teste { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--card-line); border-radius: var(--r); background: var(--surface); }
+.ct-teste > div { display: grid; gap: 2px; min-width: 0; }
+.ct-r-excluir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+@media (max-width: 640px) { .ct-teste { flex-direction: column; align-items: stretch; } }
+.ac-excluir { color: var(--danger); }

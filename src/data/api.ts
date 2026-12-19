@@ -37,6 +37,7 @@ import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
+import type { TestesCentral } from './exclusao'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
 import type { ChamadaApi, ChaveApi, EscopoApi } from './apiPublica'
@@ -387,6 +388,10 @@ export interface Api {
   acessoSalvar(email: string, a: AjusteMembro, escritorioId?: string): Promise<void>
   /** Desativar não apaga nada: a pessoa só deixa de entrar. */
   acessoAtivo(email: string, ativo: boolean, escritorioId?: string): Promise<void>
+  /** hiadv85: quantas tarefas abertas a pessoa tem (para escolher quem recebe). null = servidor sem o SQL. */
+  acessoExclusaoPrevia(email: string, escritorioId?: string): Promise<{ tarefas: number } | null>
+  /** Excluir de vez quem já está desativado: login apagado, nome fica no histórico. */
+  acessoExcluir(email: string, passarPara: string | null, escritorioId?: string): Promise<{ tarefas: number }>
   /** Horário de acesso (SQL hiadv65). null = servidor ainda sem o SQL: ninguém fica travado. */
   meuHorario(): Promise<MeuHorario | null>
   /** ADM: o horário do escritório e quem pode entrar fora dele. */
@@ -400,6 +405,12 @@ export interface Api {
   apiChaveRevogar(id: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
+  /** hiadv85: testes parados que podem sair e os excluídos (90 dias para restaurar). null = servidor sem o SQL. */
+  centralTestes(): Promise<TestesCentral | null>
+  centralExcluirTeste(id: string, nomeDigitado: string): Promise<{ apagarEm: string; cobrancasAsaas: number }>
+  centralRestaurarTeste(id: string): Promise<void>
+  /** Cancela no Asaas as cobranças já emitidas de um escritório excluído. */
+  centralCancelarAsaas(id: string): Promise<{ canceladas: number; falhas: number }>
   centralEscritorio(id: string): Promise<DetalheCentral>
   centralAssinatura(id: string, f: AssinaturaForm): Promise<void>
   centralAjuste(id: string, recurso: string, valor: 'plano' | 'liberado' | 'bloqueado', validoAte: string | null): Promise<void>
