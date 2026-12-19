@@ -289,5 +289,6 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - [x] Botão "Fechar contrato" no topo da ficha do caso abre três passos: gerar o contrato do modelo da Biblioteca (caso já escolhido, modelos com "contrato" ou "honorário" primeiro), lançar o honorário já ligado ao caso e registrar a data da assinatura. Depois de registrado, o topo mostra "Contrato fechado em dd/mm/aaaa", que reabre os passos e permite desfazer.
 - [x] `docs/sql/hiadv69-fechar-contrato.sql`: coluna `casos.contrato_fechado_em`, função `hiadv_caso_contrato_fechar` (escritório, permissão de editar casos, "só meus casos", data não futura), evento "contrato" no histórico e auditoria. Testado em Postgres local com tabelas de mentira.
-- [ ] Aplicar o hiadv69 no Supabase de teste (depende do hiadv51 por causa do `caso_log`) e só depois na produção, com o ok dos gestores. Sem ele, o botão "Contrato fechado" mostra o erro do servidor; gerar o contrato e lançar o honorário funcionam.
+- [x] hiadv69 aplicado no lanhi-teste em 18/12 às 21h (conferido: função, coluna, só `authenticated` executa, recusa sem login).
+- [ ] Produção: rodar o hiadv69 só com o ok dos gestores. Sem ele, o botão "Contrato fechado" mostra o erro do servidor; gerar o contrato e lançar o honorário funcionam.
 - Fora deste lote: mudar o atendimento do funil para "Virou cliente" e enviar direto para a ZapSign (ela já envia ao passar o caso para "Aguardando assinatura" no modo automático).
