@@ -3,11 +3,11 @@ import { Carregando } from '../design/components/Carregando'
 import { useMemo, useState, type HTMLAttributes } from 'react'
 import { useArrastarCartao } from '../lib/useArrastarCartao'
 import './trabalho.css'
-import { useParams } from '@tanstack/react-router'
+import { Link, useParams } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAreas } from '../data/consultas'
 import { useApi, useSessao } from '../lib/contexto'
-import { exigenciaDaMudanca, montarColunas, rotuloEtapa, type CasoCard, type Etapa, type Quadro } from '../data/quadro'
+import { exigenciaDaMudanca, montarColunas, nomeDaEtapa, rotuloEtapa, type CasoCard, type Etapa, type Quadro } from '../data/quadro'
 import { Indicadores } from '../design/components/Padrao'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -40,7 +40,7 @@ function Cartao({ c, etapas, aoMover, aoAbrir, arrasto, engolirClique }: { c: Ca
         <span data-parado={c.dias >= PARADO_DIAS ? 'true' : undefined}>{c.dias === 0 ? 'Entrou hoje' : `${c.dias} ${c.dias === 1 ? 'dia' : 'dias'} na etapa`}</span>
         {c.gateTotal > 0 && <span>Checklist {c.gateOk}/{c.gateTotal}</span>}
       </span>
-      <MenuMover rotulo={`Mover para: ${nomeLimpo(c.cliente)}`} opcoes={etapas.filter((e) => e.status !== c.status).map((e) => ({ id: e.status, rotulo: rotuloEtapa(e.status) }))} aoEscolher={(s) => aoMover(c, s)} />
+      <MenuMover rotulo={`Mover para: ${nomeLimpo(c.cliente)}`} opcoes={etapas.filter((e) => e.status !== c.status && !e.oculta).map((e) => ({ id: e.status, rotulo: nomeDaEtapa(e) }))} aoEscolher={(s) => aoMover(c, s)} />
     </li>
   )
 }
@@ -49,6 +49,7 @@ export function Area() {
   const { slug } = useParams({ strict: false }) as { slug: string }
   const api = useApi()
   const { perfil } = useSessao()
+  const gestor = perfil?.papel === 'master' || !!perfil?.code
   const qc = useQueryClient()
   const toast = useToast()
   const areas = useAreas()
@@ -79,7 +80,7 @@ export function Area() {
       if (ctx?.antes) qc.setQueryData(chave, ctx.antes)
       toast(`Não foi possível mover: ${(e as Error).message}`, 'danger')
     },
-    onSuccess: (_d, v) => toast(`Caso movido para “${rotuloEtapa(v.status)}”.`),
+    onSuccess: (_d, v) => toast(`Caso movido para “${rotuloEtapa(v.status, slug)}”.`),
     onSettled: () => qc.invalidateQueries({ queryKey: chave }),
   })
 
@@ -114,6 +115,7 @@ export function Area() {
             <button type="button" aria-pressed={visao === 'quadro'} onClick={() => setVisao('quadro')}>Quadro</button>
             <button type="button" aria-pressed={visao === 'lista'} onClick={() => setVisao('lista')}>Lista</button>
           </div>
+          {gestor && <Link to="/configuracoes" hash={`etapas-quadro?area=${slug}`} className="hv-btn" data-variant="secondary">Editar etapas</Link>}
           <Button onClick={() => setNovoCaso(true)}>Novo caso</Button>
         </div>
       </div>
@@ -132,7 +134,7 @@ export function Area() {
       })()}
       {q.isLoading && <Carregando texto="Carregando os casos…" />}
       {q.isError && <Panel><ErrorState onRetry={() => q.refetch()} /></Panel>}
-      {q.isSuccess && q.data.etapas.length === 0 && <Panel><Empty title="Esta área ainda não tem etapas configuradas.">O Gestor define as etapas em Configurações, no grupo Rotina da equipe.</Empty></Panel>}
+      {q.isSuccess && q.data.etapas.length === 0 && <Panel><Empty title="Esta área ainda não tem etapas configuradas.">O Gestor monta as etapas em Configurações, em “Etapas do quadro”.</Empty></Panel>}
 
       {q.isSuccess && q.data.etapas.length > 0 && visao === 'quadro' && (
         <>
@@ -140,16 +142,16 @@ export function Area() {
           {colunas.map((col) => (
             <button key={col.etapa.status} type="button" role="tab" className="etapa-aba" aria-selected={ativa === col.etapa.status} data-etapa={col.etapa.status} data-alvo={alvo === col.etapa.status ? 'true' : undefined}
               data-vazia={col.casos.length === 0 ? 'true' : undefined} onClick={() => setEtapaCel(col.etapa.status)}>
-              {rotuloEtapa(col.etapa.status)} <span className="etapa-aba-n">{col.casos.length}</span>
+              {nomeDaEtapa(col.etapa)} <span className="etapa-aba-n">{col.casos.length}</span>
             </button>
           ))}
         </div>
         <div className="quadro" role="region" aria-label="Quadro de casos" tabIndex={0}>
           {colunas.map((col) => (
             <section key={col.etapa.status} className="coluna" data-ativa={ativa === col.etapa.status ? 'true' : undefined} data-alvo={alvo === col.etapa.status ? 'true' : undefined} data-final={col.etapa.final ? 'true' : undefined}
-              aria-label={`${rotuloEtapa(col.etapa.status)}: ${col.casos.length}`}
+              aria-label={`${nomeDaEtapa(col.etapa)}: ${col.casos.length}`}
               data-etapa={col.etapa.status}>
-              <h2 className="coluna-titulo"><span>{rotuloEtapa(col.etapa.status)}</span><span className="coluna-n">{col.casos.length}</span></h2>
+              <h2 className="coluna-titulo"><span>{nomeDaEtapa(col.etapa)}</span><span className="coluna-n">{col.casos.length}</span></h2>
               <ul className="coluna-lista">
                 {col.casos.map((c) => <Cartao key={c.id} c={c} etapas={q.data.etapas} aoMover={pedirMudanca} aoAbrir={setAberto} arrasto={arr.props(c.id, c.status) as HTMLAttributes<HTMLLIElement>} engolirClique={arr.engolirClique} />)}
               </ul>
@@ -168,7 +170,7 @@ export function Area() {
                 <thead><tr><th scope="col">Cliente</th><th scope="col">Etapa</th><th scope="col">Na etapa</th><th scope="col">Checklist</th></tr></thead>
                 <tbody>
                   {colunas.flatMap((col) => col.casos).map((c) => (
-                    <tr key={c.id}><td><button type="button" className="link-botao" onClick={() => setAberto(c)}><b>{nomeLimpo(c.cliente)}</b></button>{separarCodigoNome(c.cliente).codigo && <div className="muted">Pasta {separarCodigoNome(c.cliente).codigo}</div>}{c.produto && <div className="muted">{c.produto}</div>}</td><td>{rotuloEtapa(c.status)}</td>
+                    <tr key={c.id}><td><button type="button" className="link-botao" onClick={() => setAberto(c)}><b>{nomeLimpo(c.cliente)}</b></button>{separarCodigoNome(c.cliente).codigo && <div className="muted">Pasta {separarCodigoNome(c.cliente).codigo}</div>}{c.produto && <div className="muted">{c.produto}</div>}</td><td>{rotuloEtapa(c.status, slug)}</td>
                       <td data-parado={c.dias >= PARADO_DIAS ? 'true' : undefined}>{c.dias} d</td><td>{c.gateTotal ? `${c.gateOk}/${c.gateTotal}` : '–'}</td></tr>
                   ))}
                 </tbody>
@@ -193,7 +195,7 @@ export function Area() {
             mover.mutate({ id: pedido.caso.id, status: pedido.destino.status, motivo: ex.motivo ? motivo.trim() : undefined })
             setPedido(null)
           }}>
-            <p>O caso de <b>{nomeLimpo(pedido.caso.cliente)}</b> vai para <b>“{rotuloEtapa(pedido.destino.status)}”</b>.
+            <p>O caso de <b>{nomeLimpo(pedido.caso.cliente)}</b> vai para <b>“{nomeDaEtapa(pedido.destino)}”</b>.
               {ex.confirmar && ' Esta é uma etapa de encerramento.'}</p>
             {ex.motivo && (
               <div className="hv-field">

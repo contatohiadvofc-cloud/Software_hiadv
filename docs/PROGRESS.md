@@ -515,3 +515,10 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 - [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
 - [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
 - [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.
+
+## Etapas do quadro de cada escritório (19/12/2026)
+
+- [x] `docs/sql/hiadv81-etapas-do-escritorio.sql`: `fluxo_status.escritorio_id` (vazio = padrão) e `escritorio_etapas` (nome, ordem e oculta por escritório). RPCs `etapas_lista`, `etapa_salvar`, `etapas_ordenar`, `etapa_ocultar` e `etapa_excluir` (só master/code, com auditoria). Guarda em `casos` contra etapa de outro escritório. `caso_detalhe`, `mp_inicio`, `hiadv_caso_criar__base`, `caso_mudar_via`, `caso_exigencia` e `automacoes_listar` passam a ver só as etapas do escritório (trocas no texto da função, com conferência). Testado num Postgres 16 local. Pendente: rodar no teste e na produção.
+- [x] Configurações › Escritório › Etapas do quadro: renomear, subir/descer, ocultar, criar (encerra o caso, pede motivo) e excluir as próprias. Ocultar e excluir travam com caso na etapa. "Editar etapas" no quadro para o Gestor.
+- [x] Quadro, ficha e demais telas usam o nome do escritório (`rotuloEtapa(status, area)` com os nomes lidos de `etapas_lista`). Sem o SQL no banco, tudo segue com a lista padrão.
+- [x] Testes: `tests/unit/etapas-escritorio.test.ts` e `tests/e2e/etapas-quadro.spec.ts`.

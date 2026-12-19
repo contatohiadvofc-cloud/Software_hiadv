@@ -17,7 +17,7 @@ import { CampoData } from '../design/components/CampoData'
 import { usePodeTela } from '../lib/podeTela'
 import { useAreas } from '../data/consultas'
 import { diaSP } from '../data/seuDia'
-import { rotuloEtapa } from '../data/quadro'
+import { nomeDaEtapa, rotuloEtapa } from '../data/quadro'
 import { separarCodigoNome } from '../data/clientes'
 import { cnjValido, mascaraCnj, numeroProcessoTela } from '../data/processos'
 import { BotaoCopiar } from './DetalheProcesso'
@@ -352,7 +352,7 @@ function Andamento({ f, aoMudar, aoAbrirCaso }: { f: Ficha; aoMudar: () => void;
               <input id="exig-folga" type="number" className="hv-input" min={0} max={10} value={folga} onChange={(e) => setFolga(Number(e.target.value))} />
               {fatal && fatal >= hoje && <span className="hv-hint">Prazo interno previsto: {dataCurta(prazoInterno(fatal, folga, hoje))} (o servidor também desconta feriados).</span>}
             </div>
-            <p className="hv-hint">{etapaExig ? `Cria a tarefa e leva o caso para “${rotuloEtapa(etapaExig)}”.` : 'Cria a tarefa com os dois prazos; o caso fica na etapa atual.'}</p>
+            <p className="hv-hint">{etapaExig ? `Cria a tarefa e leva o caso para “${rotuloEtapa(etapaExig, f.area)}”.` : 'Cria a tarefa com os dois prazos; o caso fica na etapa atual.'}</p>
           </>}
           {acao === 'via' && <>
             <div className="hv-field">
@@ -399,7 +399,7 @@ function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoF
   const resumo = destino ? resumoPassagem(f, destino, nota, rotuloEtapa) : ''
   const mover = useMutation({
     mutationFn: () => api.moverCaso(f.id, destino, resumo),
-    onSuccess: () => { toast(`Caso passado para “${rotuloEtapa(destino)}”.`); void mencionar({ origem: 'caso', origemId: f.id, titulo: tituloCaso(f), texto: nota, antes: '' }); setAberto(false); setNota(''); aoMudar() },
+    onSuccess: () => { toast(`Caso passado para “${rotuloEtapa(destino, f.area)}”.`); void mencionar({ origem: 'caso', origemId: f.id, titulo: tituloCaso(f), texto: nota, antes: '' }); setAberto(false); setNota(''); aoMudar() },
     onError: (e) => setErro((e as Error).message),
   })
   const arq = useMutation({
@@ -413,7 +413,7 @@ function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoF
       <div className="ficha-secao-cabeca"><h3 id="ficha-passagem">Passar adiante</h3></div>
       {!aberto ? (
         <div className="catalogo-linha">
-          <Button size="sm" onClick={() => { setDestino(sugestao ?? f.etapas.find((e) => e.status !== f.status)?.status ?? ''); setErro(null); setAberto(true) }}>{sugestao ? `Passar para ${rotuloEtapa(sugestao)}` : 'Mudar de etapa'}</Button>
+          <Button size="sm" onClick={() => { setDestino(sugestao ?? f.etapas.find((e) => e.status !== f.status)?.status ?? ''); setErro(null); setAberto(true) }}>{sugestao ? `Passar para ${rotuloEtapa(sugestao, f.area)}` : 'Mudar de etapa'}</Button>
           {pode('casos', 'excluir') && !arquivar && <Button size="sm" variant="ghost" onClick={() => setArquivar(true)}>Arquivar caso</Button>}
         </div>
       ) : (
@@ -426,7 +426,7 @@ function Passagem({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: () => void; aoF
           <div className="hv-field">
             <label htmlFor="pb-destino">Para a etapa</label>
             <select id="pb-destino" className="hv-input" value={destino} onChange={(e) => setDestino(e.target.value)}>
-              {f.etapas.filter((e) => e.status !== f.status).map((e) => <option key={e.status} value={e.status}>{rotuloEtapa(e.status)}{e.final ? ' (encerra)' : ''}</option>)}
+              {f.etapas.filter((e) => e.status !== f.status).map((e) => <option key={e.status} value={e.status}>{nomeDaEtapa(e)}{e.final ? ' (encerra)' : ''}</option>)}
             </select>
           </div>
           {faltam.length > 0 && <p className="tarefa-aviso-fatal" role="status">Checklist de saída incompleto: falta {faltam.map((c) => c.rotulo).join(', ')}. Dá para passar mesmo assim; fica registrado.</p>}
@@ -477,7 +477,7 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
   return (
     <div className="hv-dialog-body ficha">
       <div className="ficha-topo">
-        <Badge tone="info">{rotuloEtapa(f.status)}</Badge>
+        <Badge tone="info">{rotuloEtapa(f.status, f.area)}</Badge>
         {f.produto && <span className="muted">{nomeProduto(f.produto)}</span>}
         {separarCodigoNome(f.cliente).codigo && <span className="hv-badge" title="Código da pasta no escritório">Pasta {separarCodigoNome(f.cliente).codigo}</span>}
         {f.numeroCnj && <span className="muted processo-cnj">Processo {numeroProcessoTela(f.numeroCnj)}</span>}

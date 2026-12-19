@@ -16,7 +16,7 @@ import { mensagemLogin, normSenha } from './senha'
 import { lerEstadoConector } from './conectores'
 import { diaSP, horaSP, type ItemDia } from './seuDia'
 import { lerItemAtencao, lerRodizio, ordenarAtencao, REGRAS_PADRAO, type Falha, type RegrasAtencao } from './atencao'
-import { destaquesDoCartao, type Quadro } from './quadro'
+import { destaquesDoCartao, registrarRotulos, type AreaEtapas, type Etapa, type Quadro } from './quadro'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, type Ficha } from './ficha'
 import type { CampoDef, TipoCampo } from './campos'
 import { internoDe, type CasoVinculo, type Pessoa, type Tarefa, type TipoTarefa } from './tarefas'
@@ -133,6 +133,20 @@ function rpc29<T>(r: { data: T; error: PostgrestError | null; status?: number })
 /** Função ou coluna nova (SQL hiadv28) ainda não aplicada no banco: a tela cai no caminho antigo. */
 const SEM_LIXEIRA = 'A Lixeira e a Auditoria ainda não estão ligadas neste servidor (script hiadv64).'
 const faltaNoBanco = (e: PostgrestError | null) => !!e && (e.code === '42703' || e.code === 'PGRST202' || e.code === '42883' || /does not exist|Could not find the function|schema cache/i.test(e.message))
+/** Etapas de etapas_lista (hiadv81). */
+const lerEtapa = (e: Record<string, unknown>): Etapa => ({
+  status: String(e.status), ordem: Number(e.ordem ?? 0), final: e.final === true, pedeMotivo: e.pede_motivo === true,
+  nome: (e.nome as string) ?? undefined, oculta: e.oculta === true, propria: e.propria === true, casos: Number(e.casos ?? 0), arquivados: Number(e.arquivados ?? 0),
+})
+const lerAreasEtapas = (d: unknown): AreaEtapas[] | null => {
+  const areas = (d as { areas?: unknown } | null)?.areas
+  if (!Array.isArray(areas)) return null
+  return areas.map((a: Record<string, unknown>) => {
+    const etapas = ((a.etapas as Record<string, unknown>[] | null) ?? []).map(lerEtapa)
+    registrarRotulos(String(a.area), etapas)
+    return { area: String(a.area), nome: String(a.nome ?? a.area), etapas }
+  })
+}
 const lerClienteRpc = (c: Record<string, unknown>): ClienteResumo => ({
   id: String(c.id), nome: String(c.nome ?? ''), telefone: (c.telefone as string) ?? null, origem: (c.origem as string) ?? null, desde: (c.criado_em as string) ?? null,
   codigo: (c.codigo as string) ?? null, cpf: (c.cpf as string) ?? null, email: (c.email as string) ?? null,
@@ -325,15 +339,18 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return itens
     },
     async quadro(area): Promise<Quadro> {
-      const [et, cs, cd] = await Promise.all([
-        sb.from('fluxo_status').select('status, ordem, final, pede_motivo').eq('area', area).order('ordem'),
+      const [lista, cs, cd] = await Promise.all([
+        sb.rpc('etapas_lista', { p_area: area }),
         sb.rpc('casos_quadro', { p_via: area }),
         sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true).eq('no_cartao', true),
       ])
       // hiadv28: casos arquivados saem do quadro (sem a coluna, nada muda).
       const arq = await sb.from('casos').select('id').eq('via', area).not('arquivado_em', 'is', null).limit(2000)
       const arquivados = new Set(arq.error ? [] : (arq.data ?? []).map((x) => String(x.id)))
-      const etapas = (verificar(et) ?? []).map((e) => ({ status: e.status as string, ordem: e.ordem as number, final: !!e.final, pedeMotivo: !!e.pede_motivo }))
+      // hiadv81: as etapas do escritório (nome, ordem e ocultas). Sem a função no servidor, a lista padrão.
+      const doEscritorio = lista.error ? null : lerAreasEtapas(lista.data)?.find((a) => a.area === area)?.etapas ?? null
+      const etapas: Etapa[] = doEscritorio ?? (verificar(await sb.from('fluxo_status').select('status, ordem, final, pede_motivo').eq('area', area).order('ordem')) ?? [])
+        .map((e) => ({ status: e.status as string, ordem: e.ordem as number, final: !!e.final, pedeMotivo: !!e.pede_motivo }))
       const casos = ((verificar(cs) as Array<Record<string, unknown>> | null) ?? []).filter((c) => !arquivados.has(String(c.id))).map((c) => ({
         id: c.id as string, cliente: (c.cliente as string) ?? '', status: c.status as string, dias: Number(c.dias ?? 0),
         produto: (c.produto as string) ?? null, numeroCnj: (c.numero_cnj as string) ?? null,
@@ -469,6 +486,10 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (!clienteId) { const r = await sb.from('casos').select('cliente_id').eq('id', id).limit(1); clienteId = (r.data?.[0]?.cliente_id as string | undefined) ?? null }
       const defs = (verificar(await sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true).order('ordem')) ?? [])
         .map((x): CampoDef => ({ chave: x.chave as string, rotulo: x.rotulo as string, tipo: x.tipo as TipoCampo, opcoes: (x.opcoes as string[] | null) ?? null, ordem: Number(x.ordem), noCartao: !!x.no_cartao }))
+      // hiadv81: nome e ocultas do escritório; a etapa atual fica mesmo se oculta, para nada sumir.
+      const etapas = ((d?.status as any[]) ?? []).filter((e) => !e.oculta || String(e.status) === String(c.status ?? ''))
+        .map((e, i) => ({ status: String(e.status), ordem: i + 1, final: !!e.final, pedeMotivo: !!e.pede_motivo, nome: (e.nome as string) ?? undefined }))
+      registrarRotulos(area, etapas)
       return {
         id, area, cliente: String(c.cliente ?? ''), clienteId, status: String(c.status ?? ''),
         produto: (c.produto as string) ?? null, numeroCnj: (c.numero_cnj as string) ?? null,
@@ -477,7 +498,8 @@ export function criarApiSupabase(url: string, chave: string): Api {
         beneficio: AREAS_PREVIDENCIARIAS.includes(area) ? Object.fromEntries(BENEFICIO_DEFS.map((b) => [b.chave, c[b.chave] ?? null])) : null,
         checklist: ((d?.checklist as any[]) ?? []).map((g) => ({ item: String(g.item), rotulo: String(g.rotulo ?? g.item), feito: !!g.data, data: (g.data as string) ?? null })),
         historico: ((d?.historico as any[]) ?? []).map((h) => ({ evento: String(h.evento ?? ''), de: h.de ?? null, para: h.para ?? null, detalhe: h.detalhe ?? null, quem: h.quem ?? null, em: String(h.em ?? '') })),
-        etapas: ((d?.status as any[]) ?? []).map((e, i) => ({ status: String(e.status), ordem: i + 1, final: !!e.final, pedeMotivo: !!e.pede_motivo })),
+        // hiadv81: nome e ocultas do escritório; a etapa atual fica mesmo se oculta, para nada sumir.
+        etapas,
       }
     },
     async salvarCampos(id, campos) {
@@ -1663,11 +1685,26 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return Number(r.adicionados ?? 0)
     },
     async etapasDoEscritorio(): Promise<EtapaEscritorio[]> {
+      const lista = await this.etapasLista()
+      if (lista) return lista.flatMap((a) => a.etapas.filter((e) => !e.final && !e.oculta).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
       const areas = await this.areas()
       if (!areas.length) return []
       const r = verificar(await sb.from('fluxo_status').select('area, status, ordem, final').in('area', areas.map((a) => a.area)).order('ordem')) ?? []
       return r.filter((e) => !e.final).map((e) => ({ area: e.area as string, areaNome: areas.find((a) => a.area === e.area)?.nome ?? String(e.area), status: e.status as string }))
     },
+    async etapasLista(area) {
+      const r = await sb.rpc('etapas_lista', area ? { p_area: area } : {})
+      if (faltaNoBanco(r.error)) return null
+      return lerAreasEtapas(verificar(r))
+    },
+    async etapaSalvar(e) {
+      const r = verificar(await sb.rpc('etapa_salvar', { p: { area: e.area, status: e.status ?? null, nome: e.nome.trim().replace(/\s+/g, ' '), final: e.final, pede_motivo: e.pedeMotivo } })) as { ok?: boolean; status?: string; erro?: string } | null
+      if (!r?.ok) throw new Error(r?.erro ?? 'Não foi possível salvar a etapa.')
+      return String(r.status)
+    },
+    async etapasOrdenar(area, ordem) { okOuErro(verificar(await sb.rpc('etapas_ordenar', { p_area: area, p_ordem: ordem }))) },
+    async etapaOcultar(area, status, oculta) { okOuErro(verificar(await sb.rpc('etapa_ocultar', { p_area: area, p_status: status, p_oculta: oculta }))) },
+    async etapaExcluir(area, status) { okOuErro(verificar(await sb.rpc('etapa_excluir', { p_area: area, p_status: status }))) },
     // ===== Conversas e Comunidades =====
     async chatLista() {
       const r = (verificar(await sb.rpc('chat_lista')) ?? []) as Record<string, unknown>[]
