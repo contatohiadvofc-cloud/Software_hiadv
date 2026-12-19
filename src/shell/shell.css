@@ -50,6 +50,7 @@ a.lateral-item:hover { background: var(--surface-2); }
   min-height: 42px; padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r);
   background: var(--surface-2); color: var(--ink-3); cursor: text; text-align: left;
 }
+.topo-acoes { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; flex: none; }
 .topo-busca span:not(.hv-kbd) { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "+ Criar" do topo: um botão, um menu curto */
 .criar { position: relative; flex: none; }
