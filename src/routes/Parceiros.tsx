@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import './parceiros.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -9,7 +9,7 @@ import { dataTela } from '../data/publicacoes'
 import { diaSP } from '../data/seuDia'
 import { lerValor, moeda } from '../data/financeiro'
 import {
-  aRepassar, mensagemRepasse, parceirosDaArea, percentualOutros, resumoCompartilhamento, textoTermo, totaisRateio, validarCompartilhamento,
+  aRepassar, erroDoTermo, mensagemRepasse, navegadorCurto, parceirosDaArea, percentualOutros, resumoCompartilhamento, textoTermo, totaisRateio, validarCompartilhamento,
   validarParceiro, validarRepasse, ROTULO_SITUACAO, type Compartilhamento, type EdicaoParceiro, type Parceiro, type RateioParceiro,
 } from '../data/parceiros'
 import type { Ficha } from '../data/ficha'
@@ -21,6 +21,7 @@ import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { Panel } from '../design/components/Panel'
 import { useToast } from '../design/components/Toast'
+import { Marca } from '../shell/Marca'
 
 const gestorDe = (p: { papel?: string | null; code?: boolean } | null | undefined) => p?.papel === 'master' || !!p?.code
 const pctTela = (n: number | null) => (n === null ? '' : `${String(n).replace('.', ',')}%`)
@@ -55,6 +56,7 @@ export function CadastroParceiros() {
   const toast = useToast()
   const q = useParceiros()
   const [editando, setEditando] = useState<EdicaoParceiro | null>(null)
+  const [vendo, setVendo] = useState<Parceiro | null>(null)
   const ativar = useMutation({
     mutationFn: (v: { p: Parceiro; ativo: boolean }) => api.parceiroAtivar(v.p.id, v.ativo),
     onSuccess: (_r, v) => {
@@ -89,6 +91,7 @@ export function CadastroParceiros() {
               </div>
               <div className="parc-acoes">
                 <Button size="sm" variant="ghost" onClick={() => setEditando(paraEdicao(p))}>Editar</Button>
+                {p.temLogin && <Button size="sm" variant="ghost" onClick={() => setVendo(p)}>Acessos</Button>}
                 <Button size="sm" variant="ghost" loading={ativar.isPending && ativar.variables?.p.id === p.id} onClick={() => ativar.mutate({ p, ativo: !p.ativo })}>{p.ativo ? 'Desativar' : 'Reativar'}</Button>
               </div>
             </li>
@@ -97,6 +100,7 @@ export function CadastroParceiros() {
       )}
       <p className="hv-hint">Para ele entrar no HiAdv, convide em Equipe e acessos com o papel Parceiro e o mesmo e-mail.</p>
       <EditarParceiro valor={editando} aoFechar={() => setEditando(null)} />
+      <AcessosDoParceiro parceiro={vendo} aoFechar={() => setVendo(null)} />
     </div>
   )
 }
@@ -360,31 +364,90 @@ function ComentarCaso({ casoId, aoComentar }: { casoId: string; aoComentar: () =
 
 /* ---------------------------------------- Termo de sigilo (primeiro acesso do parceiro) ---------------------------------------- */
 
-/** Parceiro sem o termo aceito não vê caso nenhum: a janela abre até ele aceitar (ou sair). */
-export function AceiteSigilo() {
+/**
+ * Portão do parceiro: sem o termo aceito ele não entra no sistema, só vê o termo (aceita ou sai).
+ * O servidor também recusa qualquer outra requisição dele (hiadv84_portao), então burlar a tela não adianta.
+ */
+export function PortaoSigilo({ children }: { children: ReactNode }) {
   const api = useApi()
   const sessao = useSessao()
   const qc = useQueryClient()
   const parceiro = sessao.estado === 'dentro' && sessao.perfil?.papel === 'parceiro'
-  const q = useQuery({ queryKey: ['parceiro-estado', sessao.perfil?.escritorioId, sessao.perfil?.email], queryFn: () => api.parceiroEstado(), enabled: parceiro, retry: false, staleTime: 5 * 60_000 })
+  const chave = ['parceiro-estado', sessao.perfil?.escritorioId, sessao.perfil?.email]
+  const q = useQuery({ queryKey: chave, queryFn: () => api.parceiroEstado(), enabled: parceiro, retry: false, staleTime: 5 * 60_000 })
   const aceitar = useMutation({
     mutationFn: () => api.parceiroAceitar(),
     onSuccess: () => { void qc.invalidateQueries() },
   })
+  // Termo novo (versão subiu) no meio do uso: o servidor recusa e a tela do termo volta.
+  useEffect(() => {
+    if (!parceiro) return
+    return qc.getQueryCache().subscribe((ev) => {
+      if (ev.type === 'updated' && ev.query.queryKey[0] !== 'parceiro-estado' && erroDoTermo(ev.query.state.error)) {
+        void qc.invalidateQueries({ queryKey: ['parceiro-estado'] })
+      }
+    })
+  }, [parceiro, qc])
+
+  if (!parceiro) return <>{children}</>
+  if (q.isLoading) return <div className="carregando" role="status">Carregando o HiAdv…</div>
   const e = q.data
-  if (!parceiro || !e || !e.parceiro || e.aceitoEm) return null
+  // null = banco sem o hiadv84 (não há termo a aceitar); { parceiro: false } = não é parceiro neste escritório.
+  if (q.isSuccess && (!e || !e.parceiro || e.aceitoEm)) return <>{children}</>
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) void sessao.sair() }} title="Termo de sigilo" aoEsc={() => true}>
-      <div className="hv-dialog-body parc-termo">
-        {textoTermo(e.escritorio).map((t) => <p key={t}>{t}</p>)}
-        {aceitar.isError && <p className="hv-error" role="alert">{(aceitar.error as Error).message}</p>}
-        <div className="catalogo-linha">
-          <Button loading={aceitar.isPending} onClick={() => aceitar.mutate()}>Li e aceito</Button>
-          <Button variant="ghost" onClick={() => void sessao.sair()}>Sair</Button>
-        </div>
+    <div className="login travado parc-portao">
+      <div className="login-caixa">
+        <Marca />
+        <h1>Termo de sigilo</h1>
+        {q.isError ? (
+          <>
+            <p className="hv-error" role="alert">Não foi possível carregar o termo. Confira a internet e tente de novo.</p>
+            <Button onClick={() => void q.refetch()}>Tentar de novo</Button>
+          </>
+        ) : e && e.parceiro ? (
+          <>
+            <div className="parc-termo">{textoTermo(e.escritorio).map((t) => <p key={t}>{t}</p>)}</div>
+            {aceitar.isError && <p className="hv-error" role="alert">{(aceitar.error as Error).message}</p>}
+            <Button loading={aceitar.isPending} onClick={() => aceitar.mutate()}>Li e aceito</Button>
+          </>
+        ) : null}
+        <button type="button" className="login-link" onClick={() => void sessao.sair()}>Não aceito, sair</button>
+      </div>
+    </div>
+  )
+}
+
+/** Histórico de acesso de um parceiro: aceite do termo (com IP e navegador), casos abertos e documentos baixados. */
+function AcessosDoParceiro({ parceiro, aoFechar }: { parceiro: Parceiro | null; aoFechar: () => void }) {
+  const api = useApi()
+  const q = useQuery({ queryKey: ['parceiro-acessos', parceiro?.id], queryFn: () => api.parceiroAcessos(parceiro!.id), enabled: !!parceiro })
+  const l = q.data ?? []
+  return (
+    <Dialog open={!!parceiro} onOpenChange={(o) => { if (!o) aoFechar() }} title={parceiro ? `Acessos de ${parceiro.nome}` : 'Acessos'}>
+      <div className="hv-dialog-body">
+        {q.isLoading && <p className="muted" role="status">Carregando…</p>}
+        {q.isError && <ErrorState message="Não foi possível carregar os acessos." onRetry={() => void q.refetch()} />}
+        {q.isSuccess && l.length === 0 && <p className="muted">Nenhum acesso registrado ainda.</p>}
+        {l.length > 0 && (
+          <ul className="parc-acessos">
+            {l.map((a, k) => (
+              <li key={`${a.em}-${k}`}>
+                <span className="num muted">{dataHoraCurta(a.em)}</span>
+                <span>{a.acao.charAt(0).toUpperCase() + a.acao.slice(1)}{a.caso ? ` · ${a.caso}` : ''}</span>
+                {(a.ip || a.navegador) && <span className="muted">{[navegadorCurto(a.navegador), a.ip && `IP ${a.ip}`].filter(Boolean).join(' · ')}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Dialog>
   )
+}
+
+const dataHoraCurta = (iso: string) => {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /* ---------------------------------------- Financeiro: rateio das parcerias ---------------------------------------- */

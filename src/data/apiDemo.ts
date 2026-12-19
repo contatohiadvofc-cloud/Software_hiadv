@@ -20,7 +20,7 @@ import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, type TipoLixeira } from './lixeira'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
-import { lerPercentual, percentualOutros, validarCompartilhamento, validarParceiro, validarRepasse, type Compartilhamento, type Parceiro } from './parceiros'
+import { lerPercentual, percentualOutros, validarCompartilhamento, validarParceiro, validarRepasse, type AcessoParceiro, type Compartilhamento, type Parceiro } from './parceiros'
 import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
@@ -233,6 +233,8 @@ function emailDemo(): string {
   const v = papelDemo()
   return v === 'fundador' ? 'fundador@hiadv.exemplo.br' : v === 'colaborador' ? MARCOS : v === 'parceiro' ? 'paulo@parceiro.exemplo.br' : ANA
 }
+/** Prova do aceite do termo na demo (IP e navegador), por e-mail do parceiro. */
+const ACEITE_DEMO = new Map<string | null, { ip: string; navegador: string | null }>()
 function auditarDemo(tipo: string, acao: string, alvo: string, alvoNome: string | null) {
   const quem = emailDemo()
   AUDITORIA_DEMO.unshift({ em: new Date().toISOString(), quem, nome: NOMES_DEMO[quem] ?? quem, tipo, acao, alvo, alvoNome })
@@ -1791,6 +1793,16 @@ export function criarApiDemo(): Api {
       const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
       if (p) p.aceitouEm = new Date().toISOString()
       auditarDemo('parceiro', 'aceitou o termo de sigilo v1', 'termo de sigilo', null)
+      if (p) ACEITE_DEMO.set(p.email, { ip: '177.20.0.10', navegador: typeof navigator !== 'undefined' ? navigator.userAgent : null })
+    },
+    async parceiroAcessos(parceiroId) {
+      const p = PARCEIROS_DEMO.find((x) => x.id === parceiroId)
+      if (!p) return []
+      const l = AUDITORIA_DEMO.filter((a) => a.quem === p.email && a.tipo === 'parceiro' && !a.acao.startsWith('aceitou o termo'))
+        .map((a): AcessoParceiro => ({ em: a.em, acao: a.acao, caso: a.alvoNome, ip: null, navegador: null }))
+      const ac = ACEITE_DEMO.get(p.email)
+      if (p.aceitouEm) l.push({ em: p.aceitouEm, acao: 'aceitou o termo de sigilo v1', caso: null, ip: ac?.ip ?? '177.20.0.10', navegador: ac?.navegador ?? 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0' })
+      return l.sort((a, b) => b.em.localeCompare(a.em))
     },
     async parceiroRegistrar(casoId, acao, detalhe) {
       if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return

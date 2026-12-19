@@ -63,6 +63,23 @@ export type NovoCompartilhamento = {
   expiraEm: string
 }
 
+/** Uma linha do histórico de acesso do parceiro (para o ADM). */
+export interface AcessoParceiro { em: string; acao: string; caso: string | null; ip: string | null; navegador: string | null }
+
+/** Erro do servidor quando o parceiro tenta usar o sistema sem o termo aceito (hiadv84_portao). */
+export function erroDoTermo(e: unknown): boolean {
+  return e instanceof Error && /termo de sigilo/i.test(e.message)
+}
+
+/** "Chrome no Windows" a partir do user-agent; curto e sem versão. */
+export function navegadorCurto(ua: string | null): string | null {
+  if (!ua) return null
+  const nav = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : null
+  const so = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : null
+  if (!nav && !so) return 'Outro navegador'
+  return [nav ?? 'Navegador', so && `no ${so}`].filter(Boolean).join(' ')
+}
+
 export type EstadoParceiro = { parceiro: false } | { parceiro: true; versao: number; escritorio: string | null; aceitoEm: string | null; casos: number }
 
 export type MinhaParte = { percentual: number | null; recebido: number; aReceber: number; repassado: number }

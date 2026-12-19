@@ -10,7 +10,9 @@
 --                   As tarefas do caso passam a ser lidas por ele (política restritiva do hiadv30 ampliada) e a
 --                   linha do tempo (hiadv51) mostra também as publicações do processo do caso compartilhado.
 --                   No financeiro ele nunca abre o módulo: vê só a parte dele, por hiadv_parceiro_minha_parte.
---   LGPD          = aceite do termo de sigilo antes do primeiro acesso (sem aceite, nenhum caso aparece),
+--   LGPD          = aceite do termo de sigilo antes do primeiro acesso: sem aceite o servidor recusa TODA
+--                   requisição do parceiro (hiadv84_portao no hiadv_pre_request), menos perfil e o próprio termo;
+--                   o aceite guarda IP e navegador; o ADM vê o histórico de acesso de cada parceiro;
 --                   registro do que abriu/baixou na auditoria, data de expiração e revogação imediata.
 --   RATEIO        = hiadv_parcerias_rateio: por parceiro, o que entrou nos casos dele, a parte dele e o que já foi
 --                   repassado. hiadv_parceria_repasse lança uma saída "Repasse a parceiro" (entra no DRE do hiadv70).
@@ -77,6 +79,9 @@ create table if not exists public.parceiro_aceites (
   aceito_em timestamptz not null default now(),
   primary key (escritorio_id, email, versao)
 );
+-- Prova do aceite (LGPD): de onde e de qual navegador ele aceitou.
+alter table public.parceiro_aceites add column if not exists ip text;
+alter table public.parceiro_aceites add column if not exists navegador text;
 
 -- Repasse ao parceiro fica marcado no próprio lançamento (saída).
 alter table public.fin_lancamentos add column if not exists parceiro_id uuid references public.parceiros(id) on delete set null;
@@ -382,7 +387,11 @@ begin
   if esc is null or not exists (select 1 from public.equipe e where lower(e.email) = eu and e.papel = 'parceiro' and coalesce(e.ativo, true)) then
     return jsonb_build_object('ok', false, 'erro', 'Só o parceiro aceita o termo.');
   end if;
-  insert into public.parceiro_aceites (escritorio_id, email, versao) values (esc, eu, public.hiadv84_termo_versao()) on conflict do nothing;
+  insert into public.parceiro_aceites (escritorio_id, email, versao, ip, navegador)
+    values (esc, eu, public.hiadv84_termo_versao(),
+            nullif(left(btrim(split_part(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ',', 1)), 60), ''),
+            nullif(left(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'user-agent', ''), 300), ''))
+    on conflict do nothing;
   insert into public.auditoria (quem, tipo, acao, alvo, escritorio_id) values (eu, 'parceiro', 'aceitou o termo de sigilo v' || public.hiadv84_termo_versao(), 'termo de sigilo', esc);
   return jsonb_build_object('ok', true);
 end $$;
@@ -489,6 +498,62 @@ begin
   return jsonb_build_object('ok', true, 'id', v_id);
 end $$;
 
+-- 8b) Sem o termo aceito, o parceiro não acessa nada ----------------------------------------------------
+-- Roda dentro do hiadv_pre_request (hiadv30), antes de TODA requisição da API. Parceiro ativo sem o aceite da
+-- versão atual só consegue: carregar o próprio perfil (equipe, escritorios, hiadv_sou_code, hiadv_meu_horario),
+-- ler e aceitar o termo, e trocar de escritório. Qualquer outra leitura ou escrita é recusada no servidor,
+-- mesmo que o app seja burlado.
+create or replace function public.hiadv84_portao() returns void
+language plpgsql stable security definer set search_path to 'public' as $$
+declare eu text := lower(coalesce(auth.jwt() ->> 'email', '')); esc uuid; caminho text;
+begin
+  if eu = '' or not exists (select 1 from public.equipe e where lower(e.email) = eu and e.papel = 'parceiro' and coalesce(e.ativo, true)) then return; end if;
+  esc := public.meu_escritorio();
+  if esc is null or exists (select 1 from public.parceiro_aceites a where a.escritorio_id = esc and a.email = eu and a.versao = public.hiadv84_termo_versao()) then return; end if;
+  caminho := lower(coalesce(current_setting('request.path', true), ''));
+  if caminho ~ '(^|/)(equipe|escritorios)$' and upper(coalesce(current_setting('request.method', true), 'GET')) in ('GET', 'HEAD') then return; end if;
+  if caminho ~ '(^|/)rpc/(hiadv_parceiro_estado|hiadv_parceiro_aceitar|hiadv_sou_code|hiadv_meu_horario|hiadv_escritorios_disponiveis|hiadv_trocar_escritorio)$' then return; end if;
+  raise exception 'Aceite o termo de sigilo para entrar.' using errcode = '42501', hint = 'hiadv84_termo';
+end $$;
+revoke all on function public.hiadv84_portao() from public;
+grant execute on function public.hiadv84_portao() to anon, authenticated, service_role;
+
+do $$
+declare d text; novo text;
+begin
+  if to_regprocedure('public.hiadv_pre_request()') is null then
+    raise notice 'hiadv_pre_request() não existe: aplique o hiadv30 antes. O termo de sigilo NÃO está travando no servidor.';
+    return;
+  end if;
+  d := pg_get_functiondef('public.hiadv_pre_request()'::regprocedure);
+  if d ~ 'hiadv84_portao' then return; end if;
+  novo := regexp_replace(d, '(\mbegin\M)', E'\\1\n  perform public.hiadv84_portao();', 'i');
+  if novo = d then raise notice 'hiadv_pre_request(): "begin" não encontrado, inclua "perform public.hiadv84_portao();" à mão.';
+  else execute novo; end if;
+end $$;
+
+-- Histórico de acesso de um parceiro, para o ADM (aceite do termo, casos abertos, documentos baixados).
+create or replace function public.hiadv_parceiro_acessos(p_parceiro uuid) returns jsonb
+language plpgsql stable security definer set search_path to 'public' as $$
+declare esc uuid := public.meu_escritorio(); v_email text;
+begin
+  if esc is null or not public.hiadv84_gestor() then return '[]'::jsonb; end if;
+  select lower(p.email) into v_email from public.parceiros p where p.id = p_parceiro and p.escritorio_id = esc;
+  if v_email is null then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(x order by x.em desc) from (
+    select a.em, a.acao,
+           (select cl.nome from public.casos c join public.clientes cl on cl.id = c.cliente_id
+             where c.escritorio_id = esc and c.id::text = a.alvo) as caso
+      from public.auditoria a
+     where a.escritorio_id = esc and a.quem = v_email and a.tipo = 'parceiro' and a.acao not like 'aceitou o termo%'
+     order by a.em desc limit 100) x), '[]'::jsonb)
+    || coalesce((select jsonb_agg(jsonb_build_object('em', t.aceito_em, 'acao', 'aceitou o termo de sigilo v' || t.versao,
+                                                     'ip', t.ip, 'navegador', t.navegador) order by t.aceito_em desc)
+                   from public.parceiro_aceites t where t.escritorio_id = esc and t.email = v_email), '[]'::jsonb);
+end $$;
+revoke all on function public.hiadv_parceiro_acessos(uuid) from public, anon;
+grant execute on function public.hiadv_parceiro_acessos(uuid) to authenticated;
+
 -- 9) Grants ----------------------------------------------------------------------------------------------
 revoke all on function public.hiadv_parceiros_lista(), public.hiadv_parceiro_salvar(jsonb), public.hiadv_parceiro_ativar(uuid, boolean),
   public.hiadv_caso_parceiros(uuid), public.hiadv84_garantir_minimo(uuid, text, boolean), public.hiadv_caso_compartilhar(jsonb),
@@ -515,6 +580,8 @@ language sql stable security definer set search_path to 'public' as $$
   union all select 'linha do tempo do parceiro', case when to_regprocedure('public.caso_linha_do_tempo(uuid)') is null then 'função não existe neste banco'
                                                      when (select count(*) from public.hiadv84_trocas t where position(t.para in pg_get_functiondef('public.caso_linha_do_tempo(uuid)'::regprocedure)) > 0) = 4 then 'ok'
                                                      else 'FALTA (ver os avisos do passo 4)' end
+  union all select 'termo trava no servidor', case when to_regprocedure('public.hiadv_pre_request()') is not null
+                                                     and pg_get_functiondef('public.hiadv_pre_request()'::regprocedure) ~ 'hiadv84_portao' then 'ok' else 'FALTA (aplique o hiadv30 e rode de novo)' end
   union all select 'caso_log existe', case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'caso_log') then 'ok' else 'FALTA (histórico do caso não registra)' end
 $$;
 revoke all on function public.hiadv84_conferir() from public, anon, authenticated;
@@ -525,6 +592,10 @@ notify pgrst, 'reload schema';
 -- REVERTER (descomente e rode tudo de uma vez). Os cadastros e compartilhamentos são apagados junto.
 -- =====================================================================================================
 -- select public.hiadv84_trocar(true);
+-- do $$ declare d text := pg_get_functiondef('public.hiadv_pre_request()'::regprocedure);
+-- begin execute replace(d, E'\n  perform public.hiadv84_portao();', ''); end $$;
+-- drop function if exists public.hiadv_parceiro_acessos(uuid);
+-- drop function if exists public.hiadv84_portao();
 -- drop policy if exists hiadv30_escopo_tarefas on public.tarefas;
 -- create policy hiadv30_escopo_tarefas on public.tarefas as restrictive for select to authenticated
 --   using (not public.hiadv_so_meus('tarefas') or responsavel = lower(auth.jwt() ->> 'email') or to_jsonb(tarefas.*) ->> 'criado_por' = lower(auth.jwt() ->> 'email'));

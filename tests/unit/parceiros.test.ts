@@ -3,7 +3,7 @@ import { criarApiDemo } from '../../src/data/apiDemo'
 import { CHAVE_VER_COMO } from '../../src/lib/verComo'
 import { diaSP } from '../../src/data/seuDia'
 import {
-  aRepassar, lerPercentual, mensagemRepasse, parceirosDaArea, percentualOutros, resumoCompartilhamento, textoTermo, totaisRateio,
+  aRepassar, erroDoTermo, lerPercentual, navegadorCurto, mensagemRepasse, parceirosDaArea, percentualOutros, resumoCompartilhamento, textoTermo, totaisRateio,
   validarCompartilhamento, validarParceiro, validarRepasse, type Compartilhamento, type EdicaoParceiro, type Parceiro, type RateioParceiro,
 } from '../../src/data/parceiros'
 
@@ -16,6 +16,14 @@ const parc = (x: Partial<Parceiro>): Parceiro => ({ id: 'p', nome: 'P', email: n
 const rat = (x: Partial<RateioParceiro>): RateioParceiro => ({ parceiroId: 'p', nome: 'Paulo Nunes', telefone: null, entrou: 1000, parte: 300, repassado: 0, casos: [], ...x })
 
 describe('parceiros', () => {
+  it('reconhece o erro do termo e resume o navegador', () => {
+    expect(erroDoTermo(new Error('Aceite o termo de sigilo para entrar.'))).toBe(true)
+    expect(erroDoTermo(new Error('Sem acesso.'))).toBe(false)
+    expect(erroDoTermo('termo de sigilo')).toBe(false)
+    expect(navegadorCurto('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36')).toBe('Chrome no Windows')
+    expect(navegadorCurto('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1')).toBe('Safari no iPhone')
+    expect(navegadorCurto(null)).toBeNull()
+  })
   it('lê percentual com vírgula, ponto e %', () => {
     expect(lerPercentual('')).toBeNull()
     expect(lerPercentual('30')).toBe(30)
@@ -97,6 +105,10 @@ describe('parceiros na demonstração', () => {
     expect(parte?.percentual).toBe(30)
     expect(parte!.recebido).toBeGreaterThan(0)
     expect(await api.parceiroMinhaParte('k1')).toBeNull()
+    sessionStorage.removeItem(CHAVE_VER_COMO)
+    const acessos = await api.parceiroAcessos('pa1')
+    expect(acessos.some((x) => x.acao.startsWith('aceitou o termo') && x.ip)).toBe(true)
+    sessionStorage.setItem(CHAVE_VER_COMO, 'parceiro')
     await expect(api.parceriasRateio('2026-01-01', '2026-12-31')).rejects.toThrow(/Sem acesso/)
   })
   it('rateio e repasse no Financeiro', async () => {

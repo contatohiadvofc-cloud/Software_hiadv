@@ -48,6 +48,9 @@ test('cadastro de parceiros em Configurações e a aba Parcerias no Financeiro (
   await d.getByLabel('Percentual padrão dos honorários').fill('25')
   await d.getByRole('button', { name: 'Salvar parceiro' }).click()
   await expect(page.getByText('Carlos Prev cadastrado.')).toBeVisible()
+  await page.locator('#parceiros').getByRole('button', { name: 'Acessos' }).first().click()
+  const ac = page.getByRole('dialog', { name: 'Acessos de Paulo Nunes' })
+  await expect(ac.getByText('Nenhum acesso registrado ainda.')).toBeVisible()
 
   await page.goto('/financeiro')
   await page.getByRole('button', { name: 'Parcerias' }).click()
@@ -63,9 +66,13 @@ test('cadastro de parceiros em Configurações e a aba Parcerias no Financeiro (
 test('parceiro aceita o termo de sigilo e vê a parte dele no caso (hiadv84)', async ({ page }, info) => {
   test.skip(info.project.name !== 'computador', 'um projeto basta')
   await demo(page, 'parceiro')
-  const termo = page.getByRole('dialog', { name: 'Termo de sigilo' })
-  await expect(termo).toContainText('LGPD')
-  await termo.getByRole('button', { name: 'Li e aceito' }).click()
+  // sem o aceite, o sistema não aparece: só o termo
+  const termo = page.getByRole('heading', { name: 'Termo de sigilo' })
+  await expect(termo).toBeVisible()
+  await expect(page.getByText(/LGPD/).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Previdenciário administrativo' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Buscar no sistema' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Li e aceito' }).click()
   await expect(termo).toHaveCount(0)
   // sem recarregar a página: a demonstração guarda o aceite só na memória
   await page.getByRole('link', { name: 'Previdenciário administrativo' }).first().click()
@@ -74,4 +81,12 @@ test('parceiro aceita o termo de sigilo e vê a parte dele no caso (hiadv84)', a
   const secao = f.getByRole('region', { name: 'Parceria' })
   await expect(secao.getByText('Sua parte')).toBeVisible()
   await expect(secao.getByText('30%')).toBeVisible()
+})
+
+test('parceiro que não aceita o termo sai do sistema (hiadv84)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computador', 'um projeto basta')
+  await demo(page, 'parceiro')
+  await expect(page.getByRole('heading', { name: 'Termo de sigilo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Não aceito, sair' }).click()
+  await expect(page).toHaveURL(/\/login/)
 })

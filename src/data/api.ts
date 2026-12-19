@@ -38,7 +38,7 @@ import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
-import type { Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
+import type { AcessoParceiro, Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -399,6 +399,8 @@ export interface Api {
   /** Para quem entrou como parceiro: precisa aceitar o termo de sigilo? null = banco sem o hiadv84. */
   parceiroEstado(): Promise<EstadoParceiro | null>
   parceiroAceitar(): Promise<void>
+  /** Histórico de acesso de um parceiro (aceite do termo, casos abertos, documentos baixados). Só o ADM. */
+  parceiroAcessos(parceiroId: string): Promise<AcessoParceiro[]>
   /** Registro do que o parceiro abriu ou baixou (não faz nada para quem não é parceiro). */
   parceiroRegistrar(casoId: string, acao: 'abriu' | 'baixou', detalhe?: string): Promise<void>
   /** Comentário no caso, com o nome de quem escreveu (histórico e linha do tempo). */

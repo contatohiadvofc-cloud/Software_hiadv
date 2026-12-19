@@ -1400,6 +1400,13 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async parceiroAceitar() {
       okOuErro(rpc84(await sb.rpc('hiadv_parceiro_aceitar')))
     },
+    async parceiroAcessos(parceiroId) {
+      const r = await sb.rpc('hiadv_parceiro_acessos', { p_parceiro: parceiroId })
+      if (faltaNoBanco(r.error)) return []
+      const l = (verificar(r) as Array<Record<string, unknown>> | null) ?? []
+      return l.map((x) => ({ em: String(x.em ?? ''), acao: String(x.acao ?? ''), caso: (x.caso as string) ?? null, ip: (x.ip as string) ?? null, navegador: (x.navegador as string) ?? null }))
+        .sort((a, b) => b.em.localeCompare(a.em))
+    },
     async parceiroRegistrar(casoId, acao, detalhe) {
       const r = await sb.rpc('hiadv_parceiro_registrar', { p_caso: casoId, p_acao: acao, p_detalhe: detalhe ?? null })
       if (!faltaNoBanco(r.error)) verificar(r)
