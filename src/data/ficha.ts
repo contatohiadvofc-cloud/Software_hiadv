@@ -156,3 +156,15 @@ export function proximaEtapa(etapas: Pick<Etapa, 'status' | 'ordem' | 'final'>[]
   const prox = ord.slice(i + 1).find((e) => !e.final)
   return prox?.status ?? null
 }
+
+/** hiadv69: data (AAAA-MM-DD) em que o contrato do caso foi fechado, pelo evento mais recente "contrato" do histórico; null se não há ou foi desfeito. */
+export function contratoFechadoEm(historico: EventoHistorico[]): string | null {
+  const ultimo = historico.filter((h) => h.evento === 'contrato').sort((a, b) => b.em.localeCompare(a.em))[0]
+  return ultimo && ultimo.de === 'fechado' && ultimo.para && /^\d{4}-\d{2}-\d{2}/.test(ultimo.para) ? ultimo.para.slice(0, 10) : null
+}
+
+/** Modelos de contrato primeiro (título com "contrato" ou "honorário"), mantendo a ordem dos demais. */
+export function contratosPrimeiro<T extends { titulo: string }>(modelos: T[]): T[] {
+  const eh = (m: T) => /contrat|honor[aá]rio/i.test(m.titulo)
+  return [...modelos.filter(eh), ...modelos.filter((m) => !eh(m))]
+}
