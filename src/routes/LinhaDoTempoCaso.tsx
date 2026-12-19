@@ -15,6 +15,7 @@ import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { nomeLimpo } from '../data/clientes'
 import type { Ficha } from '../data/ficha'
 import { DetalheTarefa } from './DetalheTarefa'
+import { AplicarSequencia, useSequencias } from './Sequencias'
 
 const POR_PAGINA = 25
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -36,6 +37,8 @@ export function LinhaDoTempoCaso({ f }: { f: Ficha }) {
   const [qtd, setQtd] = useState(POR_PAGINA)
   const [aberta, setAberta] = useState<Tarefa | null>(null)
   const [nova, setNova] = useState(false)
+  const [sequencia, setSequencia] = useState(false)
+  const temSequencias = !!useSequencias().data?.some((s) => s.ativo)
 
   const linha = useMemo(() => q.data ? montarLinha(q.data.eventos, f.historico, new Date(), q.data.processoId) : null, [q.data, f.historico])
   const pessoas = equipe.data ?? []
@@ -59,7 +62,12 @@ export function LinhaDoTempoCaso({ f }: { f: Ficha }) {
       <section aria-labelledby="ficha-proximos" className="linha-proximos">
         <div className="ficha-secao-cabeca">
           <h3 id="ficha-proximos">Próximos compromissos</h3>
-          {!semServidor && pode('tarefas', 'criar') && <Button size="sm" variant="secondary" onClick={() => setNova(true)}>Nova tarefa neste caso</Button>}
+          {!semServidor && pode('tarefas', 'criar') && (
+            <span className="catalogo-linha">
+              {temSequencias && <Button size="sm" variant="ghost" onClick={() => setSequencia(true)}>Aplicar workflow</Button>}
+              <Button size="sm" variant="secondary" onClick={() => setNova(true)}>Nova tarefa neste caso</Button>
+            </span>
+          )}
         </div>
         {semServidor ? <p className="muted">Os compromissos do caso aparecem aqui assim que a atualização do servidor for ativada.</p>
           : linha.proximos.length === 0 ? <p className="muted">Nenhum prazo, tarefa, perícia ou audiência pela frente.</p> : (
@@ -88,6 +96,7 @@ export function LinhaDoTempoCaso({ f }: { f: Ficha }) {
       </section>
 
       <DetalheTarefa tarefa={aberta} equipe={pessoas} aoFechar={() => setAberta(null)} dentroDoCaso />
+      <AplicarSequencia aberta={sequencia} aoFechar={() => setSequencia(false)} casoId={f.id} cliente={f.cliente} />
       <NovaTarefaCaso aberta={nova} aoFechar={() => setNova(false)} f={f} processoId={linha.processoId} />
     </>
   )

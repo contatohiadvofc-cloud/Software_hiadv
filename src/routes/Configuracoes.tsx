@@ -28,6 +28,7 @@ import { DesbloqueioNesteAparelho } from '../shell/Desbloqueio'
 import { AreasDeAtuacao } from './AreasDeAtuacao'
 import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
+import { SequenciasDeTarefas } from './Sequencias'
 import { LembretesCliente } from './LembretesCliente'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
 import { DistribuicaoConversas } from './DistribuicaoConversas'
@@ -520,6 +521,7 @@ export function Configuracoes() {
     ] },
     { id: 'rotina', titulo: 'Rotina da equipe', resumo: 'O que pede atenção e o que falhou', secoes: [
       { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
+      { id: 'workflows', titulo: 'Workflows de tarefas', dica: 'Várias tarefas de uma vez no caso: perícia, exigência do INSS, petição inicial.', corpo: <SequenciasDeTarefas /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
       ...(gestor ? [{ id: 'conversas-whatsapp', titulo: 'Conversas do WhatsApp', dica: 'Quem recebe cada conversa nova do WhatsApp, do site e do Lead Ads.', corpo: <DistribuicaoConversas /> }] : []),
       ...(gestor ? [{ id: 'migracao', titulo: 'Migração de dados', dica: 'Traga clientes, casos e prazos da planilha ou do sistema anterior, conferindo antes de gravar.', corpo: <Migracao /> }] : []),
