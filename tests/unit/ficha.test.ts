@@ -1,4 +1,4 @@
-import { diferencas, etapaDeExigencia, prazoInterno, protocoloDoCaso, textoEvento, validarExigencia, validarProtocolo, valorParaEdicao } from '../../src/data/ficha'
+import { contratoFechadoEm, contratosPrimeiro, diferencas, etapaDeExigencia, prazoInterno, protocoloDoCaso, textoEvento, validarExigencia, validarProtocolo, valorParaEdicao } from '../../src/data/ficha'
 import type { CampoDef } from '../../src/data/campos'
 
 const defs: CampoDef[] = [
@@ -71,5 +71,23 @@ describe('andamento: protocolo, exigência e via', () => {
     expect(textoEvento({ evento: 'marco', de: 'protocolo', para: '2026-11-20', detalhe: '123', quem: null, em: '' })).toBe('Protocolo registrado: 123')
     expect(textoEvento({ evento: 'exigencia', de: null, para: '2026-12-01', detalhe: 'Laudo', quem: null, em: '' })).toBe('Exigência registrada (prazo fatal 01/12/2026): Laudo')
     expect(textoEvento({ evento: 'via', de: 'administrativo', para: 'judicial', detalhe: 'Caso novo aberto em judicial · Indeferido', quem: null, em: '' })).toBe('Aberto um caso novo na via “judicial” (Indeferido)')
+  })
+})
+
+describe('contratoFechadoEm (hiadv69)', () => {
+  const ev = (de: string, para: string | null, em: string) => ({ evento: 'contrato', de, para, detalhe: null, quem: null, em })
+  it('sem registro, null', () => { expect(contratoFechadoEm([{ evento: 'status', de: null, para: 'pendente', detalhe: null, quem: null, em: '2026-11-01T00:00:00Z' }])).toBeNull() })
+  it('usa o registro mais recente', () => {
+    expect(contratoFechadoEm([ev('fechado', '2026-12-01', '2026-12-01T10:00:00Z'), ev('fechado', '2026-12-10', '2026-12-10T10:00:00Z')])).toBe('2026-12-10')
+  })
+  it('desfeito depois do fechado, null', () => {
+    expect(contratoFechadoEm([ev('desfeito', null, '2026-12-11T10:00:00Z'), ev('fechado', '2026-12-10', '2026-12-10T10:00:00Z')])).toBeNull()
+  })
+})
+
+describe('contratosPrimeiro', () => {
+  it('põe os modelos de contrato e honorários na frente, mantendo a ordem', () => {
+    const m = ['Procuração', 'Contrato de honorários', 'Declaração', 'Honorários de êxito'].map((titulo) => ({ titulo }))
+    expect(contratosPrimeiro(m).map((x) => x.titulo)).toEqual(['Contrato de honorários', 'Honorários de êxito', 'Procuração', 'Declaração'])
   })
 })

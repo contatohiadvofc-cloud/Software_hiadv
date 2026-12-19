@@ -27,6 +27,7 @@ import { BotaoCopiarLink } from '../shell/Abas'
 import { LinhaDoTempoCaso } from './LinhaDoTempoCaso'
 import { mascaraCep, mascaraCnpj, mascaraCpf, mascaraDocumento, mascaraNb, mascaraTelefone } from '../data/mascaras'
 import { nomeProduto } from '../data/cadastro'
+import { BotaoContrato, FecharContrato } from './FecharContrato'
 import { ComMencoes, DICA_MENCAO, TextoComMencao } from '../design/components/TextoComMencao'
 import { useMencionar, usePessoasMencao } from '../lib/mencionar'
 
@@ -464,9 +465,11 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
   const api = useApi()
   const { perfil } = useSessao()
   const qc = useQueryClient()
+  const [contrato, setContrato] = useState(false)
   const atualizar = () => {
     qc.invalidateQueries({ queryKey: ['ficha', perfil?.escritorioId, f.id] })
     qc.invalidateQueries({ queryKey: ['quadro', perfil?.escritorioId, f.area] })
+    qc.invalidateQueries({ queryKey: ['linha'] })
   }
 
   return (
@@ -478,7 +481,10 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
         {f.numeroCnj && <span className="muted processo-cnj">Processo {numeroProcessoTela(f.numeroCnj)}</span>}
         {f.numeroCnj && <BotaoCopiar texto={numeroProcessoTela(f.numeroCnj)} />}
         {f.clienteId && <Link to="/clientes/$id" params={{ id: f.clienteId }} className="ficha-cliente-link">Editar cliente</Link>}
+        <BotaoContrato f={f} aberto={contrato} aoAlternar={() => setContrato((v) => !v)} />
       </div>
+
+      {contrato && <FecharContrato key={`ct-${f.id}`} f={f} aoMudar={atualizar} aoFechar={() => setContrato(false)} />}
 
       <Passagem key={`pb-${f.id}-${f.status}`} f={f} aoMudar={atualizar} aoFechar={aoFechar} />
 

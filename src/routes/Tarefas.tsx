@@ -34,7 +34,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
         </button>
       ) : <span className="tarefa-check-44" aria-hidden="true" />}
       <button type="button" className="texto tarefa-abrir" onClick={() => aoAbrir(t)}>
-        <span className="titulo">{t.titulo}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
+        <span className="titulo">{t.titulo}{t.prioridade === 'alta' && <span className="tarefa-fatal tarefa-prioridade">Prioridade alta</span>}{t.fatal && <span className="tarefa-fatal">Prazo fatal</span>}{t.fatal && <span className="tarefa-conferido">{t.conferidoPor ? ' · conferido' : ' · a conferir'}</span>}</span>
         {t.fatal && <span className="sub num tarefa-datas">{datasDoPrazo(t)}</span>}
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
       </button>

@@ -19,6 +19,7 @@ import { destaquesDoCartao, type Quadro } from './quadro'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, type Ficha } from './ficha'
 import type { CampoDef, TipoCampo } from './campos'
 import { internoDe, type CasoVinculo, type Pessoa, type Tarefa, type TipoTarefa } from './tarefas'
+import { lerPasso, passoParaServidor, type Sequencia } from './sequencias'
 import type { Mencao } from './mencoes'
 import type { ProcessoCompleto } from './processos'
 import type { Situacao } from './central'
@@ -390,6 +391,27 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
       okOuErro(verificar(r))
     },
+    async tarefaSequencias() {
+      const r = await sb.rpc('tarefa_sequencias_lista')
+      if (faltaNoBanco(r.error)) return null
+      return ((verificar(r) ?? []) as Record<string, unknown>[]).map((s): Sequencia => ({
+        id: String(s.id), nome: String(s.nome ?? ''), referencia: String(s.referencia ?? 'Início'), ativo: s.ativo !== false, ordem: Number(s.ordem ?? 0),
+        passos: ((s.passos ?? []) as Record<string, unknown>[]).map(lerPasso),
+      }))
+    },
+    async salvarSequencia(s) {
+      const r = await sb.rpc('tarefa_sequencia_salvar', { p: { id: s.id ?? null, nome: s.nome.trim(), referencia: s.referencia.trim(), ativo: s.ativo ?? true, passos: s.passos.map(passoParaServidor) } })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async aplicarSequencia(casoId, sequenciaId, base, tarefas) {
+      const passos = tarefas.filter((t) => t.incluir).map((t) => ({ n: t.n, tipo_id: t.tipoId, titulo: t.nome, dias: t.dias, prioridade: t.prioridade, responsavel: t.responsavel || null, detalhe: t.detalhe, prazo: t.prazo }))
+      const r = await sb.rpc('caso_aplicar_sequencia', { p_caso: casoId, p_sequencia: sequenciaId, p_data_base: base, p_passos: passos })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      const d = verificar(r) as { ok?: boolean; erro?: string; criadas?: number; repetidas?: number } | null
+      okOuErro(d)
+      return { criadas: Number(d?.criadas ?? 0), repetidas: Number(d?.repetidas ?? 0) }
+    },
     async definirTipoTarefa(tarefaId, tipoId) {
       const r = await sb.rpc('tarefa_definir_tipo', { p_tarefa: tarefaId, p_tipo: tipoId })
       if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
@@ -477,13 +499,16 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const ler = (cols: string) => { let q = sb.from('tarefas').select(cols).eq('status', 'aberta').limit(500); if (pessoa) q = q.eq('responsavel', pessoa); return q }
       // hiadv30: conferência do prazo; sem a coluna no banco, cai no caminho antigo.
       // hiadv51: caso da tarefa; sem a coluna, segue sem ela.
-      let r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em, caso_id, tipo_id')
+      // hiadv62: prioridade; sem a coluna, segue sem ela.
+      let r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em, caso_id, tipo_id, prioridade')
+      if (faltaNoBanco(r.error)) r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em, caso_id, tipo_id')
       if (faltaNoBanco(r.error)) r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id, conferido_por, conferido_em')
       if (faltaNoBanco(r.error)) r = await ler('id, titulo, detalhe, prazo, prazo_fatal, responsavel, cliente_id')
       return ((verificar(r) ?? []) as unknown as Record<string, unknown>[]).map((t) => ({
         id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null,
         prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, interno: internoDe(t.prazo, t.prazo_fatal), responsavel: (t.responsavel as string) ?? null, clienteId: (t.cliente_id as string) ?? null,
         conferidoPor: (t.conferido_por as string) ?? null, conferidoEm: (t.conferido_em as string) ?? null, casoId: (t.caso_id as string) ?? null, tipoId: (t.tipo_id as string) ?? null,
+        prioridade: (t.prioridade as Tarefa['prioridade']) ?? null,
       }))
     },
     async criarTarefa(n) {
@@ -549,6 +574,9 @@ export function criarApiSupabase(url: string, chave: string): Api {
     },
     async arquivarCaso(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_caso_arquivar', { p_id: id, p_desfazer: desfazer })))
+    },
+    async fecharContratoCaso(id, data) {
+      okOuErro(verificar(await sb.rpc('hiadv_caso_contrato_fechar', { p_caso: id, p_data: data })))
     },
     async excluirTarefa(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_tarefa_arquivar', { p_id: id, p_desfazer: desfazer })))
