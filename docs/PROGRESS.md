@@ -462,3 +462,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] "Mostrar concluídos": prazos de tarefas feitas passam a vir (apagados), junto com perícias e audiências realizadas; desmarcar esconde tudo o que já foi feito.
 - [x] Feriados nacionais (fixos, Carnaval, Sexta-feira Santa, Corpus Christi) e os do escritório aparecem no calendário (número em vermelho, nome no computador e no título do dia); recesso forense de 20/12 a 20/01 com fundo mais escuro. A contagem de prazo continua no servidor. Lógica única em `src/data/feriados.ts`, usada também pela prévia.
 - [x] Sem SQL novo. Testes: tests/unit/agenda-filtros.test.ts e agenda.spec.ts.
+
+## 19/12/2026 · Central HiAdv sem cara de IA
+- Ficha do escritório: sem a faixa azul no topo (fundo branco com linha embaixo), avatar redondo neutro sem a "aba de pasta", fechar como botão discreto, selos nos tons normais (verde, âmbar, vermelho).
+- Resumo da ficha sem caixas dentro da ficha: plano, saúde e uso separados por linhas finas; anotação como texto.
+- Abas da ficha só com sublinhado; filtros da Central e os `.segmentos` de todo o app (Adesões, Financeiro, Peças, Caixa, Painel do INSS, Novo no dia...) no mesmo seletor segmentado do PR 45.
+- Passo atual do "Novo escritório" sem bolinha preta cheia; "Pós-venda" passou a botão secundário (uma ação primária por tela).
+- Testes: tsc, lint, vitest 842, Playwright 784 passados.
