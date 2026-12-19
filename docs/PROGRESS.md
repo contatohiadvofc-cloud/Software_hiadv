@@ -514,3 +514,10 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 - [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
 - [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
 - [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.
+
+## Tarefas: fila "Fatais a conferir" (19/12/2026)
+
+- [x] Novo número "Fatais a conferir" no topo de Tarefas: conta os prazos fatais abertos que ninguém conferiu, de toda a equipe que a pessoa vê (seja qual for o filtro "Mostrar tarefas de").
+- [x] Ao clicar, a lista vira a fila de conferência, do fatal mais próximo ao mais distante, com o botão "Conferir" na própria linha (com Desfazer). Busca e tipo continuam valendo.
+- [x] Sem SQL novo: usa `hiadv_prazo_conferir` (hiadv30). Lógica em `aConferir` (src/data/tarefas.ts).
+- [x] Testes: tests/unit/tarefas-conferir.test.ts e tests/e2e/tarefas-conferir.spec.ts.

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import './trabalho.css'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparTarefas, aplicarTipo, datasDoPrazo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
+import { aConferir, agruparTarefas, aplicarTipo, datasDoPrazo, filtrarTarefas, nomeDe, tarefasPorDia, validarTarefaCampo, type NovaTarefa, type Pessoa, type Tarefa } from '../data/tarefas'
 import { CampoTipoTarefa, useTiposTarefa } from './TipoTarefa'
 import { diaSP } from '../data/seuDia'
 import { diaSemanaBR, mesBR, semanasDoMes } from '../data/datas'
@@ -25,7 +25,7 @@ import { focarAoMontar } from '../lib/foco'
 
 const VAZIA: NovaTarefa = { titulo: '', responsavel: '', prazo: '', detalhe: '' }
 
-function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }: { t: Tarefa; equipe: Pessoa[]; urgente: boolean; agora: Date; aoConcluir: (t: Tarefa) => void; aoAbrir: (t: Tarefa) => void; podeConcluir: boolean }) {
+function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir, aoConferir }: { t: Tarefa; equipe: Pessoa[]; urgente: boolean; agora: Date; aoConcluir: (t: Tarefa) => void; aoAbrir: (t: Tarefa) => void; podeConcluir: boolean; aoConferir?: (t: Tarefa) => void }) {
   return (
     <li className="hv-row tarefa">
       {podeConcluir ? (
@@ -40,11 +40,13 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir }:
       </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>
       <span className="quem">{nomeDe(t.responsavel, equipe)}</span>
+      {aoConferir && <Button size="sm" variant="secondary" className="tarefa-conferir" aria-label={`Marcar como conferido: ${t.titulo}`} onClick={() => aoConferir(t)}>Conferir</Button>}
     </li>
   )
 }
 
 type VisaoTarefas = 'lista' | 'quadro' | 'calendario'
+const A_CONFERIR = 'a-conferir'
 
 /** No calendário, o prazo fatal aparece no dia do interno (marcado "Interno") e no dia do fatal. */
 function ItemDoDia({ t, dia, aoAbrir }: { t: Tarefa; dia: string; aoAbrir: (t: Tarefa) => void }) {
@@ -137,6 +139,9 @@ export function Tarefas() {
   const chave = ['tarefas', perfil?.escritorioId, pessoa]
   const equipe = useQuery({ queryKey: ['equipe', perfil?.escritorioId], queryFn: () => api.equipe(), enabled: !!perfil, staleTime: 10 * 60_000 })
   const q = useQuery({ queryKey: chave, queryFn: () => api.tarefas(pessoa), enabled: !!perfil })
+  // Fila de conferência: os prazos fatais de toda a equipe que a pessoa vê, seja qual for o filtro "Mostrar tarefas de".
+  const daEquipe = useQuery({ queryKey: ['tarefas', perfil?.escritorioId, null], queryFn: () => api.tarefas(null), enabled: !!perfil && pessoa !== null })
+  const fila = useMemo(() => aConferir((pessoa === null ? q.data : daEquipe.data) ?? []), [pessoa, q.data, daEquipe.data])
   const [abriuVindo, setAbriuVindo] = useState(false)
   useEffect(() => {
     if (!vindo.t || abriuVindo || !q.data) return
@@ -147,6 +152,8 @@ export function Tarefas() {
   const agora = useMemo(() => new Date(q.dataUpdatedAt || Date.now()), [q.dataUpdatedAt])
   const filtradas = useMemo(() => filtrarTarefas(q.data ?? [], busca).filter((t) => !tipoFiltro || (tipoFiltro === 'sem' ? !t.tipoId : t.tipoId === tipoFiltro)), [q.data, busca, tipoFiltro])
   const g = useMemo(() => agruparTarefas(filtradas, agora), [filtradas, agora])
+  const conferindo = grupo === A_CONFERIR
+  const filaFiltrada = useMemo(() => filtrarTarefas(fila, busca).filter((t) => !tipoFiltro || (tipoFiltro === 'sem' ? !t.tipoId : t.tipoId === tipoFiltro)), [fila, busca, tipoFiltro])
   const total = q.data?.length ?? 0
   // ?t=<id>: a menção da Caixa de entrada abre a tarefa direto (mesmo que seja de outra pessoa)
   const [pedida, setPedida] = useState(() => new URLSearchParams(location.search).get('t'))
@@ -185,6 +192,17 @@ export function Tarefas() {
     },
     onSettled: atualizarListas,
   })
+
+  const conferir = useMutation({
+    mutationFn: (v: { id: string; desfazer: boolean }) => api.conferirPrazo(v.id, v.desfazer),
+    onError: (e) => toast(`Não foi possível registrar: ${(e as Error).message}`, 'danger'),
+    onSettled: () => { atualizarListas(); qc.invalidateQueries({ queryKey: ['atencao'] }) },
+  })
+  function conferirPrazo(t: Tarefa) {
+    conferir.mutate({ id: t.id, desfazer: false }, {
+      onSuccess: () => toast('Prazo conferido.', 'neutral', { rotulo: 'Desfazer', fazer: () => conferir.mutate({ id: t.id, desfazer: true }) }),
+    })
+  }
 
   function concluir(t: Tarefa) {
     mudar.mutate({ id: t.id, status: 'feita' }, {
@@ -230,12 +248,13 @@ export function Tarefas() {
         </div>
       </div>
 
-      {q.isSuccess && total > 0 && (
+      {q.isSuccess && (total > 0 || fila.length > 0) && (
         <Indicadores rotulo="Tarefas por prazo" ativo={grupo} aoEscolher={setGrupo} itens={[
           { id: 'Atrasadas', rotulo: 'Atrasadas', valor: g.atrasadas.length, tom: g.atrasadas.length ? 'risco' : undefined },
           { id: 'Hoje', rotulo: 'Para hoje', valor: g.hoje.length, tom: g.hoje.length ? 'atencao' : undefined },
           { id: 'Próximos 7 dias', rotulo: 'Próximos 7 dias', valor: g.semana.length },
           { id: 'Sem data', rotulo: 'Sem data', valor: g.semData.length },
+          { id: A_CONFERIR, rotulo: 'Fatais a conferir', valor: fila.length, tom: fila.length ? 'atencao' : undefined },
         ]} />
       )}
       <Panel>
@@ -263,15 +282,24 @@ export function Tarefas() {
         </div>
         {q.isLoading && <Carregando painel texto="Carregando…" />}
         {q.isError && <ErrorState onRetry={() => q.refetch()} />}
-        {q.isSuccess && total === 0 && <Empty title="Nenhuma tarefa aberta aqui." action={podeCriar ? <Button onClick={abrirNova}>Nova tarefa</Button> : undefined}>Tudo em dia.</Empty>}
-        {q.isSuccess && total > 0 && filtradas.length === 0 && <Empty title="Nenhuma tarefa encontrada.">Tente outra palavra.</Empty>}
-        {q.isSuccess && filtradas.length > 0 && visao === 'lista' && grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => itens.length > 0 && (
+        {conferindo && q.isSuccess && (
+          filaFiltrada.length === 0
+            ? <Empty title="Nenhum prazo fatal a conferir.">Tudo conferido.</Empty>
+            : <div>
+                <h3 className="hv-group-title"><span>Prazos fatais a conferir</span><span>{filaFiltrada.length}</span></h3>
+                <p className="hv-hint tarefas-conferir-dica">De toda a equipe, seja qual for o filtro acima.</p>
+                <ul className="seu-dia-lista">{filaFiltrada.map((t) => <Linha key={t.id} t={t} equipe={pessoas} urgente={!!t.prazo && t.prazo <= diaSP(agora)} agora={agora} aoConcluir={concluir} aoAbrir={setAberta} podeConcluir={false} aoConferir={podeConcluir ? conferirPrazo : undefined} />)}</ul>
+              </div>
+        )}
+        {!conferindo && q.isSuccess && total === 0 && <Empty title="Nenhuma tarefa aberta aqui." action={podeCriar ? <Button onClick={abrirNova}>Nova tarefa</Button> : undefined}>Tudo em dia.</Empty>}
+        {!conferindo && q.isSuccess && total > 0 && filtradas.length === 0 && <Empty title="Nenhuma tarefa encontrada.">Tente outra palavra.</Empty>}
+        {!conferindo && q.isSuccess && filtradas.length > 0 && visao === 'lista' && grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => itens.length > 0 && (
           <div key={titulo}>
             <h3 className="hv-group-title"><span>{titulo}</span><span>{itens.length}</span></h3>
             <ul className="seu-dia-lista">{itens.map((t) => <Linha key={t.id} t={t} equipe={pessoas} urgente={urgente} agora={agora} aoConcluir={concluir} aoAbrir={setAberta} podeConcluir={podeConcluir} />)}</ul>
           </div>
         ))}
-        {q.isSuccess && filtradas.length > 0 && visao === 'quadro' && (
+        {!conferindo && q.isSuccess && filtradas.length > 0 && visao === 'quadro' && (
           <div className="quadro tarefas-quadro" role="region" aria-label="Tarefas por prazo">
             {grupos.filter(([titulo]) => !grupo || grupo === titulo).map(([titulo, itens, urgente]) => (
               <section key={titulo} className="coluna coluna-tarefas" aria-label={`${titulo}: ${itens.length}`}>
@@ -290,7 +318,7 @@ export function Tarefas() {
             ))}
           </div>
         )}
-        {q.isSuccess && filtradas.length > 0 && visao === 'calendario' && <Calendario tarefas={filtradas} aoAbrir={setAberta} hoje={diaSP(agora)} />}
+        {!conferindo && q.isSuccess && filtradas.length > 0 && visao === 'calendario' && <Calendario tarefas={filtradas} aoAbrir={setAberta} hoje={diaSP(agora)} />}
       </Panel>
 
       <DetalheTarefa tarefa={aberta} equipe={pessoas} aoFechar={() => setAberta(null)} />

@@ -27,6 +27,12 @@ span.tarefa-check-44 { width: 44px; }
 .tarefa-abrir:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; border-radius: var(--r-sm); }
 .tarefas-barra { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
 .tarefas-busca { flex: 1 1 220px; min-height: 44px; max-width: 420px; }
+/* fila "Fatais a conferir": a linha ganha a coluna do botão Conferir */
+.hv-row.tarefa:has(.tarefa-conferir) { grid-template-columns: 44px minmax(0, 1fr) 120px 96px auto; }
+@media (max-width: 720px) {
+  .hv-row.tarefa:has(.tarefa-conferir) { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'check texto quando' 'check quem conferir'; }
+  .hv-row.tarefa .tarefa-conferir { grid-area: conferir; justify-self: end; }
+}
 .tarefa-aviso-fatal { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
 .tarefa-confirmar { padding: var(--s-3); border: 1px solid var(--danger); border-radius: var(--r); background: var(--danger-soft); }
 .tarefa-confirmar p { margin: 0 0 var(--s-2); }
@@ -211,3 +217,4 @@ button.caixa-item { width: 100%; border: 0; background: none; font: inherit; tex
   .cart-tabela td[data-rotulo="Processo"] { display: block; }
   .cart-tabela td[data-rotulo="Processo"]::before { content: none; }
 }
+.tarefas-conferir-dica { margin: 0; padding: var(--s-2) var(--s-4) 0; }
