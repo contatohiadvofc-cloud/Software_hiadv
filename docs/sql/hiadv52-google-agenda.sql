@@ -167,11 +167,11 @@ end $$;
 
 -- Lote da fila (deduplicado), com o compromisso e quem deve recebê-lo, já minimizado no banco.
 create or replace function public.google_agenda_lote(p_limite int default 100) returns json language plpgsql security definer set search_path to 'public' as $$
-declare v_ids bigint[];
+declare v_ids bigint[]; v_saida json;
 begin
   select array_agg(id) into v_ids from (select id from public.google_agenda_fila order by criado_em limit p_limite for update skip locked) f;
   if v_ids is null then return '[]'::json; end if;
-  return (with itens as (
+  v_saida := (with itens as (
     select distinct on (f.escritorio_id, f.origem, f.ref_id) f.escritorio_id, f.origem, f.ref_id from public.google_agenda_fila f where f.id = any(v_ids)
   ), dados as (
     select i.*, coalesce(a.nivel, 'iniciais') nivel, coalesce(a.equipe_tudo, false) equipe_tudo,
@@ -193,8 +193,10 @@ begin
                  and (d.equipe_tudo or lower(coalesce(d.dado ->> 'responsavel', '')) = c.email
                       or exists (select 1 from public.google_agenda_eventos e where e.escritorio_id = c.escritorio_id and e.email = c.email and e.origem = d.origem and e.ref_id = d.ref_id))))), '[]'::json) j
     from dados d
-  ), apaga as (delete from public.google_agenda_fila where id = any(v_ids))
+  )
   select j from saida);
+  delete from public.google_agenda_fila where id = any(v_ids);
+  return v_saida;
 end $$;
 -- Quem deixou de ser responsável continua na lista acima enquanto tiver o evento: assim a função apaga o evento dele.
 
