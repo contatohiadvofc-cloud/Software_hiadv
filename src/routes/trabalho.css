@@ -27,6 +27,12 @@ span.tarefa-check-44 { width: 44px; }
 .tarefa-abrir:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; border-radius: var(--r-sm); }
 .tarefas-barra { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
 .tarefas-busca { flex: 1 1 220px; min-height: 44px; max-width: 420px; }
+/* fila "Fatais a conferir": a linha ganha a coluna do botão Conferir */
+.hv-row.tarefa:has(.tarefa-conferir) { grid-template-columns: 44px minmax(0, 1fr) 120px 96px auto; }
+@media (max-width: 720px) {
+  .hv-row.tarefa:has(.tarefa-conferir) { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'check texto quando' 'check quem conferir'; }
+  .hv-row.tarefa .tarefa-conferir { grid-area: conferir; justify-self: end; }
+}
 .tarefa-aviso-fatal { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
 .tarefa-confirmar { padding: var(--s-3); border: 1px solid var(--danger); border-radius: var(--r); background: var(--danger-soft); }
 .tarefa-confirmar p { margin: 0 0 var(--s-2); }
@@ -167,7 +173,18 @@ span.tarefa-check-44 { width: 44px; }
 .pecas-resumo dd { margin: 0; }
 .pecas-confirmo { display: flex; gap: 8px; align-items: flex-start; }
 .pecas-caso { margin-top: 8px; }
+button.caixa-item { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.caixa-lista li[data-lida] .caixa-titulo { font-weight: 500; color: var(--ink-2); }
+.caixa-nova { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
 
+/* hiadv69: Fechar contrato na ficha do caso */
+.ficha-contrato-selo { border: 0; cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 600; }
+.ficha-contrato-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); counter-reset: passo; }
+.ficha-contrato-passos > li { counter-increment: passo; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3); }
+.ficha-contrato-passos > li > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.ficha-contrato-passos > li > div strong::before { content: counter(passo) '. '; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ficha-contrato-passos .muted { font-size: var(--fs-sm); }
+.ficha-contrato-passos .ficha-check-form { margin: 0; }
 /* indicadores do funil de Atendimentos */
 .funil-faixa { list-style: none; margin: 0; padding: 0 var(--s-4) var(--s-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
 .funil-etapa { display: flex; flex-direction: column; gap: 2px; padding: var(--s-3); border-radius: var(--r); background: var(--bg); position: relative; min-width: 0; }
@@ -199,4 +216,22 @@ span.tarefa-check-44 { width: 44px; }
   .cart-tabela td::before { content: attr(data-rotulo); color: var(--ink-2); font-size: var(--fs-xs); }
   .cart-tabela td[data-rotulo="Processo"] { display: block; }
   .cart-tabela td[data-rotulo="Processo"]::before { content: none; }
+}
+
+/* Monitor GERID: cota de protocolos ativos (hiadv88) */
+.gerid-cota { display: grid; gap: 6px; padding: 12px 16px; }
+.gerid-cota p { margin: 0; }
+.gerid-cota-topo { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gerid-cota-barra { height: 8px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+.gerid-cota-barra > span { display: block; height: 100%; background: var(--accent); }
+.gerid-cota[data-estado='perto'] .gerid-cota-barra > span { background: var(--warning-solid); }
+.gerid-cota[data-estado='cheia'] .gerid-cota-barra > span { background: var(--danger-solid); }
+.gerid-cota-aviso { color: var(--warning); font-weight: 600; }
+.gerid-cota[data-estado='cheia'] .gerid-cota-aviso { color: var(--danger); }
+.tarefas-conferir-dica { margin: 0; padding: var(--s-2) var(--s-4) 0; }
+/* rótulo "Responsável" em cima do nome (no celular fica na mesma linha) */
+.hv-row.tarefa .quem-rotulo { display: block; font-size: var(--fs-xs); color: var(--ink-3); line-height: 1.2; }
+@media (max-width: 720px) {
+  .hv-row.tarefa .quem-rotulo { display: inline; font-size: inherit; }
+  .hv-row.tarefa .quem-rotulo::after { content: ': '; }
 }

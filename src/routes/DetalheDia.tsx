@@ -8,12 +8,14 @@ import { useToast } from '../design/components/Toast'
 import { rotuloEtapa } from '../data/quadro'
 import { nomeDe } from '../data/tarefas'
 import { nomeLimpo } from '../data/clientes'
+import { nomeProduto } from '../data/cadastro'
 import { dataBR, type AlvoDia } from '../data/seuDia'
 import { FichaCaso } from './FichaCaso'
 import { BotaoCopiarLink } from '../shell/Abas'
 import { focarAoMontar } from '../lib/foco'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
 import { CampoData } from '../design/components/CampoData'
+import { PericiaMedica } from './PericiaMedica'
 
 /**
  * Detalhe de um item do "Seu dia" ou do "Precisa de atenção".
@@ -75,7 +77,10 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
     editar.mutate({ id: tarefa.id, d: rasc })
   }
 
-  const casoDoAlvo = alvo?.casoId ?? null
+  // Perícia: o caso vem da ficha da perícia (hiadv86), quando o servidor tem.
+  const fichaPericia = useQuery({ queryKey: ['pericia-ficha', eid, alvo?.refId], queryFn: () => api.periciaFicha(alvo!.refId!), enabled: !!perfil && alvo?.origem === 'pericia' && !!alvo.refId, retry: false })
+  const casoDoAlvo = alvo?.casoId ?? fichaPericia.data?.casoId ?? null
+  const casoInfo = casoDoAlvo ? cliente.data?.casos.find((k) => k.id === casoDoAlvo) ?? null : null
   const casos = cliente.data?.casos ?? []
   const nomeCliente = cliente.data ? nomeLimpo(cliente.data.cliente.nome) : comp ? nomeLimpo(comp.cliente) : null
   const dia = tarefa?.prazo ?? alvo?.dia ?? null
@@ -108,14 +113,20 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
               <div><dt>{alvo.origem === 'tarefa' || alvo.origem === 'atencao' ? 'Prazo' : 'Data'}</dt><dd>{dataBR(dia)}{alvo.hora ? ` às ${alvo.hora}` : ''}</dd></div>
               {responsavel && <div><dt>Responsável</dt><dd>{responsavel}</dd></div>}
               {nomeCliente && <div><dt>Cliente</dt><dd>{clienteId ? <Link to="/clientes/$id" params={{ id: clienteId }} className="hv-link" onClick={aoFechar}>{nomeCliente}</Link> : nomeCliente}</dd></div>}
+              {casoDoAlvo && alvo.origem !== 'tarefa' && (
+                <div><dt>Caso</dt><dd><button type="button" className="hv-link detalhe-dia-link" onClick={() => setCaso({ id: casoDoAlvo, nome: nomeCliente ?? alvo.titulo })}>
+                  {casoInfo ? `${nomeProduto(casoInfo.produto) ?? 'Caso'} (${rotuloEtapa(casoInfo.status)})` : 'Abrir caso'}</button></dd></div>
+              )}
               {local && <div><dt>Local</dt><dd>{local}</dd></div>}
-              {detalhe && <div data-largo="true"><dt>{alvo.origem === 'tarefa' ? 'Detalhe' : 'Informações'}</dt><dd className="detalhe-dia-texto">{detalhe}</dd></div>}
+              {detalhe && detalhe !== local && <div data-largo="true"><dt>{alvo.origem === 'tarefa' ? 'Detalhe' : 'Informações'}</dt><dd className="detalhe-dia-texto">{detalhe}</dd></div>}
             </dl>
 
             {tarefa?.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe.data ?? []} />}
+            {alvo.origem === 'pericia' && alvo.refId && <PericiaMedica key={alvo.refId} periciaId={alvo.refId} />}
             {alvo.origem === 'tarefa' && alvo.refId && tarefas.isLoading && <p className="muted" role="status">Carregando a tarefa…</p>}
+            {clienteId && cliente.isError && <p className="hv-error" role="alert">Não deu para carregar o cliente desta tarefa. {(cliente.error as Error)?.message}</p>}
 
-            {(casoDoAlvo || casos.length > 0) && (
+            {((casoDoAlvo && alvo.origem === 'tarefa') || (!casoDoAlvo && casos.length > 0)) && (
               <section aria-labelledby="detalhe-casos">
                 <h3 id="detalhe-casos">{casoDoAlvo || casos.length === 1 ? 'Caso' : 'Casos do cliente'}</h3>
                 <ul className="seu-dia-lista">

@@ -2,6 +2,19 @@ import { INSTRUCAO_TRIAGEM } from './triagemPublicacao'
 
 /** Pedidos à IA (usados no servidor, na função "ia"). A IA só escreve rascunhos para o advogado revisar. */
 
+/** Leitura do laudo pericial: o que a IA deve fazer (o servidor usa o mesmo texto; mantenha os dois iguais). */
+export const INSTRUCAO_LAUDO = [
+  'Leia o laudo pericial médico abaixo e preencha os campos pedidos, em português do Brasil, frases curtas.',
+  '"conclusao": "favoravel" se o perito reconhece a incapacidade ou a redução da capacidade alegada pelo segurado; "desfavoravel" se nega; "parcial" se reconhece só em parte (por exemplo, temporária quando se pedia permanente, ou só parte das lesões); null se o texto não permitir dizer.',
+  '"resumo": em até duas frases, o que o perito concluiu, sem opinião sua.',
+  '"perguntas": para cada item, "resposta" é "sim", "nao" ou "incerto" (quando o texto não permite dizer), e "motivo" é o trecho do laudo ou o motivo, em até 200 caracteres.',
+  '"respondeu_quesitos": o laudo responde a todos os quesitos que transcreve? "examinou_membro": descreve o exame físico da região afetada? "conclusao_coerente": a conclusão bate com os achados descritos? "considerou_exames": cita e analisa exames, laudos ou atestados? "analisou_profissao": considera a profissão ou a atividade habitual do segurado?',
+  'Não invente fatos, CIDs, datas ou exames que não estejam no texto. Na dúvida, use "incerto".',
+].join('\n')
+
+/** Limite do PDF do laudo enviado à IA (a API aceita mais; o laudo costuma ter poucas páginas). */
+export const MAX_PDF_LAUDO = 10 * 1024 * 1024
+
 export type AcaoIA = 'resumo_intimacao' | 'quesitos' | 'minuta' | 'resumo_documento'
 export const ACOES_IA: { id: AcaoIA; nome: string; dica: string }[] = [
   { id: 'quesitos', nome: 'Quesitos para a perícia', dica: 'Use o caso, a profissão na época do fato e os exames que tiver.' },
@@ -19,8 +32,11 @@ export type PedidoIA = {
   /** Dados do caso já conhecidos pelo HiAdv (benefício, área, etapa, nome do cliente). */
   caso?: Record<string, string | null | undefined>
   arquivos?: { nome: string; texto: string }[]
-  /** "blocos": o resumo de intimação volta em três blocos e com tarefas sugeridas (dados, não texto) */
-  formato?: 'blocos'
+  /** "blocos": o resumo de intimação volta em três blocos e com tarefas sugeridas (dados, não texto).
+   *  "laudo": o resumo de documento volta como sugestão da avaliação do laudo pericial (dados, não texto). */
+  formato?: 'blocos' | 'laudo'
+  /** só no formato "laudo": o PDF do laudo, em base64, lido pela IA como documento */
+  pdf?: { nome: string; base64: string }
   /** nomes dos tipos de tarefa do escritório, para a IA escolher um */
   tipos?: string[]
 }
@@ -52,10 +68,15 @@ export function montarPedidoIA(p: PedidoIA): { sistema: string; mensagem: string
   const texto = (p.texto ?? '').trim()
   const instrucao = (p.instrucao ?? '').trim()
   const arquivos = (p.arquivos ?? []).filter((a) => a.texto?.trim())
-  if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
+  const laudo = p.acao === 'resumo_documento' && p.formato === 'laudo'
+  const pdf = laudo && p.pdf?.base64 ? p.pdf : null
+  if (pdf && pdf.base64.length > Math.ceil(MAX_PDF_LAUDO / 3) * 4) throw new Error('O PDF passou de 10 MB. Cole o texto do laudo.')
+  if (laudo && !texto && !pdf) throw new Error('Escolha o PDF do laudo ou cole o texto.')
+  if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length && !pdf) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
   if (p.acao === 'minuta' && !instrucao) throw new Error('Diga qual peça você quer e o que ela precisa conter.')
   const blocos = p.acao === 'resumo_intimacao' && p.formato === 'blocos'
-  const partes: string[] = [`TAREFA: ${blocos ? INSTRUCAO_TRIAGEM : TAREFA[p.acao]}`]
+  const partes: string[] = [`TAREFA: ${blocos ? INSTRUCAO_TRIAGEM : laudo ? INSTRUCAO_LAUDO : TAREFA[p.acao]}`]
+  if (pdf) partes.push(`O LAUDO ESTÁ NO PDF ANEXO "${pdf.nome.slice(0, 120)}".`)
   const tipos = blocos ? (p.tipos ?? []).map((t) => String(t).replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 40) : []
   if (tipos.length) partes.push('TIPOS DE TAREFA DO ESCRITÓRIO:\n' + tipos.map((t) => `- ${t}`).join('\n'))
   const caso = Object.entries(p.caso ?? {}).filter(([, v]) => v && String(v).trim())

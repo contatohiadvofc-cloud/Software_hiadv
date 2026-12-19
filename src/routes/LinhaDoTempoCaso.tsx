@@ -16,6 +16,8 @@ import { nomeLimpo } from '../data/clientes'
 import type { Ficha } from '../data/ficha'
 import { DetalheTarefa } from './DetalheTarefa'
 import { AplicarSequencia, useSequencias } from './Sequencias'
+import { DICA_MENCAO, TextoComMencao } from '../design/components/TextoComMencao'
+import { useMencionar, usePessoasMencao } from '../lib/mencionar'
 
 const POR_PAGINA = 25
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -135,10 +137,13 @@ function NovaTarefaCaso({ aberta, aoFechar, f, processoId }: { aberta: boolean; 
   const tipos = useTiposTarefa().data ?? null
   const [r, setR] = useState({ titulo: '', prazo: '', responsavel: perfil?.email ?? '', detalhe: '', tipoId: null as string | null })
   const [erro, setErro] = useState<{ campo: 'titulo' | 'prazo' | null; mensagem: string } | null>(null)
+  const mencionaveis = usePessoasMencao()
+  const mencionar = useMencionar()
   const criar = useMutation({
     mutationFn: () => api.criarTarefa({ ...r, titulo: r.titulo.trim(), processoId, casoId: f.id }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       for (const k of ['linha', 'tarefas', 'seu-dia', 'atencao', 'cliente']) qc.invalidateQueries({ queryKey: [k] })
+      if (res?.id) void mencionar({ origem: 'tarefa', origemId: res.id, titulo: r.titulo.trim(), texto: r.detalhe, antes: '' })
       toast('Tarefa criada neste caso.'); setR({ titulo: '', prazo: '', responsavel: perfil?.email ?? '', detalhe: '', tipoId: null }); aoFechar()
     },
     onError: (e) => setErro({ campo: null, mensagem: (e as Error).message }),
@@ -176,7 +181,8 @@ function NovaTarefaCaso({ aberta, aoFechar, f, processoId }: { aberta: boolean; 
         </div>
         <div className="hv-field">
           <label htmlFor="ntc-detalhe">Detalhe e anotações</label>
-          <textarea id="ntc-detalhe" className="hv-input textarea" rows={3} maxLength={2000} value={r.detalhe} onChange={(e) => setR({ ...r, detalhe: e.target.value })} />
+          <TextoComMencao id="ntc-detalhe" className="hv-input textarea" rows={3} maxLength={2000} valor={r.detalhe} aoMudar={(v) => setR((x) => ({ ...x, detalhe: v }))} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="ntc-detalhe-dica" />
+          <p id="ntc-detalhe-dica" className="hv-hint">{DICA_MENCAO}</p>
         </div>
         {erro && !erro.campo && <p className="hv-error" role="alert">{erro.mensagem}</p>}
         <div className="catalogo-linha">

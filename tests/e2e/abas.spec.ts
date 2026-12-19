@@ -107,6 +107,24 @@ test('menu da esquerda: a divisória muda a largura e ela fica guardada', async 
   await expect.poll(async () => (await menu.boundingBox())!.width).toBe(antes + 72)
 })
 
+test('menu da esquerda recolhe para só ícones e volta com ícone e texto', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computador', 'só no computador')
+  await simularSupabase(page, {})
+  await entrar(page)
+  const menu = page.getByRole('navigation', { name: 'Navegação principal' })
+  const aberto = (await menu.boundingBox())!.width
+  await menu.getByRole('button', { name: 'Recolher o menu' }).click()
+  await expect.poll(async () => (await menu.boundingBox())!.width).toBe(68)
+  // o nome continua para quem usa leitor de tela, e o link funciona
+  await menu.getByRole('link', { name: 'Clientes' }).click()
+  await expect(page).toHaveURL(/\/clientes$/)
+  await page.reload()
+  await expect.poll(async () => (await menu.boundingBox())!.width).toBe(68)
+  await menu.getByRole('button', { name: 'Abrir o menu' }).click()
+  await expect.poll(async () => (await menu.boundingBox())!.width).toBe(aberto)
+  await expect(menu.getByText('Clientes', { exact: true })).toBeVisible()
+})
+
 test('links: abrir o link de uma tarefa ou de uma perícia cai direto nela, e o botão copia o link', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'computador', 'um projeto basta')
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])

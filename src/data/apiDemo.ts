@@ -20,10 +20,13 @@ import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, type TipoLixeira } from './lixeira'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
+import { lerPercentual, percentualOutros, validarCompartilhamento, validarParceiro, validarRepasse, type AcessoParceiro, type Compartilhamento, type Parceiro } from './parceiros'
 import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
+import { feriadoNacional } from './feriados'
+import type { TarefaFatal } from './fatais'
 import { lerValor as lerValorCausa, type ProcessoCarteira } from './carteira'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -31,12 +34,13 @@ import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './
 import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
-import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
+import { destaquesDoCartao, itensDoCartao, nomeDaEtapa, registrarRotulos, type CasoCard, type Etapa, type ExtraCartao } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { diaDoPasso, type PassoSequencia, type Sequencia } from './sequencias'
+import { citadosNovos, comUsuarios, validarUsuario, type Mencao } from './mencoes'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
@@ -47,10 +51,17 @@ import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
+import { escolher, validarDistribuicao, type Distribuicao } from './distribuicao'
+import { nomeConfere, nomeNaEquipe, type TestesCentral } from './exclusao'
+import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
+import { validarNovaChave, type ChaveApi } from './apiPublica'
+import { validarPerito, type LinhaPerito, type PericiaFicha, type Perito } from './pericias'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 /** Horário de acesso da demonstração: começa desligado, como no servidor. */
+/** Chaves da API pública no modo demonstração (nada sai do navegador). */
+const CHAVES_API_DEMO: ChaveApi[] = []
 const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
 
 const EQUIPE_DEMO: MembroAcesso[] = [
@@ -58,11 +69,24 @@ const EQUIPE_DEMO: MembroAcesso[] = [
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
   { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis', papel: 'colaborador', fundador: false, ativo: true, preset: 'estagiario', permissoes: PRESETS.estagiario.matriz, ultimoAcesso: null },
   { email: 'paulo@parceiro.exemplo.br', nome: 'Paulo Nunes', papel: 'parceiro', fundador: false, ativo: true, preset: 'leitura', permissoes: limitarMatriz('parceiro', PRESETS.leitura.matriz), ultimoAcesso: null },
+  { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza', papel: 'colaborador', fundador: false, ativo: false, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-10-02T14:20:00Z' },
 ]
+/** Pessoas excluídas (hiadv85): somem de Equipe e acessos e ficam com "(conta excluída)" no histórico. */
+const EXCLUIDOS_DEMO = new Set<string>()
+/** Escritórios de teste da Central (hiadv85). */
+const TESTES_DEMO: TestesCentral = {
+  parados: [
+    { id: 'teste-rocha', nome: 'Rocha Advocacia (demonstração)', cidade: 'Chapecó/SC', situacao: 'teste', testeAte: new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10), ultimoUso: new Date(Date.now() - 60 * 864e5).toISOString(), pessoas: 2, clientes: 3 },
+    { id: 'teste-lopes', nome: 'Lopes & Faria (demonstração)', cidade: 'Concórdia/SC', situacao: 'suspenso', testeAte: new Date(Date.now() - 12 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 },
+  ],
+  excluidos: [
+    { id: 'teste-mattos', nome: 'Mattos Advogados (demonstração)', cidade: 'Joaçaba/SC', excluidoEm: new Date(Date.now() - 62 * 864e5).toISOString(), excluidoPor: 'felipe@hiadv.exemplo.br', apagarEm: new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10) },
+  ],
+}
 const hojeDemo = () => new Date().toISOString().slice(0, 10)
 const LEADS: Lead[] = [
-  { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString() },
-  { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString() },
+  { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString(), distribuicao: 'vez' },
+  { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString(), distribuicao: 'retorno:40' },
   { id: 'ld3', nome: 'Sérgio Batista', telefone: null, origem: 'Site', area: 'judicial', assunto: 'Auxílio-doença negado.', etapa: 'proposta', motivoPerda: null, responsavel: null, proximoContato: null, clienteId: null, criadoEm: new Date(Date.now() - 9 * 864e5).toISOString() },
 ]
 const diasAtras = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
@@ -156,6 +180,9 @@ const ETAPAS: Record<string, Etapa[]> = {
     { status: 'impugnar laudo', ordem: 8, final: false, pedeMotivo: false }, { status: 'ag. julgamento', ordem: 9, final: false, pedeMotivo: false },
   ],
 }
+/** Etapas da área em ordem, renumeradas 1..n (a demonstração guarda as mudanças do Gestor só na memória). */
+const etapasEmOrdem = (area: string) => (ETAPAS[area] ?? []).sort((a, b) => a.ordem - b.ordem).map((e, i) => Object.assign(e, { ordem: i + 1 }))
+const ETAPA_AREAS = ['administrativo', 'judicial', 'trabalhista', 'civel', 'bancario', 'penal', 'extrajudicial']
 const CASOS: CasoCard[] = [
   { id: 'k1', cliente: 'Bruno Teixeira', status: 'protocolado', dias: 12, produto: 'Reclamação trabalhista', numeroCnj: null, gateOk: 4, gateTotal: 5 },
   { id: 'k2', cliente: 'Carla Mendes', status: 'ag. documentação', dias: 19, produto: 'Reclamação trabalhista', numeroCnj: null, gateOk: 2, gateTotal: 5 },
@@ -167,6 +194,23 @@ const CASOS: CasoCard[] = [
   { id: 'k8', cliente: 'José Lima', status: 'impugnar laudo', dias: 3, produto: 'Auxílio-acidente', numeroCnj: null, gateOk: 6, gateTotal: 6 },
 ]
 const AREA_DO_CASO: Record<string, string> = { k1: 'trabalhista', k2: 'trabalhista', k3: 'trabalhista', k4: 'trabalhista', k5: 'trabalhista', k6: 'administrativo', k7: 'administrativo', k8: 'judicial' }
+
+// O que mais o cartão mostra na demonstração (hiadv87) e a escolha de cada área (sem escolha = padrão).
+const CARTAO: Record<string, string[] | null> = {}
+const horaDemo = (n: number, h: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10) + `T${String(h + 3).padStart(2, '0')}:30:00Z`
+function extraDemo(id: string): ExtraCartao {
+  const R: Record<string, ExtraCartao> = {
+    k1: { responsavel: 'rafael@silvaprado.exemplo.br', responsavelNome: 'Rafael Souza', prazo: dia(-1), prazoFatal: true, tarefas: 2, telefone: '(49) 99922-0101', entrada: dia(-40) },
+    k2: { responsavel: 'marcos@silvaprado.exemplo.br', responsavelNome: 'Marcos Lima', prazo: dia(-2), prazoFatal: false, tarefas: 1, telefone: '(49) 99922-0102', entrada: dia(-25) },
+    k3: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(12), prazoFatal: false, tarefas: 1, agendaTipo: 'Audiência', agendaEm: horaDemo(0, 14), telefone: '(49) 99922-0103', entrada: dia(-60) },
+    k4: { responsavel: 'rafael@silvaprado.exemplo.br', responsavelNome: 'Rafael Souza', prazo: dia(6), prazoFatal: true, tarefas: 1, entrada: dia(-90) },
+    k5: { responsavel: 'julia@silvaprado.exemplo.br', responsavelNome: 'Júlia Reis', tarefas: 0, agendaTipo: 'Audiência', agendaEm: horaDemo(6, 10), entrada: dia(-8) },
+    k6: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(3), prazoFatal: false, tarefas: 2, agendaTipo: 'Perícia', agendaEm: horaDemo(0, 9), telefone: '(49) 99922-0106', nb: '712.345.678-9', der: dia(-70), entrada: dia(-120) },
+    k7: { responsavel: 'julia@silvaprado.exemplo.br', responsavelNome: 'Júlia Reis', prazo: dia(9), prazoFatal: false, tarefas: 1, telefone: '(49) 99922-0107', entrada: dia(-22) },
+    k8: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(0), prazoFatal: true, tarefas: 1, nb: '698.112.334-0', der: dia(-200), entrada: dia(-300) },
+  }
+  return R[id] ?? {}
+}
 
 const MOTIVOS = ['Dispensa sem justa causa', 'Pedido de demissão', 'Justa causa', 'Rescisão indireta', 'Acordo (art. 484-A)', 'Término de contrato', 'Ainda trabalha']
 const DEFS: Record<string, CampoDef[]> = {
@@ -230,6 +274,8 @@ function emailDemo(): string {
   const v = papelDemo()
   return v === 'fundador' ? 'fundador@hiadv.exemplo.br' : v === 'colaborador' ? MARCOS : v === 'parceiro' ? 'paulo@parceiro.exemplo.br' : ANA
 }
+/** Prova do aceite do termo na demo (IP e navegador), por e-mail do parceiro. */
+const ACEITE_DEMO = new Map<string | null, { ip: string; navegador: string | null }>()
 function auditarDemo(tipo: string, acao: string, alvo: string, alvoNome: string | null) {
   const quem = emailDemo()
   AUDITORIA_DEMO.unshift({ em: new Date().toISOString(), quem, nome: NOMES_DEMO[quem] ?? quem, tipo, acao, alvo, alvoNome })
@@ -266,6 +312,30 @@ const grupoDe = (l: Lancamento): GrupoDre => categoriaDe(l)?.grupo ?? (l.sentido
 const travado = (d: string | null) => !!d && FECHAMENTOS_DEMO.some((f) => f.mes === d.slice(0, 7))
 /** Boletos da demonstração: nada sai do aparelho; o link aponta para a página do Asaas sandbox só como exemplo. */
 const COBRANCAS_DEMO: CobrancaParcela[] = []
+/** hiadv84 na demonstração: o Paulo (parceiro com login, previdenciário) tem a Rita Moura; a Marina ainda não entra no HiAdv. */
+const PARCEIROS_DEMO: Parceiro[] = [
+  { id: 'pa1', nome: 'Paulo Nunes', email: 'paulo@parceiro.exemplo.br', oab: 'OAB/SC 98.765', telefone: '49999220001', areas: ['administrativo', 'judicial'], percentualPadrao: 30, observacao: 'Perícias e audiências na região de Chapecó.', ativo: true, temLogin: true, aceitouEm: null, casosAtivos: 0 },
+  { id: 'pa2', nome: 'Marina Costa', email: 'marina@costa.exemplo.br', oab: 'OAB/SC 45.321', telefone: '49999220002', areas: ['trabalhista'], percentualPadrao: 40, observacao: null, ativo: true, temLogin: false, aceitouEm: null, casosAtivos: 0 },
+]
+type CompDemo = { id: string; caso: string; parceiro: string; percentual: number | null; veDocumentos: boolean; veFinanceiro: boolean; expiraEm: string | null; em: string; por: string; revogadoEm: string | null }
+const COMPART_DEMO: CompDemo[] = [
+  { id: 'cp1', caso: 'k6', parceiro: 'pa1', percentual: 30, veDocumentos: true, veFinanceiro: true, expiraEm: null, em: '2026-12-01T13:00:00Z', por: 'ana@silvaprado.exemplo.br', revogadoEm: null },
+]
+/** Lançamento de repasse → parceiro. */
+const REPASSE_DEMO = new Map<string, string>()
+/** O honorário h1 é do caso da Rita Moura (k6). */
+const CASO_DO_HONORARIO: Record<string, string> = { h1: 'k6' }
+const hojeSP = () => diaSP(new Date())
+const situacaoComp = (c: CompDemo): Compartilhamento['situacao'] => {
+  const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)
+  return c.revogadoEm ? 'revogado' : !p?.ativo ? 'inativo' : c.expiraEm && c.expiraEm < hojeSP() ? 'vencido' : 'ativo'
+}
+/** Casos que o parceiro da demonstração vê agora (com o termo aceito). */
+const casosDoParceiroDemo = () => {
+  const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+  if (!p?.aceitouEm) return new Set<string>()
+  return new Set(COMPART_DEMO.filter((c) => c.parceiro === p.id && situacaoComp(c) === 'ativo').map((c) => c.caso))
+}
 const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { clienteId: string })[] = [
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
@@ -350,7 +420,43 @@ const EQUIPE: Pessoa[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado' }, { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza' },
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima' }, { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis' },
 ]
+const MENCOES_DEMO: Mencao[] = [
+  { id: 'mc1', origem: 'tarefa', origemId: 't2', de: 'rafael@silvaprado.exemplo.br', deNome: 'Rafael Souza', titulo: 'Contestação', trecho: 'Minuta pronta na pasta. @anaprado revisa a parte das horas extras antes de protocolar?', criadoEm: new Date(Date.now() - 25 * 6e4).toISOString(), lidaEm: null },
+  { id: 'mc2', origem: 'caso', origemId: 'k2', de: 'julia@silvaprado.exemplo.br', deNome: 'Júlia Reis', titulo: 'Carla Mendes · trabalhista', trecho: 'Documentos conferidos. @anaprado pode passar para a petição.', criadoEm: new Date(Date.now() - 20 * 3600e3).toISOString(), lidaEm: null },
+  { id: 'mc3', origem: 'conversa', origemId: 'cv-equipe', de: 'marcos@silvaprado.exemplo.br', deNome: 'Marcos Lima', titulo: 'Equipe Silva & Prado', trecho: '@anaprado a perícia do Paulo foi remarcada para quinta às 14h.', criadoEm: new Date(Date.now() - 2 * 864e5).toISOString(), lidaEm: new Date(Date.now() - 2 * 864e5).toISOString() },
+]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
+let DIST_DEMO: Omit<Distribuicao, 'pessoas' | 'agora' | 'expediente'> & { pessoas: Array<Pick<Distribuicao['pessoas'][number], 'email' | 'incluida' | 'horario'>> } | null = null
+function distribuicaoDemo(): Distribuicao {
+  const abertas = (email: string) => LEADS.filter((l) => l.responsavel === email && ['novo', 'conversa', 'proposta'].includes(l.etapa)).length
+  const salvo = DIST_DEMO
+  const ordem = salvo ? [...salvo.pessoas.map((p) => p.email), ...EQUIPE.map((p) => p.email).filter((e) => !salvo.pessoas.some((p) => p.email === e))] : EQUIPE.map((p) => p.email)
+  const pessoas = ordem.map((email) => {
+    const s = salvo?.pessoas.find((p) => p.email === email)
+    return { email, nome: EQUIPE.find((p) => p.email === email)?.nome ?? email, incluida: salvo ? !!s?.incluida : true, horario: s?.horario ? { ...s.horario, dias: [...s.horario.dias] } : null, abertas: abertas(email) }
+  })
+  const base = salvo ?? { configurado: false, modo: 'carga' as const, retornoDias: 90, ultimo: null }
+  // Expediente do escritório: o mesmo do Horário de acesso (hiadv65).
+  const ex = HORARIO_DEMO.expediente
+  const expediente = { dias: [...ex.dias] as number[], inicio: ex.inicio, fim: ex.fim }
+  return { ...base, expediente, pessoas, agora: base.configurado ? escolher({ ...base, expediente, pessoas }, new Date()) : null }
+}
+
+// Automações prontas da demonstração: nascem pausadas; a simulação mostra exemplos fictícios e nada é criado.
+type EstadoAuto = { ativo: boolean; parametros: Parametros; simuladaEm: string | null; simuladaParametros: Parametros | null; simuladaTotal: number | null; ligadaEm: string | null; ligadaPor: string | null }
+const AUTOMACOES_DEMO: Record<string, EstadoAuto> = {}
+const EXEMPLOS_AUTO: Record<string, { titulo: string; detalhe: string }[]> = {
+  pericia_preparo: [{ titulo: 'Preparar a perícia · Rita Moura', detalhe: 'Preparo criado com o roteiro de sempre.' }],
+  audiencia_preparo: [{ titulo: 'Preparar a audiência · Bruno Teixeira', detalhe: 'Preparo criado com o roteiro de sempre.' }],
+  caso_parado: [{ titulo: 'Revisar caso parado · Paula Nunes', detalhe: 'O caso está em "Análise de documentos" sem movimento há 34 dias.' }],
+  prazo_fatal_perto: [{ titulo: 'Conferir prazo fatal · Contestação', detalhe: 'O prazo fatal é amanhã e a tarefa ainda está aberta (responsável: Rafael Souza).' }],
+  caso_novo_conferir: [{ titulo: 'Conferir dados e documentos · Lúcia Farias', detalhe: 'Caso novo em "Triagem". Confira os dados do cliente e os documentos antes de seguir.' }],
+  atendimento_sem_resposta: [{ titulo: 'Responder atendimento · Contato do site', detalhe: 'O contato espera resposta há 26 horas.' }],
+  honorario_vencido: [{ titulo: 'Cobrar parcela · Carla Mendes', detalhe: 'Mensagem pronta para revisar e enviar (nada é enviado sozinho): Olá, Carla! Lembramos que a parcela 2/6, de R$ 450,00, venceu há 4 dias. Se já pagou, desconsidere.' }],
+  cliente_sem_novidade: [{ titulo: 'Atualizar o cliente · José Lima', detalhe: 'Mensagem pronta para revisar e enviar (nada é enviado sozinho): Olá, José! Passando para contar que o seu caso segue na etapa "Aguardando perícia".' }],
+  beneficio_concedido: [{ titulo: 'Conferir implantação e cálculo · Rita Moura', detalhe: 'O caso chegou em "Concedido". Confira a implantação, a DIB e o cálculo dos atrasados.' }],
+  caso_concluido: [],
+}
 function tarefasDemo() {
   TAREFAS ??= [
     { id: 't1', titulo: 'Pedir CTPS ao cliente', detalhe: 'Carla Mendes · trabalhista', prazo: dia(-2), fatal: false, responsavel: EQUIPE[2].email, status: 'aberta' },
@@ -405,6 +511,12 @@ const CASO_DA_TAREFA: Record<string, string> = { t1: 'k2', t2: 'k1', t3: 'k8', t
 const CRIADA_HA: Record<string, number> = { t1: 6, t2: 9, t3: 5, t4: 2, t5: 3, t6: 1, t7: 10, tp1: 0, t8: 4, t9: 15, t10: 20 }
 const PROCESSO_DO_CASO: Record<string, string> = { k6: 'p1', k1: 'p2', k8: 'p3' }
 // Só na carteira da prévia: um processo encerrado e um parado, para as abas terem o que mostrar.
+// Fatais passados da prévia: [pessoa (índice de EQUIPE), há quantos dias venceu, dias de atraso na conclusão (negativo = antes; null = ainda aberto)].
+const FATAIS_HISTORICO_DEMO: [number, number, number | null][] = [
+  [0, 4, -1], [0, 9, 0], [0, 15, -2], [0, 22, -1], [0, 31, 0], [0, 47, -3], [0, 60, 2],
+  [1, 6, -1], [1, 12, 1], [1, 18, -2], [1, 26, null], [1, 40, 0],
+  [2, 5, 0], [2, 14, -1], [2, 33, -1], [3, 8, -2], [3, 20, 0],
+]
 const CARTEIRA_EXTRA_DEMO = [
   { id: 'p4', clienteId: 'c5', numeroCnj: '00007891220245120002', classe: 'Ação trabalhista', orgao: '1ª Vara do Trabalho de Exemplo', ativo: false, resultado: 'Acordo homologado' as string | null, novidade: haDias(40) as string | null },
   { id: 'p5', clienteId: 'c4', numeroCnj: '50034567820254047212', classe: 'Procedimento do Juizado Especial Cível', orgao: '1ª Vara Federal de Joaçaba', ativo: true, resultado: null as string | null, novidade: haDias(95) as string | null },
@@ -421,20 +533,9 @@ function dia(n: number): string {
 
 /** Na prévia, o que não conta no prazo: fim de semana, feriados nacionais, Carnaval e o recesso forense
  *  de 20/12 a 20/01 (CPC, art. 220). O servidor de verdade usa a tabela de feriados do escritório. */
-const FERIADOS_FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
-/** Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi, contados a partir da Páscoa. */
-function feriadosMoveis(ano: number): string[] {
-  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451)
-  const mes = Math.floor((h + l - 7 * m + 114) / 31), diaP = ((h + l - 7 * m + 114) % 31) + 1
-  const pascoa = Date.UTC(ano, mes - 1, diaP, 12)
-  return [-48, -47, -2, 60].map((n) => new Date(pascoa + n * 86400000).toISOString().slice(0, 10))
-}
 function naoContaDemo(d: Date): boolean {
   const iso = d.toISOString().slice(0, 10), md = iso.slice(5)
-  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || FERIADOS_FIXOS.includes(md) || md >= '12-20' || md <= '01-20' ||
-    feriadosMoveis(d.getUTCFullYear()).includes(iso)
+  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || md >= '12-20' || md <= '01-20' || feriadoNacional(iso) !== null
 }
 /** Prazo fatal da prévia daqui a `n` dias, empurrado para o próximo dia que conta. */
 function fatalDemo(n: number): string {
@@ -448,6 +549,36 @@ export function diasUteisDemo(inicio: string, n: number): string {
   let k = 0
   while (k < n) { d.setUTCDate(d.getUTCDate() + 1); if (!naoContaDemo(d)) k++ }
   return d.toISOString().slice(0, 10)
+}
+
+// Peritos da prévia: nomes, CRMs e varas FICTÍCIOS (marcados "Demo"); nada de perito real.
+const PERITOS_DEMO: Perito[] = [
+  { id: 'pe1', nome: 'Carla Demo Ribas', crm: '90001', crmUf: 'SC', rqe: '90011', especialidades: ['ortopedia'], atuacao: '1ª Vara Federal de Joaçaba', observacao: null, ativo: true, pericias: 0 },
+  { id: 'pe2', nome: 'Bruno Demo Faria', crm: '90002', crmUf: 'SC', rqe: null, especialidades: ['medicina_trabalho'], atuacao: '1ª Vara Federal de Joaçaba; Vara Única de Capinzal', observacao: 'Costuma marcar perícias às 8h.', ativo: true, pericias: 0 },
+  { id: 'pe3', nome: 'Sílvia Demo Prates', crm: '90003', crmUf: 'SC', rqe: '90033', especialidades: ['psiquiatria'], atuacao: 'Vara Única de Capinzal', observacao: null, ativo: true, pericias: 0 },
+]
+const V1 = '1ª Vara Federal de Joaçaba', V2 = 'Vara Única de Capinzal'
+/** Histórico fictício para o painel: perícias antigas com laudo. */
+const HIST_PERITOS: LinhaPerito[] = [
+  { id: 'h1', peritoId: 'pe1', vara: V1, dataHora: `${dia(-160)}T12:00:00Z`, casoId: null, cliente: 'Carla Mendes', cids: ['S82.1'], entregueEm: dia(-139), conclusao: 'favoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: true, considerou_exames: true, analisou_profissao: true }, impugnacao: 'nao_impugnado' },
+  { id: 'h2', peritoId: 'pe1', vara: V1, dataHora: `${dia(-120)}T12:00:00Z`, casoId: null, cliente: 'Diego Alves', cids: ['S62.3'], entregueEm: dia(-101), conclusao: 'parcial', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: false, considerou_exames: true, analisou_profissao: false }, impugnacao: 'rejeitada' },
+  { id: 'h3', peritoId: 'pe1', vara: V1, dataHora: `${dia(-70)}T12:00:00Z`, casoId: null, cliente: 'Lúcia Farias', cids: ['M75.1'], entregueEm: dia(-48), conclusao: 'favoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: true, considerou_exames: true, analisou_profissao: true }, impugnacao: 'nao_impugnado' },
+  { id: 'h4', peritoId: 'pe2', vara: V1, dataHora: `${dia(-150)}T12:00:00Z`, casoId: null, cliente: 'Ana Ribeiro', cids: ['S82.1'], entregueEm: dia(-105), conclusao: 'desfavoravel', avaliacao: { respondeu_quesitos: false, examinou_membro: false, conclusao_coerente: false, considerou_exames: false, analisou_profissao: true }, impugnacao: 'acolhida' },
+  { id: 'h5', peritoId: 'pe2', vara: V2, dataHora: `${dia(-100)}T12:00:00Z`, casoId: null, cliente: 'Paula Nunes', cids: ['M54.5'], entregueEm: dia(-62), conclusao: 'desfavoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: false, conclusao_coerente: false, considerou_exames: true, analisou_profissao: false }, impugnacao: 'rejeitada' },
+  { id: 'h6', peritoId: 'pe2', vara: V2, dataHora: `${dia(-45)}T12:00:00Z`, casoId: null, cliente: 'Carla Mendes', cids: ['S92.0'], entregueEm: dia(-10), conclusao: 'parcial', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: false, considerou_exames: false, analisou_profissao: false }, impugnacao: 'pendente' },
+  { id: 'h7', peritoId: 'pe3', vara: V2, dataHora: `${dia(-90)}T12:00:00Z`, casoId: null, cliente: 'Diego Alves', cids: ['F32.2'], entregueEm: dia(-76), conclusao: 'favoravel', avaliacao: { respondeu_quesitos: true, examinou_membro: true, conclusao_coerente: true, considerou_exames: true, analisou_profissao: true }, impugnacao: 'nao_impugnado' },
+]
+/** Fichas das perícias da Agenda da prévia (p2 judicial com perito do trabalho e CID ortopédico: mostra o aviso). */
+const FICHAS_PERICIA: Record<string, PericiaFicha> = {
+  p1: { id: 'p1', tipo: 'medica', dataHora: `${dia(0)}T12:30:00Z`, status: 'agendada', casoId: 'k6', area: 'administrativo', peritoId: null, vara: null, justica: null, cids: ['S82.1'], cidsSugeridos: [], nomeacaoIntimadaEm: null, preparo: { orientado: true, exames: true }, preparoAuto: {}, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p2: { id: 'p2', tipo: 'medica', dataHora: `${dia(3)}T16:15:00Z`, status: 'agendada', casoId: 'k8', area: 'judicial', peritoId: 'pe2', vara: V1, justica: 'federal', cids: ['S82.1', 'M23.2'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-4), preparo: {}, preparoAuto: { quesitos: 'Tarefa concluída', exames: 'Ressonância do joelho.pdf' }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p0: { id: 'p0', tipo: 'medica', dataHora: `${dia(-5)}T13:00:00Z`, status: 'realizada', casoId: 'k1', area: 'judicial', peritoId: 'pe1', vara: V1, justica: 'federal', cids: ['S62.3'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-40), preparo: { quesitos: true, assistente: true, orientado: true, exames: true, laudos: true, receitas: true, cat: true }, preparoAuto: {}, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+}
+const CLIENTE_PERICIA: Record<string, string> = { p0: 'Bruno Teixeira', p1: 'Rita Moura', p2: 'José Lima' }
+const fichaDemo = (id: string): PericiaFicha => {
+  const f = FICHAS_PERICIA[id]
+  if (!f) throw new Error('Perícia não encontrada.')
+  return f
 }
 
 function ler(): boolean { try { return sessionStorage.getItem('hiadv-demo') === '1' } catch { return false } }
@@ -485,6 +616,7 @@ export function criarApiDemo(): Api {
   const avisar = () => ouvintes.forEach((f) => f(logado))
 
   let chaveInss: import('./inss').ChaveInss = { ativa: false }
+  let geridFaixa = 0
   const minutasDemo: Minuta[] = [{
     id: 'mn1', casoId: 'k2', cliente: 'Carla Mendes', titulo: 'Petição inicial trabalhista · Carla Mendes', status: 'rascunho', criadoEm: new Date().toISOString(),
     aprovadoPor: null, aprovadoEm: null, protocoloNumero: null, protocoloEm: null, protocoloMsg: null, faltas: ['comarca'],
@@ -512,6 +644,14 @@ export function criarApiDemo(): Api {
     async inssChave() { return chaveInss },
     async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')) },
     async inssChaveRevogar() { chaveInss = { ativa: false } },
+    // Monitor GERID na demonstração: escritório no Júnior (15), com 13 protocolos ativos, para mostrar o aviso de 80%.
+    async geridCota() { return { cota: 15 + geridFaixa, usados: 13, faixa: geridFaixa, base: 15, cheiaDesde: null, bloqueiaNovos: false } },
+    async geridContratar(faixa) {
+      if (faixa === geridFaixa) throw new Error('Essa já é a faixa do escritório.')
+      geridFaixa = faixa
+      return { cobranca: null }
+    },
+    async centralGeridFaixa(_id, faixa) { geridFaixa = faixa },
     ...suporteDemo((id) => CLIENTES.find((c) => c.id === id)?.nome ?? null, (id) => [...PORTAIS.values()].some((p) => p.cliente === id) || id === 'c1'),
     async temSessao() { return logado },
     async entrar(_email, senha) {
@@ -572,7 +712,14 @@ export function criarApiDemo(): Api {
       ]
     },
     async quadro(area) {
-      return { etapas: ETAPAS[area] ?? [], casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
+      registrarRotulos(area, ETAPAS[area] ?? [])
+      const defs = DEFS[area] ?? []
+      const itens = itensDoCartao(area, CARTAO[area] ?? null, defs)
+      const doCartao = defs.filter((d) => itens.includes(`campo:${d.chave}`)).map((d) => ({ ...d, noCartao: true }))
+      return {
+        etapas: etapasEmOrdem(area).map((e) => ({ ...e })), itens,
+        casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, extra: extraDemo(c.id), destaques: destaquesDoCartao(doCartao, CAMPOS[c.id]) })),
+      }
     },
     async moverCaso(id, status) {
       const c = CASOS.find((x) => x.id === id)
@@ -590,6 +737,12 @@ export function criarApiDemo(): Api {
         processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
         cliente: cli ? { id: cli.id, nome: cli.nome } : null, andamentos, tarefas, casos,
       }
+    },
+    async tarefasFatais(desde): Promise<TarefaFatal[]> {
+      // prévia: os fatais das tarefas de exemplo e um histórico fictício dos últimos meses
+      const atuais = tarefasDemo().filter((t) => t.fatal && t.prazo).map((t) => ({ responsavel: t.responsavel ?? null, prazoFatal: String(t.prazo), status: t.status, concluidaEm: t.status === 'feita' ? `${dia(-1)}T18:00:00Z` : null }))
+      const hist = FATAIS_HISTORICO_DEMO.map(([quem, n, atraso]) => ({ responsavel: EQUIPE[quem].email, prazoFatal: dia(-n), status: atraso === null ? 'aberta' : 'feita', concluidaEm: atraso === null ? null : `${dia(-n + atraso)}T18:00:00Z` }))
+      return [...atuais, ...hist].filter((t) => t.prazoFatal >= desde)
     },
     async carteiraProcessos(): Promise<ProcessoCarteira[]> {
       const nome = (email: string) => EQUIPE.find((e) => e.email === email)?.nome ?? email.split('@')[0]
@@ -723,7 +876,7 @@ export function criarApiDemo(): Api {
           return { item: `i${i}`, rotulo: r, feito, data: feito ? (m || dia(-3)) : null }
         }),
         historico: [...(HIST[id] ?? []), { evento: 'status', de: null, para: c.status, detalhe: null, quem: 'Ana Prado', em: new Date(Date.now() - c.dias * 86400000).toISOString() }],
-        etapas: ETAPAS[area] ?? [],
+        etapas: etapasEmOrdem(area).filter((e) => !e.oculta || e.status === c.status).map((e) => ({ ...e })),
       }
     },
     async salvarCampos(id, campos) {
@@ -816,7 +969,15 @@ export function criarApiDemo(): Api {
       ;(HIST[id] ??= []).unshift({ evento: 'via', de: AREA_DO_CASO[id], para: via, detalhe: `Caso novo aberto em ${via}${motivo.trim() ? ` · ${motivo.trim()}` : ''}`, quem: 'Ana Prado', em: agora })
       return novoId
     },
-    async equipe() { return EQUIPE.map((p) => ({ ...p })) },
+    async equipe() { return comUsuarios(EQUIPE.map((p) => ({ ...p, papel: EQUIPE_DEMO.find((x) => x.email === p.email)?.papel ?? (p.email.startsWith('ana@') ? 'master' : 'colaborador') }))).map((p) => EXCLUIDOS_DEMO.has(p.email) ? { ...p, nome: nomeNaEquipe(p.nome, true), usuario: null } : p) },
+    async mencionar(n) {
+      const equipe = comUsuarios(EQUIPE)
+      return citadosNovos(n.texto, n.antes).filter((u) => equipe.some((p) => p.usuario === u && !p.email.startsWith('ana@'))).length
+    },
+    async mencoes() { return MENCOES_DEMO.map((m) => ({ ...m })) },
+    async mencaoLida(id) { const m = MENCOES_DEMO.find((x) => x.id === id); if (m) m.lidaEm ??= new Date().toISOString() },
+    async mencoesLidasTodas() { for (const m of MENCOES_DEMO) m.lidaEm ??= new Date().toISOString() },
+    async meuUsuarioSalvar(u) { const e = validarUsuario(u); if (e) throw new Error(e); return u.trim().replace(/^@/, '').toLowerCase() },
     async tarefas(pessoa) {
       return tarefasDemo().filter((t) => t.status === 'aberta' && (!pessoa || t.responsavel === pessoa)).map(({ status: _s, ...t }) => ({ ...t }))
     },
@@ -829,6 +990,7 @@ export function criarApiDemo(): Api {
       const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null, clienteId: PROCESSOS_DEMO.find((x) => x.id === n.processoId)?.clienteId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
+      return { juntada: false, id: nova.id }
     },
     async conferirPrazo(id, desfazer = false) {
       const t = tarefasDemo().find((x) => x.id === id)
@@ -904,6 +1066,13 @@ export function criarApiDemo(): Api {
       const pessoas = [...new Set(AUDITORIA_DEMO.map((a) => a.quem))].sort()
       return { itens: filtrarAuditoria(AUDITORIA_DEMO, f), pessoas, tipos }
     },
+    async fecharContratoCaso(id, data) {
+      if (!CASOS.some((x) => x.id === id)) throw new Error('Caso não encontrado.')
+      if (data && data > new Date().toISOString().slice(0, 10)) throw new Error('Confira a data: não pode ser no futuro.')
+      ;(HIST[id] ??= []).unshift(data
+        ? { evento: 'contrato', de: 'fechado', para: data, detalhe: `Contrato fechado em ${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`, quem: 'Ana Prado', em: new Date().toISOString() }
+        : { evento: 'contrato', de: 'desfeito', para: null, detalhe: 'Registro de contrato fechado desfeito', quem: 'Ana Prado', em: new Date().toISOString() })
+    },
     async editarTarefa(id, d) {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')
@@ -928,7 +1097,7 @@ export function criarApiDemo(): Api {
     },
     async agenda(): Promise<Compromisso[]> {
       const x = (id: string, tipo: Compromisso['tipo'], titulo: string, cid: string, n: number, hora: string, local: string, quem: string): Compromisso =>
-        ({ id, tipo, titulo, cliente: CLIENTES.find((c) => c.id === cid)!.nome, clienteId: cid, dia: dia(n), hora, local, quem })
+        ({ id, tipo, titulo, cliente: CLIENTES.find((c) => c.id === cid)!.nome, clienteId: cid, dia: dia(n), hora, local, quem, responsavel: EQUIPE.find((e) => e.nome.startsWith(quem))?.email })
       return [
         x('p1', 'pericia', 'Perícia médica', 'c1', 0, '09:30', 'Central de Perícias · Joaçaba', 'Ana'),
         x('a1', 'audiencia', 'Audiência inicial', 'c5', 0, '14:00', 'Virtual · 1ª Vara do Trabalho', 'Rafael'),
@@ -937,6 +1106,8 @@ export function criarApiDemo(): Api {
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
         ...marcosDoPrazo({ ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' }, prazoInterno(dia(9), 2, '0000-01-01')),
+        { ...x('p0', 'pericia', 'Perícia médica', 'c2', -5, '10:00', 'Central de Perícias · Joaçaba', 'Rafael'), feito: true },
+        { ...x('t-pz0', 'prazo', 'Prazo: contrarrazões', 'c5', -3, '', '1ª Vara do Trabalho', 'Ana'), cliente: '', feito: true, marco: 'fatal' as const },
         ...COMPROMISSOS_DEMO,
       ]
     },
@@ -944,6 +1115,73 @@ export function criarApiDemo(): Api {
       const m = validarCompromisso(c)
       if (m) throw new Error(m)
       COMPROMISSOS_DEMO.push({ id: `${c.origem === 'pericia' ? 'p' : 'a'}n${Date.now()}`, tipo: c.origem, titulo: `${c.origem === 'pericia' ? 'Perícia' : 'Audiência'} ${nomeTipo(c.tipo, '').toLowerCase()}`.trim(), cliente: '', clienteId: null, dia: c.dia, hora: c.hora, local: [c.modo === 'virtual' && c.origem === 'audiencia' ? 'Virtual' : null, c.local.trim()].filter(Boolean).join(' · '), quem: 'Ana' })
+    },
+    async peritos() {
+      const contas = new Map<string, number>()
+      for (const l of [...HIST_PERITOS, ...Object.values(FICHAS_PERICIA)]) if (l.peritoId) contas.set(l.peritoId, (contas.get(l.peritoId) ?? 0) + 1)
+      return PERITOS_DEMO.map((p) => ({ ...p, especialidades: [...p.especialidades], pericias: contas.get(p.id) ?? 0 }))
+        .sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome))
+    },
+    async salvarPerito(r) {
+      const m = validarPerito(r)
+      if (m) throw new Error(m)
+      const crm = r.crm.replace(/\D/g, '').replace(/^0+/, '') || null
+      if (crm && PERITOS_DEMO.some((p) => p.crm === crm && p.crmUf === r.crmUf.toUpperCase() && p.id !== r.id)) throw new Error('Já existe um perito com este CRM.')
+      const dados = { nome: r.nome.trim(), crm, crmUf: crm ? r.crmUf.toUpperCase() : null, rqe: r.rqe.trim() || null, especialidades: [...new Set(r.especialidades)], atuacao: r.atuacao.trim() || null, observacao: r.observacao.trim() || null }
+      if (r.id) {
+        const p = PERITOS_DEMO.find((x) => x.id === r.id)
+        if (!p) throw new Error('Perito não encontrado.')
+        Object.assign(p, dados, { ativo: r.ativo ?? p.ativo })
+        return p.id
+      }
+      const id = `pe${Date.now()}`
+      PERITOS_DEMO.push({ id, ...dados, ativo: true, pericias: 0 })
+      return id
+    },
+    async periciaFicha(id) {
+      const f = FICHAS_PERICIA[id]
+      if (!f) return null
+      // como no servidor: quesitos e assistente marcam sozinhos quando a tarefa da perícia é concluída
+      const auto = { ...f.preparoAuto }
+      for (const t of f.tarefas) if ((t.tipo === 'quesitos' || t.tipo === 'assistente') && tarefasDemo().some((x) => x.id === t.id && x.status === 'feita')) auto[t.tipo] = 'Tarefa concluída'
+      return { ...f, cids: [...f.cids], preparo: { ...f.preparo }, preparoAuto: auto, avaliacao: { ...f.avaliacao }, tarefas: f.tarefas.map((t) => ({ ...t })) }
+    },
+    async salvarPericiaPerito(id, d) {
+      const f = fichaDemo(id)
+      if (d.peritoId && !PERITOS_DEMO.some((p) => p.id === d.peritoId)) throw new Error('Perito não encontrado.')
+      if (d.cids.length > 12) throw new Error('Confira os CIDs (ex.: S82.1, M75).')
+      Object.assign(f, { peritoId: d.peritoId, vara: d.vara.trim() || null, justica: d.justica, cids: [...d.cids], nomeacaoIntimadaEm: d.nomeacaoIntimadaEm })
+    },
+    async salvarPreparoPericia(id, preparo) { fichaDemo(id).preparo = { ...preparo } },
+    async avaliarLaudo(id, d) {
+      const f = fichaDemo(id)
+      if (!d.entregueEm) throw new Error('Informe quando o laudo foi entregue.')
+      if (d.entregueEm < f.dataHora.slice(0, 10)) throw new Error('O laudo não pode ser anterior à perícia.')
+      if (d.intimadoEm && d.intimadoEm < d.entregueEm) throw new Error('A intimação não pode ser antes da entrega do laudo.')
+      Object.assign(f, { conclusao: d.conclusao, laudoEntregueEm: d.entregueEm, laudoIntimadoEm: d.intimadoEm, avaliacao: { ...d.respostas, nota: d.nota.trim() || null },
+        impugnacao: f.impugnacao ?? (d.conclusao === 'favoravel' ? 'nao_impugnado' : 'pendente') })
+    },
+    async salvarImpugnacaoLaudo(id, r) { fichaDemo(id).impugnacao = r },
+    async criarTarefaPericia(id, tipo, inicio, dias) {
+      const f = fichaDemo(id)
+      if (!inicio) throw new Error('Informe a data da intimação.')
+      if (!Number.isInteger(dias) || dias < 1 || dias > 60) throw new Error('Use de 1 a 60 dias úteis.')
+      const ja = f.tarefas.find((t) => t.tipo === tipo)
+      if (ja) return { ja: true, prazo: ja.prazo ?? '' }
+      const prazo = diasUteisDemo(inicio, dias)
+      const titulo = { impugnar_nomeacao: 'Avaliar impugnação da nomeação do perito', quesitos: 'Apresentar quesitos da perícia', assistente: 'Indicar assistente técnico', manifestar_laudo: 'Manifestar sobre o laudo pericial' }[tipo]
+      const tid = `t-per-${id}-${tipo}`
+      f.tarefas.push({ tipo, id: tid, prazo, status: 'aberta' })
+      if (tipo === 'manifestar_laudo') f.laudoIntimadoEm ??= inicio
+      else f.nomeacaoIntimadaEm ??= inicio
+      tarefasDemo().push({ id: tid, titulo: `${titulo} · ${CLIENTE_PERICIA[id] ?? ''}`.replace(/ · $/, ''), detalhe: `Contagem: ${dias} dias úteis a partir de ${inicio.split('-').reverse().join('/')}.`, prazo, fatal: true, responsavel: 'ana.prado@silvaprado.exemplo.br', status: 'aberta' })
+      return { ja: false, prazo }
+    },
+    async periciasDePeritos() {
+      const atuais: LinhaPerito[] = Object.values(FICHAS_PERICIA).filter((f) => f.peritoId).map((f) => ({
+        id: f.id, peritoId: f.peritoId!, vara: f.vara, dataHora: f.dataHora, casoId: f.casoId, cliente: CLIENTE_PERICIA[f.id] ?? null, cids: [...f.cids],
+        entregueEm: f.laudoEntregueEm, conclusao: f.conclusao, avaliacao: f.conclusao ? { ...f.avaliacao } : null, impugnacao: f.impugnacao }))
+      return [...atuais, ...HIST_PERITOS.map((l) => ({ ...l }))].sort((a, b) => b.dataHora.localeCompare(a.dataHora))
     },
     async salvarRelato(id, relato) {
       if (relato.length > 20000) throw new Error('O relato passa de 20 mil caracteres.')
@@ -1027,6 +1265,46 @@ export function criarApiDemo(): Api {
       })
     },
     async agentesPorEtapa() { return null },
+    async automacoes(): Promise<GaleriaAutomacoes> {
+      const etapas = [...new Set((AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).map((e) => e.status)).concat('Concedido'))]
+      return {
+        limite: 10, gestor: true, equipe: EQUIPE.map((e) => ({ email: e.email, nome: e.nome })), etapas,
+        itens: CATALOGO_AUTOMACOES.map((c) => {
+          const e = AUTOMACOES_DEMO[`${atual}:${c.modelo}`]
+          return { ...c, ativo: e?.ativo ?? false, parametros: e?.parametros ?? {}, simuladaEm: e?.simuladaEm ?? null, simuladaParametros: e?.simuladaParametros ?? null,
+            simuladaTotal: e?.simuladaTotal ?? null, ligadaEm: e?.ligadaEm ?? null, ligadaPor: e?.ligadaPor ?? null, rodouEm: null, criouTotal: 0, ultimoErro: null }
+        }),
+      }
+    },
+    async simularAutomacao(modelo, parametros) {
+      const c = CATALOGO_AUTOMACOES.find((x) => x.modelo === modelo)
+      if (!c) throw new Error('Automação desconhecida.')
+      const g = await this.automacoes()
+      const erro = validarParametros(c.campos, parametros, { equipe: g!.equipe.map((e) => e.email), etapas: g!.etapas })
+      if (erro) throw new Error(erro)
+      const p = normalizarParametros(c.campos, parametros)
+      const itens = (EXEMPLOS_AUTO[modelo] ?? []).map((x) => ({ ...x, responsavel: EQUIPE[1].email, prazo: dia(0), quando: new Date(Date.now() - 3 * 86400000).toISOString(), ja: false }))
+      const k = `${atual}:${modelo}`
+      const e = AUTOMACOES_DEMO[k] ?? { ativo: false, parametros: p, simuladaEm: null, simuladaParametros: null, simuladaTotal: null, ligadaEm: null, ligadaPor: null }
+      AUTOMACOES_DEMO[k] = { ...e, parametros: e.ativo ? e.parametros : p, simuladaEm: new Date().toISOString(), simuladaParametros: p, simuladaTotal: itens.length }
+      return { total: itens.length, itens, parametros: p }
+    },
+    async salvarAutomacao(modelo, ativo, parametros, confirmo) {
+      const c = CATALOGO_AUTOMACOES.find((x) => x.modelo === modelo)
+      if (!c) throw new Error('Automação desconhecida.')
+      const k = `${atual}:${modelo}`
+      const e = AUTOMACOES_DEMO[k]
+      if (!ativo) { if (e) AUTOMACOES_DEMO[k] = { ...e, ativo: false }; return }
+      const g = (await this.automacoes())!
+      const erro = validarParametros(c.campos, parametros, { equipe: g.equipe.map((x) => x.email), etapas: g.etapas })
+      if (erro) throw new Error(erro)
+      const p = normalizarParametros(c.campos, parametros)
+      if (!confirmo) throw new Error('Confirme para ligar.')
+      if (!e || !simulacaoValida(e, p)) throw new Error('Simule com estes ajustes antes de ligar.')
+      if (!cabeNoPlano(g, modelo)) throw new Error(`Seu plano permite ${g.limite} automações ligadas. Pause uma para ligar esta.`)
+      AUTOMACOES_DEMO[k] = { ...e, ativo: true, parametros: p, ligadaEm: e.ativo ? e.ligadaEm : new Date().toISOString(), ligadaPor: EQUIPE[0].email }
+    },
+    async rodarAutomacoes() { return 0 },
     async chatbotRoteiro() { return ROTEIRO_DEMO.atual },
     async chatbotAtivar(ativo) {
       if (!ROTEIRO_DEMO.atual) throw new Error('Salve o roteiro antes de ligar.')
@@ -1359,7 +1637,7 @@ export function criarApiDemo(): Api {
     },
     async criarCaso(c) {
       const cli = CLIENTES.find((x) => x.id === c.cliente); if (!cli) throw new Error('Cliente não encontrado.')
-      const etapas = ETAPAS[c.area]; if (!etapas?.length) throw new Error('Essa área não está ativa no escritório.')
+      const etapas = etapasEmOrdem(c.area).filter((e) => !e.oculta && !e.final); if (!etapas.length) throw new Error('Essa área não está ativa no escritório.')
       const id = `k${CASOS.length + 1}-${Date.now() % 100000}`
       const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.doc ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
       CASOS.push({ id, cliente: cli.nome, status: etapas[0].status, dias: 0, produto: prod, numeroCnj: null, gateOk: 0, gateTotal: 5 })
@@ -1462,6 +1740,15 @@ export function criarApiDemo(): Api {
       l.desfeitoEm = new Date().toISOString(); l.podeDesfazer = false
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async distribuicao() { return distribuicaoDemo() },
+    async salvarDistribuicao(d) {
+      const erro = validarDistribuicao(d)
+      if (erro) throw new Error(erro)
+      HORARIO_DEMO.expediente = { ...HORARIO_DEMO.expediente, dias: [...new Set(d.expediente.dias)].sort((a, b) => a - b) as typeof HORARIO_DEMO.expediente.dias, inicio: d.expediente.inicio, fim: d.expediente.fim }
+      DIST_DEMO = { configurado: true, modo: d.modo, retornoDias: d.retornoDias, ultimo: DIST_DEMO?.ultimo ?? null,
+        pessoas: d.pessoas.map((p) => ({ email: p.email, incluida: p.incluida, horario: p.horario ? { ...p.horario, dias: [...p.horario.dias] } : null })) }
+      return distribuicaoDemo()
+    },
     async funilIndicadores(dias) { return calcularIndicadoresFunil([...LEADS, ...LEADS_ANTIGOS], HIST_LEADS, new Date(), dias) },
     async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
     async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
@@ -1631,7 +1918,20 @@ export function criarApiDemo(): Api {
       const m = EQUIPE_DEMO.find((x) => x.papel === ver)
       return ver === 'colaborador' || ver === 'parceiro' ? { ativo: m?.ativo ?? true, permissoes: m?.permissoes ?? {} } : { ativo: true, permissoes: {} }
     },
-    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO)) as MembroAcesso[] },
+    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO.filter((m) => !EXCLUIDOS_DEMO.has(m.email)))) as MembroAcesso[] },
+    async acessoExclusaoPrevia(email) { return { tarefas: tarefasDemo().filter((t) => t.status === 'aberta' && t.responsavel === email).length } },
+    async acessoExcluir(email, passarPara) {
+      const m = EQUIPE_DEMO.find((x) => x.email === email); if (!m || EXCLUIDOS_DEMO.has(email)) throw new Error('Pessoa não encontrada.')
+      if (m.fundador) throw new Error('Fundador não é excluído por aqui.')
+      if (m.ativo) throw new Error('Desative a pessoa antes de excluir.')
+      const abertas = tarefasDemo().filter((t) => t.status === 'aberta' && t.responsavel === email)
+      if (abertas.length) {
+        if (!passarPara || !EQUIPE_DEMO.some((x) => x.email === passarPara && x.ativo)) throw new Error('Escolha uma pessoa ativa deste escritório para receber as tarefas.')
+        abertas.forEach((t) => { t.responsavel = passarPara })
+      }
+      EXCLUIDOS_DEMO.add(email)
+      return { tarefas: abertas.length }
+    },
     async acessoConvidar(c) {
       const email = c.email.trim().toLowerCase()
       if (EQUIPE_DEMO.some((m) => m.email === email)) throw new Error('Essa pessoa já está na equipe.')
@@ -1660,9 +1960,170 @@ export function criarApiDemo(): Api {
       const problema = validarExpediente(e); if (problema) throw new Error(problema)
       HORARIO_DEMO.expediente = { ...e, dias: [...new Set(e.dias)].sort() }
     },
+    async parceiros() {
+      const gestor = ['master', 'fundador'].includes(papelDemo())
+      return PARCEIROS_DEMO.filter((p) => p.ativo || gestor).map((p) => ({ ...p, areas: [...p.areas],
+        casosAtivos: COMPART_DEMO.filter((c) => c.parceiro === p.id && situacaoComp(c) === 'ativo').length,
+        ...(gestor ? {} : { email: null, oab: null, telefone: null, percentualPadrao: null, observacao: null }) }))
+    },
+    async parceiroSalvar(p) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM cadastra parceiros.')
+      const erro = validarParceiro(p); if (erro) throw new Error(erro)
+      const email = p.email.trim().toLowerCase() || null
+      if (email && PARCEIROS_DEMO.some((x) => x.email === email && x.id !== p.id)) throw new Error('Já existe um parceiro com este e-mail.')
+      const dados = { nome: p.nome.trim(), email, oab: p.oab.trim() || null, telefone: p.telefone.replace(/\D/g, '') || null, areas: [...p.areas],
+        percentualPadrao: lerPercentual(p.percentualPadrao), observacao: p.observacao.trim() || null }
+      const x = p.id ? PARCEIROS_DEMO.find((y) => y.id === p.id) : null
+      if (p.id && !x) throw new Error('Parceiro não encontrado.')
+      if (x) { Object.assign(x, dados); auditarDemo('parceiro', 'alterou parceiro', x.id, x.nome); return x.id }
+      const id = `pa${Date.now()}`
+      PARCEIROS_DEMO.push({ id, ...dados, ativo: true, temLogin: !!email && EQUIPE_DEMO.some((m) => m.email === email && m.papel === 'parceiro'), aceitouEm: null, casosAtivos: 0 })
+      auditarDemo('parceiro', 'cadastrou parceiro', id, dados.nome)
+      return id
+    },
+    async parceiroAtivar(id, ativo) {
+      const x = PARCEIROS_DEMO.find((y) => y.id === id); if (!x) throw new Error('Parceiro não encontrado.')
+      x.ativo = ativo; auditarDemo('parceiro', ativo ? 'reativou parceiro' : 'desativou parceiro', x.id, x.nome)
+    },
+    async casoParceiros(casoId) {
+      const ver = papelDemo()
+      const gestor = ver === 'master' || ver === 'fundador'
+      if (!gestor && !(ver === 'parceiro' && casosDoParceiroDemo().has(casoId))) return []
+      return COMPART_DEMO.filter((c) => c.caso === casoId && (gestor || c.parceiro === 'pa1')).map((c) => {
+        const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)!
+        return { id: c.id, parceiroId: p.id, nome: p.nome, email: p.email, percentual: c.percentual, veDocumentos: c.veDocumentos, veFinanceiro: c.veFinanceiro,
+          expiraEm: c.expiraEm, compartilhadoEm: c.em, compartilhadoPor: c.por, revogadoEm: c.revogadoEm, situacao: situacaoComp(c), temLogin: p.temLogin,
+          ultimoAcesso: AUDITORIA_DEMO.find((a) => a.tipo === 'parceiro' && a.quem === p.email && a.alvo === casoId)?.em ?? null }
+      }).sort((a, b) => Number(!!a.revogadoEm) - Number(!!b.revogadoEm))
+    },
+    async casoCompartilhar(n) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM compartilha casos com parceiros.')
+      if (!CASOS.some((c) => c.id === n.caso)) throw new Error('Caso não encontrado.')
+      const p = PARCEIROS_DEMO.find((x) => x.id === n.parceiro); if (!p) throw new Error('Parceiro não encontrado.')
+      if (!p.ativo) throw new Error('Este parceiro está desativado. Reative no cadastro.')
+      const lista = await this.casoParceiros(n.caso)
+      const erro = validarCompartilhamento(n, hojeSP(), percentualOutros(lista, p.id)); if (erro) throw new Error(erro)
+      const pct = lerPercentual(n.percentual) ?? p.percentualPadrao
+      const x = COMPART_DEMO.find((c) => c.caso === n.caso && c.parceiro === p.id)
+      if (x) Object.assign(x, { percentual: pct, veDocumentos: n.veDocumentos, veFinanceiro: n.veFinanceiro, expiraEm: n.expiraEm || null, revogadoEm: null, ...(x.revogadoEm ? { em: new Date().toISOString() } : {}) })
+      else COMPART_DEMO.push({ id: `cp${Date.now()}`, caso: n.caso, parceiro: p.id, percentual: pct, veDocumentos: n.veDocumentos, veFinanceiro: n.veFinanceiro, expiraEm: n.expiraEm || null, em: new Date().toISOString(), por: emailDemo(), revogadoEm: null })
+      ;(HIST[n.caso] ??= []).unshift({ evento: 'parceria', de: 'compartilhado', para: p.nome, detalhe: `Compartilhado com o parceiro ${p.nome}${pct !== null ? ` (${String(pct).replace('.', ',')}%)` : ''}`, quem: 'Ana Prado', em: new Date().toISOString() })
+      auditarDemo('parceiro', `compartilhou caso com ${p.nome}`, n.caso, CASOS.find((c) => c.id === n.caso)?.cliente ?? null)
+      return { temLogin: p.temLogin }
+    },
+    async casoTirarAcesso(id, desfazer = false) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM tira o acesso de parceiros.')
+      const c = COMPART_DEMO.find((x) => x.id === id); if (!c) throw new Error('Compartilhamento não encontrado.')
+      const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)
+      c.revogadoEm = desfazer ? null : (c.revogadoEm ?? new Date().toISOString())
+      ;(HIST[c.caso] ??= []).unshift({ evento: 'parceria', de: desfazer ? 'devolvido' : 'revogado', para: p?.nome ?? null, detalhe: `${desfazer ? 'Acesso devolvido ao parceiro' : 'Acesso tirado do parceiro'} ${p?.nome ?? ''}`.trim(), quem: 'Ana Prado', em: new Date().toISOString() })
+      auditarDemo('parceiro', `${desfazer ? 'devolveu acesso de' : 'tirou acesso de'} ${p?.nome ?? ''}`, c.caso, CASOS.find((x) => x.id === c.caso)?.cliente ?? null)
+    },
+    async parceiroEstado() {
+      if (papelDemo() !== 'parceiro') return { parceiro: false }
+      const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+      return { parceiro: true, versao: 1, escritorio: 'Silva & Prado Advocacia', aceitoEm: p?.aceitouEm ?? null, casos: casosDoParceiroDemo().size }
+    },
+    async parceiroAceitar() {
+      if (papelDemo() !== 'parceiro') throw new Error('Só o parceiro aceita o termo.')
+      const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+      if (p) p.aceitouEm = new Date().toISOString()
+      auditarDemo('parceiro', 'aceitou o termo de sigilo v1', 'termo de sigilo', null)
+      if (p) ACEITE_DEMO.set(p.email, { ip: '177.20.0.10', navegador: typeof navigator !== 'undefined' ? navigator.userAgent : null })
+    },
+    async parceiroAcessos(parceiroId) {
+      const p = PARCEIROS_DEMO.find((x) => x.id === parceiroId)
+      if (!p) return []
+      const l = AUDITORIA_DEMO.filter((a) => a.quem === p.email && a.tipo === 'parceiro' && !a.acao.startsWith('aceitou o termo'))
+        .map((a): AcessoParceiro => ({ em: a.em, acao: a.acao, caso: a.alvoNome, ip: null, navegador: null }))
+      const ac = ACEITE_DEMO.get(p.email)
+      if (p.aceitouEm) l.push({ em: p.aceitouEm, acao: 'aceitou o termo de sigilo v1', caso: null, ip: ac?.ip ?? '177.20.0.10', navegador: ac?.navegador ?? 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0' })
+      return l.sort((a, b) => b.em.localeCompare(a.em))
+    },
+    async parceiroRegistrar(casoId, acao, detalhe) {
+      if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return
+      const ultima = AUDITORIA_DEMO.find((a) => a.tipo === 'parceiro' && a.alvo === casoId && a.acao === 'abriu o caso')
+      if (acao === 'abriu' && ultima && Date.now() - Date.parse(ultima.em) < 10 * 60e3) return
+      auditarDemo('parceiro', acao === 'abriu' ? 'abriu o caso' : `baixou ${detalhe?.trim() || 'documento'}`, casoId, CASOS.find((c) => c.id === casoId)?.cliente ?? null)
+    },
+    async casoComentar(casoId, texto) {
+      const t = texto.trim()
+      if (!CASOS.some((c) => c.id === casoId)) throw new Error('Caso não encontrado.')
+      if (t.length < 2) throw new Error('Escreva o comentário.')
+      if (t.length > 1000) throw new Error('Comentário com até 1.000 letras.')
+      const quem = NOMES_DEMO[emailDemo()] ?? 'Ana Prado'
+      ;(HIST[casoId] ??= []).unshift({ evento: 'comentario', de: quem, para: null, detalhe: t, quem, em: new Date().toISOString() })
+    },
+    async parceiroMinhaParte(casoId) {
+      if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return null
+      const c = COMPART_DEMO.find((x) => x.caso === casoId && x.parceiro === 'pa1')
+      if (!c?.veFinanceiro) return null
+      const doCaso = LANCAMENTOS.filter((l) => l.sentido === 'entrada' && l.honorarioId && CASO_DO_HONORARIO[l.honorarioId] === casoId)
+      const pct = (c.percentual ?? 0) / 100
+      const soma = (xs: Lancamento[]) => Math.round(xs.reduce((s2, l) => s2 + l.valor, 0) * pct * 100) / 100
+      return { percentual: c.percentual, recebido: soma(doCaso.filter((l) => l.pagoEm)), aReceber: soma(doCaso.filter((l) => !l.pagoEm)),
+        repassado: LANCAMENTOS.filter((l) => REPASSE_DEMO.get(l.id) === 'pa1' && l.pagoEm).reduce((s2, l) => s2 + l.valor, 0) }
+    },
+    async parceriasRateio(de, ate) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Sem acesso a esta área. Peça ao administrador do escritório.')
+      const noPeriodo = (l: Lancamento) => !!l.pagoEm && l.pagoEm >= de && l.pagoEm <= ate
+      return PARCEIROS_DEMO.map((p) => {
+        const casos = COMPART_DEMO.filter((c) => c.parceiro === p.id).map((c) => {
+          const entrou = LANCAMENTOS.filter((l) => l.sentido === 'entrada' && l.honorarioId && CASO_DO_HONORARIO[l.honorarioId] === c.caso && noPeriodo(l)).reduce((s2, l) => s2 + l.valor, 0)
+          return { casoId: c.caso, cliente: CASOS.find((x) => x.id === c.caso)?.cliente ?? null, percentual: c.percentual, entrou, parte: Math.round(entrou * (c.percentual ?? 0)) / 100, ativo: !c.revogadoEm }
+        })
+        const repassado = LANCAMENTOS.filter((l) => REPASSE_DEMO.get(l.id) === p.id && noPeriodo(l)).reduce((s2, l) => s2 + l.valor, 0)
+        const comValor = casos.filter((c) => c.entrou > 0)
+        return { visivel: comValor.length > 0 || casos.some((c) => c.ativo) || repassado > 0,
+          r: { parceiroId: p.id, nome: p.nome, telefone: p.telefone, entrou: comValor.reduce((s2, c) => s2 + c.entrou, 0), parte: comValor.reduce((s2, c) => s2 + c.parte, 0), repassado,
+            casos: comValor.map(({ ativo: _a, ...c }) => c) } }
+      }).filter((x) => x.visivel).map((x) => x.r).sort((a, b) => a.nome.localeCompare(b.nome))
+    },
+    async parceriaRepasse(r) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Sem acesso para lançar no financeiro. Peça ao administrador do escritório.')
+      const erro = validarRepasse(r, hojeSP()); if (erro) throw new Error(erro)
+      const p = PARCEIROS_DEMO.find((x) => x.id === r.parceiro); if (!p) throw new Error('Parceiro não encontrado.')
+      if (travado(r.data)) throw new Error(`O mês de ${r.data.slice(5, 7)}/${r.data.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
+      const id = `l${Date.now()}`
+      LANCAMENTOS.push({ id, sentido: 'saida', etiqueta: 'Repasse a parceiro', titulo: `Repasse a ${p.nome}`, descricao: r.descricao.trim() || null, valor: lerValor(r.valor)!,
+        vencimento: r.data, pagoEm: r.data, clienteId: null, cliente: null, telefone: null, honorarioId: null })
+      REPASSE_DEMO.set(id, p.id)
+      auditarDemo('financeiro', 'lançou repasse a parceiro', id, p.nome)
+    },
     async acessoLivreHorario(email, livre) {
       if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
       HORARIO_DEMO.livres = livre ? [...new Set([...HORARIO_DEMO.livres, email])] : HORARIO_DEMO.livres.filter((x) => x !== email)
+    },
+    async centralTestes() { return JSON.parse(JSON.stringify(TESTES_DEMO)) as TestesCentral },
+    async centralExcluirTeste(id, nomeDigitado) {
+      const i = TESTES_DEMO.parados.findIndex((t) => t.id === id); if (i < 0) throw new Error('Só dá para excluir escritório que nunca pagou e está com o teste vencido ou suspenso.')
+      const t = TESTES_DEMO.parados[i]!
+      if (!nomeConfere(nomeDigitado, t.nome)) throw new Error('Digite o nome do escritório exatamente como aparece.')
+      TESTES_DEMO.parados.splice(i, 1)
+      const apagarEm = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10)
+      TESTES_DEMO.excluidos.push({ id: t.id, nome: t.nome, cidade: t.cidade, excluidoEm: new Date().toISOString(), excluidoPor: 'voce@hiadv.exemplo.br', apagarEm })
+      return { apagarEm, cobrancasAsaas: 0 }
+    },
+    async centralRestaurarTeste(id) {
+      const i = TESTES_DEMO.excluidos.findIndex((t) => t.id === id); if (i < 0) throw new Error('Este escritório não está entre os excluídos.')
+      const e = TESTES_DEMO.excluidos.splice(i, 1)[0]!
+      TESTES_DEMO.parados.push({ id: e.id, nome: e.nome, cidade: e.cidade, situacao: 'teste', testeAte: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 })
+    },
+    async centralCancelarAsaas() { return { canceladas: 0, falhas: 0 } },
+    async apiPublicaVer() {
+      return { endereco: 'https://demo.supabase.co/functions/v1/api/v1', chaves: CHAVES_API_DEMO.map((c) => ({ ...c, escopos: [...c.escopos] })), chamadas: [] }
+    },
+    async apiChaveCriar(nome, escopos, validadeDias) {
+      const problema = validarNovaChave(nome, escopos); if (problema) throw new Error(problema)
+      const k = 'hiadv_live_' + Array.from({ length: 48 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+      const agora = new Date()
+      CHAVES_API_DEMO.unshift({ id: `demo-${agora.getTime()}`, nome: nome.trim(), prefixo: k.slice(0, 15), escopos: [...new Set(escopos)], criadoPor: 'demo@hiadv.com.br', criadoEm: agora.toISOString(),
+        expiraEm: validadeDias ? new Date(agora.getTime() + validadeDias * 86400000).toISOString() : null, revogadaEm: null, ultimoUsoEm: null, chamadas30d: 0 })
+      return k
+    },
+    async apiChaveRevogar(id) {
+      const c = CHAVES_API_DEMO.find((x) => x.id === id && !x.revogadaEm); if (!c) throw new Error('Chave não encontrada ou já revogada.')
+      c.revogadaEm = new Date().toISOString()
     },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },
@@ -1685,6 +2146,27 @@ export function criarApiDemo(): Api {
       const { mensagem } = montarPedidoIA(p)
       await new Promise((r) => setTimeout(r, 400))
       return `Rascunho de demonstração (${p.acao}). Na versão real, este texto é escrito pela IA com a chave da Claude do escritório e chega aqui para você revisar.\n\nO pedido enviado teria ${mensagem.length} caracteres.`
+    },
+    async iaLaudo(p) {
+      montarPedidoIA({ ...p, acao: 'resumo_documento', formato: 'laudo' })
+      await new Promise((r) => setTimeout(r, 500))
+      // demonstração: na versão real quem lê o laudo é a IA do escritório; aqui sai de regras simples sobre o texto
+      const t = (p.texto ?? '').toLowerCase()
+      const nega = /sem incapacidade|não há incapacidade|nao ha incapacidade|apto|capacidade preservada/.test(t)
+      const parcial = /parcial|temporári|temporari/.test(t)
+      const tem = (re: RegExp) => (t ? re.test(t) : null)
+      const r = (v: boolean | null, motivo: string) => ({ resposta: v === null ? 'incerto' : v ? 'sim' : 'nao', motivo })
+      return {
+        conclusao: !t ? null : nega ? 'desfavoravel' : parcial ? 'parcial' : 'favoravel',
+        resumo: t ? 'Demonstração: na versão real, a IA do escritório resume aqui a conclusão do perito.' : 'Demonstração: o PDF seria lido pela IA do escritório.',
+        perguntas: {
+          respondeu_quesitos: r(tem(/quesito/), 'Demonstração: procura as respostas aos quesitos.'),
+          examinou_membro: r(tem(/exame físico|exame fisico|amplitude|palpa/), 'Demonstração: procura a descrição do exame físico.'),
+          conclusao_coerente: r(null, 'Confira: a IA não decide sozinha se a conclusão bate com os achados.'),
+          considerou_exames: r(tem(/resson|raio|tomogra|exame/), 'Demonstração: procura a citação de exames.'),
+          analisou_profissao: r(tem(/profiss|atividade habitual|função|funcao/), 'Demonstração: procura a análise da profissão.'),
+        },
+      }
     },
     async iaTriagem(p) {
       montarPedidoIA({ ...p, formato: 'blocos' })
@@ -1788,8 +2270,66 @@ export function criarApiDemo(): Api {
       }
       return n
     },
+    async etapasLista(area) {
+      return (AREAS[atual] ?? []).filter((a) => !area || a.area === area).map((a) => {
+        const casosDaArea = CASOS.filter((c) => AREA_DO_CASO[c.id] === a.area)
+        const etapas = etapasEmOrdem(a.area).map((e) => ({
+          ...e, casos: casosDaArea.filter((c) => c.status === e.status && !CASOS_ARQUIVADOS.has(c.id)).length,
+          arquivados: casosDaArea.filter((c) => c.status === e.status && CASOS_ARQUIVADOS.has(c.id)).length,
+        }))
+        registrarRotulos(a.area, etapas)
+        return { area: a.area, nome: a.nome, etapas }
+      })
+    },
+    async etapaSalvar(e) {
+      if (!ETAPA_AREAS.includes(e.area)) throw new Error('Esta área não tem quadro editável.')
+      const nome = e.nome.trim().replace(/\s+/g, ' ')
+      const lista = etapasEmOrdem(e.area)
+      if (nome.length < 2 || nome.length > 40) throw new Error('O nome da etapa tem de 2 a 40 letras.')
+      if (lista.some((x) => x.status !== e.status && nomeDaEtapa(x).toLowerCase() === nome.toLowerCase())) throw new Error('Já existe uma etapa com esse nome nesta área.')
+      if (e.status) {
+        const x = lista.find((y) => y.status === e.status); if (!x) throw new Error('Etapa não encontrada.')
+        x.nome = nome
+        if (x.propria) { x.final = e.final; x.pedeMotivo = e.pedeMotivo }
+        return x.status
+      }
+      let chave = nome.toLowerCase(); let n = 1
+      while (lista.some((y) => y.status === chave)) chave = `${nome.toLowerCase()} · ${++n}`
+      const depois = e.final ? lista.length : lista.filter((y) => !y.final).length
+      lista.forEach((y) => { if (y.ordem > depois) y.ordem++ })
+      ETAPAS[e.area] = [...lista, { status: chave, nome, ordem: depois + 1, final: e.final, pedeMotivo: e.pedeMotivo, propria: true }]
+      etapasEmOrdem(e.area)
+      return chave
+    },
+    async etapasOrdenar(area, ordem) {
+      const lista = etapasEmOrdem(area)
+      if ([...ordem].sort().join('|') !== lista.map((e) => e.status).sort().join('|')) throw new Error('A lista mudou enquanto você editava. Abra de novo e tente outra vez.')
+      for (const e of lista) e.ordem = ordem.indexOf(e.status) + 1
+    },
+    async etapaOcultar(area, status, oculta) {
+      const lista = etapasEmOrdem(area); const e = lista.find((x) => x.status === status); if (!e) throw new Error('Etapa não encontrada.')
+      if (oculta && CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status && !CASOS_ARQUIVADOS.has(c.id))) throw new Error('Ainda há casos nesta etapa. Mova os casos antes de ocultar.')
+      if (oculta && !e.final && !lista.some((x) => x.status !== status && !x.final && !x.oculta)) throw new Error('A área precisa de ao menos uma etapa aberta.')
+      e.oculta = oculta
+    },
+    async etapaExcluir(area, status) {
+      const lista = etapasEmOrdem(area); const e = lista.find((x) => x.status === status); if (!e) throw new Error('Etapa não encontrada.')
+      if (!e.propria) throw new Error('As etapas padrão não se excluem; dá para ocultar.')
+      if (CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status)) throw new Error('Há casos (abertos ou arquivados) nesta etapa. Mova os casos antes de excluir.')
+      ETAPAS[area] = lista.filter((x) => x.status !== status)
+    },
+    async cartaoOpcoes(area) {
+      return { salvos: CARTAO[area] ? [...CARTAO[area]!] : null, campos: (DEFS[area] ?? []).map((d) => ({ ...d })) }
+    },
+    async cartaoSalvar(area, itens) {
+      if (!(AREAS[atual] ?? []).some((a) => a.area === area)) throw new Error('Área não encontrada no escritório.')
+      if (itens === null) { delete CARTAO[area]; return }
+      const limpos = [...new Set(itens)]
+      if (limpos.length > 7) throw new Error('O cartão mostra no máximo 7 informações.')
+      CARTAO[area] = limpos
+    },
     async etapasDoEscritorio() {
-      return (AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).filter((e) => !e.final).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
+      return (AREAS[atual] ?? []).flatMap((a) => etapasEmOrdem(a.area).filter((e) => !e.final && !e.oculta).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
     },
   }
 }

@@ -12,7 +12,7 @@ export const NOMES_RECURSO: Record<string, string> = {
   ia: 'IA própria do escritório (chave em Integrações)', sara: 'Sara Integrada (IA do HiAdv)', zapsign: 'Assinatura digital', whatsapp: 'WhatsApp oficial', api: 'API e webhooks',
   conversas: 'Conversas da equipe', recrutamento: 'Recrutamento',
   captacao: 'Captação unificada (site, anúncios)', chatbot: 'Chatbot de primeiro atendimento', automacoes: 'Automações e agentes sem limite',
-  leitor_inss: 'Leitor do INSS', calc_prazos: 'Calculadora de prazos', intimacoes_conectadas: 'Intimações conectadas (DJEN e e-mail)',
+  leitor_inss: 'Monitor GERID (Leitor e Painel do INSS)', calc_prazos: 'Calculadora de prazos', intimacoes_conectadas: 'Intimações conectadas (DJEN e e-mail)',
   intimacoes_avancadas: 'Intimações avançadas (Escavador, JUDIT)', webhook: 'Webhook de intimações', calculadoras: 'Calculadoras',
   assinatura: 'Assinatura digital', assinatura_plus: 'Assinatura digital ampliada', cobranca: 'Cobrança', identificador: 'Identificador de chamadas',
   redatora: 'Redatora (rascunho de peças com a IA própria)', protocolo: 'Envio para protocolo pela automação do escritório',
@@ -23,7 +23,7 @@ export const nomeRecurso = (r: string) => NOMES_RECURSO[r] ?? r
 const MINIMO: Record<string, PlanoId> = {
   financeiro: 'premium', relatorios: 'premium', horas: 'premium', atencao: 'premium', drive: 'senior',
   ia: 'premium', sara: 'senior', zapsign: 'premium', whatsapp: 'premium', api: 'senior', recrutamento: 'premium',
-  leitor_inss: 'premium', redatora: 'premium', calculadoras: 'premium', assinatura: 'premium', cobranca: 'premium',
+  redatora: 'premium', calculadoras: 'premium', assinatura: 'premium', cobranca: 'premium',
   captacao: 'senior', chatbot: 'senior', automacoes: 'senior', protocolo: 'senior', assinatura_plus: 'senior', identificador: 'senior',
 }
 export function planoMinimo(recurso: string): string {

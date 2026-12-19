@@ -1,6 +1,7 @@
 import { diaSP } from './seuDia'
 
-export type Pessoa = { email: string; nome: string }
+/** usuario: nome para chamar com @ (hiadv55); papel: master, colaborador, parceiro ou code. */
+export type Pessoa = { email: string; nome: string; usuario?: string | null; papel?: string | null }
 export type Tarefa = {
   id: string
   titulo: string
@@ -176,4 +177,10 @@ export function validarTipoTarefa(t: EdicaoTipoTarefa, existentes: TipoTarefa[])
   if (t.prazoDias.trim() && (!/^\d{1,3}$/.test(t.prazoDias.trim()) || Number(t.prazoDias) > 365)) return 'O prazo sugerido vai de 0 a 365 dias.'
   if (t.modelo.length > 2000) return 'O texto modelo passou de 2000 caracteres.'
   return null
+}
+
+/** Fila de conferência (item 6 do estudo dos prints): prazos fatais abertos que ninguém conferiu, do mais próximo ao mais distante. */
+export function aConferir(lista: Tarefa[]): Tarefa[] {
+  return lista.filter((t) => t.fatal && !t.conferidoPor)
+    .sort((a, b) => (a.prazo ?? '9999-12-31').localeCompare(b.prazo ?? '9999-12-31') || a.titulo.localeCompare(b.titulo, 'pt-BR'))
 }

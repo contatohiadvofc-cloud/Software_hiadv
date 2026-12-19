@@ -27,6 +27,8 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
 - [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
+- [x] Perícia médica com peritos (19/12, publicado): Agenda > Peritos (cadastro com CRM/UF, RQE, especialidades e onde atua; painel por perito e por vara com taxa de laudos favoráveis, dias até o laudo, qualidade e impugnações acolhidas). Na janela da perícia: perito, vara, Justiça e CIDs da inicial; aviso quando a especialidade não bate com o capítulo do CID e tarefa "Avaliar impugnação da nomeação"; preparo (quesitos, assistente técnico, documentos do cliente) com tarefas; avaliação do laudo (entrega, conclusão, cinco perguntas) e tarefa de manifestação; laudos do mesmo perito como prova emprestada. Prazos em dias úteis pelo servidor (15, editáveis). No administrativo (INSS) não aparecem nomeação nem prazos do CPC. SQL `docs/sql/hiadv86-pericia-peritos.sql`, testado em Postgres local (`bash scripts/testar-sql.sh hiadv86`); AGUARDA o teste no Supabase. Sem ele, a janela da perícia fica como antes e Peritos avisa que falta ligar. Automações: quesitos e assistente marcam sozinhos quando a tarefa da perícia é concluída; exames, laudos, receitas e CAT marcam quando há arquivo do tipo na aba Documentos do caso (caso_anexos do hiadv53, só depois do PR 13); "Ler o laudo com IA" (PDF ou texto, função ia formato "laudo", resposta validada por esquema) só preenche a avaliação para o advogado conferir e salvar. Publicar a função ia junto.
+- [x] Monitor GERID como complemento pago (19/12, rascunho): o Leitor/Painel do INSS vale desde o Júnior, com cota de protocolos ativos por plano (Júnior 15, Pleno 50, Sênior 150, teste 60) e faixas extras (+100 R$ 29,90, +300 R$ 59,90, +1.000 R$ 119,90). Barra de uso no Painel do INSS, troca de faixa em Seu HiAdv > Plano e pagamentos (gera a cobrança) e ajuste na Central. Ao encher, protocolos novos seguem 30 dias; depois esperam a troca de faixa, e os já acompanhados nunca param. SQL `docs/sql/hiadv88-monitor-gerid.sql` (testado em Postgres local com `bash scripts/testar-sql.sh hiadv88`; AGUARDA teste no lanhi-teste). Extensão 1.1.0 avisa quando um protocolo novo fica de fora.
 - [x] Lixeira e auditoria (18/12, publicado): Configurações > Lixeira e auditoria. Lixeira com clientes, casos e tarefas excluídos nos últimos 90 dias, quem excluiu, quanto falta e Restaurar (a equipe vê só o que excluiu; o gestor, tudo). Depois de 90 dias o item continua guardado e só o fundador vê e restaura (decisão do Felipe). Auditoria só do gestor, só leitura, com filtros por pessoa, tipo e período e "Ver mais antigos". SQL `docs/sql/hiadv64-lixeira-auditoria.sql` (AGUARDA teste); sem ele as telas avisam que falta ligar no servidor.
 - [x] Indicadores do funil (18/12, publicado): em Atendimentos, "Como o funil está indo" com % que seguiu adiante e tempo típico (mediana) em cada etapa, quem está parado nela e quantos viraram clientes, em 30/90 dias ou 12 meses. SQL `docs/sql/hiadv67-funil-indicadores.sql` (histórico lead_etapas por gatilho + hiadv_funil_indicadores), a aplicar no teste. Atendimentos de antes do script entram com data aproximada.
 - [ ] Prazo interno ao lado do fatal (18/12, PR aberto): cartões, lista, calendário de Tarefas, Agenda, tarefa, processo e Seu dia mostram "Interno dd/mm · Fatal dd/mm". A calculadora (publicações) sugere o interno N dias úteis antes do fatal, pulando os feriados da contagem (N nas Regras de atenção, padrão 2) e deixa mudar; na tarefa, o campo de data do prazo fatal passa a ser o do interno. N fica em `docs/sql/hiadv60-prazo-interno.sql` (AGUARDA teste); sem ele vale 2.
@@ -298,6 +300,25 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 
+## Galeria de automações prontas · hiadv72 (18/12/2026)
+
+- [x] Configurações › Rotina da equipe › "Automações prontas": 10 receitas do HiAdv (preparo de perícia e de audiência, caso parado, prazo fatal chegando, caso novo, atendimento sem resposta, honorário vencido, cliente sem novidade, benefício concedido e caso concluído). O catálogo fica em `automacoes_catalogo` e em `src/data/automacoes.ts`, e um teste confere que os dois são iguais.
+- [x] Toda automação nasce pausada. Para ligar, o gestor simula (`automacao_simular`: o que teria acontecido nos últimos 30 dias, sem gravar nada) e confirma. O servidor só aceita ligar com uma simulação das últimas 24 horas com os mesmos ajustes. Ligar, mudar os ajustes e pausar ficam na auditoria.
+- [x] Os ajustes são declarativos e validados por schema, no aparelho e no servidor (`hiadv_automacao_parametros`): campo desconhecido, número fora do limite, pessoa de fora da equipe ou etapa inexistente são recusados.
+- [x] As ações são só internas: tarefa (com a mensagem pronta para revisar, quando for o caso) ou o preparo de perícia e audiência que já existe (`preparo_criar`). Nada é enviado ao cliente e a fase do caso não muda.
+- [x] Limite por plano (decisão do Felipe em 18/12): Júnior até 3 ligadas, Pleno até 10 e Sênior sem limite.
+- [x] Roda quando alguém da equipe abre o app (`automacoes_rodar`, no máximo a cada 15 minutos por escritório) e pelo botão "Rodar agora" do gestor. Cada tarefa tem uma chave própria, então nada se repete. Os eventos (perícia marcada, caso novo, etapa) só contam a partir do momento em que a automação foi ligada. Se uma automação falhar, a falha aparece no próprio cartão e não para as outras.
+- [x] SQL testado num Postgres 16 local, com as tabelas mínimas e dados fictícios: aplica duas vezes seguidas, as 10 receitas simulam, a validação recusa ajustes errados, o limite e a confirmação funcionam e a segunda rodada não cria nada repetido.
+- [ ] Aplicar o `docs/sql/hiadv72-automacoes-prontas.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores. Ele depende do hiadv51 (caso_id nas tarefas, perícias, audiências e honorários).
+
+## Fechar contrato na ficha do caso · hiadv69 (18/12/2026)
+
+- [x] Botão "Fechar contrato" no topo da ficha do caso abre três passos: gerar o contrato do modelo da Biblioteca (caso já escolhido, modelos com "contrato" ou "honorário" primeiro), lançar o honorário já ligado ao caso e registrar a data da assinatura. Depois de registrado, o topo mostra "Contrato fechado em dd/mm/aaaa", que reabre os passos e permite desfazer.
+- [x] `docs/sql/hiadv69-fechar-contrato.sql`: coluna `casos.contrato_fechado_em`, função `hiadv_caso_contrato_fechar` (escritório, permissão de editar casos, "só meus casos", data não futura), evento "contrato" no histórico e auditoria. Testado em Postgres local com tabelas de mentira.
+- [x] hiadv69 aplicado no lanhi-teste em 18/12 às 21h (conferido: função, coluna, só `authenticated` executa, recusa sem login).
+- [ ] Produção: rodar o hiadv69 só com o ok dos gestores. Sem ele, o botão "Contrato fechado" mostra o erro do servidor; gerar o contrato e lançar o honorário funcionam.
+- Fora deste lote: mudar o atendimento do funil para "Virou cliente" e enviar direto para a ZapSign (ela já envia ao passar o caso para "Aguardando assinatura" no modo automático).
+
 ## Migração assistida e importação de planilha · hiadv71 (18/12/2026)
 
 - [x] Importação de clientes refeita (Clientes › Importar planilha): aceita o arquivo do Excel (.xlsx, lido com o pizzip que já era dependência), CSV em UTF-8 ou Windows-1252 (acentos certos) e células coladas. Prévia com as primeiras linhas e um seletor por coluna ("Ignorar", "Nome", "CPF"...), reconhecendo cabeçalhos comuns de outros sistemas; "Baixar modelo" e "Baixar linhas com problema" (a linha como veio, com a coluna Problema). Os erros citam a linha da planilha.
@@ -309,6 +330,15 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
 
+## Menções com @ na Caixa de entrada (18/12/2026)
+
+- Pedido do Felipe: chamar um colega com @usuario (ex.: @danielelanhi) e a menção chegar na Caixa de entrada dele. Vale em tarefas (detalhe e anotações, ao criar e ao editar), casos (relato e nota da passagem de etapa) e conversas da equipe (só quem está na conversa).
+- [x] SQL `docs/sql/hiadv55-mencoes.sql`: `equipe.usuario` (gerado do nome, sem acento e espaço, único no escritório, com leitura liberada), tabela `mencoes` com RLS por escritório e destinatário, e as RPCs `mencao_registrar` (só avisa quem entrou agora no texto, confere que quem escreve vê o lugar), `mencoes_minhas` (sem acesso ao lugar, vem só "mencionou você numa tarefa"), `mencao_lida`, `mencoes_lidas_todas` e `meu_usuario_salvar`.
+- [x] Campo `TextoComMencao`: "@" abre a lista da equipe (setas, Enter, Tab, Esc, toque). Regras em `src/data/mencoes.ts`.
+- [x] Caixa de entrada: filtro "Menções" (com as lidas dos últimos 30 dias, mais claras), ponto de nova, "Marcar todas como lidas", contador na Caixa do menu, aviso com som e janelinha. Tocar abre a tarefa (`/tarefas?t=`), a conversa ou a ficha do caso na própria Caixa.
+- [x] Configurações › Seu acesso › Seu nome de usuário.
+- Testes: 652 de lógica (11 novos de menções, 1 da Caixa) e 3 de tela novos em `tests/e2e/mencoes.spec.ts`; suíte de tela 656 passando depois de encaixar na main com os PRs 7 e 12; o teste de IA (`ia.spec.ts:63`) conferia o salvamento antes da resposta chegar e agora espera por ela. Build, typecheck e lint sem erros.
+- [ ] Rodar o hiadv55 no Supabase de teste e o ok do Felipe para publicar.
 ## Site de vendas: mensagem sem custo e preço por pessoa (18/12/2026)
 
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
@@ -444,3 +474,89 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Rodar o hiadv74 no Supabase de teste. Se ele avisar que `biblioteca_salvar` confere a lista de tipos, incluir "procedimento" nela antes de usar a aba Procedimentos.
 - [x] Testes: tests/unit/wiki.test.ts e tests/e2e/biblioteca.spec.ts (Wiki), suíte completa passando.
 - Fases seguintes (plano aprovado pelo Felipe): 2) campos próprios da tese e documento gerado salvo na aba Documentos do caso; 3) IA que sugere texto com "Aplicar" (só nos planos com IA) e importação de .docx, .md e Notion.
+## Distribuição das conversas do WhatsApp · hiadv68 (18/12/2026)
+- [x] Configurações › Rotina da equipe › "Conversas do WhatsApp" (só o gestor, com WhatsApp ou captação no plano): quem recebe, "Um de cada vez" (ordem ajustável) ou "Menos conversas abertas", expediente do escritório (dias e horas) e horário próprio por pessoa, e "Cliente que volta" (padrão 90 dias, zero desliga). Mostra quem recebe uma conversa nova agora.
+- [x] Servidor: `hiadv68_escolher` decide no recebimento do WhatsApp, do formulário do site e do Lead Ads. Cliente que volta dentro do prazo fica com o mesmo atendente ativo; no expediente, só quem está trabalhando; fora dele, quem começa primeiro. Sem configuração salva, vale o jeito de antes (menos atendimentos abertos, toda a equipe). O expediente usa `escritorio_expediente`, a mesma tabela do horário de acesso (hiadv65).
+- [x] Card de Atendimentos: uma linha com o motivo (na vez do rodízio, menos conversas abertas, fora do expediente, voltou em N dias). SQL testado em Postgres 16 com dados fictícios.
+- [ ] Aplicar o `docs/sql/hiadv68-distribuicao-conversas.sql` no Supabase de teste (depois do hiadv38 e do hiadv39), conferir e só depois na produção, com o ok dos gestores.
+## API pública, etapa 1 (19/12/2026)
+
+Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte; API + MCP R$ 198,90 em qualquer plano; a versão 1 já escreve).
+- [x] 19/12: hiadv73 aplicado no TESTE (lanhi-teste), `hiadv73_conferir` 6/6 ok. Função `api` publicada no teste com Verify JWT desligado (arquivo único: index.ts + nucleo.ts). Testado com chave temporária, depois apagada: leitura das 7 listas, criação de tarefa, 401 sem chave e com chave errada, 403 por escopo. Ajuste: `tarefas.origem` só aceita 'auto' e 'equipe', então a tarefa da API entra como 'equipe' com `criado_por` 'api:<prefixo>'.
+- [x] 19/12 (BRT 18/12 21h40): com o ok do Felipe, hiadv73 aplicado na PRODUÇÃO ntcoww (`hiadv73_conferir` 6/6 ok) e função `api` publicada lá com Verify JWT desligado (sem chave: 401; índice e openapi: 200). Aplicar também no hiadv-producao novo na migração.
+- [x] `docs/sql/hiadv73-api-publica.sql`: tabelas `api_chaves` (só o hash SHA-256 da chave), `api_registro` (12 meses) e `api_uso` (60 por minuto e 10 mil por dia por escritório); funções do ADM `api_chave_criar`, `api_chaves_listar`, `api_chave_revogar` e `api_registro_listar`; funções do servidor `api_contexto`, `api_ler` e `api_escrever` (só `service_role`). O escritório sai sempre da chave. CPF mascarado e campos da ficha só com o escopo `dados_sensiveis`.
+- [x] Função `supabase/functions/api` (publicar com Verify JWT desligado): GET `/v1/casos`, `/v1/casos/{id}`, `/v1/clientes`, `/v1/prazos`, `/v1/tarefas`, `/v1/publicacoes`, `/v1/agenda`, `/v1/financeiro/lancamentos`; POST `/v1/tarefas` e `/v1/casos/{id}/anotacoes`; documentação em `/v1/openapi.json`. Nada apaga, nada fala com o cliente.
+- [x] Integrações › API do escritório (só ADM): criar chave com permissões e validade, ver a chave uma vez só, revogar com confirmação, último uso e últimas chamadas. Sem o SQL no servidor, a seção não aparece.
+- [x] Testes: `bash scripts/testar-sql.sh` (Postgres temporário com dados fictícios: isolamento entre escritórios, escopos, CPF, revogação, validade, plano, limite de 60 por minuto, auditoria), `tests/unit/api-publica-nucleo.test.ts`, `tests/unit/apiPublica.test.ts` e `tests/e2e/api-publica.spec.ts`.
+- [ ] Etapa 2: servidor MCP (chave e OAuth do Supabase) com propostas de tarefas para confirmar. Etapa 3: página para desenvolvedores e texto de venda.
+
+## Ficha do cliente que não abria (19/12/2026)
+
+- [x] Causa: na produção, `clientes` tem permissão por coluna para `authenticated`, e `codigo` (hiadv28) ficou de fora. O select da ficha pedia `codigo` e o banco devolvia 42501 "permission denied for table clientes" para qualquer cliente.
+- [x] `api.cliente`: em 42501, lê de novo sem `codigo`; casos, processos e tarefas com falha viram lista vazia (com aviso no console) e não derrubam a ficha. A tela de erro e a janela da tarefa mostram o motivo.
+- [x] `docs/sql/hiadv79-clientes-codigo-leitura.sql`: `grant select (codigo) on public.clientes to authenticated`. Aplicado no teste e na produção (ntcoww) em 19/12, com o ok do Felipe; conferido (equipe lê, anon não).
+
+## Agenda: pessoa, tipos marcáveis, feriados e concluídos (18/12/2026)
+
+- [x] Tipos marcáveis (Prazos, Perícias, Audiências): cada um liga e desliga; pelo menos um fica marcado.
+- [x] Filtro por pessoa ("Só os meus" e cada responsável que aparece na agenda); some quando só há uma pessoa.
+- [x] "Mostrar concluídos": prazos de tarefas feitas passam a vir (apagados), junto com perícias e audiências realizadas; desmarcar esconde tudo o que já foi feito.
+- [x] Feriados nacionais (fixos, Carnaval, Sexta-feira Santa, Corpus Christi) e os do escritório aparecem no calendário (número em vermelho, nome no computador e no título do dia); recesso forense de 20/12 a 20/01 com fundo mais escuro. A contagem de prazo continua no servidor. Lógica única em `src/data/feriados.ts`, usada também pela prévia.
+- [x] Sem SQL novo. Testes: tests/unit/agenda-filtros.test.ts e agenda.spec.ts.
+
+## Parceiros por caso e por área · hiadv84 (19/12/2026)
+
+- [x] Configurações › Equipe e acessos › Parceiros: cadastro (nome, OAB, WhatsApp com máscara, e-mail, áreas, percentual padrão, observação), editar, desativar e reativar com desfazer. Selos de "Entra no HiAdv", "Sigilo aceito em…" e quantos casos ele tem. Login é opcional: ele entra pelo convite de Equipe e acessos como Parceiro, com o mesmo e-mail.
+- [x] Ficha do caso › Parceiros (só o ADM): "Compartilhar com parceiro" com percentual do caso (padrão do cadastro), "vê os documentos", "vê a parte dele" e data de fim opcional; a soma dos parceiros do caso não passa de 100%. "Tirar acesso" corta na hora, com desfazer, e "Devolver acesso". Mostra o último acesso dele ao caso. Tudo entra no histórico do caso e na auditoria.
+- [x] Novo caso: numa área com parceiro ligado, o ADM vê "Vai para o parceiro?" e o caso já nasce compartilhado.
+- [x] Termo de sigilo obrigatório (pedido do Felipe, 19/12): sem o aceite o parceiro não entra no sistema. O app mostra só a tela do termo ("Li e aceito" ou "Não aceito, sair"), sem menu nem busca, e o servidor recusa toda requisição dele (`hiadv84_portao` dentro do `hiadv_pre_request` do hiadv30), menos o perfil e o próprio termo. Se a versão do termo subir, ele é barrado de novo até aceitar. O aceite guarda IP e navegador, e o ADM vê em Configurações › Parceiros › Acessos o histórico de cada parceiro (aceite, casos abertos, documentos baixados).
+- [x] Parceiro: termo de sigilo (LGPD) no primeiro acesso, sem ele nenhum caso aparece; na ficha, a seção Parceria com a parte dele (percentual, recebido, a receber, já repassado) e o campo de comentário. Ele vê o caso inteiro (histórico, tarefas, prazos, perícias, publicações do processo do caso) e nenhum outro. Cada caso aberto fica registrado (uma vez a cada 10 minutos).
+- [x] Comentário no caso para todos que veem o caso, com o nome de quem escreveu, na linha do tempo.
+- [x] Financeiro › Parcerias: por parceiro, quanto entrou nos casos dele no mês (pelo dia do pagamento), a parte dele, o repassado e o que falta. "Registrar repasse" lança a saída paga "Repasse a parceiro" (entra no DRE; mês fechado trava) e oferece o aviso pronto no WhatsApp, que o advogado revisa e envia.
+- [x] `docs/sql/hiadv84-parceiros.sql`: tabelas `parceiros`, `caso_parceiros`, `parceiro_aceites` com RLS (leitura só do próprio escritório, escrita só pelas funções); `fin_lancamentos.parceiro_id`; `hiadv_meus_casos()` passa a somar os casos compartilhados valendo (não revogado, não vencido, parceiro ativo, termo aceito), o que cobre quadro, clientes, agenda e busca; política das tarefas ampliada para as tarefas do caso compartilhado; `caso_linha_do_tempo` libera tarefas, publicações e agenda do caso ao parceiro dele (troca de trechos guardada para reverter). Ao compartilhar com quem tem login, garante o mínimo para trabalhar (casos ver, tarefas ver/criar/editar, agenda ver, documentos se liberados), sempre com "só os meus". Testado num Postgres 16 local com tabelas de mentira: idempotente, parceiro sem termo não vê nada, vê só o caso dele, outro escritório não vê o cadastro, parceiro não vê rateio nem compartilha, "Tirar acesso" some com caso e tarefas.
+- [ ] Aplicar o hiadv84 no lanhi-teste e depois na produção, com o ok dos gestores. Sem ele, a seção da ficha e a aba Parcerias não aparecem e o cadastro avisa que falta o script.
+- Limites deste lote: "sem documentos" esconde as peças na tela e não dá a permissão de documentos; os anexos do caso (aba Documentos, hiadv53) ainda não existem, então "baixou" só passa a ser registrado quando ela chegar. Aviso de prazo ao parceiro: os prazos e tarefas do caso aparecem na tela Tarefas dele, e perícias e audiências do caso na Agenda e no Seu dia; no Seu dia, como para a equipe, só entram as tarefas em que ele é o responsável.
+
+## 19/12/2026 · Central HiAdv sem cara de IA
+- Ficha do escritório: sem a faixa azul no topo (fundo branco com linha embaixo), avatar redondo neutro sem a "aba de pasta", fechar como botão discreto, selos nos tons normais (verde, âmbar, vermelho).
+- Resumo da ficha sem caixas dentro da ficha: plano, saúde e uso separados por linhas finas; anotação como texto.
+- Abas da ficha só com sublinhado; filtros da Central e os `.segmentos` de todo o app (Adesões, Financeiro, Peças, Caixa, Painel do INSS, Novo no dia...) no mesmo seletor segmentado do PR 45.
+- Passo atual do "Novo escritório" sem bolinha preta cheia; "Pós-venda" passou a botão secundário (uma ação primária por tela).
+- Testes: tsc, lint, vitest 842, Playwright 784 passados.
+
+## Prazos fatais cumpridos no prazo (19/12/2026)
+
+- [x] Relatórios (só gestor): número "Fatais cumpridos no prazo" no topo, coluna "Fatais no prazo" por pessoa na tabela da equipe e, em "Clientes e prazos", o quadro dos fatais que venceram no período (cumpridos até o dia, cumpridos depois, venceram sem baixa).
+- [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
+- [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
+- [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.
+
+## Etapas do quadro de cada escritório (19/12/2026)
+
+- [x] `docs/sql/hiadv81-etapas-do-escritorio.sql`: `fluxo_status.escritorio_id` (vazio = padrão) e `escritorio_etapas` (nome, ordem e oculta por escritório). RPCs `etapas_lista`, `etapa_salvar`, `etapas_ordenar`, `etapa_ocultar` e `etapa_excluir` (só master/code, com auditoria). Guarda em `casos` contra etapa de outro escritório. `caso_detalhe`, `mp_inicio`, `hiadv_caso_criar__base`, `caso_mudar_via`, `caso_exigencia` e `automacoes_listar` passam a ver só as etapas do escritório (trocas no texto da função, com conferência). Testado num Postgres 16 local. Pendente: rodar no teste e na produção.
+- [x] Configurações › Escritório › Etapas do quadro: renomear, subir/descer, ocultar, criar (encerra o caso, pede motivo) e excluir as próprias. Ocultar e excluir travam com caso na etapa. "Editar etapas" no quadro para o Gestor.
+- [x] Quadro, ficha e demais telas usam o nome do escritório (`rotuloEtapa(status, area)` com os nomes lidos de `etapas_lista`). Sem o SQL no banco, tudo segue com a lista padrão.
+- [x] Testes: `tests/unit/etapas-escritorio.test.ts` e `tests/e2e/etapas-quadro.spec.ts`.
+
+## Topo, menu recolhível e Seu dia (19/12/2026)
+
+- [x] Topo (PR 61): busca em cima, abas internas numa faixa clara abaixo, seta de voltar no começo das abas (Voltar grande só no celular).
+- [x] Menu da esquerda recolhe para só ícones (áreas com sigla) e volta com ícone e texto; escolha guardada no aparelho (`hiadv-menu-recolhido`).
+- [x] Seu dia: contadores numa faixa só, ações de "Precisa de atenção" em texto, casos parados agrupados, agenda acima do calendário, "Modo foco" ao lado da saudação, "Como vai o escritório" recolhido (`hiadv-seu-dia-gestao`), botão de tema saiu do topo (fica no menu da conta).
+
+## Cartão do quadro escolhido pelo escritório (19/12/2026)
+- Pedido do Felipe: além dos dias na etapa, o cartão mostra o que importa, e cada escritório escolhe o que aparece.
+- SQL `docs/sql/hiadv87-cartao-do-quadro.sql` (testado num Postgres 16 local com dados fictícios; AINDA NÃO RODOU no teste nem na produção): tabela `escritorio_cartao` (até 7 itens por área), `cartao_salvar` (só Gestor, com auditoria) e `casos_quadro_cartao` (responsável, próximo prazo e se é fatal, tarefas abertas, próxima perícia/audiência, telefone, NB, DER, entrada; só o próprio escritório e respeitando "só os meus"). Honorários ficam fora de propósito.
+- Configurações › Etapas do quadro › "O que aparece no cartão": caixas por área, "x de 7", Salvar cartão e Voltar ao padrão. O nome do cliente aparece sempre.
+- Padrão sem escolha: benefício, processo, dias, checklist e os campos marcados "no cartão" vêm antes do que é novo (prazo, responsável), para nada sumir.
+- Prazo em vermelho com 3 dias ou menos (vencido incluído); "Fatal" quando é prazo fatal. Responsável com as iniciais.
+- Sem o SQL, o cartão continua como antes (e já mostra as iniciais do responsável, que vinham do quadro).
+- Testes: `tests/unit/cartao-quadro.test.ts`, `tests/e2e/cartao-quadro.spec.ts`.
+
+## Tarefas: fila "Fatais a conferir" (19/12/2026)
+
+- [x] Novo número "Fatais a conferir" no topo de Tarefas: conta os prazos fatais abertos que ninguém conferiu, de toda a equipe que a pessoa vê (seja qual for o filtro "Mostrar tarefas de").
+- [x] Ao clicar, a lista vira a fila de conferência, do fatal mais próximo ao mais distante, com o botão "Conferir" na própria linha (com Desfazer). Busca e tipo continuam valendo.
+- [x] Em todas as linhas de Tarefas, o nome ganhou o rótulo "Responsável" (em cima no computador, "Responsável: nome" no celular).
+- [x] Sem SQL novo: usa `hiadv_prazo_conferir` (hiadv30). Lógica em `aConferir` (src/data/tarefas.ts).
+- [x] Testes: tests/unit/tarefas-conferir.test.ts e tests/e2e/tarefas-conferir.spec.ts.

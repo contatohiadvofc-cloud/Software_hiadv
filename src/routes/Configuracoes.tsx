@@ -11,9 +11,11 @@ import { useApi, useSessao } from '../lib/contexto'
 import { ChatbotRoteiro } from './ChatbotRoteiro'
 import { AGENTES_EM_BREVE, SERVICOS, etapasCheias, faltasDoAgente, modoDoAgente, type Agente, type Integracao, type ModoAgente } from '../data/escritorio'
 import { rotuloEtapa } from '../data/quadro'
+import { EtapasDoQuadro } from './EtapasDoQuadro'
 import { textoFalha, validarRegras, type RegrasAtencao } from '../data/atencao'
 import { useAreas } from '../data/consultas'
 import { FichaCaso } from './FichaCaso'
+import { MeuUsuario } from './MeuUsuario'
 import { Panel } from '../design/components/Panel'
 import { AgendaNoGoogle, ContatoEscritorio } from './ConfigContatoAgenda'
 import { RecursosDoHiAdv } from './Recursos'
@@ -30,7 +32,10 @@ import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
 import { SequenciasDeTarefas } from './Sequencias'
 import { LembretesCliente } from './LembretesCliente'
+import { CadastroParceiros } from './Parceiros'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
+import { DistribuicaoConversas } from './DistribuicaoConversas'
+import { AutomacoesProntas } from './AutomacoesProntas'
 import { Auditoria, Lixeira } from './Lixeira'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
@@ -161,7 +166,7 @@ function LinhaAgente({ a, integracoes, aoMudar, lista, limite }: { a: Agente; in
         <div>
           <h3>{a.nome} {a.modoBasico && !emBreve && <span className="agente-selo">{a.semCusto ? 'Sem IA' : 'Sem IA ou com IA própria'}</span>}</h3>
           <p className="muted">{a.descricao}</p>
-          {a.ativo && a.etapas.length > 0 && <p className="agente-quando">Entra quando o caso vai para: {a.etapas.map(rotuloEtapa).join(', ')}{a.ordem ? ` · ${a.ordem}º na etapa` : ''}</p>}
+          {a.ativo && a.etapas.length > 0 && <p className="agente-quando">Entra quando o caso vai para: {a.etapas.map((st) => rotuloEtapa(st)).join(', ')}{a.ordem ? ` · ${a.ordem}º na etapa` : ''}</p>}
           {a.ativo && doisModos && <p className="agente-quando">{modoSalvo === 'basico' ? 'Modo básico (sem IA)' : 'Modo completo (IA própria)'}</p>}
           {a.ativo && a.modeloTitulo && <p className="agente-quando">Modelo: {a.modeloTitulo}</p>}
           {a.ativo && a.agente === 'acompanhamento' && <p className="agente-quando">Retorno em {String(a.parametros?.dias ?? 5)} dias úteis</p>}
@@ -485,7 +490,8 @@ export function Configuracoes() {
   const limiteQ = useQuery({ queryKey: ['agentes-por-etapa', perfil?.escritorioId], queryFn: () => api.agentesPorEtapa(), enabled: !!perfil && gestor })
   const atualizar = () => { qc.invalidateQueries({ queryKey: ['integracoes'] }); qc.invalidateQueries({ queryKey: ['agentes'] }) }
 
-  const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Este aparelho e a sua agenda', secoes: [
+  const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Seu @, este aparelho e a sua agenda', secoes: [
+    { id: 'nome-usuario', titulo: 'Seu nome de usuário', dica: 'Como a equipe chama você com @ nas tarefas, nos casos e nas conversas.', corpo: <MeuUsuario /> },
     { id: 'aparelho', titulo: 'Este aparelho', dica: 'Desbloqueio rápido neste celular ou computador.', corpo: <DesbloqueioNesteAparelho /> },
     { id: 'agenda-google', titulo: 'Agenda no Google', dica: 'Seus prazos, perícias e audiências no calendário do celular.', corpo: <AgendaNoGoogle /> },
   ] }
@@ -517,14 +523,17 @@ export function Configuracoes() {
       { id: 'feriados-comarca', titulo: 'Feriados da comarca', dica: 'Feriados estaduais, municipais e suspensões do fórum que entram na contagem dos prazos.', corpo: <FeriadosLocais /> },
       { id: 'oabs', titulo: 'OABs acompanhadas', dica: 'As publicações destas OABs chegam na caixa de Publicações.', corpo: <OabsAcompanhadas /> },
       { id: 'areas-de-atuacao', titulo: 'Áreas de atuação', dica: 'Só as áreas ligadas aparecem no menu e no “Novo caso”.', corpo: <AreasDeAtuacao /> },
+      { id: 'etapas-quadro', titulo: 'Etapas do quadro', dica: 'O fluxo do seu escritório em cada área: nomes, ordem, etapas novas e as que não usa.', corpo: <EtapasDoQuadro /> },
     ] },
     { id: 'rotina', titulo: 'Rotina da equipe', resumo: 'O que pede atenção e o que falhou', secoes: [
       { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
+      { id: 'automacoes-prontas', titulo: 'Automações prontas', dica: 'Receitas prontas que nascem pausadas. Simule antes de ligar; nada é enviado ao cliente.', corpo: <AutomacoesProntas /> },
       { id: 'workflows', titulo: 'Workflows de tarefas', dica: 'Várias tarefas de uma vez no caso: perícia, exigência do INSS, petição inicial.', corpo: <SequenciasDeTarefas /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
+      ...(gestor ? [{ id: 'conversas-whatsapp', titulo: 'Conversas do WhatsApp', dica: 'Quem recebe cada conversa nova do WhatsApp, do site e do Lead Ads.', corpo: <DistribuicaoConversas /> }] : []),
       ...(gestor ? [{ id: 'migracao', titulo: 'Migração de dados', dica: 'Traga clientes, casos e prazos da planilha ou do sistema anterior, conferindo antes de gravar.', corpo: <Migracao /> }] : []),
       ...(gestor ? [{ id: 'exportar', titulo: 'Exportar dados', dica: 'Baixe tudo o que é do escritório, quando quiser.', corpo: <ExportarDados /> }] : []),
-      { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir.', corpo: <Falhas /> },
+      { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir. A falha de uma automação pronta aparece no próprio cartão.', corpo: <Falhas /> },
     ] },
     { id: 'ia', titulo: 'IA e conexões', resumo: claude?.ativo ? 'IA ligada' : 'IA, agentes e integrações', secoes: [
       { id: 'integracoes', titulo: 'Integrações', dica: 'Chaves e contas ligadas ao escritório. Nenhuma chave é pedida por mensagem.', corpo: (
@@ -537,8 +546,9 @@ export function Configuracoes() {
       { id: 'chatbot', titulo: 'Chatbot de primeiro atendimento', dica: 'Roteiro de perguntas e botões, sem IA, que acolhe o contato e passa o caso à equipe com o resumo.', corpo: <ChatbotRoteiro /> },
       { id: 'mensagens-etapa', titulo: 'Mensagens por etapa', dica: 'O texto que a Mensageira deixa pronto quando o caso chega em cada etapa.', corpo: <MensagensPorEtapa /> },
     ] },
-    { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [
+    { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra, o que cada um vê e os parceiros', secoes: [
       { id: 'acessos', titulo: 'Equipe e acessos', dica: 'Convide, mude o papel, libere áreas e desative sem apagar o histórico.', corpo: <EquipeAcessos /> },
+      { id: 'parceiros', titulo: 'Parceiros', dica: 'Quem divide casos com o escritório, por área, e o percentual de cada um.', corpo: <CadastroParceiros /> },
     ] },
     { id: 'lixeira-auditoria', titulo: 'Lixeira e auditoria', resumo: 'Restaurar e ver quem fez o quê', secoes: [
       lixeira,

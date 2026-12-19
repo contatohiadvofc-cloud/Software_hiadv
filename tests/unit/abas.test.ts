@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { siglaArea } from '../../src/shell/Sidebar'
 import { abrirAba, aoNavegar, fecharAba, MAX_ABAS, tituloDaRota, type Aba } from '../../src/shell/Abas'
 
 const aba = (id: string, caminho: string, pilha: string[] = []): Aba => ({ id, caminho, titulo: tituloDaRota(caminho), pilha })
@@ -56,5 +57,14 @@ describe('link de um item', async () => {
   it('usa o endereço do HiAdv e, na prévia, o #', () => {
     expect(linkInterno('/clientes/c1', { origin: 'https://hiadv.com.br', hash: '' })).toBe('https://hiadv.com.br/clientes/c1')
     expect(linkInterno('/tarefas?abrir=t1', { origin: 'https://x.pages.dev', hash: '#/seu-dia' })).toBe('https://x.pages.dev/#/tarefas?abrir=t1')
+  })
+})
+
+describe('siglaArea (menu recolhido)', () => {
+  it('usa as iniciais das duas primeiras palavras, ou as duas primeiras letras', () => {
+    expect(siglaArea('Previdenciário judicial')).toBe('PJ')
+    expect(siglaArea('Previdenciário administrativo')).toBe('PA')
+    expect(siglaArea('Trabalhista')).toBe('TR')
+    expect(siglaArea('Direito de família')).toBe('DF')
   })
 })

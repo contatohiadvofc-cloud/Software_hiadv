@@ -42,3 +42,28 @@ test('colaborador não vê relatórios', async ({ page }) => {
   await page.goto('/relatorios')
   await expect(page.getByText('Sem acesso a esta área. Peça ao administrador do escritório.')).toBeVisible()
 })
+
+test('relatórios: % de prazos fatais cumpridos no prazo, no topo e por pessoa', async ({ page }) => {
+  const dia = (n: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(Date.now() + n * 86400000))
+  await simularSupabase(page, {
+    relatorio,
+    tarefas: [
+      { id: 'f1', titulo: 'Réplica', prazo_fatal: dia(-10), status: 'feita', feito_em: `${dia(-11)}T18:00:00Z`, responsavel: 'ana@x' },
+      { id: 'f2', titulo: 'Recurso', prazo_fatal: dia(-20), status: 'feita', feito_em: `${dia(-20)}T15:00:00Z`, responsavel: 'ana@x' },
+      { id: 'f3', titulo: 'Manifestação', prazo_fatal: dia(-5), status: 'feita', feito_em: `${dia(-3)}T15:00:00Z`, responsavel: 'ana@x' },
+      { id: 'f4', titulo: 'Contrarrazões', prazo_fatal: dia(-2), status: 'aberta', responsavel: 'ana@x' },
+      { id: 'f5', titulo: 'Futuro', prazo_fatal: dia(5), status: 'aberta', responsavel: 'ana@x' },
+    ],
+  })
+  await entrar(page)
+  await expect(page).toHaveURL(/\/seu-dia$/)
+  await page.goto('/relatorios')
+  // 2 no prazo de 4 que já venceram (1 com atraso, 1 sem baixa): 50%
+  await expect(page.locator('.hv-kpi', { hasText: 'Fatais cumpridos no prazo' }).locator('strong')).toHaveText('50%')
+  await expect(page.locator('.rel-linha', { hasText: 'Cumpridos depois do fatal' })).toContainText('1')
+  await expect(page.locator('.rel-linha', { hasText: 'Venceram sem baixa' })).toContainText('1')
+  if (process.env.HIADV_FOTOS) await page.screenshot({ path: `${process.env.HIADV_FOTOS}/fatais-${test.info().project.name}.png`, fullPage: true })
+  await page.getByRole('tab', { name: 'Equipe' }).click()
+  await expect(page.getByRole('columnheader', { name: 'Fatais no prazo' })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Ana/ })).toContainText('50%')
+})

@@ -27,8 +27,9 @@ type PedidoIA = {
   instrucao?: string
   caso?: Record<string, string | null | undefined>
   arquivos?: { nome: string; texto: string }[]
-  formato?: 'blocos'
+  formato?: 'blocos' | 'laudo'
   tipos?: string[]
+  pdf?: { nome: string; base64: string }
 }
 
 // Igual a src/data/triagemPublicacao.ts (INSTRUCAO_TRIAGEM e ESQUEMA_TRIAGEM): mantenha os dois iguais.
@@ -61,6 +62,31 @@ const ESQUEMA_TRIAGEM = {
 }
 const emBlocos = (p: PedidoIA) => p.acao === 'resumo_intimacao' && p.formato === 'blocos'
 
+// Igual a src/data/pericias.ts (INSTRUCAO_LAUDO e ESQUEMA_LAUDO): mantenha os dois iguais.
+const PERGUNTAS_LAUDO = ['respondeu_quesitos', 'examinou_membro', 'conclusao_coerente', 'considerou_exames', 'analisou_profissao']
+const MAX_PDF_LAUDO = 10 * 1024 * 1024
+const INSTRUCAO_LAUDO = [
+  'Leia o laudo pericial médico abaixo e preencha os campos pedidos, em português do Brasil, frases curtas.',
+  '"conclusao": "favoravel" se o perito reconhece a incapacidade ou a redução da capacidade alegada pelo segurado; "desfavoravel" se nega; "parcial" se reconhece só em parte (por exemplo, temporária quando se pedia permanente, ou só parte das lesões); null se o texto não permitir dizer.',
+  '"resumo": em até duas frases, o que o perito concluiu, sem opinião sua.',
+  '"perguntas": para cada item, "resposta" é "sim", "nao" ou "incerto" (quando o texto não permite dizer), e "motivo" é o trecho do laudo ou o motivo, em até 200 caracteres.',
+  '"respondeu_quesitos": o laudo responde a todos os quesitos que transcreve? "examinou_membro": descreve o exame físico da região afetada? "conclusao_coerente": a conclusão bate com os achados descritos? "considerou_exames": cita e analisa exames, laudos ou atestados? "analisou_profissao": considera a profissão ou a atividade habitual do segurado?',
+  'Não invente fatos, CIDs, datas ou exames que não estejam no texto. Na dúvida, use "incerto".',
+].join('\n')
+const PERGUNTA_IA = {
+  type: 'object', additionalProperties: false, required: ['resposta', 'motivo'],
+  properties: { resposta: { type: 'string', enum: ['sim', 'nao', 'incerto'] }, motivo: { type: 'string' } },
+}
+const ESQUEMA_LAUDO = {
+  type: 'object', additionalProperties: false, required: ['conclusao', 'resumo', 'perguntas'],
+  properties: {
+    conclusao: { anyOf: [{ type: 'string', enum: ['favoravel', 'parcial', 'desfavoravel'] }, { type: 'null' }] },
+    resumo: { type: 'string' },
+    perguntas: { type: 'object', additionalProperties: false, required: PERGUNTAS_LAUDO, properties: Object.fromEntries(PERGUNTAS_LAUDO.map((k) => [k, PERGUNTA_IA])) },
+  },
+}
+const emLaudo = (p: PedidoIA) => p.acao === 'resumo_documento' && p.formato === 'laudo'
+
 const LIMITE_TEXTO = 60_000
 
 const REGRAS = [
@@ -87,10 +113,15 @@ function montarPedidoIA(p: PedidoIA): { sistema: string; mensagem: string } {
   const texto = (p.texto ?? '').trim()
   const instrucao = (p.instrucao ?? '').trim()
   const arquivos = (p.arquivos ?? []).filter((a) => a.texto?.trim())
-  if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
+  const laudo = emLaudo(p)
+  const pdf = laudo && typeof p.pdf?.base64 === 'string' && p.pdf.base64 ? p.pdf : null
+  if (pdf && (pdf.base64.length > Math.ceil(MAX_PDF_LAUDO / 3) * 4 || !/^[A-Za-z0-9+/=]+$/.test(pdf.base64))) throw new Error('O PDF passou de 10 MB. Cole o texto do laudo.')
+  if (laudo && !texto && !pdf) throw new Error('Escolha o PDF do laudo ou cole o texto.')
+  if ((p.acao === 'resumo_intimacao' || p.acao === 'resumo_documento') && !texto && !arquivos.length && !pdf) throw new Error('Cole o texto ou escolha um arquivo para resumir.')
   if (p.acao === 'minuta' && !instrucao) throw new Error('Diga qual peça você quer e o que ela precisa conter.')
   const blocos = emBlocos(p)
-  const partes: string[] = [`TAREFA: ${blocos ? INSTRUCAO_TRIAGEM : TAREFA[p.acao]}`]
+  const partes: string[] = [`TAREFA: ${blocos ? INSTRUCAO_TRIAGEM : laudo ? INSTRUCAO_LAUDO : TAREFA[p.acao]}`]
+  if (pdf) partes.push(`O LAUDO ESTÁ NO PDF ANEXO "${String(pdf.nome ?? 'laudo.pdf').slice(0, 120)}".`)
   const tipos = blocos ? (p.tipos ?? []).map((t) => String(t).replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 40) : []
   if (tipos.length) partes.push('TIPOS DE TAREFA DO ESCRITÓRIO:\n' + tipos.map((t) => `- ${t}`).join('\n'))
   const caso = Object.entries(p.caso ?? {}).filter(([, v]) => v && String(v).trim())
@@ -148,8 +179,12 @@ Deno.serve(async (req) => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': String(chave.data), 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
-        model: MODELO, max_tokens: 4000, system: sistema, messages: [{ role: 'user', content: pedido.mensagem }],
+        model: MODELO, max_tokens: 4000, system: sistema,
+        messages: [{ role: 'user', content: emLaudo(p) && p.pdf?.base64
+          ? [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: p.pdf.base64 } }, { type: 'text', text: pedido.mensagem }]
+          : pedido.mensagem }],
         ...(emBlocos(p) ? { output_config: { format: { type: 'json_schema', schema: ESQUEMA_TRIAGEM } } } : {}),
+        ...(emLaudo(p) ? { output_config: { format: { type: 'json_schema', schema: ESQUEMA_LAUDO } } } : {}),
       }),
     });
   } catch { return resp({ ok: false, erro: 'A IA não respondeu. Tente de novo em instantes.' }); }
@@ -167,6 +202,16 @@ Deno.serve(async (req) => {
     if (!t || typeof t !== 'object' || !Array.isArray(t.tarefas)) return resp({ ok: false, erro: 'A IA respondeu fora do formato. Tente de novo.' });
     t.tarefas = t.tarefas.slice(0, MAX_TAREFAS_SUGERIDAS);
     return resp({ ok: true, triagem: t });
+  }
+  if (emLaudo(p)) {
+    await usr.rpc('hiadv_ia_registrar', { p_acao: p.acao, p_entrada: d.usage?.input_tokens ?? 0, p_saida: d.usage?.output_tokens ?? 0 });
+    if (d.stop_reason === 'refusal' || d.stop_reason === 'max_tokens') return resp({ ok: false, erro: 'A IA não conseguiu ler este laudo. Preencha a avaliação à mão.' });
+    const bruto = (d.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('');
+    let laudo: unknown;
+    try { laudo = JSON.parse(bruto); } catch { return resp({ ok: false, erro: 'A IA respondeu fora do formato. Tente de novo.' }); }
+    const l = laudo as { perguntas?: unknown } | null;
+    if (!l || typeof l !== 'object' || !l.perguntas || typeof l.perguntas !== 'object') return resp({ ok: false, erro: 'A IA respondeu fora do formato. Tente de novo.' });
+    return resp({ ok: true, laudo: l });
   }
   const texto = limparResposta((d.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('\n'));
   await usr.rpc('hiadv_ia_registrar', { p_acao: p.acao, p_entrada: d.usage?.input_tokens ?? 0, p_saida: d.usage?.output_tokens ?? 0 });

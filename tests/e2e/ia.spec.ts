@@ -91,7 +91,7 @@ test('IA aprende com o escritório: a equipe avalia e o gestor aprova a orienta�
   await expect(page.getByRole('alert').filter({ hasText: 'mexe em regras' })).toBeVisible()
   await t.fill('Numere os quesitos no formato 1 -, 2 - e use no máximo 15.')
   await page.getByRole('button', { name: 'Aprovar e ligar' }).click()
-  expect(estado.rpcs.find((x) => x.nome === 'ia_orientacao_salvar')?.corpo).toMatchObject({ p_feedback: 5, p_acao: 'quesitos' })
+  await expect.poll(() => estado.rpcs.find((x) => x.nome === 'ia_orientacao_salvar')?.corpo).toMatchObject({ p_feedback: 5, p_acao: 'quesitos' })
 })
 
 test('gestor exporta todos os dados do escritório num ZIP', async ({ page }) => {

@@ -186,26 +186,28 @@
 }
 
 /* ---------- abas internas (computador): várias telas abertas lado a lado, na faixa marinho acima do topo ---------- */
-.abas { --abas-fundo: #07122b; display: flex; align-items: flex-end; gap: 4px; padding: 6px var(--s-6) 0; background: var(--abas-fundo); min-width: 0; }
-[data-theme='dark'] .abas { --abas-fundo: #040b1c; }
-.abas-lista { display: flex; align-items: flex-end; gap: 2px; list-style: none; margin: 0; padding: 0; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+/* Abas internas: faixa clara logo abaixo do topo, encostada na tela. Sem linhas nem cantos de pasta. */
+.abas { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px var(--s-6); background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0; }
+.abas-lista { display: flex; align-items: center; gap: 2px; list-style: none; margin: 0; padding: 0; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
 .abas-lista::-webkit-scrollbar { display: none; }
-.aba { position: relative; display: flex; align-items: center; flex: 0 1 200px; min-width: 92px; max-width: 220px; height: 36px; border-radius: var(--r-sm) var(--r-sm) 0 0; color: #c5d1ea; }
-.aba:hover { background: #12254a; color: #ffffff; }
-.aba[data-ativa] { background: var(--sprint); color: #ffffff;  }
-.aba + .aba:not([data-ativa])::before { content: ''; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 1px; background: rgb(255 255 255 / .16); }
-.aba[data-ativa] + .aba::before, .aba:hover + .aba::before, .aba:hover::before { display: none; }
-.aba-abrir { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 0; background: none; color: inherit; font: 500 var(--fs-sm)/1 var(--font); cursor: pointer; text-align: left; border-radius: inherit; }
+.aba { position: relative; display: flex; align-items: center; flex: 0 1 200px; min-width: 92px; max-width: 220px; height: 32px; border-radius: var(--r-sm); color: var(--ink-3); }
+.aba:hover { background: var(--surface-2); color: var(--ink); }
+.aba[data-ativa] { background: var(--surface-2); color: var(--ink); }
+.aba-abrir { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; border: 0; background: none; color: inherit; font: 500 var(--fs-sm)/1 var(--font); cursor: pointer; text-align: left; border-radius: inherit; }
 .aba[data-ativa] .aba-abrir { font-weight: 600; }
-.aba-abrir svg { flex: none; opacity: .85; }
+.aba-abrir svg { flex: none; opacity: .8; }
 .aba-titulo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.aba-abrir:focus-visible, .aba-fechar:focus-visible, .abas-nova:focus-visible { outline: 2px solid var(--check); outline-offset: -2px; }
-.aba-fechar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; opacity: .75; cursor: pointer; }
-.aba-fechar:hover { background: #203a6b; opacity: 1; }
-.abas-nova { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 2px; border: 0; border-radius: var(--r-sm); background: none; color: #c5d1ea; cursor: pointer; }
-.abas-nova:hover:not(:disabled) { background: #12254a; color: #ffffff; }
+.aba-abrir:focus-visible, .aba-fechar:focus-visible, .abas-nova:focus-visible, .abas-voltar:focus-visible { outline: 2px solid var(--focus-cor, var(--accent)); outline-offset: -2px; }
+.aba-fechar { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-right: 5px; border: 0; border-radius: var(--r-sm); background: none; color: inherit; opacity: .7; cursor: pointer; }
+.aba-fechar:hover { background: var(--line); opacity: 1; }
+.abas-nova, .abas-voltar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
+.abas-voltar[hidden] { display: none; }
+.abas-voltar { margin-right: 2px; }
+.abas-nova:hover:not(:disabled), .abas-voltar:hover { background: var(--surface-2); color: var(--ink); }
 .abas-nova:disabled { opacity: .4; cursor: not-allowed; }
 @media (max-width: 768px) { .abas { display: none; } }
+/* no computador a seta das abas faz o papel do Voltar; o botão grande fica só no celular (sem abas) */
+@media (min-width: 769px) { .topo > .topo-voltar { display: none; } }
 @media print { .abas { display: none; } }
 
 /* ---------- ficha do caso no painel ao lado: o resto do sistema encolhe e continua usável ---------- */
@@ -255,3 +257,27 @@
 .copiar-link:hover { background: var(--surface-2); color: var(--ink); }
 .copiar-link:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 @media (pointer: coarse) { .copiar-link { width: 44px; height: 44px; } }
+
+/* ---------- menu da esquerda recolhível: só ícones, com o nome no "title" ---------- */
+.lateral-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.lateral-recolher { display: none; }
+.lateral-sigla { display: none; }
+@media (min-width: 769px) {
+  .lateral-recolher { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
+  .lateral-recolher:hover { background: rgb(255 255 255 / .09); color: #ffffff; }
+  .lateral[data-recolhido] { padding-left: var(--s-2); padding-right: var(--s-2); align-items: stretch; }
+  .lateral[data-recolhido] .lateral-topo { flex-direction: column; padding: var(--s-1) 0; }
+  .lateral[data-recolhido] .lateral-meio { margin: 0 calc(var(--s-2) * -1); padding: 0 var(--s-2); }
+  .lateral[data-recolhido] .lateral-texto,
+  .lateral[data-recolhido] .lateral-rotulo,
+  .lateral[data-recolhido] .lateral-nota,
+  .lateral[data-recolhido] .esc-textos,
+  .lateral[data-recolhido] .esc-seta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lateral[data-recolhido] .lateral-item { position: relative; justify-content: center; padding: 0; gap: 0; }
+  .lateral[data-recolhido] .lateral-sigla::before { content: attr(data-sigla); }
+  .lateral[data-recolhido] .lateral-sigla { display: inline; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; color: var(--ink-2); }
+  .lateral[data-recolhido] .lateral-item[aria-current='page'] .lateral-sigla { color: var(--check); }
+  .lateral[data-recolhido] .lateral-grupo + .lateral-grupo { border-top: 1px solid var(--line); padding-top: var(--s-3); }
+  .lateral[data-recolhido] .lateral-badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  .lateral[data-recolhido] .escritorio { justify-content: center; padding: 6px; }
+}

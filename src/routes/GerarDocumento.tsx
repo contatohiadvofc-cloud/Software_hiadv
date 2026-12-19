@@ -7,6 +7,7 @@ import { mapaDeValores, nomeArquivo, preencher } from '../data/modelos'
 import type { ItemBiblioteca } from '../data/escritorio'
 import { nomeDaArea } from '../data/areas'
 import { diaSP } from '../data/seuDia'
+import { contratosPrimeiro } from '../data/ficha'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { useToast } from '../design/components/Toast'
@@ -16,8 +17,10 @@ const ehDocx = (m: ItemBiblioteca) => !!m.arquivo && /\.docx$/i.test(m.arquivoNo
 const usavel = (m: ItemBiblioteca) => m.tipo === 'modelo' && (!!m.conteudo?.trim() || ehDocx(m))
 
 /** Gera o documento de um modelo com os dados do cliente (e do caso). Tudo acontece no aparelho; o advogado revisa antes de usar. */
-export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, cliente: clienteInicial }: {
+export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, cliente: clienteInicial, caso: casoInicial, titulo = 'Gerar documento' }: {
   aberto: boolean; aoFechar: () => void; modelo?: ItemBiblioteca; cliente?: { id: string; nome: string }
+  /** Vindo da ficha do caso ("Fechar contrato"): o caso já vem escolhido e os modelos de contrato aparecem primeiro. */
+  caso?: string; titulo?: string
 }) {
   const api = useApi()
   const toast = useToast()
@@ -26,11 +29,14 @@ export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, 
   const [cli, setCli] = useState<{ id: string; nome: string } | null>(null)
   const [casoId, setCasoId] = useState('')
   const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => { if (aberto) { setModeloId(modeloInicial?.id ?? ''); setCli(clienteInicial ?? null); setCasoId(''); setErro(null) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aberto) { setModeloId(modeloInicial?.id ?? ''); setCli(clienteInicial ?? null); setCasoId(casoInicial ?? ''); setErro(null) } }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bib = useQuery({ queryKey: ['biblioteca', perfil?.escritorioId], queryFn: () => api.biblioteca(), enabled: aberto && !modeloInicial })
-  const modelos = (bib.data ?? []).filter(usavel)
+  const modelos = casoInicial ? contratosPrimeiro((bib.data ?? []).filter(usavel)) : (bib.data ?? []).filter(usavel)
   const modelo = modeloInicial ?? modelos.find((m) => m.id === modeloId)
+  // da ficha do caso: já deixa escolhido o primeiro modelo de contrato
+  const primeiroContrato = casoInicial && modelos[0] && /contrat|honor[aá]rio/i.test(modelos[0].titulo) ? modelos[0].id : ''
+  useEffect(() => { if (aberto && primeiroContrato && !modeloId) setModeloId(primeiroContrato) }, [aberto, primeiroContrato]) // eslint-disable-line react-hooks/exhaustive-deps
   const ficha = useQuery({ queryKey: ['cliente', perfil?.escritorioId, cli?.id], queryFn: () => api.cliente(cli!.id), enabled: aberto && !!cli })
   const dados = useQuery({ queryKey: ['documento-dados', perfil?.escritorioId, cli?.id, casoId], queryFn: () => api.documentoDados(cli!.id, casoId || null), enabled: aberto && !!cli })
   const hoje = diaSP(new Date())
@@ -55,7 +61,7 @@ export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, 
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title="Gerar documento">
+    <Dialog open={aberto} onOpenChange={(o) => { if (!o) aoFechar() }} title={titulo}>
       <div className="hv-dialog-body ficha-form">
         {modeloInicial ? <p className="cad-escolhido"><span>Modelo: <strong>{modeloInicial.titulo}</strong></span></p> : (
           <div className="hv-field">

@@ -6,16 +6,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ChamadaGlobal } from '../routes/ChamadaGlobal'
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useSessao } from '../lib/contexto'
+import { useApi, useSessao } from '../lib/contexto'
 import { SessaoExpirada } from '../data/api'
 import { Sidebar } from './Sidebar'
 import { AvisosConversas } from './AvisosConversas'
 import { VigiaHorario } from './VigiaHorario'
+import { PortaoSigilo } from '../routes/Parceiros'
 import { BottomBar } from './BottomBar'
 import { CommandSearch } from './CommandSearch'
 import { MenuConta } from './MenuConta'
 import { BotaoCriar } from './BotaoCriar'
-import { BotaoTema } from './BotaoTema'
 import { Kbd } from '../design/components/Kbd'
 import { useRecursos } from '../data/consultas'
 import { avisoAssinatura, recursoDaRota } from '../data/central'
@@ -26,6 +26,7 @@ import { AvisoSemInternet } from './SemInternet'
 import { PuxarParaAtualizar } from './PuxarParaAtualizar'
 import { BarraAbas, useAbas } from './Abas'
 import { FichaGlobal } from '../routes/FichaCaso'
+import { useEtapasDoQuadro } from '../routes/EtapasDoQuadro'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const sessao = useSessao()
@@ -38,6 +39,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [livre, setLivre] = useState(false)
   const recursos = useRecursos()
   const permissoes = usePermissoes()
+  useEtapasDoQuadro() // carrega os nomes que o escritório deu às etapas (hiadv81) para todas as telas
+  const api = useApi()
+  const rodou = useRef<string | null>(null)
+
+  // Automações prontas ligadas (hiadv72): rodam quando alguém da equipe abre o app; o servidor segura em 15 minutos por escritório.
+  const escritorio = sessao.perfil?.escritorioId ?? null
+  useEffect(() => {
+    if (!escritorio || rodou.current === escritorio) return
+    rodou.current = escritorio
+    api.rodarAutomacoes().then((n) => { if (n > 0) { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }) } }, () => {})
+  }, [api, qc, escritorio])
   const abas = useAbas(`hiadv-abas:${sessao.perfil?.email ?? '-'}:${sessao.perfil?.escritorioId ?? '-'}`)
 
   // Sem sessão: vai ao login uma única vez, guardando para onde voltar.
@@ -94,7 +106,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BarraPrevia />
         <div className="topo-pilha">
         <AvisoSemInternet />
-        <BarraAbas abas={abas.abas} ativa={abas.ativa} ativar={abas.ativar} fechar={abas.fechar} nova={abas.nova} />
         <header className="topo">
           {(abas.podeVoltar || loc.pathname !== '/seu-dia') && (
             <button type="button" className="topo-voltar" data-pilha={abas.podeVoltar ? 'sim' : undefined} aria-label="Voltar para a tela anterior" title="Voltar" onClick={abas.voltar}>
@@ -110,10 +121,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="topo-busca-curta" aria-hidden="true">Buscar</span>
             <span aria-hidden="true"><Kbd>Ctrl K</Kbd></span>
           </button>
-          <BotaoCriar />
-          <BotaoTema />
-          <MenuConta />
+          <span className="topo-acoes">
+            <BotaoCriar />
+            <MenuConta />
+          </span>
         </header>
+        <BarraAbas abas={abas.abas} ativa={abas.ativa} ativar={abas.ativar} fechar={abas.fechar} nova={abas.nova} voltar={abas.voltar} podeVoltar={abas.podeVoltar} />
         </div>
         <PuxarParaAtualizar />
         <main className="conteudo" id="conteudo" tabIndex={-1}><OfertaDesbloqueio />
@@ -134,5 +147,5 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 /** Casca com as páginas internas dentro (carregada à parte, depois do login). */
 export function AppShellRota() {
-  return <AppShell><Outlet /></AppShell>
+  return <PortaoSigilo><AppShell><Outlet /></AppShell></PortaoSigilo>
 }

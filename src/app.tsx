@@ -21,6 +21,7 @@ const LCliente = lazyRouteComponent(() => import('./routes/Cliente'), 'Cliente')
 const LProcesso = lazyRouteComponent(() => import('./routes/Processo'), 'Processo')
 const LCarteira = lazyRouteComponent(() => import('./routes/Carteira'), 'Carteira')
 const LAgenda = lazyRouteComponent(() => import('./routes/Agenda'), 'Agenda')
+const LPeritos = lazyRouteComponent(() => import('./routes/Peritos'), 'Peritos')
 const LConversas = lazyRouteComponent(() => import('./routes/Conversas'), 'Conversas')
 const LWiki = lazyRouteComponent(() => import('./routes/Wiki'), 'Wiki')
 const LPublicacoes = lazyRouteComponent(() => import('./routes/Publicacoes'), 'Publicacoes')
@@ -93,6 +94,11 @@ const agenda = createRoute({ getParentRoute: () => dentro, path: '/agenda', comp
 const wiki = createRoute({ getParentRoute: () => dentro, path: '/wiki', component: LWiki, head: () => ({ meta: [{ title: 'Wiki · HiAdv' }] }) })
 // Endereço antigo: continua abrindo a Wiki (links salvos, manuais e favoritos).
 const biblioteca = createRoute({ getParentRoute: () => dentro, path: '/biblioteca', component: LWiki, head: () => ({ meta: [{ title: 'Wiki · HiAdv' }] }) })
+// Peritos fica sob /agenda/ para seguir a mesma permissão da Agenda (hiadv86).
+const peritos = createRoute({
+  getParentRoute: () => dentro, path: '/agenda/peritos', component: LPeritos, head: () => ({ meta: [{ title: 'Peritos · HiAdv' }] }),
+  validateSearch: (s: Record<string, unknown>): { aba?: 'painel' } => (s.aba === 'painel' ? { aba: 'painel' } : {}),
+})
 const publicacoes = createRoute({ getParentRoute: () => dentro, path: '/publicacoes', component: LPublicacoes, head: () => ({ meta: [{ title: 'Publicações · HiAdv' }] }) })
 const financeiro = createRoute({ getParentRoute: () => dentro, path: '/financeiro', component: LFinanceiro, head: () => ({ meta: [{ title: 'Financeiro · HiAdv' }] }) })
 const relatorios = createRoute({ getParentRoute: () => dentro, path: '/relatorios', component: LRelatorios, head: () => ({ meta: [{ title: 'Relatórios · HiAdv' }] }) })
@@ -123,7 +129,7 @@ const naoEncontrada = createRoute({ getParentRoute: () => raiz, path: '$', compo
 
 // Recursos congelados (src/lib/recursos.ts): fora da árvore, o endereço cai na página 404.
 const rotasRecrutamento = RECURSO_RECRUTAMENTO ? { publicas: [vagaPublica, resposta], internas: [recrutamento] } : { publicas: [], internas: [] }
-const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, centralPosVenda, seuHiadv, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, conversas, clientes, cliente, carteira, processo, wiki, biblioteca, publicacoes, financeiro, relatorios, integracoes, painelInss, pecas, caixa, configuracoes, manual, area, fichaCaso, listaAreas]), naoEncontrada])
+const arvore = raiz.addChildren([inicio, login, catalogo, acompanhar, aderir, ...rotasRecrutamento.publicas, dentro.addChildren([suporte, ...rotasRecrutamento.internas, manualCoder, centralPosVenda, seuHiadv, seuDia, atendimentos, indicar, adesoes, central, tarefas, agenda, peritos, conversas, clientes, cliente, carteira, processo, wiki, biblioteca, publicacoes, financeiro, relatorios, integracoes, painelInss, pecas, caixa, configuracoes, manual, area, fichaCaso, listaAreas]), naoEncontrada])
 
 export function criarRouter() {
   // A prévia de demonstração roda dentro de uma página hospedada: usa endereços com # para não depender do servidor.

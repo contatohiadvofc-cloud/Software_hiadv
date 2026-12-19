@@ -12,6 +12,8 @@ import { dataBR } from '../data/datas'
 import { ConferenciaPrazo } from './ConferenciaPrazo'
 import { BotaoCopiarLink } from '../shell/Abas'
 import './linhaDoTempo.css'
+import { DICA_MENCAO, TextoComMencao } from '../design/components/TextoComMencao'
+import { useMencionar, usePessoasMencao } from '../lib/mencionar'
 
 // Carregada só quando alguém abre a ficha pela tarefa (e evita o ciclo FichaCaso → linha do tempo → tarefa).
 const FichaCaso = lazy(() => import('./FichaCaso').then((m) => ({ default: m.FichaCaso })))
@@ -38,6 +40,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
   const [tipoId, setTipoId] = useState<string | null>(null)
   const tipos = useTiposTarefa().data ?? null
   const [fichaAberta, setFichaAberta] = useState<{ id: string; nome: string } | null>(null)
+  const mencionaveis = usePessoasMencao()
+  const mencionar = useMencionar()
   const titulo = useRef<HTMLInputElement>(null)
   const prazo = useRef<HTMLInputElement>(null)
 
@@ -52,7 +56,7 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
       if (tipoId !== (tarefa!.tipoId ?? null)) await api.definirTipoTarefa(tarefa!.id, tipoId)
       await api.editarTarefa(tarefa!.id, d)
     },
-    onSuccess: (_x, d) => { atualizar(); toast(tarefa?.fatal && d.prazo !== (tarefa.interno ?? tarefa.prazo ?? '') ? `Prazo interno mudado para ${dataBR(d.prazo)}.` : d.prazo !== (tarefa?.prazo ?? '') && d.titulo === tarefa?.titulo && d.responsavel === (tarefa?.responsavel ?? '') ? `Prazo mudado para ${dataBR(d.prazo) || 'sem data'}.` : 'Tarefa salva.'); aoFechar() },
+    onSuccess: (_x, d) => { atualizar(); void mencionar({ origem: 'tarefa', origemId: tarefa!.id, titulo: d.titulo, texto: d.detalhe, antes: tarefa?.detalhe ?? '' }); toast(tarefa?.fatal && d.prazo !== (tarefa.interno ?? tarefa.prazo ?? '') ? `Prazo interno mudado para ${dataBR(d.prazo)}.` : d.prazo !== (tarefa?.prazo ?? '') && d.titulo === tarefa?.titulo && d.responsavel === (tarefa?.responsavel ?? '') ? `Prazo mudado para ${dataBR(d.prazo) || 'sem data'}.` : 'Tarefa salva.'); aoFechar() },
     onError: (e) => setErro({ campo: null, mensagem: (e as Error).message }),
   })
   const status = useMutation({
@@ -131,7 +135,8 @@ export function DetalheTarefa({ tarefa, equipe, aoFechar, dentroDoCaso }: { tare
           )}
           <div className="hv-field">
             <label htmlFor="dt-detalhe">Detalhe e anotações</label>
-            <textarea id="dt-detalhe" className="hv-input textarea" rows={9} maxLength={2000} value={r.detalhe} disabled={!podeEditar} onChange={(e) => setR({ ...r, detalhe: e.target.value })} />
+            <TextoComMencao id="dt-detalhe" className="hv-input textarea" rows={9} maxLength={2000} valor={r.detalhe} disabled={!podeEditar} aoMudar={(v) => setR((x) => ({ ...x, detalhe: v }))} pessoas={mencionaveis} eu={perfil?.email} aria-describedby="dt-detalhe-dica" />
+            {podeEditar && <p id="dt-detalhe-dica" className="hv-hint">{DICA_MENCAO}</p>}
           </div>
           {erro && !erro.campo && <p className="hv-error" role="alert">{erro.mensagem}</p>}
           {confirmar ? (

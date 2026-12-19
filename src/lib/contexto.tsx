@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Api, Perfil } from '../data/api'
 import { marcarLiberado } from './desbloqueio'
 import { estaLiberado, mensagemFora } from '../data/horario'
+import { limparRotulos } from '../data/quadro'
 
 /** Login fora do horário de acesso do escritório (hiadv65). A mensagem já diz quando volta. */
 export class ForaDoHorario extends Error {}
@@ -85,7 +86,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     },
     async sair(msg) {
       await api.sair()
-      qc.clear()
+      qc.clear(); limparRotulos()
       try { localStorage.removeItem('hiadv-cache'); localStorage.removeItem('hiadv-buscas-recentes'); localStorage.removeItem('hiadv-abertos-recentes') } catch { /* sem armazenamento */ }
       setPerfil(null)
       setEstado('fora')
@@ -94,7 +95,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     async trocarEscritorio(id) {
       await api.trocarEscritorio(id)
       // Nada do escritório anterior pode sobrar na memória.
-      qc.clear()
+      qc.clear(); limparRotulos()
       try { localStorage.removeItem('hiadv-cache'); localStorage.removeItem('hiadv-buscas-recentes'); localStorage.removeItem('hiadv-abertos-recentes') } catch { /* sem armazenamento */ }
       await carregarPerfil()
     },
