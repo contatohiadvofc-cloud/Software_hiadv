@@ -899,6 +899,13 @@ export function criarApiDemo(): Api {
       const pessoas = [...new Set(AUDITORIA_DEMO.map((a) => a.quem))].sort()
       return { itens: filtrarAuditoria(AUDITORIA_DEMO, f), pessoas, tipos }
     },
+    async fecharContratoCaso(id, data) {
+      if (!CASOS.some((x) => x.id === id)) throw new Error('Caso não encontrado.')
+      if (data && data > new Date().toISOString().slice(0, 10)) throw new Error('Confira a data: não pode ser no futuro.')
+      ;(HIST[id] ??= []).unshift(data
+        ? { evento: 'contrato', de: 'fechado', para: data, detalhe: `Contrato fechado em ${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`, quem: 'Ana Prado', em: new Date().toISOString() }
+        : { evento: 'contrato', de: 'desfeito', para: null, detalhe: 'Registro de contrato fechado desfeito', quem: 'Ana Prado', em: new Date().toISOString() })
+    },
     async editarTarefa(id, d) {
       const t = tarefasDemo().find((x) => x.id === id)
       if (!t) throw new Error('Tarefa não encontrada.')

@@ -236,3 +236,27 @@ test('andamento: sem outra via ativa, não oferece mudar de via', async ({ page 
   await expect(f.getByRole('button', { name: 'Registrar exigência' })).toBeVisible()
   await expect(f.getByRole('button', { name: 'Mudar de via' })).toHaveCount(0)
 })
+
+test('Fechar contrato: os três passos na ficha e o registro da data no caso (hiadv69)', async ({ page }) => {
+  const comCliente = { ...detalhe, caso: { ...detalhe.caso, cliente_id: 'c1' } }
+  const estado = await simularSupabase(page, { etapas, casos, detalhe: comCliente, camposArea })
+  const f = await abrirFicha(page)
+  await f.getByRole('button', { name: 'Fechar contrato' }).click()
+  const secao = f.getByRole('region', { name: 'Fechar contrato' })
+  await expect(secao.getByText('Gerar o contrato')).toBeVisible()
+  await expect(secao.getByText('Lançar o honorário')).toBeVisible()
+  await secao.getByRole('button', { name: 'Gerar contrato' }).click()
+  await expect(page.getByRole('dialog', { name: 'Gerar contrato' })).toBeVisible()
+  await page.getByRole('dialog', { name: 'Gerar contrato' }).getByRole('button', { name: 'Fechar', exact: true }).last().click()
+  await secao.getByRole('button', { name: 'Contrato fechado' }).click()
+  await expect.poll(() => estado.rpcs.find((x) => x.nome === 'hiadv_caso_contrato_fechar')?.corpo).toMatchObject({ p_caso: 'k1' })
+  expect(String(estado.rpcs.find((x) => x.nome === 'hiadv_caso_contrato_fechar')?.corpo.p_data)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+test('caso com contrato fechado mostra a data no topo da ficha (hiadv69)', async ({ page }) => {
+  const fechado = { ...detalhe, historico: [...detalhe.historico, { evento: 'contrato', de: 'fechado', para: '2026-12-10', detalhe: 'Contrato fechado em 10/12/2026', quem: 'ana@silvaprado.exemplo.br', em: '2026-12-10T15:00:00Z' }] }
+  await simularSupabase(page, { etapas, casos, detalhe: fechado, camposArea })
+  const f = await abrirFicha(page)
+  await expect(f.getByRole('button', { name: 'Contrato fechado em 10/12/2026' })).toBeVisible()
+  await expect(f.getByRole('button', { name: 'Fechar contrato' })).toHaveCount(0)
+})

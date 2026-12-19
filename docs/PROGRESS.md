@@ -298,6 +298,14 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 
+## Fechar contrato na ficha do caso · hiadv69 (18/12/2026)
+
+- [x] Botão "Fechar contrato" no topo da ficha do caso abre três passos: gerar o contrato do modelo da Biblioteca (caso já escolhido, modelos com "contrato" ou "honorário" primeiro), lançar o honorário já ligado ao caso e registrar a data da assinatura. Depois de registrado, o topo mostra "Contrato fechado em dd/mm/aaaa", que reabre os passos e permite desfazer.
+- [x] `docs/sql/hiadv69-fechar-contrato.sql`: coluna `casos.contrato_fechado_em`, função `hiadv_caso_contrato_fechar` (escritório, permissão de editar casos, "só meus casos", data não futura), evento "contrato" no histórico e auditoria. Testado em Postgres local com tabelas de mentira.
+- [x] hiadv69 aplicado no lanhi-teste em 18/12 às 21h (conferido: função, coluna, só `authenticated` executa, recusa sem login).
+- [ ] Produção: rodar o hiadv69 só com o ok dos gestores. Sem ele, o botão "Contrato fechado" mostra o erro do servidor; gerar o contrato e lançar o honorário funcionam.
+- Fora deste lote: mudar o atendimento do funil para "Virou cliente" e enviar direto para a ZapSign (ela já envia ao passar o caso para "Aguardando assinatura" no modo automático).
+
 ## Migração assistida e importação de planilha · hiadv71 (18/12/2026)
 
 - [x] Importação de clientes refeita (Clientes › Importar planilha): aceita o arquivo do Excel (.xlsx, lido com o pizzip que já era dependência), CSV em UTF-8 ou Windows-1252 (acentos certos) e células coladas. Prévia com as primeiras linhas e um seletor por coluna ("Ignorar", "Nome", "CPF"...), reconhecendo cabeçalhos comuns de outros sistemas; "Baixar modelo" e "Baixar linhas com problema" (a linha como veio, com a coluna Problema). Os erros citam a linha da planilha.

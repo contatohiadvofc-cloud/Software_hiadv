@@ -215,6 +215,8 @@ export interface Api {
   arquivarCliente(id: string, desfazer?: boolean): Promise<void>
   /** Arquiva o caso (sai do quadro; histórico fica guardado). desfazer = true traz de volta. */
   arquivarCaso(id: string, desfazer?: boolean): Promise<void>
+  /** hiadv69: registra a data em que o contrato do caso foi fechado (vai para o histórico). data null desfaz. */
+  fecharContratoCaso(id: string, data: string | null): Promise<void>
   /** Clientes, casos e tarefas excluídos (hiadv64). Gestor vê os do escritório; a equipe, os que ela excluiu.
    *  antigos = true (só fundador) traz também os de mais de 90 dias. */
   lixeira(antigos?: boolean): Promise<ItemLixeira[]>
