@@ -31,7 +31,7 @@ import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
-import type { ChaveInss, ItemPainelInss, RequerimentoInss } from './inss'
+import type { ChaveInss, CotaGerid, ItemPainelInss, RequerimentoInss } from './inss'
 import type { Minuta, ResultadoProtocolo, ResumoProtocolo } from './minutas'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
@@ -593,6 +593,12 @@ export interface Api {
   inssPainel(): Promise<ItemPainelInss[]>
   /** Liga um requerimento sem caso ao caso certo. */
   inssVincular(protocolo: string, casoId: string): Promise<void>
+  /** Monitor GERID (hiadv88): protocolos ativos e cota. null = servidor ainda sem o SQL. Fundador pode pedir de outro escritório. */
+  geridCota(escritorioId?: string): Promise<CotaGerid | null>
+  /** Gestor troca a faixa (0, 100, 300 ou 1.000 protocolos a mais). Faixa paga devolve a cobrança criada. */
+  geridContratar(faixa: number): Promise<{ cobranca: string | null; valor?: number; vencimento?: string }>
+  /** Fundador ajusta a faixa pela Central, sem cobrança. */
+  centralGeridFaixa(escritorioId: string, faixa: number): Promise<void>
   /** Peças da Redatora (todas ou de um caso), sem as descartadas. */
   minutas(casoId?: string): Promise<Minuta[]>
   /** Pede o rascunho agora (o servidor confere Redatora, modelo, IA e dados completos). */

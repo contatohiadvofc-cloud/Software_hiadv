@@ -7,7 +7,7 @@ import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
 import { contarPaginas, conferirAutos, lerAutos } from './autos'
-import { codigoExtensao, lerLinhaInss, lerPainelInss } from './inss'
+import { codigoExtensao, lerCotaGerid, lerLinhaInss, lerPainelInss } from './inss'
 import { createClient, type SupabaseClient, type PostgrestError } from '@supabase/supabase-js'
 import type { Api, Achado, Area, Escritorio, Papel, Perfil } from './api'
 import type { LoteMigracao } from './migracao'
@@ -772,6 +772,16 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return lerPainelInss(verificar(r))
     },
     async inssVincular(protocolo, casoId) { okOuErro(verificar(await sb.rpc('hiadv_inss_vincular', { p_protocolo: protocolo, p_caso: casoId }))) },
+    async geridCota(escritorioId) {
+      const r = await sb.rpc('hiadv_gerid_cota', { p_escritorio: escritorioId ?? null })
+      if (r.error && /hiadv_gerid_cota|PGRST202|does not exist/i.test(`${r.error.code} ${r.error.message}`)) return null
+      return lerCotaGerid(verificar(r))
+    },
+    async geridContratar(faixa) {
+      const r = okOuErro(verificar(await sb.rpc('hiadv_gerid_contratar', { p_faixa: faixa }))) as { cobranca?: string | null; valor?: number; vencimento?: string }
+      return { cobranca: r.cobranca ?? null, valor: r.valor == null ? undefined : Number(r.valor), vencimento: r.vencimento }
+    },
+    async centralGeridFaixa(escritorioId, faixa) { okOuErro(verificar(await sb.rpc('hiadv_central_gerid_faixa', { p_escritorio: escritorioId, p_faixa: faixa }))) },
     async integracoes(): Promise<Integracao[]> {
       const r = await sb.rpc('integracoes_listar')
       if (r.error && /integracoes_listar|PGRST202/i.test(`${r.error.code} ${r.error.message}`)) return []
