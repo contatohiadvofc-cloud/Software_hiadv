@@ -580,6 +580,7 @@ export function criarApiDemo(): Api {
   const avisar = () => ouvintes.forEach((f) => f(logado))
 
   let chaveInss: import('./inss').ChaveInss = { ativa: false }
+  let geridFaixa = 0
   const minutasDemo: Minuta[] = [{
     id: 'mn1', casoId: 'k2', cliente: 'Carla Mendes', titulo: 'Petição inicial trabalhista · Carla Mendes', status: 'rascunho', criadoEm: new Date().toISOString(),
     aprovadoPor: null, aprovadoEm: null, protocoloNumero: null, protocoloEm: null, protocoloMsg: null, faltas: ['comarca'],
@@ -607,6 +608,14 @@ export function criarApiDemo(): Api {
     async inssChave() { return chaveInss },
     async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')) },
     async inssChaveRevogar() { chaveInss = { ativa: false } },
+    // Monitor GERID na demonstração: escritório no Júnior (15), com 13 protocolos ativos, para mostrar o aviso de 80%.
+    async geridCota() { return { cota: 15 + geridFaixa, usados: 13, faixa: geridFaixa, base: 15, cheiaDesde: null, bloqueiaNovos: false } },
+    async geridContratar(faixa) {
+      if (faixa === geridFaixa) throw new Error('Essa já é a faixa do escritório.')
+      geridFaixa = faixa
+      return { cobranca: null }
+    },
+    async centralGeridFaixa(_id, faixa) { geridFaixa = faixa },
     ...suporteDemo((id) => CLIENTES.find((c) => c.id === id)?.nome ?? null, (id) => [...PORTAIS.values()].some((p) => p.cliente === id) || id === 'c1'),
     async temSessao() { return logado },
     async entrar(_email, senha) {

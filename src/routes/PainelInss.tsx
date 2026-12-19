@@ -1,4 +1,4 @@
-// Painel do INSS (Leitor do INSS, etapa 3): todos os requerimentos lidos pela extensão, com filtros e o "ligar ao caso".
+// Painel do INSS (Monitor GERID, etapa 3): todos os requerimentos lidos pela extensão, com filtros e o "ligar ao caso".
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,6 +15,7 @@ import { ErrorState } from '../design/components/ErrorState'
 import { Panel } from '../design/components/Panel'
 import { useToast } from '../design/components/Toast'
 import { EscolherCliente } from './EscolherCliente'
+import { BarraCotaGerid } from './CotaGerid'
 import './trabalho.css'
 
 const FILTROS: { id: FiltroPainelInss; nome: string }[] = [
@@ -53,17 +54,20 @@ export function PainelInss() {
   const [filtro, setFiltro] = useState<FiltroPainelInss>('todos')
   const [ligar, setLigar] = useState<ItemPainelInss | null>(null)
   const q = useQuery({ queryKey: ['inss-painel', perfil?.escritorioId], queryFn: () => api.inssPainel(), enabled: !!perfil && pode('leitor_inss') })
+  const cota = useQuery({ queryKey: ['gerid-cota', perfil?.escritorioId], queryFn: () => api.geridCota(), enabled: !!perfil && pode('leitor_inss') })
+  const barra = cota.data ? <Panel><BarraCotaGerid c={cota.data} dica={perfil?.papel === 'master' ? 'Troque a faixa em Seu HiAdv, Plano e pagamentos.' : 'Avise o gestor do escritório.'} /></Panel> : null
   const titulo = <div className="pagina-cabeca"><div><h1>Painel do INSS</h1><p className="muted">O que a extensão leu no Meu INSS e no INSS Digital.</p></div></div>
   if (!carregado) return <>{titulo}<Carregando painel texto="Carregando…" /></>
-  if (!pode('leitor_inss')) return <>{titulo}<Panel><Empty title="O Leitor do INSS faz parte do plano Pleno." /></Panel></>
+  if (!pode('leitor_inss')) return <>{titulo}<Panel><Empty title="O Monitor GERID não está liberado para este escritório." /></Panel></>
   if (q.isLoading) return <>{titulo}<Carregando painel texto="Carregando requerimentos…" /></>
   if (q.isError) return <>{titulo}<ErrorState onRetry={() => q.refetch()} /></>
   const todos = q.data ?? []
-  if (!todos.length) return <>{titulo}<Panel><Empty title="Nenhum requerimento lido ainda." action={<Link to="/integracoes" className="hv-btn" data-variant="secondary">Instalar a extensão</Link>}>Com a extensão, cada requerimento aberto no Meu INSS aparece aqui.</Empty></Panel></>
+  if (!todos.length) return <>{titulo}{barra}<Panel><Empty title="Nenhum requerimento lido ainda." action={<Link to="/integracoes" className="hv-btn" data-variant="secondary">Instalar a extensão</Link>}>Com a extensão, cada requerimento aberto no Meu INSS aparece aqui.</Empty></Panel></>
   const lista = filtrarPainelInss(todos, filtro)
   return (
     <>
       {titulo}
+      {barra}
       <div className="segmentos" role="group" aria-label="Filtrar requerimentos">
         {FILTROS.map((f) => {
           const n = filtrarPainelInss(todos, f.id).length
