@@ -204,11 +204,13 @@ export function Agenda() {
         </div>
       </div>
       <div className="hv-barra-solta ag-filtros">
-        <div className="hv-chips" role="group" aria-label="Mostrar">
+        {/* tipos marcáveis: caixas de marcar (vários ao mesmo tempo), para não parecer escolha única */}
+        <div className="ag-tipos" role="group" aria-label="Mostrar">
           {(['prazo', 'pericia', 'audiencia'] as const).map((t) => (
-            <button key={t} type="button" className="hv-chip" aria-pressed={tipos.has(t)} onClick={() => marcar(t)}>
+            <label key={t} className="alternar hv-check">
+              <input type="checkbox" checked={tipos.has(t)} disabled={tipos.has(t) && tipos.size === 1} onChange={() => marcar(t)} />
               <span className="hv-dot" style={{ background: COR[t] }} aria-hidden="true" /> {t === 'prazo' ? 'Prazos' : t === 'pericia' ? 'Perícias' : 'Audiências'}
-            </button>
+            </label>
           ))}
         </div>
         {pessoas.length > 1 && (

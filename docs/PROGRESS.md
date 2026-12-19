@@ -425,6 +425,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [ ] Rodar o hiadv77 no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 - [x] Testes: tests/unit/carteira.test.ts e tests/e2e/carteira-processos.spec.ts.
 
+## Filtros em seletor segmentado (18/12/2026)
+
+- [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
+
 ## Agenda: pessoa, tipos marcáveis, feriados e concluídos (18/12/2026)
 
 - [x] Tipos marcáveis (Prazos, Perícias, Audiências): cada um liga e desliga; pelo menos um fica marcado.

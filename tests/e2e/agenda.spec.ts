@@ -23,10 +23,10 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
   await expect(page.getByText(/Cancelado/)).toHaveCount(0)
   await expect(page.getByText('12:30')).toBeVisible()
   // tipos marcáveis: desmarcar Perícias tira as perícias e deixa o resto
-  await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Perícias' }).click()
+  await page.getByRole('group', { name: 'Mostrar' }).getByLabel('Perícias').click()
   await expect(page.getByText('Perícia médica · Rita Moura')).toBeHidden()
   await expect(page.getByText('Audiência inicial · Bruno Teixeira')).toBeVisible()
-  await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: 'Perícias' }).click()
+  await page.getByRole('group', { name: 'Mostrar' }).getByLabel('Perícias').click()
   // filtro por pessoa
   await page.getByLabel('Pessoa').selectOption({ label: 'Rafael' })
   await expect(page.getByText('Perícia médica · Rita Moura')).toBeHidden()
@@ -39,7 +39,8 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
 })
 
 test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => {
-  const daqui = (n: number) => { const d = new Date(Date.now() + n * 86400000); d.setUTCHours(15, 30, 0, 0); return d }
+  // dia de hoje em Brasília (às 21h de Brasília já é amanhã em UTC), 12:30 de Brasília
+  const daqui = (n: number) => { const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(Date.now() + n * 86400000)); return new Date(`${dia}T15:30:00Z`) }
   const diaBR = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
   await simularSupabase(page, {
     pericias: [{ id: 'p1', tipo: 'medica', status: 'agendada', data_hora: daqui(0).toISOString(), local: 'Central de Perícias', cliente: 'Rita Moura', cliente_id: 'c1', responsavel: 'Ana' }],
@@ -53,12 +54,12 @@ test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => 
   await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toBeVisible()
   const mostrar = page.getByRole('group', { name: 'Mostrar' })
-  await mostrar.getByRole('button', { name: 'Perícias' }).click()
-  await mostrar.getByRole('button', { name: 'Audiências' }).click()
+  await mostrar.getByLabel('Perícias').click()
+  await mostrar.getByLabel('Audiências').click()
   await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Prazo: réplica/ })).toBeVisible()
-  await mostrar.getByRole('button', { name: 'Perícias' }).click()
-  await mostrar.getByRole('button', { name: 'Audiências' }).click()
+  await mostrar.getByLabel('Perícias').click()
+  await mostrar.getByLabel('Audiências').click()
   await page.getByRole('button', { name: 'Semana', exact: true }).click()
   await expect(page.getByRole('button', { name: /Perícia médica · Rita Moura/ })).toBeVisible()
   await page.getByRole('button', { name: 'Próxima semana' }).click()
