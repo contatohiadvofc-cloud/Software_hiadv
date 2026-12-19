@@ -26,6 +26,7 @@ import type { Situacao } from './central'
 import { lerMinuta } from './minutas'
 import type { Matriz, PresetId } from './permissoes'
 import { EXPEDIENTE_PADRAO, FUSO_PADRAO, type DiaSemana, type Expediente } from './horario'
+import { enderecoApi, lerChamadas, lerChaves } from './apiPublica'
 import { configCompleta } from '../lib/drive'
 import { isoDeBrasilia, marcosDoPrazo, nomeTipo, type Compromisso } from './agenda'
 import { AGENTES_EM_BREVE, nomeArquivoSeguro, type PacoteBiblioteca, type Agente, type EtapaEscritorio, type Integracao, type ItemBiblioteca, type Servico, type TipoBiblioteca } from './escritorio'
@@ -1368,6 +1369,16 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (!d) return null
       return { sujeito: !!d.sujeito, expediente: d.expediente ? lerExpediente(d.expediente) : null }
     },
+    async apiPublicaVer() {
+      const [c, r] = await Promise.all([sb.rpc('api_chaves_listar'), sb.rpc('api_registro_listar')])
+      if (faltaNoBanco(c.error)) return null
+      return { endereco: enderecoApi(url), chaves: lerChaves(verificar(c)), chamadas: r.error ? [] : lerChamadas(r.data) }
+    },
+    async apiChaveCriar(nome, escopos, validadeDias) {
+      const d = okOuErro(verificar(await sb.rpc('api_chave_criar', { p_nome: nome.trim(), p_escopos: escopos, p_validade_dias: validadeDias })))
+      return String(d.chave)
+    },
+    async apiChaveRevogar(id) { okOuErro(verificar(await sb.rpc('api_chave_revogar', { p_id: id }))) },
     async expedienteVer(escritorioId) {
       const d = verificar(await sb.rpc('hiadv_expediente_ver', { p_escritorio: escritorioId ?? null })) as { expediente?: Record<string, unknown>; livres?: string[] } | null
       return { expediente: d?.expediente ? lerExpediente(d.expediente) : { ...EXPEDIENTE_PADRAO }, livres: d?.livres ?? [] }

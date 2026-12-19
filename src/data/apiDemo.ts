@@ -52,9 +52,12 @@ import { validarNovo, type DetalheCentral, type EscritorioCentral } from './cent
 import { nomeConfere, nomeNaEquipe, type TestesCentral } from './exclusao'
 import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
+import { validarNovaChave, type ChaveApi } from './apiPublica'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 /** Horário de acesso da demonstração: começa desligado, como no servidor. */
+/** Chaves da API pública no modo demonstração (nada sai do navegador). */
+const CHAVES_API_DEMO: ChaveApi[] = []
 const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
 
 const EQUIPE_DEMO: MembroAcesso[] = [
@@ -1759,6 +1762,21 @@ export function criarApiDemo(): Api {
       TESTES_DEMO.parados.push({ id: e.id, nome: e.nome, cidade: e.cidade, situacao: 'teste', testeAte: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 })
     },
     async centralCancelarAsaas() { return { canceladas: 0, falhas: 0 } },
+    async apiPublicaVer() {
+      return { endereco: 'https://demo.supabase.co/functions/v1/api/v1', chaves: CHAVES_API_DEMO.map((c) => ({ ...c, escopos: [...c.escopos] })), chamadas: [] }
+    },
+    async apiChaveCriar(nome, escopos, validadeDias) {
+      const problema = validarNovaChave(nome, escopos); if (problema) throw new Error(problema)
+      const k = 'hiadv_live_' + Array.from({ length: 48 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+      const agora = new Date()
+      CHAVES_API_DEMO.unshift({ id: `demo-${agora.getTime()}`, nome: nome.trim(), prefixo: k.slice(0, 15), escopos: [...new Set(escopos)], criadoPor: 'demo@hiadv.com.br', criadoEm: agora.toISOString(),
+        expiraEm: validadeDias ? new Date(agora.getTime() + validadeDias * 86400000).toISOString() : null, revogadaEm: null, ultimoUsoEm: null, chamadas30d: 0 })
+      return k
+    },
+    async apiChaveRevogar(id) {
+      const c = CHAVES_API_DEMO.find((x) => x.id === id && !x.revogadaEm); if (!c) throw new Error('Chave não encontrada ou já revogada.')
+      c.revogadaEm = new Date().toISOString()
+    },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },
     async centralAssinatura(id, f) {

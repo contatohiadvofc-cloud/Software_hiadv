@@ -1792,6 +1792,21 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .leitor-inss h2 { font-size: 1.15rem; margin: 0; }
 .leitor-passos { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--s-2); }
 .leitor-passos code { font-size: .85em; }
+.api-item-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.api-linha-copiar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-width: 0; }
+.api-endereco, .api-chave { font-size: .85em; overflow-wrap: anywhere; min-width: 0; }
+.api-chave { padding: var(--s-2); background: var(--bg); border-radius: var(--r-sm); }
+.api-exemplo { font-size: .8em; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: var(--s-2); background: var(--bg); border-radius: var(--r-sm); }
+.api-lista, .api-chamadas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.api-item { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.api-chamadas li { font-size: .85em; overflow-wrap: anywhere; }
+.api-detalhes summary { cursor: pointer; }
+.api-nova, .api-criada { display: flex; flex-direction: column; gap: var(--s-3); }
+.api-escopos { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.api-escopos legend { font-weight: 600; margin-bottom: var(--s-2); }
+.api-escopo { display: flex; align-items: flex-start; gap: var(--s-2); min-height: 44px; }
+.api-escopo[data-grupo="sensivel"] span { color: var(--warning); }
+.api-aviso { margin: 0; color: var(--warning); font-size: .9em; }
 .inss-req { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-3); }
 .inss-req-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0; }
 .inss-lido { font-size: .8rem; margin: 0; }
