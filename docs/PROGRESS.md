@@ -458,6 +458,11 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
 
+## Distribuição das conversas do WhatsApp · hiadv68 (18/12/2026)
+- [x] Configurações › Rotina da equipe › "Conversas do WhatsApp" (só o gestor, com WhatsApp ou captação no plano): quem recebe, "Um de cada vez" (ordem ajustável) ou "Menos conversas abertas", expediente do escritório (dias e horas) e horário próprio por pessoa, e "Cliente que volta" (padrão 90 dias, zero desliga). Mostra quem recebe uma conversa nova agora.
+- [x] Servidor: `hiadv68_escolher` decide no recebimento do WhatsApp, do formulário do site e do Lead Ads. Cliente que volta dentro do prazo fica com o mesmo atendente ativo; no expediente, só quem está trabalhando; fora dele, quem começa primeiro. Sem configuração salva, vale o jeito de antes (menos atendimentos abertos, toda a equipe). O expediente usa `escritorio_expediente`, a mesma tabela do horário de acesso (hiadv65).
+- [x] Card de Atendimentos: uma linha com o motivo (na vez do rodízio, menos conversas abertas, fora do expediente, voltou em N dias). SQL testado em Postgres 16 com dados fictícios.
+- [ ] Aplicar o `docs/sql/hiadv68-distribuicao-conversas.sql` no Supabase de teste (depois do hiadv38 e do hiadv39), conferir e só depois na produção, com o ok dos gestores.
 ## API pública, etapa 1 (19/12/2026)
 
 Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte; API + MCP R$ 198,90 em qualquer plano; a versão 1 já escreve).

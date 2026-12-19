@@ -604,6 +604,7 @@ a.hv-btn { text-decoration: none; display: inline-flex; align-items: center; jus
 /* Atendimentos */
 .quadro-3 { grid-auto-columns: minmax(260px, 1fr); }
 .lead-assunto { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lead-dist { font-size: var(--fs-xs); color: var(--ink-3); }
 .lead-acoes { display: flex; gap: var(--s-2); align-items: end; }
 .lead-acoes .cartao-mover { flex: 1; }
 .lead-acoes .hv-btn { margin-top: var(--s-1); text-decoration: none; }
@@ -1070,6 +1071,30 @@ h1, h2, .pagina-titulo { font-family:var(--font-marca); font-weight:700; letter-
 .rg-salvar span { margin-right:auto; color:var(--ink-3); font-size:var(--fs-sm) }
 .rg-salvar[data-alterado] span { color:var(--ink); font-weight:600 }
 @media (max-width: 600px) { .rg-linha { flex-direction:column; align-items:flex-start; gap:8px } .rg-salvar { bottom:64px } }
+
+/* Distribuição das conversas: lista simples com divisórias, sem blocos coloridos (padrão "sem cara de IA") */
+.dist-agora { margin:0; color:var(--ink-2); font-size:var(--fs-sm) }
+.dist-agora b { color:var(--ink) }
+.dist-horario { display:flex; flex-direction:column; gap:var(--s-2) }
+.dist-modo { align-self:flex-start }
+.dist-pessoas { list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:var(--r) }
+.dist-pessoa { display:flex; flex-direction:column; min-width:0; border-top:1px solid var(--line) }
+.dist-pessoa:first-child { border-top:0 }
+.dist-linha { display:flex; align-items:center; gap:10px; padding:10px 12px; cursor:pointer; min-height:var(--touch) }
+.dist-linha input { width:18px; height:18px; margin:0; flex:none; accent-color:var(--accent) }
+.dist-av { width:28px; height:28px; flex:none; display:grid; place-items:center; border-radius:50%; background:var(--surface-2); border:1px solid var(--line); font-size:11px; font-weight:700; color:var(--ink-2) }
+.dist-nome { flex:1; min-width:0; font-weight:600; font-size:var(--fs-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.dist-pessoa:has(input:not(:checked)) .dist-nome { color:var(--ink-3); font-weight:500 }
+.dist-carga { font-size:var(--fs-xs); color:var(--ink-3); flex:none }
+.dist-pessoa-extra { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 12px 10px 68px; margin-top:-4px }
+.dist-link { border:0; background:none; padding:2px 0; color:var(--accent-text); font:inherit; font-size:var(--fs-xs); cursor:pointer; text-align:left; }
+.dist-ordem { display:flex; gap:4px }
+.dist-ordem button { width:28px; height:28px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface); color:var(--ink-2); cursor:pointer }
+.dist-ordem button:disabled { opacity:.35; cursor:default }
+.dist-proprio { display:flex; flex-direction:column; gap:var(--s-2); padding:0 12px 12px 68px }
+.dist-check { display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); font-weight:600 }
+.dist-check input { width:18px; height:18px; margin:0; accent-color:var(--accent) }
+@media (max-width: 600px) { .dist-pessoa-extra, .dist-proprio { padding-left:12px } }
 
 /* Central: ficha lateral do escritório */
 .hv-dialog[data-variant='painel']:has(.ct-ficha) { width:min(620px, 100vw); overflow-y:auto; overscroll-behavior:contain }

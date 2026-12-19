@@ -24,6 +24,7 @@ import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from
 import type { Roteiro } from './chatbot'
 import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
 import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
+import type { Distribuicao } from './distribuicao'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -321,6 +322,10 @@ export interface Api {
   migracaoDesfazer(lote: string): Promise<void>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
+  /** Só o gestor: quem recebe as conversas novas do WhatsApp e da captação. null = servidor sem o hiadv68. */
+  distribuicao(): Promise<Distribuicao | null>
+  /** Só o gestor. Devolve a configuração salva. */
+  salvarDistribuicao(d: Distribuicao): Promise<Distribuicao>
   /** Conversão e tempo em cada etapa, dos atendimentos criados nos últimos `dias`. */
   funilIndicadores(dias: number): Promise<IndicadoresFunil>
   /** Inclui (id null) ou edita. Devolve o id. */

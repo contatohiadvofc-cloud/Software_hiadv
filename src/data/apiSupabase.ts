@@ -35,6 +35,7 @@ import { SEM_NOTAS, type GrupoDre, type SentidoFin, type SituacaoNota } from './
 import type { DadosDocumento } from './modelos'
 import type { Relatorio } from './relatorios'
 import type { IndicadoresFunil, Lead } from './atendimentos'
+import { lerDistribuicao, paraSalvar } from './distribuicao'
 import type { RegistroHoras } from './horas'
 import type { ItemLixeira, RegistroAuditoria, TipoLixeira } from './lixeira'
 import type { Portal } from './portal'
@@ -1112,12 +1113,24 @@ export function criarApiSupabase(url: string, chave: string): Api {
       okOuErro(verificar(await sb.rpc('hiadv_migracao_desfazer', { p_lote: lote })))
     },
     async leads() {
-      const d = (verificar(await sb.rpc('hiadv_leads')) ?? []) as Record<string, unknown>[]
+      const [r, rd] = await Promise.all([sb.rpc('hiadv_leads'), sb.rpc('hiadv_leads_distribuicao')])
+      const d = (verificar(r) ?? []) as Record<string, unknown>[]
+      // Sem o hiadv68 no banco, a linha do motivo só não aparece.
+      const motivos = new Map(((rd.error ? [] : rd.data) as Array<{ id: string; distribuicao: string | null }> | null ?? []).map((m) => [String(m.id), m.distribuicao]))
       return d.map((x): Lead => ({
         id: String(x.id), nome: String(x.nome), telefone: (x.telefone as string) ?? null, origem: (x.origem as string) ?? null, area: (x.area as string) ?? null,
         assunto: (x.assunto as string) ?? null, etapa: x.etapa as Lead['etapa'], motivoPerda: (x.motivo_perda as string) ?? null, responsavel: (x.responsavel as string) ?? null,
         proximoContato: (x.proximo_contato as string) ?? null, clienteId: (x.cliente_id as string) ?? null, criadoEm: String(x.criado_em),
+        distribuicao: motivos.get(String(x.id)) ?? null,
       }))
+    },
+    async distribuicao() {
+      const r = await sb.rpc('distribuicao_obter')
+      if (r.error && /PGRST202|does not exist|Could not find the function/i.test(`${r.error.code} ${r.error.message}`)) return null
+      return lerDistribuicao(okOuErro(verificar(r)))
+    },
+    async salvarDistribuicao(x) {
+      return lerDistribuicao(okOuErro(verificar(await sb.rpc('distribuicao_salvar', { p: paraSalvar(x) }))))
     },
     async funilIndicadores(dias) {
       const r = okOuErro(verificar(await sb.rpc('hiadv_funil_indicadores', { p_dias: dias }))) as Record<string, unknown>
