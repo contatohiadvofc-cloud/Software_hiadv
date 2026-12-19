@@ -257,3 +257,27 @@
 .copiar-link:hover { background: var(--surface-2); color: var(--ink); }
 .copiar-link:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 @media (pointer: coarse) { .copiar-link { width: 44px; height: 44px; } }
+
+/* ---------- menu da esquerda recolhível: só ícones, com o nome no "title" ---------- */
+.lateral-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.lateral-recolher { display: none; }
+.lateral-sigla { display: none; }
+@media (min-width: 769px) {
+  .lateral-recolher { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-3); cursor: pointer; }
+  .lateral-recolher:hover { background: rgb(255 255 255 / .09); color: #ffffff; }
+  .lateral[data-recolhido] { padding-left: var(--s-2); padding-right: var(--s-2); align-items: stretch; }
+  .lateral[data-recolhido] .lateral-topo { flex-direction: column; padding: var(--s-1) 0; }
+  .lateral[data-recolhido] .lateral-meio { margin: 0 calc(var(--s-2) * -1); padding: 0 var(--s-2); }
+  .lateral[data-recolhido] .lateral-texto,
+  .lateral[data-recolhido] .lateral-rotulo,
+  .lateral[data-recolhido] .lateral-nota,
+  .lateral[data-recolhido] .esc-textos,
+  .lateral[data-recolhido] .esc-seta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lateral[data-recolhido] .lateral-item { position: relative; justify-content: center; padding: 0; gap: 0; }
+  .lateral[data-recolhido] .lateral-sigla::before { content: attr(data-sigla); }
+  .lateral[data-recolhido] .lateral-sigla { display: inline; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; color: var(--ink-2); }
+  .lateral[data-recolhido] .lateral-item[aria-current='page'] .lateral-sigla { color: var(--check); }
+  .lateral[data-recolhido] .lateral-grupo + .lateral-grupo { border-top: 1px solid var(--line); padding-top: var(--s-3); }
+  .lateral[data-recolhido] .lateral-badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  .lateral[data-recolhido] .escritorio { justify-content: center; padding: 6px; }
+}

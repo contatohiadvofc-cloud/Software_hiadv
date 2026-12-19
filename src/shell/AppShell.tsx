@@ -16,7 +16,6 @@ import { BottomBar } from './BottomBar'
 import { CommandSearch } from './CommandSearch'
 import { MenuConta } from './MenuConta'
 import { BotaoCriar } from './BotaoCriar'
-import { BotaoTema } from './BotaoTema'
 import { Kbd } from '../design/components/Kbd'
 import { useRecursos } from '../data/consultas'
 import { avisoAssinatura, recursoDaRota } from '../data/central'
@@ -124,7 +123,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <span className="topo-acoes">
             <BotaoCriar />
-            <BotaoTema />
             <MenuConta />
           </span>
         </header>
