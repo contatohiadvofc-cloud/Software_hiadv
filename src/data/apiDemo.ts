@@ -25,6 +25,7 @@ import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, typ
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
 import { feriadoNacional } from './feriados'
+import type { TarefaFatal } from './fatais'
 import { lerValor as lerValorCausa, type ProcessoCarteira } from './carteira'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -401,6 +402,12 @@ const CASO_DA_TAREFA: Record<string, string> = { t1: 'k2', t2: 'k1', t3: 'k8', t
 const CRIADA_HA: Record<string, number> = { t1: 6, t2: 9, t3: 5, t4: 2, t5: 3, t6: 1, t7: 10, tp1: 0, t8: 4, t9: 15, t10: 20 }
 const PROCESSO_DO_CASO: Record<string, string> = { k6: 'p1', k1: 'p2', k8: 'p3' }
 // Só na carteira da prévia: um processo encerrado e um parado, para as abas terem o que mostrar.
+// Fatais passados da prévia: [pessoa (índice de EQUIPE), há quantos dias venceu, dias de atraso na conclusão (negativo = antes; null = ainda aberto)].
+const FATAIS_HISTORICO_DEMO: [number, number, number | null][] = [
+  [0, 4, -1], [0, 9, 0], [0, 15, -2], [0, 22, -1], [0, 31, 0], [0, 47, -3], [0, 60, 2],
+  [1, 6, -1], [1, 12, 1], [1, 18, -2], [1, 26, null], [1, 40, 0],
+  [2, 5, 0], [2, 14, -1], [2, 33, -1], [3, 8, -2], [3, 20, 0],
+]
 const CARTEIRA_EXTRA_DEMO = [
   { id: 'p4', clienteId: 'c5', numeroCnj: '00007891220245120002', classe: 'Ação trabalhista', orgao: '1ª Vara do Trabalho de Exemplo', ativo: false, resultado: 'Acordo homologado' as string | null, novidade: haDias(40) as string | null },
   { id: 'p5', clienteId: 'c4', numeroCnj: '50034567820254047212', classe: 'Procedimento do Juizado Especial Cível', orgao: '1ª Vara Federal de Joaçaba', ativo: true, resultado: null as string | null, novidade: haDias(95) as string | null },
@@ -575,6 +582,12 @@ export function criarApiDemo(): Api {
         processo: { id: p.id, numeroCnj: p.numeroCnj, apelido: null, ativo: p.ativo, classe: p.classe, orgao: p.orgao, tribunal: p.numeroCnj.slice(13, 16) === '404' ? 'TRF4' : null, vinculo: null, concluido: false, periciaEm: null, oabs: ['SC30297'], ultimaSincronizacao: haDias(0), ultimaNovidade: andamentos[0]?.quando ?? null, ultimoErro: null, resultado: null, captura: { djen: andamentos.filter((a) => a.publicacao).length, em: haDias(0) } },
         cliente: cli ? { id: cli.id, nome: cli.nome } : null, andamentos, tarefas, casos,
       }
+    },
+    async tarefasFatais(desde): Promise<TarefaFatal[]> {
+      // prévia: os fatais das tarefas de exemplo e um histórico fictício dos últimos meses
+      const atuais = tarefasDemo().filter((t) => t.fatal && t.prazo).map((t) => ({ responsavel: t.responsavel ?? null, prazoFatal: String(t.prazo), status: t.status, concluidaEm: t.status === 'feita' ? `${dia(-1)}T18:00:00Z` : null }))
+      const hist = FATAIS_HISTORICO_DEMO.map(([quem, n, atraso]) => ({ responsavel: EQUIPE[quem].email, prazoFatal: dia(-n), status: atraso === null ? 'aberta' : 'feita', concluidaEm: atraso === null ? null : `${dia(-n + atraso)}T18:00:00Z` }))
+      return [...atuais, ...hist].filter((t) => t.prazoFatal >= desde)
     },
     async carteiraProcessos(): Promise<ProcessoCarteira[]> {
       const nome = (email: string) => EQUIPE.find((e) => e.email === email)?.nome ?? email.split('@')[0]

@@ -2,6 +2,7 @@ import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
 import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
 import { juntarDetalhe, type Decisao } from './publicacoes'
 import { lerCarteira } from './carteira'
+import { lerTarefaFatal, type TarefaFatal } from './fatais'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
 import { lerPedidos } from './pedidos'
@@ -333,6 +334,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
         tarefas: ((r.tarefas ?? []) as Record<string, any>[]).map((t) => ({ id: String(t.id), titulo: String(t.titulo ?? ''), tipo: t.tipo ?? null, prazo: t.prazo ?? null, prazoFatal: t.prazo_fatal ?? null, status: String(t.status ?? ''), responsavel: t.responsavel ?? null, conferido: t.conferido === true })),
         casos: ((r.casos ?? []) as Record<string, any>[]).map((k) => ({ id: String(k.id), produto: k.produto ?? null, status: String(k.status ?? '') })),
       }
+    },
+    async tarefasFatais(desde) {
+      // select *: a coluna da data de conclusão pode se chamar concluida_em ou concluido_em (lerTarefaFatal resolve).
+      const r = await sb.from('tarefas').select('*').not('prazo_fatal', 'is', null).gte('prazo_fatal', desde).limit(5000)
+      return ((verificar(r) ?? []) as Record<string, unknown>[]).map(lerTarefaFatal).filter((t): t is TarefaFatal => !!t)
     },
     async carteiraProcessos() {
       const r = await sb.rpc('hiadv_carteira_processos')

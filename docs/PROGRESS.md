@@ -451,3 +451,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] "Mostrar concluídos": prazos de tarefas feitas passam a vir (apagados), junto com perícias e audiências realizadas; desmarcar esconde tudo o que já foi feito.
 - [x] Feriados nacionais (fixos, Carnaval, Sexta-feira Santa, Corpus Christi) e os do escritório aparecem no calendário (número em vermelho, nome no computador e no título do dia); recesso forense de 20/12 a 20/01 com fundo mais escuro. A contagem de prazo continua no servidor. Lógica única em `src/data/feriados.ts`, usada também pela prévia.
 - [x] Sem SQL novo. Testes: tests/unit/agenda-filtros.test.ts e agenda.spec.ts.
+
+## Prazos fatais cumpridos no prazo (19/12/2026)
+
+- [x] Relatórios (só gestor): número "Fatais cumpridos no prazo" no topo, coluna "Fatais no prazo" por pessoa na tabela da equipe e, em "Clientes e prazos", o quadro dos fatais que venceram no período (cumpridos até o dia, cumpridos depois, venceram sem baixa).
+- [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
+- [x] Sem SQL novo: lê `tarefas` (RLS do escritório). A data de conclusão vem de `concluida_em`, `concluido_em` ou, na falta, `atualizado_em` da tarefa feita; conferir no banco de teste qual coluna existe. Lógica em `src/data/fatais.ts`.
+- [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.
