@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useApi, useSessao } from '../lib/contexto'
 import { useQuery } from '@tanstack/react-query'
-import { useAreas, useItensDoDia, useNaoLidas, useRecursos } from '../data/consultas'
+import { useAreas, useItensDoDia, useMencoesNaoLidas, useNaoLidas, useRecursos } from '../data/consultas'
 import { contarTarefasParaHoje } from '../data/seuDia'
 import { contarATriar } from '../data/publicacoes'
 import { Marca } from './Marca'
@@ -79,6 +79,7 @@ const numMenu = (n: number) => (n > 99 ? '99+' : n)
 export function Sidebar() {
   const areas = useAreas()
   const nao = useNaoLidas()
+  const menc = useMencoesNaoLidas()
   const cont = useContadoresMenu()
   const itens = useNavegacao()
   const veCasos = usePermissoes().pode('casos')
@@ -89,6 +90,7 @@ export function Sidebar() {
       {it.id === 'conversas' && nao > 0 && <b className="lateral-badge" aria-label={`${nao} mensagens não lidas`}>{numMenu(nao)}</b>}
       {it.id === 'tarefas' && cont.tarefas > 0 && <b className="lateral-badge" data-tom="suave" aria-label={`${cont.tarefas} para hoje ou atrasadas`}>{numMenu(cont.tarefas)}</b>}
       {it.id === 'publicacoes' && cont.publicacoes > 0 && <b className="lateral-badge" data-tom="suave" aria-label={cont.triagem ? `${cont.publicacoes} publicações a triar nos últimos 7 dias` : `${cont.publicacoes} publicações sem tarefa nos últimos 7 dias`}>{numMenu(cont.publicacoes)}</b>}
+        {it.id === 'caixa' && menc > 0 && <b className="lateral-badge" aria-label={`${menc} ${menc === 1 ? 'menção nova' : 'menções novas'}`}>{numMenu(menc)}</b>}
     </Link>
   )
   const grupo = (g: Grupo) => {
