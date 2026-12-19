@@ -43,6 +43,7 @@ import { termoBusca, type ClienteFicha, type ClienteResumo } from './clientes'
 import { caminhoAnexo, type Anexo, type Comunidade, type Conversa, type Mensagem, type PedidoEntrada, type Contato, type ResultadoBusca, type ChamadaAtiva, type ReuniaoPassada, type Fala, type GrupoInfo, type Etiqueta, type NotaContato, type EventoContato } from './conversas'
 import { ICE, type Presenca, type Sinal } from './chamada'
 import { lerGaleria, lerSimulacao } from './automacoes'
+import { lerExecucoes, lerPainelMotor, lerSimulacaoMotor, paraServidor } from './motor'
 
 
 function lerDadosVaga(x: Record<string, unknown>) {
@@ -780,6 +781,43 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const r = await sb.rpc('automacoes_rodar', { p_agora: agora === true })
       if (r.error) return 0
       return Number((r.data as Record<string, unknown> | null)?.criou ?? 0)
+    },
+    async motor() {
+      const r = await sb.rpc('motor_listar')
+      if (faltaNoBanco(r.error)) return null
+      const d = verificar(r) as Record<string, unknown> | null
+      return d ? lerPainelMotor(d) : null
+    },
+    async salvarRegra(regra) {
+      const r = await sb.rpc('motor_salvar', { p: paraServidor(regra) })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      const d = okOuErro(verificar(r)) as Record<string, unknown>
+      return { id: String(d.id), pausou: d.pausou === true }
+    },
+    async simularRegra(id) {
+      const r = await sb.rpc('motor_simular', { p_id: id })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      return lerSimulacaoMotor(okOuErro(verificar(r)))
+    },
+    async ligarRegra(id, ativo, confirmo) {
+      const r = await sb.rpc('motor_ligar', { p_id: id, p_ativo: ativo, p_confirmo: confirmo === true })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async apagarRegra(id) {
+      const r = await sb.rpc('motor_apagar', { p_id: id })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      okOuErro(verificar(r))
+    },
+    async execucoesMotor(regraId) {
+      const r = await sb.rpc('motor_execucoes', { p_regra: regraId ?? null, p_limite: 30 })
+      if (faltaNoBanco(r.error)) return []
+      return lerExecucoes(verificar(r))
+    },
+    async rodarMotor() {
+      const r = await sb.rpc('motor_rodar')
+      if (r.error) return 0
+      return Number((r.data as Record<string, unknown> | null)?.rodou ?? 0)
     },
     async agentesPorEtapa() {
       const r = await sb.rpc('hiadv_agentes_por_etapa')

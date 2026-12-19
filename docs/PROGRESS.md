@@ -309,6 +309,16 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] SQL testado num Postgres 16 local, com as tabelas mínimas e dados fictícios: aplica duas vezes seguidas, as 10 receitas simulam, a validação recusa ajustes errados, o limite e a confirmação funcionam e a segunda rodada não cria nada repetido.
 - [ ] Aplicar o `docs/sql/hiadv72-automacoes-prontas.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores. Ele depende do hiadv51 (caso_id nas tarefas, perícias, audiências e honorários).
 
+## Motor de automação · hiadv80 (19/12/2026)
+
+- [x] Configurações › Rotina da equipe › "Automações": o gestor monta regras "Quando · Se · Então" sem IA. 16 gatilhos (caso criado, mudou de etapa, de responsável ou de campo, tarefa criada ou feita, perícia ou audiência marcada, publicação, andamento do INSS, honorário pago, lead mudou de etapa e os de tempo: caso parado, prazo fatal perto, compromisso perto e honorário vencido), condições em grupo ("todas" ou "qualquer") e 9 ações em ordem: criar tarefa, avisar, mensagem ao cliente (fica como tarefa para revisar; nada é enviado), mover etapa (igual a arrastar o cartão, entra na linha do tempo), trocar responsável (com rodízio), preencher campo, anotar, aplicar workflow e esperar N dias úteis.
+- [x] Decisões do Felipe (18/12, 21h30): o motor é a prioridade, a IA entra só onde ele não alcança; "mover etapa" liberada; sem limite de automações em nenhum plano (a galeria hiadv72 também deixa de ter limite).
+- [x] Segurança: nasce pausada; só liga depois de simular (últimos 30 dias, nada gravado) e confirmar; mudar a regra pausa de novo; auditoria; cascata até 5 níveis, a regra não dispara a si mesma e o mesmo caso não repete a regra em menos de 1 minuto.
+- [x] Roda no servidor: gatilhos gravam a fila de eventos só quando o escritório tem regra ligada daquele tipo; o processamento roda pelo pg_cron (opcional, comentado no script) ou quando o app abre e a cada 2 minutos.
+- [x] Testes: SQL conferido num Postgres local (hiadv80_conferir e um cenário com cascata, rodízio, esperar, tempo e vaivém); `tests/unit/motor.test.ts` (catálogo igual ao SQL, validação, frase) e `tests/e2e/motor.spec.ts`.
+- [ ] Aplicar o `docs/sql/hiadv80-motor-automacoes.sql` no lanhi-teste, conferir com `select * from hiadv80_conferir()` e só depois na produção, com o ok dos gestores.
+- [ ] Depois: transformar as 10 receitas da galeria em modelos do motor; campos por escritório (hiadv82) e tempo por etapa (hiadv83).
+
 ## Fechar contrato na ficha do caso · hiadv69 (18/12/2026)
 
 - [x] Botão "Fechar contrato" no topo da ficha do caso abre três passos: gerar o contrato do modelo da Biblioteca (caso já escolhido, modelos com "contrato" ou "honorário" primeiro), lançar o honorário já ligado ao caso e registrar a data da assinatura. Depois de registrado, o topo mostra "Contrato fechado em dd/mm/aaaa", que reabre os passos e permite desfazer.

@@ -2072,3 +2072,18 @@ div.proc-captura { border-radius: 0; }
   .sd-cal-nav button { min-width: 44px; }
   .ficha-campo-vazio { display: inline-flex; align-items: center; }
 }
+
+/* Motor de automação (hiadv80): Quando, Se, Então */
+.motor-editor { gap: var(--s-4); }
+.motor-bloco { display: flex; flex-direction: column; gap: var(--s-2); }
+.motor-bloco h4 { margin: 0; font-size: var(--fs-sm, 0.875rem); text-transform: none; }
+.motor-linha { display: grid; grid-template-columns: 1fr; gap: var(--s-2); }
+@media (min-width: 640px) { .motor-linha { grid-template-columns: 1.2fr 1fr 1.2fr auto; align-items: center; } }
+.motor-acoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.motor-acao { border-top: 1px solid var(--line); padding-top: var(--s-2); display: flex; flex-direction: column; gap: var(--s-2); }
+.motor-acao-topo { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.motor-acao-botoes { margin-left: auto; display: flex; gap: var(--s-1); }
+.motor-rodizio { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.motor-rodizio legend { font-size: var(--fs-sm, 0.875rem); margin-bottom: var(--s-1); }
+.motor-frase { margin: 0; padding: var(--s-3); background: var(--bg); border-radius: var(--r); }
+.motor-modo, .motor-nova-acao { max-width: 260px; }

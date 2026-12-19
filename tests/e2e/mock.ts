@@ -97,6 +97,10 @@ export type Cenario = {
   automacoes?: Record<string, unknown>
   simulacao?: Record<string, unknown>
   recusarLigar?: string
+  /** Motor de automação (hiadv80): resposta de motor_listar; undefined = servidor sem o SQL. */
+  motor?: Record<string, unknown>
+  simulacaoMotor?: Record<string, unknown>
+  execucoesMotor?: Array<Record<string, unknown>>
   /** Horário de acesso (hiadv65): o que a pessoa logada recebe e a configuração do escritório. undefined = sem o SQL. */
   meuHorario?: Record<string, unknown> | null
   expediente?: Record<string, unknown>
@@ -422,6 +426,29 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'automacoes_listar') return c.automacoes ? json(r, c.automacoes) : json(r, { code: 'PGRST202', message: 'Could not find the function public.automacoes_listar' }, 404)
       if (nome === 'automacao_simular') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.simulacao ?? { ok: true, total: 0, itens: [], parametros: {} }) }
       if (nome === 'automacao_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, c.recusarLigar ? { ok: false, erro: c.recusarLigar } : { ok: true }) }
+      if (nome === 'motor_listar') return c.motor ? json(r, c.motor) : json(r, { code: 'PGRST202', message: 'Could not find the function public.motor_listar' }, 404)
+      if (nome === 'motor_salvar') {
+        const corpo = (req.postDataJSON() ?? {}) as { p?: Record<string, unknown> }
+        estado.rpcs.push({ nome, corpo })
+        const id = String(corpo.p?.id ?? 'r-nova')
+        if (c.motor) {
+          const regras = ((c.motor.regras ?? []) as Record<string, unknown>[]).filter((x) => x.id !== id)
+          c.motor = { ...c.motor, regras: [...regras, { ...corpo.p, id, ativo: false }] }
+        }
+        return json(r, { ok: true, id, pausou: !!corpo.p?.id })
+      }
+      if (nome === 'motor_simular') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, ...(c.simulacaoMotor ?? { total: 0, itens: [] }) }) }
+      if (nome === 'motor_ligar' || nome === 'motor_apagar') {
+        const corpo = (req.postDataJSON() ?? {}) as Record<string, unknown>
+        estado.rpcs.push({ nome, corpo })
+        if (c.motor) {
+          const regras = (c.motor.regras ?? []) as Record<string, unknown>[]
+          c.motor = { ...c.motor, regras: nome === 'motor_apagar' ? regras.filter((x) => x.id !== corpo.p_id) : regras.map((x) => (x.id === corpo.p_id ? { ...x, ativo: corpo.p_ativo === true } : x)) }
+        }
+        return json(r, { ok: true })
+      }
+      if (nome === 'motor_execucoes') return json(r, c.execucoesMotor ?? [])
+      if (nome === 'motor_rodar') return c.motor ? json(r, { ok: true }) : json(r, { code: 'PGRST202', message: 'Could not find the function public.motor_rodar' }, 404)
       if (nome === 'automacoes_rodar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, criou: 0 }) }
       if (nome === 'hiadv_lixeira' || nome === 'hiadv_lixeira_restaurar' || nome === 'hiadv_auditoria') {
         if (!c.lixeira) return json(r, { code: 'PGRST202', message: `Could not find the function public.${nome}` }, 404)

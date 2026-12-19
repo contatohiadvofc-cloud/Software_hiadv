@@ -50,6 +50,7 @@ import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
 import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
+import { podeLigar, validarRegra, type Execucao, type PainelMotor, type Regra, type RegraSalva } from './motor'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 /** Horário de acesso da demonstração: começa desligado, como no servidor. */
@@ -348,6 +349,11 @@ const EQUIPE: Pessoa[] = [
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima' }, { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis' },
 ]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
+// Motor da demonstração: as regras ficam na memória; a simulação devolve exemplos fictícios e nada roda de verdade.
+const REGRAS_MOTOR: Record<string, RegraSalva[]> = {}
+const EXECUCOES_DEMO: Record<string, Execucao[]> = {}
+const assinaturaDemo = (r: Regra) => JSON.stringify([r.area, r.gatilho, r.condicoes, r.acoes])
+const ASSINADAS: Record<string, string> = {}
 
 // Automações prontas da demonstração: nascem pausadas; a simulação mostra exemplos fictícios e nada é criado.
 type EstadoAuto = { ativo: boolean; parametros: Parametros; simuladaEm: string | null; simuladaParametros: Parametros | null; simuladaTotal: number | null; ligadaEm: string | null; ligadaPor: string | null }
@@ -1027,7 +1033,7 @@ export function criarApiDemo(): Api {
     async automacoes(): Promise<GaleriaAutomacoes> {
       const etapas = [...new Set((AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).map((e) => e.status)).concat('Concedido'))]
       return {
-        limite: 10, gestor: true, equipe: EQUIPE.map((e) => ({ email: e.email, nome: e.nome })), etapas,
+        limite: null, gestor: true, equipe: EQUIPE.map((e) => ({ email: e.email, nome: e.nome })), etapas,
         itens: CATALOGO_AUTOMACOES.map((c) => {
           const e = AUTOMACOES_DEMO[`${atual}:${c.modelo}`]
           return { ...c, ativo: e?.ativo ?? false, parametros: e?.parametros ?? {}, simuladaEm: e?.simuladaEm ?? null, simuladaParametros: e?.simuladaParametros ?? null,
@@ -1064,6 +1070,56 @@ export function criarApiDemo(): Api {
       AUTOMACOES_DEMO[k] = { ...e, ativo: true, parametros: p, ligadaEm: e.ativo ? e.ligadaEm : new Date().toISOString(), ligadaPor: EQUIPE[0].email }
     },
     async rodarAutomacoes() { return 0 },
+    async motor(): Promise<PainelMotor> {
+      const areas = (AREAS[atual] ?? []).map((a) => ({ area: a.area, etapas: (ETAPAS[a.area] ?? []).map((e) => e.status),
+        campos: (DEFS[a.area] ?? []).map((c) => ({ chave: c.chave, rotulo: c.rotulo, tipo: c.tipo, opcoes: c.opcoes })) }))
+      const regras = (REGRAS_MOTOR[atual] ?? []).map((r) => ({ ...r, simuladaOk: !!r.simuladaEm && ASSINADAS[r.id] === assinaturaDemo(r) }))
+      return { gestor: true, regras, areas, equipe: EQUIPE.map((e) => ({ email: e.email, nome: e.nome })),
+        tipos: TIPOS_TAREFA.filter((t) => t.ativo).map((t) => ({ id: t.id, nome: t.nome })), workflows: SEQUENCIAS.filter((x) => x.ativo !== false).map((x) => ({ id: x.id, nome: x.nome })) }
+    },
+    async salvarRegra(r) {
+      const p = (await this.motor())!
+      const erro = validarRegra(r, p); if (erro) throw new Error(erro)
+      const lista = REGRAS_MOTOR[atual] ?? (REGRAS_MOTOR[atual] = [])
+      const limpa: Regra = structuredClone({ nome: r.nome.trim(), area: r.area || null, gatilho: r.gatilho, condicoes: r.condicoes, acoes: r.acoes })
+      const x = r.id ? lista.find((y) => y.id === r.id) : undefined
+      if (!x) {
+        const id = `rg${Date.now()}`
+        lista.push({ ...limpa, id, ativo: false, simuladaEm: null, simuladaOk: false, simuladaTotal: null, ligadaEm: null, ligadaPor: null, rodouEm: null, execucoesTotal: 0, ultimoErro: null })
+        return { id, pausou: false }
+      }
+      const mudou = assinaturaDemo(x) !== assinaturaDemo(limpa)
+      const pausou = mudou && x.ativo
+      Object.assign(x, limpa, mudou ? { ativo: false } : {})
+      return { id: x.id, pausou }
+    },
+    async simularRegra(id) {
+      const x = (REGRAS_MOTOR[atual] ?? []).find((y) => y.id === id)
+      if (!x) throw new Error('Automação não encontrada.')
+      const itens = [
+        { quando: new Date(Date.now() - 2 * 86400000).toISOString(), cliente: 'Paula Nunes', etapa: (ETAPAS[x.area ?? '']?.[1]?.status) ?? 'Análise de documentos', texto: null },
+        { quando: new Date(Date.now() - 9 * 86400000).toISOString(), cliente: 'Rita Moura', etapa: (ETAPAS[x.area ?? '']?.[0]?.status) ?? 'Triagem', texto: null },
+      ]
+      x.simuladaEm = new Date().toISOString(); x.simuladaTotal = itens.length; ASSINADAS[x.id] = assinaturaDemo(x)
+      return { total: itens.length, tempo: false, itens }
+    },
+    async ligarRegra(id, ativo, confirmo) {
+      const x = (REGRAS_MOTOR[atual] ?? []).find((y) => y.id === id)
+      if (!x) throw new Error('Automação não encontrada.')
+      if (!ativo) { x.ativo = false; return }
+      if (!confirmo) throw new Error('Confirme para ligar.')
+      if (!podeLigar({ simuladaEm: x.simuladaEm, simuladaOk: ASSINADAS[x.id] === assinaturaDemo(x) })) throw new Error('Simule esta automação antes de ligar.')
+      x.ativo = true; x.ligadaEm = x.ligadaEm ?? new Date().toISOString(); x.ligadaPor = EQUIPE[0].email
+    },
+    async apagarRegra(id) {
+      const lista = REGRAS_MOTOR[atual] ?? []
+      const i = lista.findIndex((y) => y.id === id)
+      if (i < 0) throw new Error('Automação não encontrada.')
+      if (lista[i].ativo) throw new Error('Pause antes de apagar.')
+      lista.splice(i, 1)
+    },
+    async execucoesMotor(regraId) { return (EXECUCOES_DEMO[atual] ?? []).filter((e) => !regraId || e.regraId === regraId) },
+    async rodarMotor() { return 0 },
     async chatbotRoteiro() { return ROTEIRO_DEMO.atual },
     async chatbotAtivar(ativo) {
       if (!ROTEIRO_DEMO.atual) throw new Error('Salve o roteiro antes de ligar.')

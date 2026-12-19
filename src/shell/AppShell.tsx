@@ -48,6 +48,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     rodou.current = escritorio
     api.rodarAutomacoes().then((n) => { if (n > 0) { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }) } }, () => {})
   }, [api, qc, escritorio])
+  // Motor "Quando, Se, Então" (hiadv80): roda a fila ao abrir e a cada 2 minutos com o app aberto
+  // (o servidor segura em 1 vez por minuto por escritório; com pg_cron no projeto, roda sozinho também).
+  useEffect(() => {
+    if (!escritorio) return
+    const rodar = () => api.rodarMotor().then((n) => { if (n > 0) { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }); qc.invalidateQueries({ queryKey: ['quadro'] }) } }, () => {})
+    rodar()
+    const t = window.setInterval(rodar, 120_000)
+    return () => window.clearInterval(t)
+  }, [api, qc, escritorio])
   const abas = useAbas(`hiadv-abas:${sessao.perfil?.email ?? '-'}:${sessao.perfil?.escritorioId ?? '-'}`)
 
   // Sem sessão: vai ao login uma única vez, guardando para onde voltar.

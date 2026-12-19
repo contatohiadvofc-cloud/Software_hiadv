@@ -35,6 +35,7 @@ import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, Statu
 import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
+import type { Execucao, PainelMotor, Regra, SimulacaoMotor } from './motor'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
@@ -263,6 +264,20 @@ export interface Api {
   salvarAutomacao(modelo: string, ativo: boolean, parametros: Parametros, confirmo?: boolean): Promise<void>
   /** Roda as ligadas do escritório (no máximo a cada 15 minutos; agora = true só para o gestor). Devolve quantas tarefas criou. */
   rodarAutomacoes(agora?: boolean): Promise<number>
+  /** Motor "Quando, Se, Então" (hiadv80). null = função ainda não ativada no servidor. */
+  motor(): Promise<PainelMotor | null>
+  /** Só o gestor. Cria ou muda (mudar a definição de uma ligada pausa de novo). Devolve o id. */
+  salvarRegra(r: Regra): Promise<{ id: string; pausou: boolean }>
+  /** Só o gestor: o que a regra teria disparado nos últimos 30 dias. Não grava nada. */
+  simularRegra(id: string): Promise<SimulacaoMotor>
+  /** Só o gestor. Ligar exige confirmo = true e simulação desta definição nas últimas 24 horas. */
+  ligarRegra(id: string, ativo: boolean, confirmo?: boolean): Promise<void>
+  /** Só o gestor, e só pausada. */
+  apagarRegra(id: string): Promise<void>
+  /** O que o motor fez (das mais novas para as mais velhas). */
+  execucoesMotor(regraId?: string): Promise<Execucao[]>
+  /** Roda a fila do escritório (no máximo 1 vez por minuto). Devolve quantas execuções abriu. */
+  rodarMotor(): Promise<number>
   /** Quantos agentes podem rodar na mesma etapa no plano atual (null = sem limite). */
   agentesPorEtapa(): Promise<number | null>
   /** Mensagens-padrão da Mensageira por etapa (só as que o escritório personalizou). */
