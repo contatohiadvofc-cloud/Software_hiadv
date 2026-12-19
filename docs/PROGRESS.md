@@ -507,3 +507,10 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 - Abas da ficha só com sublinhado; filtros da Central e os `.segmentos` de todo o app (Adesões, Financeiro, Peças, Caixa, Painel do INSS, Novo no dia...) no mesmo seletor segmentado do PR 45.
 - Passo atual do "Novo escritório" sem bolinha preta cheia; "Pós-venda" passou a botão secundário (uma ação primária por tela).
 - Testes: tsc, lint, vitest 842, Playwright 784 passados.
+
+## Prazos fatais cumpridos no prazo (19/12/2026)
+
+- [x] Relatórios (só gestor): número "Fatais cumpridos no prazo" no topo, coluna "Fatais no prazo" por pessoa na tabela da equipe e, em "Clientes e prazos", o quadro dos fatais que venceram no período (cumpridos até o dia, cumpridos depois, venceram sem baixa).
+- [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
+- [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
+- [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.

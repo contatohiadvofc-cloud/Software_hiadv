@@ -18,6 +18,7 @@ import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento
 import type { CategoriaFin, FechamentoMes, LinhaContador, LinhaDre, NotasFin, PreviaFechamento, SentidoFin, GrupoDre } from './financeiroContabil'
 import type { ProcessoCompleto } from './processos'
 import type { ProcessoCarteira } from './carteira'
+import type { TarefaFatal } from './fatais'
 import type { Decisao, DecisaoPublicacao, Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
@@ -190,6 +191,8 @@ export interface Api {
   processo(id: string): Promise<ProcessoCompleto>
   /** Carteira: todos os processos do escritório (hiadv77). null quando o SQL ainda não foi aplicado. */
   carteiraProcessos(): Promise<ProcessoCarteira[] | null>
+  /** Tarefas com prazo fatal desde o dia (AAAA-MM-DD), para o % de fatais cumpridos no prazo. */
+  tarefasFatais(desde: string): Promise<TarefaFatal[]>
   /** Grava os campos da área (o servidor confere tipo e opções). Devolve quantos mudaram. */
   salvarCampos(id: string, campos: Record<string, string>): Promise<number>
   /** Dados do benefício (NB, DIB…) nas áreas previdenciárias. Devolve quantos mudaram. */
