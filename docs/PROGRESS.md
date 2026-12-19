@@ -450,3 +450,12 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Configurações › Escritório › Etapas do quadro: renomear, subir/descer, ocultar, criar (encerra o caso, pede motivo) e excluir as próprias. Ocultar e excluir travam com caso na etapa. "Editar etapas" no quadro para o Gestor.
 - [x] Quadro, ficha e demais telas usam o nome do escritório (`rotuloEtapa(status, area)` com os nomes lidos de `etapas_lista`). Sem o SQL no banco, tudo segue com a lista padrão.
 - [x] Testes: `tests/unit/etapas-escritorio.test.ts` e `tests/e2e/etapas-quadro.spec.ts`.
+
+## Cartão do quadro escolhido pelo escritório (19/12/2026)
+- Pedido do Felipe: além dos dias na etapa, o cartão mostra o que importa, e cada escritório escolhe o que aparece.
+- SQL `docs/sql/hiadv87-cartao-do-quadro.sql` (testado num Postgres 16 local com dados fictícios; AINDA NÃO RODOU no teste nem na produção): tabela `escritorio_cartao` (até 7 itens por área), `cartao_salvar` (só Gestor, com auditoria) e `casos_quadro_cartao` (responsável, próximo prazo e se é fatal, tarefas abertas, próxima perícia/audiência, telefone, NB, DER, entrada; só o próprio escritório e respeitando "só os meus"). Honorários ficam fora de propósito.
+- Configurações › Etapas do quadro › "O que aparece no cartão": caixas por área, "x de 7", Salvar cartão e Voltar ao padrão. O nome do cliente aparece sempre.
+- Padrão sem escolha: benefício, processo, dias, checklist e os campos marcados "no cartão" vêm antes do que é novo (prazo, responsável), para nada sumir.
+- Prazo em vermelho com 3 dias ou menos (vencido incluído); "Fatal" quando é prazo fatal. Responsável com as iniciais.
+- Sem o SQL, o cartão continua como antes (e já mostra as iniciais do responsável, que vinham do quadro).
+- Testes: `tests/unit/cartao-quadro.test.ts`, `tests/e2e/cartao-quadro.spec.ts`.

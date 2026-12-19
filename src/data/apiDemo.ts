@@ -31,7 +31,7 @@ import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './
 import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
-import { destaquesDoCartao, nomeDaEtapa, registrarRotulos, type CasoCard, type Etapa } from './quadro'
+import { destaquesDoCartao, itensDoCartao, nomeDaEtapa, registrarRotulos, type CasoCard, type Etapa, type ExtraCartao } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
@@ -170,6 +170,23 @@ const CASOS: CasoCard[] = [
   { id: 'k8', cliente: 'José Lima', status: 'impugnar laudo', dias: 3, produto: 'Auxílio-acidente', numeroCnj: null, gateOk: 6, gateTotal: 6 },
 ]
 const AREA_DO_CASO: Record<string, string> = { k1: 'trabalhista', k2: 'trabalhista', k3: 'trabalhista', k4: 'trabalhista', k5: 'trabalhista', k6: 'administrativo', k7: 'administrativo', k8: 'judicial' }
+
+// O que mais o cartão mostra na demonstração (hiadv87) e a escolha de cada área (sem escolha = padrão).
+const CARTAO: Record<string, string[] | null> = {}
+const horaDemo = (n: number, h: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10) + `T${String(h + 3).padStart(2, '0')}:30:00Z`
+function extraDemo(id: string): ExtraCartao {
+  const R: Record<string, ExtraCartao> = {
+    k1: { responsavel: 'rafael@silvaprado.exemplo.br', responsavelNome: 'Rafael Souza', prazo: dia(-1), prazoFatal: true, tarefas: 2, telefone: '(49) 99922-0101', entrada: dia(-40) },
+    k2: { responsavel: 'marcos@silvaprado.exemplo.br', responsavelNome: 'Marcos Lima', prazo: dia(-2), prazoFatal: false, tarefas: 1, telefone: '(49) 99922-0102', entrada: dia(-25) },
+    k3: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(12), prazoFatal: false, tarefas: 1, agendaTipo: 'Audiência', agendaEm: horaDemo(0, 14), telefone: '(49) 99922-0103', entrada: dia(-60) },
+    k4: { responsavel: 'rafael@silvaprado.exemplo.br', responsavelNome: 'Rafael Souza', prazo: dia(6), prazoFatal: true, tarefas: 1, entrada: dia(-90) },
+    k5: { responsavel: 'julia@silvaprado.exemplo.br', responsavelNome: 'Júlia Reis', tarefas: 0, agendaTipo: 'Audiência', agendaEm: horaDemo(6, 10), entrada: dia(-8) },
+    k6: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(3), prazoFatal: false, tarefas: 2, agendaTipo: 'Perícia', agendaEm: horaDemo(0, 9), telefone: '(49) 99922-0106', nb: '712.345.678-9', der: dia(-70), entrada: dia(-120) },
+    k7: { responsavel: 'julia@silvaprado.exemplo.br', responsavelNome: 'Júlia Reis', prazo: dia(9), prazoFatal: false, tarefas: 1, telefone: '(49) 99922-0107', entrada: dia(-22) },
+    k8: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(0), prazoFatal: true, tarefas: 1, nb: '698.112.334-0', der: dia(-200), entrada: dia(-300) },
+  }
+  return R[id] ?? {}
+}
 
 const MOTIVOS = ['Dispensa sem justa causa', 'Pedido de demissão', 'Justa causa', 'Rescisão indireta', 'Acordo (art. 484-A)', 'Término de contrato', 'Ainda trabalha']
 const DEFS: Record<string, CampoDef[]> = {
@@ -571,7 +588,13 @@ export function criarApiDemo(): Api {
     },
     async quadro(area) {
       registrarRotulos(area, ETAPAS[area] ?? [])
-      return { etapas: etapasEmOrdem(area).map((e) => ({ ...e })), casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
+      const defs = DEFS[area] ?? []
+      const itens = itensDoCartao(area, CARTAO[area] ?? null, defs)
+      const doCartao = defs.filter((d) => itens.includes(`campo:${d.chave}`)).map((d) => ({ ...d, noCartao: true }))
+      return {
+        etapas: etapasEmOrdem(area).map((e) => ({ ...e })), itens,
+        casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, extra: extraDemo(c.id), destaques: destaquesDoCartao(doCartao, CAMPOS[c.id]) })),
+      }
     },
     async moverCaso(id, status) {
       const c = CASOS.find((x) => x.id === id)
@@ -1827,6 +1850,16 @@ export function criarApiDemo(): Api {
       if (!e.propria) throw new Error('As etapas padrão não se excluem; dá para ocultar.')
       if (CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status)) throw new Error('Há casos (abertos ou arquivados) nesta etapa. Mova os casos antes de excluir.')
       ETAPAS[area] = lista.filter((x) => x.status !== status)
+    },
+    async cartaoOpcoes(area) {
+      return { salvos: CARTAO[area] ? [...CARTAO[area]!] : null, campos: (DEFS[area] ?? []).map((d) => ({ ...d })) }
+    },
+    async cartaoSalvar(area, itens) {
+      if (!(AREAS[atual] ?? []).some((a) => a.area === area)) throw new Error('Área não encontrada no escritório.')
+      if (itens === null) { delete CARTAO[area]; return }
+      const limpos = [...new Set(itens)]
+      if (limpos.length > 7) throw new Error('O cartão mostra no máximo 7 informações.')
+      CARTAO[area] = limpos
     },
     async etapasDoEscritorio() {
       return (AREAS[atual] ?? []).flatMap((a) => etapasEmOrdem(a.area).filter((e) => !e.final && !e.oculta).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))

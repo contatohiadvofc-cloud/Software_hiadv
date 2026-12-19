@@ -8,6 +8,7 @@ import { Badge } from '../design/components/Badge'
 import { Dialog } from '../design/components/Dialog'
 import { ErrorState } from '../design/components/ErrorState'
 import { useToast } from '../design/components/Toast'
+import { CartaoDoQuadro } from './CartaoDoQuadro'
 import { bloqueioEtapa, moverNaOrdem, nomeDaEtapa, validarNomeEtapa, type EdicaoEtapa, type Etapa } from '../data/quadro'
 
 /** Etapas do quadro como o escritório as vê (hiadv81). null = função ainda não ativada no servidor. */
@@ -154,6 +155,7 @@ export function EtapasDoQuadro() {
           </div>
         </>}
       </Dialog>
+      <CartaoDoQuadro area={atual.area} />
     </div>
   )
 }

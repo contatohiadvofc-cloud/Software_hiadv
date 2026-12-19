@@ -7,7 +7,7 @@ import { Link, useParams } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAreas } from '../data/consultas'
 import { useApi, useSessao } from '../lib/contexto'
-import { exigenciaDaMudanca, montarColunas, nomeDaEtapa, rotuloEtapa, type CasoCard, type Etapa, type Quadro } from '../data/quadro'
+import { CARTAO_ITENS, dataDoCartao, exigenciaDaMudanca, iniciais, montarColunas, nomeDaEtapa, rotuloEtapa, textoAgenda, textoPrazo, type CasoCard, type Etapa, type Quadro } from '../data/quadro'
 import { Indicadores } from '../design/components/Padrao'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -23,22 +23,37 @@ import { numeroProcessoTela } from '../data/processos'
 
 type Pedido = { caso: CasoCard; destino: Etapa }
 const PARADO_DIAS = 15
+const PADRAO_CARTAO = CARTAO_ITENS.filter((i) => i.padrao).map((i) => i.chave)
 
-function Cartao({ c, etapas, aoMover, aoAbrir, arrasto, engolirClique }: { c: CasoCard; etapas: Etapa[]; aoMover: (c: CasoCard, status: string) => void; aoAbrir: (c: CasoCard) => void; arrasto: HTMLAttributes<HTMLLIElement>; engolirClique: () => boolean }) {
+function Cartao({ c, etapas, itens, aoMover, aoAbrir, arrasto, engolirClique }: { c: CasoCard; etapas: Etapa[]; itens: string[]; aoMover: (c: CasoCard, status: string) => void; aoAbrir: (c: CasoCard) => void; arrasto: HTMLAttributes<HTMLLIElement>; engolirClique: () => boolean }) {
+  const tem = (k: string) => itens.includes(k)
+  const x = c.extra ?? {}
+  const pz = tem('prazo') && x.prazo ? textoPrazo(x.prazo, !!x.prazoFatal) : null
+  const quem = x.responsavelNome || x.responsavel || null
+  const linhas: Array<{ k: string; t: string }> = []
+  if (tem('agenda') && x.agendaTipo && x.agendaEm) linhas.push({ k: 'agenda', t: textoAgenda(x.agendaTipo, x.agendaEm) })
+  if (tem('tarefas') && x.tarefas) linhas.push({ k: 'tarefas', t: `${x.tarefas} ${x.tarefas === 1 ? 'tarefa aberta' : 'tarefas abertas'}` })
+  if (tem('telefone') && x.telefone) linhas.push({ k: 'telefone', t: x.telefone })
+  if (tem('nb') && x.nb) linhas.push({ k: 'nb', t: `NB ${x.nb}` })
+  if (tem('der') && x.der) linhas.push({ k: 'der', t: `DER ${dataDoCartao(x.der)}` })
+  if (tem('entrada') && x.entrada) linhas.push({ k: 'entrada', t: `Entrou em ${dataDoCartao(x.entrada)}` })
   return (
     <li className="cartao" {...arrasto} title="Segure e arraste para outra etapa, ou use “Mover para”">
       <button type="button" className="cartao-nome" onClick={() => { if (!engolirClique()) aoAbrir(c) }}>{nomeLimpo(c.cliente)}</button>
       {separarCodigoNome(c.cliente).codigo && <span className="cartao-sub cartao-pasta">Pasta {separarCodigoNome(c.cliente).codigo}</span>}
-      {nomeProduto(c.produto) && <span className="cartao-produto">{nomeProduto(c.produto)}</span>}
-      {c.numeroCnj && <span className="cartao-processo">{numeroProcessoTela(c.numeroCnj)}</span>}
+      {tem('produto') && nomeProduto(c.produto) && <span className="cartao-produto">{nomeProduto(c.produto)}</span>}
+      {tem('processo') && c.numeroCnj && <span className="cartao-processo">{numeroProcessoTela(c.numeroCnj)}</span>}
       {!!c.destaques?.length && (
         <dl className="cartao-destaques">
           {c.destaques.map((d) => <div key={d.rotulo}><dt>{d.rotulo}</dt><dd>{d.valor}</dd></div>)}
         </dl>
       )}
+      {pz && <span className="cartao-prazo num" data-alerta={pz.alerta ? 'true' : undefined}>{pz.texto}</span>}
+      {linhas.map((l) => <span key={l.k} className="cartao-linha num" data-item={l.k}>{l.t}</span>)}
       <span className="cartao-meta">
-        <span data-parado={c.dias >= PARADO_DIAS ? 'true' : undefined}>{c.dias === 0 ? 'Entrou hoje' : `${c.dias} ${c.dias === 1 ? 'dia' : 'dias'} na etapa`}</span>
-        {c.gateTotal > 0 && <span>Checklist {c.gateOk}/{c.gateTotal}</span>}
+        {tem('responsavel') && quem && <span className="cartao-quem" title={`Responsável: ${quem}`} aria-label={`Responsável: ${quem}`}>{iniciais(quem)}</span>}
+        {tem('dias') && <span data-parado={c.dias >= PARADO_DIAS ? 'true' : undefined}>{c.dias === 0 ? 'Entrou hoje' : `${c.dias} ${c.dias === 1 ? 'dia' : 'dias'} na etapa`}</span>}
+        {tem('checklist') && c.gateTotal > 0 && <span>Checklist {c.gateOk}/{c.gateTotal}</span>}
       </span>
       <MenuMover rotulo={`Mover para: ${nomeLimpo(c.cliente)}`} opcoes={etapas.filter((e) => e.status !== c.status && !e.oculta).map((e) => ({ id: e.status, rotulo: nomeDaEtapa(e) }))} aoEscolher={(s) => aoMover(c, s)} />
     </li>
@@ -153,7 +168,7 @@ export function Area() {
               data-etapa={col.etapa.status}>
               <h2 className="coluna-titulo"><span>{nomeDaEtapa(col.etapa)}</span><span className="coluna-n">{col.casos.length}</span></h2>
               <ul className="coluna-lista">
-                {col.casos.map((c) => <Cartao key={c.id} c={c} etapas={q.data.etapas} aoMover={pedirMudanca} aoAbrir={setAberto} arrasto={arr.props(c.id, c.status) as HTMLAttributes<HTMLLIElement>} engolirClique={arr.engolirClique} />)}
+                {col.casos.map((c) => <Cartao key={c.id} c={c} etapas={q.data.etapas} itens={q.data.itens ?? PADRAO_CARTAO} aoMover={pedirMudanca} aoAbrir={setAberto} arrasto={arr.props(c.id, c.status) as HTMLAttributes<HTMLLIElement>} engolirClique={arr.engolirClique} />)}
               </ul>
               {col.casos.length === 0 && <p className="coluna-vazia">Nenhum caso nesta etapa.</p>}
             </section>
