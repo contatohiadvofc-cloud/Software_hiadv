@@ -7,13 +7,13 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
 import { useAreas } from '../data/consultas'
-import { ETAPAS_ABERTAS, MODELO_PLANILHA, MOTIVOS_PERDA, ORIGENS, lerPlanilhaAtendimentos, type LeituraPlanilha, colunasDoFunil, contatoAtrasado, filtrarLeads, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
+import { ETAPAS_ABERTAS, PERIODOS_FUNIL, taxaConversao, taxaDaEtapa, tempoNaEtapa, MODELO_PLANILHA, MOTIVOS_PERDA, ORIGENS, lerPlanilhaAtendimentos, type LeituraPlanilha, colunasDoFunil, contatoAtrasado, filtrarLeads, nomeEtapaLead, validarLead, type EtapaLead, type Lead, type NovoLead } from '../data/atendimentos'
 import { rotuloMotivo } from '../data/distribuicao'
 import { PRODUTOS_PREV, areaPrevidenciaria } from '../data/cadastro'
 import { linkWhatsapp, telefoneTela } from '../data/clientes'
 import { dataTela } from '../data/publicacoes'
 import { diaSP } from '../data/seuDia'
-import { Indicadores } from '../design/components/Padrao'
+import { Filtros, Indicadores } from '../design/components/Padrao'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
@@ -280,6 +280,51 @@ function CartaoLead({ l, hoje, equipe, aoEditar, aoMover, arrasto, engolirClique
   )
 }
 
+/** Faixa de indicadores: quanto avança e quanto tempo fica em cada etapa, no período escolhido. */
+function FaixaFunil() {
+  const api = useApi()
+  const { perfil } = useSessao()
+  const [dias, setDias] = useState<number>(90)
+  const q = useQuery({ queryKey: ['funil-indicadores', perfil?.escritorioId, dias], queryFn: () => api.funilIndicadores(dias), enabled: !!perfil, staleTime: 5 * 60_000 })
+  const g = q.data?.geral
+  const taxaGeral = g ? taxaConversao(g.contratou, g.perdido) : null
+  const tempoCliente = tempoNaEtapa(g?.medianaDiasCliente ?? null)
+  return (
+    <Panel title="Como o funil está indo" labelId="funil-ind" action={
+      <Filtros rotulo="Período dos indicadores" valor={String(dias)} aoMudar={(v) => setDias(Number(v))} opcoes={PERIODOS_FUNIL.map((d) => ({ id: String(d), rotulo: d === 365 ? '12 meses' : `${d} dias` }))} />
+    }>
+      {q.isLoading && <div className="hv-panel-body"><Carregando texto="Calculando…" /></div>}
+      {q.isError && <div className="hv-panel-body"><ErrorState onRetry={() => q.refetch()} /></div>}
+      {q.data && g && (g.entraram === 0
+        ? <p className="hv-panel-body muted">Nenhum atendimento nesse período.</p>
+        : <>
+          <ol className="funil-faixa" aria-label="Etapas do funil">
+            {q.data.etapas.map((e) => {
+              const t = taxaDaEtapa(e); const tempo = tempoNaEtapa(e.medianaDias)
+              return (
+                <li key={e.etapa} className="funil-etapa">
+                  <span className="funil-nome">{nomeEtapaLead(e.etapa)}</span>
+                  <strong className="num">{t === null ? '—' : `${t}%`}</strong>
+                  <span className="funil-sub">{t === null ? 'ainda sem quem saiu' : 'seguiram adiante'}</span>
+                  <span className="funil-sub num">{tempo ? `costuma ficar ${tempo}` : 'tempo: sem base ainda'}</span>
+                  <span className="funil-sub num">{e.aqui} aqui agora</span>
+                </li>
+              )
+            })}
+            <li className="funil-etapa" data-final="true">
+              <span className="funil-nome">Virou cliente</span>
+              <strong className="num">{taxaGeral === null ? '—' : `${taxaGeral}%`}</strong>
+              <span className="funil-sub num">{g.contratou} de {g.contratou + g.perdido} encerrados</span>
+              <span className="funil-sub num">{tempoCliente ? `em ${tempoCliente}` : 'tempo: sem base ainda'}</span>
+              <span className="funil-sub num">{g.entraram} {g.entraram === 1 ? 'entrou' : 'entraram'} no período</span>
+            </li>
+          </ol>
+          {q.data.desde && <p className="hv-hint funil-desde">Tempo nas etapas contado desde {dataTela(q.data.desde.slice(0, 10))}.</p>}
+        </>)}
+    </Panel>
+  )
+}
+
 /** Atendimentos: quem entrou em contato e ainda não é cliente, do primeiro contato até contratar (ou não). */
 export function Atendimentos() {
   const api = useApi()
@@ -313,7 +358,7 @@ export function Atendimentos() {
     },
     onSuccess: (_r, { l, etapa }) => toast(`${l.nome}: ${nomeEtapaLead(etapa)}.`),
     onError: (e, _v, ctx) => { if (ctx?.antes) qc.setQueryData(chaveLeads(perfil?.escritorioId), ctx.antes); toast((e as Error).message) },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['leads'] }),
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['leads'] }); qc.invalidateQueries({ queryKey: ['funil-indicadores'] }) },
   })
   function pedir(l: Lead, etapa: EtapaLead) {
     if (etapa === l.etapa) return
@@ -377,6 +422,7 @@ export function Atendimentos() {
             </section>
           ))}
         </div>
+        <FaixaFunil />
         {encerrados.length > 0 && (
           <Panel title="Encerrados nos últimos 60 dias" labelId="ld-fechados">
             <div className="hv-panel-body"><Button size="sm" variant="ghost" aria-expanded={fechados} onClick={() => setFechados(!fechados)}>{fechados ? 'Esconder' : `Ver ${encerrados.length}`}</Button></div>

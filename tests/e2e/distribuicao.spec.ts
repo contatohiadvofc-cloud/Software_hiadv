@@ -23,11 +23,11 @@ test('conversas do WhatsApp: o gestor escolhe quem recebe, a ordem e o horário 
   const s = page.getByRole('region', { name: 'Conversas do WhatsApp' })
   await expect(s.getByText('Ainda vale o padrão: quem tem menos conversas abertas, a qualquer hora.')).toBeVisible()
 
-  await s.getByLabel('Um de cada vez').check()
+  await s.getByRole('button', { name: 'Um de cada vez' }).click()
   await s.getByRole('button', { name: 'Descer Ana Prado' }).click()
   await s.getByRole('checkbox', { name: /Júlia Reis/ }).uncheck()
   // Rafael só à tarde, de segunda a quarta
-  const rafael = s.locator('.dc-pessoa', { hasText: 'Rafael Souza' })
+  const rafael = s.locator('.dist-pessoa', { hasText: 'Rafael Souza' })
   await rafael.getByRole('button', { name: 'Expediente do escritório' }).click()
   await rafael.getByLabel('Horário próprio').check()
   await rafael.getByLabel('Quinta: Rafael Souza').uncheck()

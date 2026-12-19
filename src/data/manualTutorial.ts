@@ -292,11 +292,11 @@ export const TUTORIAIS: Tutorial[] = [
       { t: 'Confirmação', d: 'resumo antes', quem: 'equipe' },
       { t: 'Auditoria', d: 'quem, quando e o quê', quem: 'sistema' },
     ],
-    comoUsar: ['Gestores definem acessos em Configurações > Equipe.'],
-    sozinho: ['Regra por escritório em todas as tabelas.', 'Laudos e documentos em áreas privadas com link temporário.'],
+    comoUsar: ['Gestores definem acessos em Configurações > Equipe.', 'Excluiu por engano? Configurações > Lixeira e auditoria > Restaurar, em até 90 dias.'],
+    sozinho: ['Regra por escritório em todas as tabelas.', 'Laudos e documentos em áreas privadas com link temporário.', 'Cliente, caso ou tarefa excluído vai para a Lixeira; depois de 90 dias continua guardado.'],
     cuidado: ['Dados reais nunca entram em testes.', 'A IA não gera código e não decide: prepara rascunhos para o advogado.'],
-    ondeFica: 'Configurações > Equipe · Auditoria',
-    termos: ['LGPD', 'sigilo', 'auditoria', 'acessos', 'OAB'],
+    ondeFica: 'Configurações > Equipe · Lixeira e auditoria',
+    termos: ['LGPD', 'sigilo', 'auditoria', 'acessos', 'OAB', 'lixeira', 'restaurar', 'excluído'],
   },
 ]
 

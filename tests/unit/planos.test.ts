@@ -34,9 +34,10 @@ test('aviso de mensalidade só a partir de 3 dias corridos de atraso', () => {
 })
 
 import { PACOTE_IA, RECURSO_DO_CONECTOR, ondeEsta } from '../../src/data/planos'
-test('integrações por plano: Júnior básicas + Escavador e JUDIT, Pleno metade, Sênior todas', () => {
+test('integrações por plano: Júnior básicas + Escavador, JUDIT e Asaas, Pleno metade, Sênior todas', () => {
   const de = (p: 'pro' | 'premium' | 'senior') => Object.keys(RECURSO_DO_CONECTOR).filter((c) => RECURSOS_POR_PLANO[p].includes(RECURSO_DO_CONECTOR[c]))
-  expect(de('pro').sort()).toEqual(['cnj', 'csv_intimacoes', 'djen_oab', 'email_intimacoes', 'escavador', 'google_agenda', 'judit'])
+  // Asaas do escritório a partir do Júnior (decisão do Felipe, 18/12/2026): vem com o financeiro básico.
+  expect(de('pro').sort()).toEqual(['asaas', 'cnj', 'csv_intimacoes', 'djen_oab', 'email_intimacoes', 'escavador', 'google_agenda', 'judit'])
   expect(de('premium')).toEqual(expect.arrayContaining(['escavador', 'judit', 'webhook_intimacoes', 'zapsign', 'asaas']))
   expect(de('premium')).not.toContain('clicksign')
   const ia = Object.keys(RECURSO_DO_CONECTOR).filter((c) => PACOTE_IA.recursos.includes(RECURSO_DO_CONECTOR[c]))

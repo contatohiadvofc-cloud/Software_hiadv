@@ -8,26 +8,27 @@ import { Carregando } from '../design/components/Carregando'
 import { Empty } from '../design/components/Empty'
 import { ErrorState } from '../design/components/ErrorState'
 import { useToast } from '../design/components/Toast'
+import './acessos.css'
 
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('')
 
 function EditorHorario({ id, h, aoMudar, rotulo }: { id: string; h: Horario; aoMudar: (h: Horario) => void; rotulo: string }) {
   return (
-    <div className="dc-horario">
-      <div className="rg-chips" role="group" aria-label={`Dias: ${rotulo}`}>
+    <div className="dist-horario">
+      <div className="ac-dias" role="group" aria-label={`Dias: ${rotulo}`}>
         {DIAS_SEMANA.map((d) => (
-          <label key={d.dia} className="rg-chip">
+          <label key={d.dia} className="ac-dia" data-marcado={h.dias.includes(d.dia) || undefined}>
             <input type="checkbox" aria-label={`${d.nome}: ${rotulo}`} checked={h.dias.includes(d.dia)}
               onChange={(e) => aoMudar({ ...h, dias: e.target.checked ? [...h.dias, d.dia].sort((a, b) => a - b) : h.dias.filter((x) => x !== d.dia) })} />
             <span>{d.curto}</span>
           </label>
         ))}
       </div>
-      <div className="dc-horas">
-        <label htmlFor={`${id}-ini`}>Das</label>
-        <input id={`${id}-ini`} className="hv-input num" type="time" aria-label={`Começa: ${rotulo}`} value={h.inicio} onChange={(e) => aoMudar({ ...h, inicio: e.target.value })} />
-        <label htmlFor={`${id}-fim`}>às</label>
-        <input id={`${id}-fim`} className="hv-input num" type="time" aria-label={`Termina: ${rotulo}`} value={h.fim} onChange={(e) => aoMudar({ ...h, fim: e.target.value })} />
+      <div className="ac-horas">
+        <label className="ac-campo" htmlFor={`${id}-ini`}><span>Das</span>
+          <input id={`${id}-ini`} className="hv-input num" type="time" step={300} aria-label={`Começa: ${rotulo}`} value={h.inicio} onChange={(e) => aoMudar({ ...h, inicio: e.target.value })} /></label>
+        <label className="ac-campo" htmlFor={`${id}-fim`}><span>Às</span>
+          <input id={`${id}-fim`} className="hv-input num" type="time" step={300} aria-label={`Termina: ${rotulo}`} value={h.fim} onChange={(e) => aoMudar({ ...h, fim: e.target.value })} /></label>
       </div>
     </div>
   )
@@ -75,19 +76,16 @@ export function DistribuicaoConversas() {
   const agora = base.configurado && base.agora?.email ? `${nome(base.agora.email)}${rotuloMotivo(base.agora.motivo) ? ` · ${rotuloMotivo(base.agora.motivo)!.toLowerCase()}` : ''}` : null
 
   return (
-    <form className="hv-panel-body rg dc" onSubmit={enviar} noValidate>
-      <p className="dc-agora" data-padrao={base.configurado ? undefined : 'true'}>
+    <form className="hv-panel-body rg dist" onSubmit={enviar} noValidate>
+      <p className="dist-agora">
         {agora ? <>Conversa nova agora vai para <b>{agora}</b>.</> : base.configurado ? 'Ninguém disponível agora.' : 'Ainda vale o padrão: quem tem menos conversas abertas, a qualquer hora.'}
       </p>
 
       <fieldset className="rg-grupo">
         <legend className="rg-grupo-t">Como dividir</legend>
-        <div className="rg-chips" role="radiogroup" aria-label="Como dividir">
+        <div className="hv-chips dist-modo" role="group" aria-label="Como dividir">
           {([['vez', 'Um de cada vez'], ['carga', 'Menos conversas abertas']] as const).map(([m, r]) => (
-            <label key={m} className="rg-chip">
-              <input type="radio" name="dc-modo" checked={atual.modo === m} onChange={() => setD({ ...atual, modo: m })} />
-              <span>{r}</span>
-            </label>
+            <button key={m} type="button" className="hv-chip" aria-pressed={atual.modo === m} onClick={() => setD({ ...atual, modo: m })}>{r}</button>
           ))}
         </div>
       </fieldset>
@@ -101,22 +99,22 @@ export function DistribuicaoConversas() {
       <fieldset className="rg-grupo">
         <legend className="rg-grupo-t">Quem recebe</legend>
         {atual.modo === 'vez' && <p className="rg-dica">A vez segue esta ordem.</p>}
-        <ul className="dc-pessoas">
+        <ul className="dist-pessoas">
           {atual.pessoas.map((p, i) => (
-            <li key={p.email} className="dc-pessoa">
-              <label className="rg-pessoa">
+            <li key={p.email} className="dist-pessoa">
+              <label className="dist-linha">
                 <input type="checkbox" checked={p.incluida} onChange={(e) => mudarPessoa(p.email, (x) => ({ ...x, incluida: e.target.checked }))} />
-                <span className="rg-av" aria-hidden="true">{iniciais(p.nome)}</span>
-                <span className="rg-pessoa-nome">{p.nome}</span>
-                <span className="rg-carga num">{p.abertas} {p.abertas === 1 ? 'aberta' : 'abertas'}</span>
+                <span className="dist-av" aria-hidden="true">{iniciais(p.nome)}</span>
+                <span className="dist-nome">{p.nome}</span>
+                <span className="dist-carga num">{p.abertas} {p.abertas === 1 ? 'aberta' : 'abertas'}</span>
               </label>
               {p.incluida && (
-                <div className="dc-pessoa-extra">
-                  <button type="button" className="dc-link" aria-expanded={abertoHorario === p.email} onClick={() => setAbertoHorario(abertoHorario === p.email ? null : p.email)}>
+                <div className="dist-pessoa-extra">
+                  <button type="button" className="dist-link" aria-expanded={abertoHorario === p.email} onClick={() => setAbertoHorario(abertoHorario === p.email ? null : p.email)}>
                     {p.horario ? resumoHorario(p.horario) : 'Expediente do escritório'}
                   </button>
                   {atual.modo === 'vez' && (
-                    <span className="dc-ordem">
+                    <span className="dist-ordem">
                       <button type="button" aria-label={`Subir ${p.nome}`} disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
                       <button type="button" aria-label={`Descer ${p.nome}`} disabled={i === atual.pessoas.length - 1} onClick={() => mover(i, 1)}>↓</button>
                     </span>
@@ -124,8 +122,8 @@ export function DistribuicaoConversas() {
                 </div>
               )}
               {p.incluida && abertoHorario === p.email && (
-                <div className="dc-proprio">
-                  <label className="dc-check">
+                <div className="dist-proprio">
+                  <label className="dist-check">
                     <input type="checkbox" checked={!!p.horario}
                       onChange={(e) => mudarPessoa(p.email, (x) => ({ ...x, horario: e.target.checked ? { ...atual.expediente, dias: [...atual.expediente.dias] } : null }))} />
                     Horário próprio

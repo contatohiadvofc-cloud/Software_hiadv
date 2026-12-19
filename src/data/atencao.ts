@@ -16,11 +16,17 @@ export type ItemAtencao = {
 }
 
 /** rodizio: por área, quem recebe os casos novos sem responsável (vai para quem tem menos carga). */
-export type RegrasAtencao = { paradoDias: number; preparoDias: number; fatalAlertaDias: number; paradoIgnorar: string[]; rodizio: Record<string, string[]> }
-export const REGRAS_PADRAO: RegrasAtencao = { paradoDias: 10, preparoDias: 5, fatalAlertaDias: 2, paradoIgnorar: [], rodizio: {} }
+/** prazoInternoDias: o prazo interno das tarefas de prazo nasce com quantos dias úteis antes do fatal (hiadv60). */
+export type RegrasAtencao = { paradoDias: number; preparoDias: number; fatalAlertaDias: number; prazoInternoDias: number; paradoIgnorar: string[]; rodizio: Record<string, string[]> }
+export const REGRAS_PADRAO: RegrasAtencao = { paradoDias: 10, preparoDias: 5, fatalAlertaDias: 2, prazoInternoDias: 2, paradoIgnorar: [], rodizio: {} }
 
-export function rotuloAtencao(it: Pick<ItemAtencao, 'tipo' | 'evento'>): string {
-  if (it.tipo === 'prazo') return 'Prazo fatal'
+/** Prazo fatal com data antes de hoje: já venceu (mostra "Prazo vencido", em vermelho). */
+export function prazoVencido(it: Pick<ItemAtencao, 'tipo' | 'dia'>, hoje: string): boolean {
+  return it.tipo === 'prazo' && !!it.dia && it.dia < hoje
+}
+
+export function rotuloAtencao(it: Pick<ItemAtencao, 'tipo' | 'evento'> & { dia?: string | null }, hoje?: string): string {
+  if (it.tipo === 'prazo') return hoje && it.dia && it.dia < hoje ? 'Prazo vencido' : 'Prazo fatal'
   if (it.tipo === 'parado') return 'Caso parado'
   return it.evento === 'audiencia' ? 'Preparar audiência' : 'Preparar perícia'
 }
@@ -51,6 +57,7 @@ export function validarRegras(r: RegrasAtencao): string | null {
   if (!inteiro(r.paradoDias, 2, 90)) return 'Caso parado: use de 2 a 90 dias.'
   if (!inteiro(r.preparoDias, 1, 30)) return 'Preparação de eventos: use de 1 a 30 dias.'
   if (!inteiro(r.fatalAlertaDias, 0, 10)) return 'Aviso de prazo fatal: use de 0 a 10 dias úteis.'
+  if (!inteiro(r.prazoInternoDias, 0, 10)) return 'Prazo interno: use de 0 a 10 dias úteis.'
   return null
 }
 

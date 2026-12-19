@@ -133,9 +133,40 @@ export function nomeDoMes(mes: string): string {
   return `${n[0].toUpperCase()}${n.slice(1)} de ${a}`
 }
 
-/** Lembrete cordial de pagamento, para o advogado revisar e enviar pelo WhatsApp (nada sai sozinho). */
-export function mensagemCobranca(l: Lancamento, escritorio: string): string {
+/** Lembrete cordial de pagamento, para o advogado revisar e enviar pelo WhatsApp (nada sai sozinho). Com boleto do Asaas, leva o link. */
+export function mensagemCobranca(l: Lancamento, escritorio: string, linkFatura?: string | null): string {
   const primeiro = (l.cliente ?? '').split(' ')[0]
   const venc = `${l.vencimento.slice(8, 10)}/${l.vencimento.slice(5, 7)}`
-  return `Olá, ${primeiro}! Aqui é do ${escritorio}. Passando para lembrar da parcela de ${moeda(l.valor)} com vencimento em ${venc}. Se já pagou, pode desconsiderar e, se puder, nos envie o comprovante. Qualquer dúvida, estamos à disposição.`
+  const link = linkFatura && /^https:\/\//.test(linkFatura) ? ` Boleto e Pix: ${linkFatura}` : ''
+  return `Olá, ${primeiro}! Aqui é do ${escritorio}. Passando para lembrar da parcela de ${moeda(l.valor)} com vencimento em ${venc}.${link} Se já pagou, pode desconsiderar e, se puder, nos envie o comprovante. Qualquer dúvida, estamos à disposição.`
+}
+
+// ---------------------------------------------------------------- Boleto e Pix pelo Asaas do escritório (hiadv50)
+export type SituacaoCobranca = 'emitindo' | 'emitida' | 'paga' | 'vencida' | 'cancelada' | 'erro'
+export type CobrancaParcela = {
+  id: string; lancamentoId: string; ambiente: 'sandbox' | 'producao'; status: SituacaoCobranca; valor: number; vencimento: string
+  linkFatura: string | null; linhaDigitavel: string | null; pixCopia: string | null; erro: string | null
+}
+export type CobrancasFin = { ligado: boolean; ambiente: 'sandbox' | 'producao' | null; itens: CobrancaParcela[] }
+export const SITUACAO_COBRANCA: Record<SituacaoCobranca, string> = {
+  emitindo: 'Gerando boleto…', emitida: 'Boleto em aberto', paga: 'Pago pelo Asaas', vencida: 'Boleto vencido', cancelada: 'Boleto cancelado', erro: 'Boleto não gerado',
+}
+
+/** Cobrança viva da parcela (a que vale para a tela): emitindo, em aberto, paga ou vencida. */
+export function cobrancaViva(c: CobrancaParcela | undefined): CobrancaParcela | null {
+  return c && ['emitindo', 'emitida', 'paga', 'vencida'].includes(c.status) ? c : null
+}
+
+/** Por que a parcela não pode virar boleto agora (ou null, se pode). O servidor confere tudo de novo. */
+export function motivoSemBoleto(l: Lancamento, c: CobrancaParcela | undefined): string | null {
+  if (l.sentido !== 'entrada' || l.pagoEm) return 'Só parcela em aberto vira boleto.'
+  if (cobrancaViva(c)) return 'Esta parcela já tem boleto.'
+  if (!l.clienteId) return 'Ligue a parcela a um cliente.'
+  if (l.valor < 5) return 'O Asaas só emite a partir de R$ 5,00.'
+  return null
+}
+
+/** Vencimento que vai no boleto: o da parcela ou hoje, se a parcela já venceu (o Asaas não emite com data passada). */
+export function vencimentoBoleto(vencimento: string, hoje: string): string {
+  return vencimento < hoje ? hoje : vencimento
 }

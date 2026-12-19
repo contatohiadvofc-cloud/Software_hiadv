@@ -2,6 +2,7 @@ import { EquipeAcessos, VerComo } from './EquipeAcessos'
 import { emDemo } from '../lib/verComo'
 import { AprendizadoIA } from './AprendizadoIA'
 import { ExportarDados } from './ExportarDados'
+import { Migracao } from './Migracao'
 import { Carregando } from '../design/components/Carregando'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -27,8 +28,10 @@ import { DesbloqueioNesteAparelho } from '../shell/Desbloqueio'
 import { AreasDeAtuacao } from './AreasDeAtuacao'
 import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
+import { LembretesCliente } from './LembretesCliente'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
 import { DistribuicaoConversas } from './DistribuicaoConversas'
+import { Auditoria, Lixeira } from './Lixeira'
 
 const dataFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
@@ -311,7 +314,7 @@ function RegrasDeAtencao() {
   const base = q.data!
   const alterado = JSON.stringify(atual) !== JSON.stringify(base)
   const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('')
-  const numero = (id: string, k: 'fatalAlertaDias' | 'paradoDias' | 'preparoDias', rotulo: string, titulo: string, dica: string, min: number, max: number, unidade: string) => (
+  const numero = (id: string, k: 'fatalAlertaDias' | 'prazoInternoDias' | 'paradoDias' | 'preparoDias', rotulo: string, titulo: string, dica: string, min: number, max: number, unidade: string) => (
     <div className="rg-linha">
       <div className="rg-texto"><label htmlFor={id} className="rg-titulo">{titulo}</label><span className="rg-dica">{dica}</span></div>
       <div className="rg-passo">
@@ -327,6 +330,7 @@ function RegrasDeAtencao() {
       <div className="rg-grupo">
         <h3 className="rg-grupo-t">Avisos no Seu dia</h3>
         {numero('rg-fatal', 'fatalAlertaDias', 'Avisar do prazo fatal com quantos dias úteis de antecedência', 'Prazo fatal', 'Antecedência do aviso', 0, 10, 'dias úteis')}
+        {numero('rg-interno', 'prazoInternoDias', 'Prazo interno: quantos dias úteis antes do fatal', 'Prazo interno', 'Tarefa de prazo nasce antes do fatal', 0, 10, 'dias úteis')}
         {numero('rg-parado', 'paradoDias', 'Caso parado: dias na mesma etapa', 'Caso parado', 'Tempo na mesma etapa', 2, 90, 'dias')}
         {numero('rg-preparo', 'preparoDias', 'Perícias e audiências: pedir preparação com quantos dias de antecedência', 'Perícia e audiência', 'Pedir preparação antes', 1, 30, 'dias')}
       </div>
@@ -489,10 +493,12 @@ export function Configuracoes() {
     { id: 'manual', titulo: 'Manual do HiAdv', dica: 'Cada área, etapa e função explicada com as telas e setas.', corpo: manualCorpo },
     { id: 'recursos', titulo: 'Recursos do HiAdv', dica: 'O que já está no seu plano e o que vem nos próximos.', corpo: <RecursosDoHiAdv /> },
   ] }
+  const lixeira: Secao = { id: 'lixeira', titulo: 'Lixeira', dica: 'O que foi excluído nos últimos 90 dias, com Restaurar.', corpo: <Lixeira /> }
   const titulo = <h1>Configurações</h1>
 
   if (perfil && !gestor) return (
     <Paginado grupos={[{ ...seuAcesso, secoes: [...seuAcesso.secoes, { id: 'escritorio-aviso', titulo: 'Configurações do escritório', dica: 'Contato, OABs, áreas, regras e integrações.', corpo: <Empty title="As configurações do escritório ficam com o Gestor." /> },
+      lixeira,
       ...(emDemo() ? [{ id: 'ver-como', titulo: 'Ver como (demonstração)', dica: 'Volte à visão do ADM ou teste outro papel.', corpo: <div className="hv-panel-body"><VerComo /></div> }] : [])] }, ajuda]}
       cabeca={<div className="pagina-cabeca"><div>{titulo}</div></div>} />
   )
@@ -507,6 +513,7 @@ export function Configuracoes() {
   const grupos: Grupo[] = [
     { id: 'escritorio', titulo: 'Escritório', resumo: 'Contato, OABs e áreas atendidas', secoes: [
       { id: 'contato', titulo: 'Contato do escritório', dica: 'Aparece para o cliente no link de acompanhamento.', corpo: <ContatoEscritorio /> },
+      { id: 'lembretes-cliente', titulo: 'Lembretes ao cliente', dica: 'Perícia e audiência lembradas 7 dias antes, na véspera e no dia.', corpo: <LembretesCliente /> },
       { id: 'feriados-comarca', titulo: 'Feriados da comarca', dica: 'Feriados estaduais, municipais e suspensões do fórum que entram na contagem dos prazos.', corpo: <FeriadosLocais /> },
       { id: 'oabs', titulo: 'OABs acompanhadas', dica: 'As publicações destas OABs chegam na caixa de Publicações.', corpo: <OabsAcompanhadas /> },
       { id: 'areas-de-atuacao', titulo: 'Áreas de atuação', dica: 'Só as áreas ligadas aparecem no menu e no “Novo caso”.', corpo: <AreasDeAtuacao /> },
@@ -515,6 +522,7 @@ export function Configuracoes() {
       { id: 'tipos-tarefa', titulo: 'Tipos de tarefa', dica: 'A lista padronizada do escritório: título, prazo sugerido, responsável e texto modelo.', corpo: <TiposDeTarefa /> },
       { id: 'regras', titulo: 'Regras de atenção', dica: 'Quando um caso parado ou um prazo entra em “Precisa de atenção”.', corpo: <RegrasDeAtencao /> },
       ...(gestor ? [{ id: 'conversas-whatsapp', titulo: 'Conversas do WhatsApp', dica: 'Quem recebe cada conversa nova do WhatsApp, do site e do Lead Ads.', corpo: <DistribuicaoConversas /> }] : []),
+      ...(gestor ? [{ id: 'migracao', titulo: 'Migração de dados', dica: 'Traga clientes, casos e prazos da planilha ou do sistema anterior, conferindo antes de gravar.', corpo: <Migracao /> }] : []),
       ...(gestor ? [{ id: 'exportar', titulo: 'Exportar dados', dica: 'Baixe tudo o que é do escritório, quando quiser.', corpo: <ExportarDados /> }] : []),
       { id: 'falhas', titulo: 'Falhas das automações', dica: 'O que um agente ou o rodízio não conseguiu concluir.', corpo: <Falhas /> },
     ] },
@@ -531,6 +539,10 @@ export function Configuracoes() {
     ] },
     { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [
       { id: 'acessos', titulo: 'Equipe e acessos', dica: 'Convide, mude o papel, libere áreas e desative sem apagar o histórico.', corpo: <EquipeAcessos /> },
+    ] },
+    { id: 'lixeira-auditoria', titulo: 'Lixeira e auditoria', resumo: 'Restaurar e ver quem fez o quê', secoes: [
+      lixeira,
+      { id: 'auditoria', titulo: 'Auditoria', dica: 'Quem fez o quê e quando. Só leitura.', corpo: <Auditoria /> },
     ] },
     seuAcesso, ajuda,
   ]
