@@ -26,6 +26,7 @@ import { AvisoSemInternet } from './SemInternet'
 import { PuxarParaAtualizar } from './PuxarParaAtualizar'
 import { BarraAbas, useAbas } from './Abas'
 import { FichaGlobal } from '../routes/FichaCaso'
+import { useEtapasDoQuadro } from '../routes/EtapasDoQuadro'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const sessao = useSessao()
@@ -38,6 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [livre, setLivre] = useState(false)
   const recursos = useRecursos()
   const permissoes = usePermissoes()
+  useEtapasDoQuadro() // carrega os nomes que o escritório deu às etapas (hiadv81) para todas as telas
   const api = useApi()
   const rodou = useRef<string | null>(null)
 

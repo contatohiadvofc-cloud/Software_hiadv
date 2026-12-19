@@ -49,7 +49,9 @@ $('enviar').onclick = async () => {
     const r = await fetch(`${d.u}/rest/v1/rpc/hiadv_inss_receber`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: d.k, Authorization: `Bearer ${d.k}` }, body: JSON.stringify({ p_chave: d.t, p_dados: { requerimentos: lido } }) })
     const j = await r.json()
     if (!r.ok) throw new Error(j?.message || 'Não foi possível enviar.')
-    msg(`Pronto: ${j.novos} novidade(s) registradas. ${j.vinculados} ligado(s) a casos${j.sem_caso ? `, ${j.sem_caso} sem caso com esse protocolo` : ''}.`, 'ok')
+    const cota = j.cota != null ? ` Monitor GERID: ${j.usados} de ${j.cota} protocolos ativos.` : ''
+    const fora = j.fora_da_cota ? ` ${j.fora_da_cota} protocolo(s) novo(s) ficaram de fora: o escritório chegou ao limite da faixa. O gestor troca a faixa em Seu HiAdv.` : ''
+    msg(`Pronto: ${j.novos} novidade(s) registradas. ${j.vinculados} ligado(s) a casos${j.sem_caso ? `, ${j.sem_caso} sem caso com esse protocolo` : ''}.${cota}${fora}`, j.fora_da_cota ? 'erro' : 'ok')
     $('previa').hidden = true
   } catch (e) { msg(e.message, 'erro') } finally { $('enviar').disabled = false }
 }

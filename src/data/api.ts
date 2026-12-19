@@ -3,7 +3,7 @@ import type { AprendizadoIA } from './iaAprendizado'
 import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade, Etiqueta, NotaContato, EventoContato } from './conversas'
 import type { CanalChamada } from './chamada'
 import type { ItemDia } from './seuDia'
-import type { Quadro } from './quadro'
+import type { AreaEtapas, EdicaoEtapa, Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
@@ -31,7 +31,7 @@ import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
-import type { ChaveInss, ItemPainelInss, RequerimentoInss } from './inss'
+import type { ChaveInss, CotaGerid, ItemPainelInss, RequerimentoInss } from './inss'
 import type { Minuta, ResultadoProtocolo, ResumoProtocolo } from './minutas'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
@@ -293,6 +293,15 @@ export interface Api {
   chatbotAtivar(ativo: boolean): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
   etapasDoEscritorio(): Promise<EtapaEscritorio[]>
+  /** Etapas do quadro como o escritório as vê, por área (hiadv81). null = função ainda não ativada no servidor. */
+  etapasLista(area?: string): Promise<AreaEtapas[] | null>
+  /** Cria (sem status) ou altera uma etapa. Só o Gestor. Devolve a chave da etapa. */
+  etapaSalvar(e: EdicaoEtapa): Promise<string>
+  /** Nova ordem das etapas da área (todas as chaves). */
+  etapasOrdenar(area: string, ordem: string[]): Promise<void>
+  etapaOcultar(area: string, status: string, oculta: boolean): Promise<void>
+  /** Só etapa criada pelo escritório e sem casos. */
+  etapaExcluir(area: string, status: string): Promise<void>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */
   pacotes(): Promise<PacoteBiblioteca[]>
   /** Só o gestor: copia os roteiros que ainda faltam; devolve quantos entraram. */
@@ -593,6 +602,12 @@ export interface Api {
   inssPainel(): Promise<ItemPainelInss[]>
   /** Liga um requerimento sem caso ao caso certo. */
   inssVincular(protocolo: string, casoId: string): Promise<void>
+  /** Monitor GERID (hiadv88): protocolos ativos e cota. null = servidor ainda sem o SQL. Fundador pode pedir de outro escritório. */
+  geridCota(escritorioId?: string): Promise<CotaGerid | null>
+  /** Gestor troca a faixa (0, 100, 300 ou 1.000 protocolos a mais). Faixa paga devolve a cobrança criada. */
+  geridContratar(faixa: number): Promise<{ cobranca: string | null; valor?: number; vencimento?: string }>
+  /** Fundador ajusta a faixa pela Central, sem cobrança. */
+  centralGeridFaixa(escritorioId: string, faixa: number): Promise<void>
   /** Peças da Redatora (todas ou de um caso), sem as descartadas. */
   minutas(casoId?: string): Promise<Minuta[]>
   /** Pede o rascunho agora (o servidor confere Redatora, modelo, IA e dados completos). */
