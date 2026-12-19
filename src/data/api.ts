@@ -5,6 +5,7 @@ import type { CanalChamada } from './chamada'
 import type { ItemDia } from './seuDia'
 import type { AreaEtapas, EdicaoEtapa, Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
+import type { CampoDef } from './campos'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { EdicaoSequencia, Sequencia, TarefaPrevista } from './sequencias'
@@ -302,6 +303,10 @@ export interface Api {
   etapaOcultar(area: string, status: string, oculta: boolean): Promise<void>
   /** Só etapa criada pelo escritório e sem casos. */
   etapaExcluir(area: string, status: string): Promise<void>
+  /** O que o cartão do quadro mostra nesta área (hiadv87). salvos = null: o padrão. null no todo = função ainda não ativada. */
+  cartaoOpcoes(area: string): Promise<{ salvos: string[] | null; campos: CampoDef[] } | null>
+  /** Só o Gestor. itens = null volta ao padrão. */
+  cartaoSalvar(area: string, itens: string[] | null): Promise<void>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */
   pacotes(): Promise<PacoteBiblioteca[]>
   /** Só o gestor: copia os roteiros que ainda faltam; devolve quantos entraram. */

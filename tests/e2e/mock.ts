@@ -37,6 +37,10 @@ export type Cenario = {
   /** hiadv51: resposta de caso_linha_do_tempo e de tarefa_tipos_lista */
   linhaDoTempo?: Record<string, unknown>
   tiposTarefa?: Array<Record<string, unknown>>
+  /** hiadv87: resposta de casos_quadro_cartao ({ itens, casos }). Sem ela, a função 'não existe' e vale o cartão de sempre. */
+  cartaoQuadro?: Record<string, unknown>
+  /** hiadv87: linhas de escritorio_cartao. Sem elas, a tabela 'não existe'. */
+  cartaoSalvo?: Array<Record<string, unknown>>
   /** hiadv81: resposta de etapas_lista ({ gestor, areas }). Sem ela, a função 'não existe' e vale fluxo_status. */
   etapasLista?: Record<string, unknown>
   /** hiadv62: resposta de tarefa_sequencias_lista */
@@ -457,6 +461,8 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
       if (nome === 'etapas_lista') return c.etapasLista ? json(r, c.etapasLista) : json(r, { code: 'PGRST202', message: 'Could not find the function public.etapas_lista' }, 404)
       if (nome === 'etapa_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, status: 'nova' }) }
+      if (nome === 'casos_quadro_cartao') return c.cartaoQuadro ? json(r, c.cartaoQuadro) : json(r, { code: 'PGRST202', message: 'Could not find the function public.casos_quadro_cartao' }, 404)
+      if (nome === 'cartao_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
       if (nome === 'etapas_ordenar' || nome === 'etapa_ocultar' || nome === 'etapa_excluir') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
       if (nome === 'tarefa_sequencias_lista') return json(r, c.sequencias ?? null)
       if (nome === 'tarefa_sequencia_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 'sq-novo' }) }
@@ -517,6 +523,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
     if (p.includes('/storage/v1/object/curriculos/')) { estado.uploads.push('curriculos/' + p.split('/storage/v1/object/curriculos/')[1]); return json(r, { Key: 'ok' }) }
     if (p.includes('/storage/v1/object/biblioteca/')) { estado.uploads.push(p.split('/storage/v1/object/biblioteca/')[1]); return json(r, { Key: 'ok' }) }
     if (p.endsWith('/rest/v1/area_campos')) return json(r, c.camposArea ?? [])
+    if (p.endsWith('/rest/v1/escritorio_cartao')) return c.cartaoSalvo ? json(r, c.cartaoSalvo) : json(r, { code: '42P01', message: 'relation "public.escritorio_cartao" does not exist' }, 404)
     if (p.endsWith('/rest/v1/fluxo_status')) return json(r, c.etapas ?? [])
     return json(r, [])
   })

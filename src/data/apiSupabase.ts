@@ -16,7 +16,7 @@ import { mensagemLogin, normSenha } from './senha'
 import { lerEstadoConector } from './conectores'
 import { diaSP, horaSP, type ItemDia } from './seuDia'
 import { lerItemAtencao, lerRodizio, ordenarAtencao, REGRAS_PADRAO, type Falha, type RegrasAtencao } from './atencao'
-import { destaquesDoCartao, registrarRotulos, type AreaEtapas, type Etapa, type Quadro } from './quadro'
+import { destaquesDoCartao, itensDoCartao, registrarRotulos, type AreaEtapas, type CasoCard, type Etapa, type ExtraCartao, type Quadro } from './quadro'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, type Ficha } from './ficha'
 import type { CampoDef, TipoCampo } from './campos'
 import { internoDe, type CasoVinculo, type Pessoa, type Tarefa, type TipoTarefa } from './tarefas'
@@ -339,10 +339,11 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return itens
     },
     async quadro(area): Promise<Quadro> {
-      const [lista, cs, cd] = await Promise.all([
+      const [lista, cs, cd, ex] = await Promise.all([
         sb.rpc('etapas_lista', { p_area: area }),
         sb.rpc('casos_quadro', { p_via: area }),
-        sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true).eq('no_cartao', true),
+        sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true),
+        sb.rpc('casos_quadro_cartao', { p_via: area }),
       ])
       // hiadv28: casos arquivados saem do quadro (sem a coluna, nada muda).
       const arq = await sb.from('casos').select('id').eq('via', area).not('arquivado_em', 'is', null).limit(2000)
@@ -351,23 +352,35 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const doEscritorio = lista.error ? null : lerAreasEtapas(lista.data)?.find((a) => a.area === area)?.etapas ?? null
       const etapas: Etapa[] = doEscritorio ?? (verificar(await sb.from('fluxo_status').select('status, ordem, final, pede_motivo').eq('area', area).order('ordem')) ?? [])
         .map((e) => ({ status: e.status as string, ordem: e.ordem as number, final: !!e.final, pedeMotivo: !!e.pede_motivo }))
-      const casos = ((verificar(cs) as Array<Record<string, unknown>> | null) ?? []).filter((c) => !arquivados.has(String(c.id))).map((c) => ({
+      // hiadv87: o que mais o cartão mostra e a escolha do escritório. Sem a função, o cartão de sempre (com o responsável que já vem).
+      const cartao = ex.error ? null : (ex.data as { itens?: string[] | null; casos?: Array<Record<string, unknown>> } | null)
+      const extras = new Map<string, ExtraCartao>((cartao?.casos ?? []).map((x) => [String(x.id), {
+        responsavel: (x.responsavel as string) ?? null, responsavelNome: (x.responsavel_nome as string) ?? null,
+        prazo: (x.prazo as string) ?? null, prazoFatal: x.prazo_fatal === true, tarefas: x.tarefas == null ? null : Number(x.tarefas),
+        agendaTipo: (x.agenda_tipo as string) ?? null, agendaEm: (x.agenda_em as string) ?? null, telefone: (x.telefone as string) ?? null,
+        nb: (x.nb as string) ?? null, der: (x.der as string) ?? null, entrada: (x.entrada as string) ?? null,
+      }]))
+      const casos: CasoCard[] = ((verificar(cs) as Array<Record<string, unknown>> | null) ?? []).filter((c) => !arquivados.has(String(c.id))).map((c) => ({
         id: c.id as string, cliente: (c.cliente as string) ?? '', status: c.status as string, dias: Number(c.dias ?? 0),
         produto: (c.produto as string) ?? null, numeroCnj: (c.numero_cnj as string) ?? null,
         gateOk: Number(c.gate_ok ?? 0), gateTotal: Number(c.gate_total ?? 0),
+        extra: extras.get(String(c.id)) ?? { responsavel: (c.responsavel_proximo as string) ?? null },
       }))
       // Campos do cartão: lidos à parte e sem travar o quadro se falharem.
-      const defs = cd.error ? [] : (cd.data ?? []).map((x): CampoDef => ({ chave: x.chave as string, rotulo: x.rotulo as string, tipo: x.tipo as TipoCampo, opcoes: (x.opcoes as string[] | null) ?? null, ordem: Number(x.ordem), noCartao: true }))
-      if (defs.length && casos.length) {
+      const defs = cd.error ? [] : (cd.data ?? []).map((x): CampoDef => ({ chave: x.chave as string, rotulo: x.rotulo as string, tipo: x.tipo as TipoCampo, opcoes: (x.opcoes as string[] | null) ?? null, ordem: Number(x.ordem), noCartao: !!x.no_cartao }))
+      const itens = itensDoCartao(area, cartao?.itens ?? null, defs)
+      const doCartao = itens.filter((i) => i.startsWith('campo:')).map((i) => i.slice(6))
+      const defsCartao = defs.filter((d) => doCartao.includes(d.chave)).map((d) => ({ ...d, noCartao: true }))
+      if (defsCartao.length && casos.length) {
         const porId = new Map<string, Record<string, unknown>>()
         for (let i = 0; i < casos.length; i += 150) {
           const r = await sb.from('casos').select('id, campos').in('id', casos.slice(i, i + 150).map((c) => c.id))
           if (r.error) break
           for (const x of r.data ?? []) porId.set(x.id as string, (x.campos as Record<string, unknown>) ?? {})
         }
-        for (const c of casos) (c as { destaques?: unknown }).destaques = destaquesDoCartao(defs, porId.get(c.id))
+        for (const c of casos) c.destaques = destaquesDoCartao(defsCartao, porId.get(c.id))
       }
-      return { etapas, casos }
+      return { etapas, casos, itens }
     },
     async moverCaso(id, status, motivo) {
       verificar(await sb.rpc('caso_status', { p_caso: id, p_status: status, p_motivo: motivo ?? null }))
@@ -1705,6 +1718,17 @@ export function criarApiSupabase(url: string, chave: string): Api {
     async etapasOrdenar(area, ordem) { okOuErro(verificar(await sb.rpc('etapas_ordenar', { p_area: area, p_ordem: ordem }))) },
     async etapaOcultar(area, status, oculta) { okOuErro(verificar(await sb.rpc('etapa_ocultar', { p_area: area, p_status: status, p_oculta: oculta }))) },
     async etapaExcluir(area, status) { okOuErro(verificar(await sb.rpc('etapa_excluir', { p_area: area, p_status: status }))) },
+    async cartaoOpcoes(area) {
+      const [k, cd] = await Promise.all([
+        sb.from('escritorio_cartao').select('itens').eq('area', area).limit(1),
+        sb.from('area_campos').select('chave, rotulo, tipo, opcoes, ordem, no_cartao').eq('area', area).eq('ativo', true).order('ordem'),
+      ])
+      if (faltaNoBanco(k.error) || k.error?.code === '42P01') return null
+      const campos = (verificar(cd) ?? []).map((x): CampoDef => ({ chave: x.chave as string, rotulo: x.rotulo as string, tipo: x.tipo as TipoCampo, opcoes: (x.opcoes as string[] | null) ?? null, ordem: Number(x.ordem), noCartao: !!x.no_cartao }))
+      const salvos = (verificar(k) ?? [])[0]?.itens as string[] | undefined
+      return { salvos: salvos ?? null, campos }
+    },
+    async cartaoSalvar(area, itens) { verificar(await sb.rpc('cartao_salvar', { p_area: area, p_itens: itens })) },
     // ===== Conversas e Comunidades =====
     async chatLista() {
       const r = (verificar(await sb.rpc('chat_lista')) ?? []) as Record<string, unknown>[]
