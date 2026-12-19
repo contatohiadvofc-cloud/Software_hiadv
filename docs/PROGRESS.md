@@ -476,5 +476,5 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - [x] Relatórios (só gestor): número "Fatais cumpridos no prazo" no topo, coluna "Fatais no prazo" por pessoa na tabela da equipe e, em "Clientes e prazos", o quadro dos fatais que venceram no período (cumpridos até o dia, cumpridos depois, venceram sem baixa).
 - [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
-- [x] Sem SQL novo: lê `tarefas` (RLS do escritório). A data de conclusão vem de `concluida_em`, `concluido_em` ou, na falta, `atualizado_em` da tarefa feita; conferir no banco de teste qual coluna existe. Lógica em `src/data/fatais.ts`.
+- [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
 - [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.

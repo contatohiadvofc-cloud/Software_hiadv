@@ -338,8 +338,8 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }
     },
     async tarefasFatais(desde) {
-      // select *: a coluna da data de conclusão pode se chamar concluida_em ou concluido_em (lerTarefaFatal resolve).
-      const r = await sb.from('tarefas').select('*').not('prazo_fatal', 'is', null).gte('prazo_fatal', desde).limit(5000)
+      // Só as colunas da conta (minimização): a data de conclusão é feito_em.
+      const r = await sb.from('tarefas').select('responsavel,prazo_fatal,status,feito_em').not('prazo_fatal', 'is', null).is('arquivado_em', null).gte('prazo_fatal', desde).limit(5000)
       return ((verificar(r) ?? []) as Record<string, unknown>[]).map(lerTarefaFatal).filter((t): t is TarefaFatal => !!t)
     },
     async carteiraProcessos() {

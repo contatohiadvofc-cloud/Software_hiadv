@@ -48,9 +48,9 @@ test('relatórios: % de prazos fatais cumpridos no prazo, no topo e por pessoa',
   await simularSupabase(page, {
     relatorio,
     tarefas: [
-      { id: 'f1', titulo: 'Réplica', prazo_fatal: dia(-10), status: 'feita', concluida_em: `${dia(-11)}T18:00:00Z`, responsavel: 'ana@x' },
-      { id: 'f2', titulo: 'Recurso', prazo_fatal: dia(-20), status: 'feita', concluida_em: `${dia(-20)}T15:00:00Z`, responsavel: 'ana@x' },
-      { id: 'f3', titulo: 'Manifestação', prazo_fatal: dia(-5), status: 'feita', concluida_em: `${dia(-3)}T15:00:00Z`, responsavel: 'ana@x' },
+      { id: 'f1', titulo: 'Réplica', prazo_fatal: dia(-10), status: 'feita', feito_em: `${dia(-11)}T18:00:00Z`, responsavel: 'ana@x' },
+      { id: 'f2', titulo: 'Recurso', prazo_fatal: dia(-20), status: 'feita', feito_em: `${dia(-20)}T15:00:00Z`, responsavel: 'ana@x' },
+      { id: 'f3', titulo: 'Manifestação', prazo_fatal: dia(-5), status: 'feita', feito_em: `${dia(-3)}T15:00:00Z`, responsavel: 'ana@x' },
       { id: 'f4', titulo: 'Contrarrazões', prazo_fatal: dia(-2), status: 'aberta', responsavel: 'ana@x' },
       { id: 'f5', titulo: 'Futuro', prazo_fatal: dia(5), status: 'aberta', responsavel: 'ana@x' },
     ],

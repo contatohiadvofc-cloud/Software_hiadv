@@ -1,9 +1,9 @@
 /**
  * Prazos fatais cumpridos no prazo (item 5 do estudo dos prints).
  * Conta as tarefas com prazo fatal que venceram no período (até hoje): feitas até o dia do fatal,
- * feitas depois dele e ainda abertas com o fatal já passado. A data de conclusão vem de concluida_em
- * (ou concluido_em; na falta das duas, atualizado_em da tarefa feita). Sem nenhuma data, a tarefa feita
- * fica de fora da conta ("sem data") para não inventar resultado.
+ * feitas depois dele e ainda abertas com o fatal já passado. A data de conclusão é tarefas.feito_em
+ * (conferido no banco de teste em 19/12/2026). Sem ela, a tarefa feita fica de fora da conta ("sem data")
+ * para não inventar resultado.
  */
 export type TarefaFatal = { responsavel: string | null; prazoFatal: string; status: string; concluidaEm: string | null }
 export type ContaFatais = { noPrazo: number; atrasados: number; vencidos: number; semData: number }
@@ -19,12 +19,12 @@ export function diaDe(v: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
 }
 
-/** Lê a linha crua da tabela tarefas (select *), seja qual for o nome da coluna da data de conclusão. */
+/** Lê a linha da tabela tarefas (responsavel, prazo_fatal, status, feito_em). */
 export function lerTarefaFatal(t: Record<string, unknown>): TarefaFatal | null {
   const fatal = typeof t.prazo_fatal === 'string' ? t.prazo_fatal.slice(0, 10) : ''
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fatal)) return null
   const status = String(t.status ?? '')
-  const data = (t.concluida_em ?? t.concluido_em ?? (status === 'feita' ? t.atualizado_em : null)) as string | null | undefined
+  const data = (status === 'feita' ? t.feito_em : null) as string | null | undefined
   return { responsavel: t.responsavel ? String(t.responsavel).toLowerCase() : null, prazoFatal: fatal, status, concluidaEm: data ?? null }
 }
 

@@ -3,10 +3,9 @@ import { diaDe, lerTarefaFatal, percentualNoPrazo, resumirFatais } from '../../s
 
 describe('fatais cumpridos no prazo', () => {
   it('lê a data de conclusão pelo nome que existir', () => {
-    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'feita', concluida_em: '2026-12-09T20:00:00Z', responsavel: 'Ana@X' })).toEqual({ responsavel: 'ana@x', prazoFatal: '2026-12-10', status: 'feita', concluidaEm: '2026-12-09T20:00:00Z' })
-    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'feita', concluido_em: '2026-12-11' })?.concluidaEm).toBe('2026-12-11')
-    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'feita', atualizado_em: '2026-12-12T10:00:00Z' })?.concluidaEm).toBe('2026-12-12T10:00:00Z')
-    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'aberta', atualizado_em: '2026-12-12T10:00:00Z' })?.concluidaEm).toBeNull()
+    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'feita', feito_em: '2026-12-09T20:00:00Z', responsavel: 'Ana@X' })).toEqual({ responsavel: 'ana@x', prazoFatal: '2026-12-10', status: 'feita', concluidaEm: '2026-12-09T20:00:00Z' })
+    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'feita' })?.concluidaEm).toBeNull()
+    expect(lerTarefaFatal({ prazo_fatal: '2026-12-10', status: 'aberta', feito_em: '2026-12-12T10:00:00Z' })?.concluidaEm).toBeNull()
     expect(lerTarefaFatal({ prazo_fatal: null, status: 'feita' })).toBeNull()
   })
 
