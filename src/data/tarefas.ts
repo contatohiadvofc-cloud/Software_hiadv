@@ -178,3 +178,9 @@ export function validarTipoTarefa(t: EdicaoTipoTarefa, existentes: TipoTarefa[])
   if (t.modelo.length > 2000) return 'O texto modelo passou de 2000 caracteres.'
   return null
 }
+
+/** Fila de conferência (item 6 do estudo dos prints): prazos fatais abertos que ninguém conferiu, do mais próximo ao mais distante. */
+export function aConferir(lista: Tarefa[]): Tarefa[] {
+  return lista.filter((t) => t.fatal && !t.conferidoPor)
+    .sort((a, b) => (a.prazo ?? '9999-12-31').localeCompare(b.prazo ?? '9999-12-31') || a.titulo.localeCompare(b.titulo, 'pt-BR'))
+}
