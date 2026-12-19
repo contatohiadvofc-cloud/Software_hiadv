@@ -28,6 +28,7 @@ import { LinhaDoTempoCaso } from './LinhaDoTempoCaso'
 import { mascaraCep, mascaraCnpj, mascaraCpf, mascaraDocumento, mascaraNb, mascaraTelefone } from '../data/mascaras'
 import { nomeProduto } from '../data/cadastro'
 import { BotaoContrato, FecharContrato } from './FecharContrato'
+import { ParceirosDoCaso, useMeuCompartilhamento } from './Parceiros'
 
 
 /** Campos de código com máscara, pela chave do campo. */
@@ -454,6 +455,7 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
   const { perfil } = useSessao()
   const qc = useQueryClient()
   const [contrato, setContrato] = useState(false)
+  const meu = useMeuCompartilhamento(f.id)
   const atualizar = () => {
     qc.invalidateQueries({ queryKey: ['ficha', perfil?.escritorioId, f.id] })
     qc.invalidateQueries({ queryKey: ['quadro', perfil?.escritorioId, f.area] })
@@ -492,9 +494,12 @@ function Conteudo({ f, aoAbrirCaso, aoFechar }: { f: Ficha; aoAbrirCaso: (id: st
 
       <Checklist f={f} aoMudar={atualizar} />
 
-      <PecasDoCaso casoId={f.id} />
+      {/* hiadv84: parceiro com "sem documentos" não vê as peças do caso */}
+      {(!meu || meu.veDocumentos) && <PecasDoCaso casoId={f.id} />}
 
       {f.beneficio && <InssLinhaCaso casoId={f.id} />}
+
+      <ParceirosDoCaso key={`pc-${f.id}`} f={f} aoMudar={atualizar} />
 
       {/* hiadv51: tarefas, prazos, publicações, andamentos, perícias, audiências, honorários e o histórico do caso */}
       <LinhaDoTempoCaso key={`lt-${f.id}`} f={f} />

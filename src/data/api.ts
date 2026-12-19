@@ -38,6 +38,7 @@ import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
+import type { Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -383,6 +384,31 @@ export interface Api {
   expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
   expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
   acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
+  /** hiadv84: parceiros do escritório. A equipe recebe nome e áreas; contatos e percentual, só o ADM. */
+  parceiros(): Promise<Parceiro[]>
+  /** Cria ou altera o parceiro (só ADM). Devolve o id. */
+  parceiroSalvar(p: EdicaoParceiro): Promise<string>
+  /** Desativar corta na hora o acesso a todos os casos dele; reativar devolve. */
+  parceiroAtivar(id: string, ativo: boolean): Promise<void>
+  /** Parceiros do caso (ADM) ou o próprio compartilhamento (parceiro). */
+  casoParceiros(casoId: string): Promise<Compartilhamento[]>
+  /** Compartilha o caso (ou ajusta o compartilhamento). temLogin = false: ele ainda não entra no HiAdv. */
+  casoCompartilhar(n: NovoCompartilhamento): Promise<{ temLogin: boolean }>
+  /** "Tirar acesso": corta na hora. desfazer = true devolve. */
+  casoTirarAcesso(id: string, desfazer?: boolean): Promise<void>
+  /** Para quem entrou como parceiro: precisa aceitar o termo de sigilo? null = banco sem o hiadv84. */
+  parceiroEstado(): Promise<EstadoParceiro | null>
+  parceiroAceitar(): Promise<void>
+  /** Registro do que o parceiro abriu ou baixou (não faz nada para quem não é parceiro). */
+  parceiroRegistrar(casoId: string, acao: 'abriu' | 'baixou', detalhe?: string): Promise<void>
+  /** Comentário no caso, com o nome de quem escreveu (histórico e linha do tempo). */
+  casoComentar(casoId: string, texto: string): Promise<void>
+  /** A parte do parceiro logado neste caso; null se ele não vê o financeiro. */
+  parceiroMinhaParte(casoId: string): Promise<MinhaParte | null>
+  /** Rateio das parcerias no período (pelo pago_em). null = banco sem o hiadv84. */
+  parceriasRateio(de: string, ate: string): Promise<RateioParceiro[] | null>
+  /** Lança o repasse como saída paga "Repasse a parceiro". */
+  parceriaRepasse(r: NovoRepasse): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
   centralEscritorio(id: string): Promise<DetalheCentral>

@@ -11,6 +11,7 @@ import { SessaoExpirada } from '../data/api'
 import { Sidebar } from './Sidebar'
 import { AvisosConversas } from './AvisosConversas'
 import { VigiaHorario } from './VigiaHorario'
+import { AceiteSigilo } from '../routes/Parceiros'
 import { BottomBar } from './BottomBar'
 import { CommandSearch } from './CommandSearch'
 import { MenuConta } from './MenuConta'
@@ -134,6 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <BottomBar />
       <AvisosConversas />
       <VigiaHorario />
+      <AceiteSigilo />
       {RECURSO_CHAMADAS && <ChamadaGlobal />}
       {atalhos && <Atalhos aoFechar={() => setAtalhos(false)} />}
       <CommandSearch open={buscando} onOpenChange={setBuscando} />
