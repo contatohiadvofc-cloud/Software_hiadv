@@ -428,3 +428,9 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 ## Filtros em seletor segmentado (18/12/2026)
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
+
+## Ficha do cliente que não abria (19/12/2026)
+
+- [x] Causa: na produção, `clientes` tem permissão por coluna para `authenticated`, e `codigo` (hiadv28) ficou de fora. O select da ficha pedia `codigo` e o banco devolvia 42501 "permission denied for table clientes" para qualquer cliente.
+- [x] `api.cliente`: em 42501, lê de novo sem `codigo`; casos, processos e tarefas com falha viram lista vazia (com aviso no console) e não derrubam a ficha. A tela de erro e a janela da tarefa mostram o motivo.
+- [x] `docs/sql/hiadv79-clientes-codigo-leitura.sql`: `grant select (codigo) on public.clientes to authenticated`. Aplicado no teste e na produção (ntcoww) em 19/12, com o ok do Felipe; conferido (equipe lê, anon não).
