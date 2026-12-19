@@ -239,7 +239,7 @@ export const TUTORIAIS: Tutorial[] = [
     id: 'central', grupo: 'Administração', titulo: 'Central HiAdv (Deividy e Felipe)',
     resumo: 'Onde os fundadores veem todos os escritórios: plano, situação, uso contra os limites e recursos liberados ou pausados.',
     fluxo: [
-      { t: 'Escritório adere', d: 'teste de 90 dias', quem: 'cliente' },
+      { t: 'Escritório adere', d: 'teste de 30 dias', quem: 'cliente' },
       { t: 'Central', d: 'plano, limites e uso', quem: 'equipe' },
       { t: 'Ajuste', d: 'liberar, pausar ou mudar limite', quem: 'equipe' },
       { t: 'Vale na hora', d: 'para aquele escritório', quem: 'sistema' },

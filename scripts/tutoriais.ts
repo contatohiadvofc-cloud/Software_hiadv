@@ -3,7 +3,7 @@
 export type Passo = { rota?: string; legenda: string; clique?: string; rolar?: number; espera?: number }
 export type Tutorial = { id: string; titulo: string; descricao: string; tags: string[]; passos: Passo[] }
 
-const CTA = 'Teste grátis por 90 dias em hiadv.com.br.'
+const CTA = 'Teste grátis por 30 dias em hiadv.com.br.'
 
 export const TUTORIAIS: Tutorial[] = [
   { id: '01-instalar', titulo: 'Como instalar o HiAdv no celular e no computador', tags: ['hiadv', 'instalar', 'appjuridico'],
