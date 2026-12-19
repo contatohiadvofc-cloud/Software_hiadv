@@ -1,6 +1,7 @@
 import { diaSP } from './seuDia'
 
-export type Pessoa = { email: string; nome: string }
+/** usuario: nome para chamar com @ (hiadv55); papel: master, colaborador, parceiro ou code. */
+export type Pessoa = { email: string; nome: string; usuario?: string | null; papel?: string | null }
 export type Tarefa = {
   id: string
   titulo: string

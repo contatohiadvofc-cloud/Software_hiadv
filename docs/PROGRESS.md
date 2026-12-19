@@ -298,6 +298,17 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Tipos de tarefa por escritório (`tarefa_tipos`, lista padrão editável em Configurações › Rotina da equipe). O tipo é o primeiro campo da tarefa e preenche o título ("Conferir · Cliente"), o prazo sugerido, o responsável e o texto modelo. Há filtro por tipo nas Tarefas, e o tipo aparece na linha do tempo.
 - [ ] Aplicar o `docs/sql/hiadv51-caso-vinculos-linha-do-tempo.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores.
 
+## Galeria de automações prontas · hiadv72 (18/12/2026)
+
+- [x] Configurações › Rotina da equipe › "Automações prontas": 10 receitas do HiAdv (preparo de perícia e de audiência, caso parado, prazo fatal chegando, caso novo, atendimento sem resposta, honorário vencido, cliente sem novidade, benefício concedido e caso concluído). O catálogo fica em `automacoes_catalogo` e em `src/data/automacoes.ts`, e um teste confere que os dois são iguais.
+- [x] Toda automação nasce pausada. Para ligar, o gestor simula (`automacao_simular`: o que teria acontecido nos últimos 30 dias, sem gravar nada) e confirma. O servidor só aceita ligar com uma simulação das últimas 24 horas com os mesmos ajustes. Ligar, mudar os ajustes e pausar ficam na auditoria.
+- [x] Os ajustes são declarativos e validados por schema, no aparelho e no servidor (`hiadv_automacao_parametros`): campo desconhecido, número fora do limite, pessoa de fora da equipe ou etapa inexistente são recusados.
+- [x] As ações são só internas: tarefa (com a mensagem pronta para revisar, quando for o caso) ou o preparo de perícia e audiência que já existe (`preparo_criar`). Nada é enviado ao cliente e a fase do caso não muda.
+- [x] Limite por plano (decisão do Felipe em 18/12): Júnior até 3 ligadas, Pleno até 10 e Sênior sem limite.
+- [x] Roda quando alguém da equipe abre o app (`automacoes_rodar`, no máximo a cada 15 minutos por escritório) e pelo botão "Rodar agora" do gestor. Cada tarefa tem uma chave própria, então nada se repete. Os eventos (perícia marcada, caso novo, etapa) só contam a partir do momento em que a automação foi ligada. Se uma automação falhar, a falha aparece no próprio cartão e não para as outras.
+- [x] SQL testado num Postgres 16 local, com as tabelas mínimas e dados fictícios: aplica duas vezes seguidas, as 10 receitas simulam, a validação recusa ajustes errados, o limite e a confirmação funcionam e a segunda rodada não cria nada repetido.
+- [ ] Aplicar o `docs/sql/hiadv72-automacoes-prontas.sql` no Supabase de teste, conferir e só depois na produção, com o ok dos gestores. Ele depende do hiadv51 (caso_id nas tarefas, perícias, audiências e honorários).
+
 ## Fechar contrato na ficha do caso · hiadv69 (18/12/2026)
 
 - [x] Botão "Fechar contrato" no topo da ficha do caso abre três passos: gerar o contrato do modelo da Biblioteca (caso já escolhido, modelos com "contrato" ou "honorário" primeiro), lançar o honorário já ligado ao caso e registrar a data da assinatura. Depois de registrado, o topo mostra "Contrato fechado em dd/mm/aaaa", que reabre os passos e permite desfazer.
@@ -317,6 +328,15 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
 
+## Menções com @ na Caixa de entrada (18/12/2026)
+
+- Pedido do Felipe: chamar um colega com @usuario (ex.: @danielelanhi) e a menção chegar na Caixa de entrada dele. Vale em tarefas (detalhe e anotações, ao criar e ao editar), casos (relato e nota da passagem de etapa) e conversas da equipe (só quem está na conversa).
+- [x] SQL `docs/sql/hiadv55-mencoes.sql`: `equipe.usuario` (gerado do nome, sem acento e espaço, único no escritório, com leitura liberada), tabela `mencoes` com RLS por escritório e destinatário, e as RPCs `mencao_registrar` (só avisa quem entrou agora no texto, confere que quem escreve vê o lugar), `mencoes_minhas` (sem acesso ao lugar, vem só "mencionou você numa tarefa"), `mencao_lida`, `mencoes_lidas_todas` e `meu_usuario_salvar`.
+- [x] Campo `TextoComMencao`: "@" abre a lista da equipe (setas, Enter, Tab, Esc, toque). Regras em `src/data/mencoes.ts`.
+- [x] Caixa de entrada: filtro "Menções" (com as lidas dos últimos 30 dias, mais claras), ponto de nova, "Marcar todas como lidas", contador na Caixa do menu, aviso com som e janelinha. Tocar abre a tarefa (`/tarefas?t=`), a conversa ou a ficha do caso na própria Caixa.
+- [x] Configurações › Seu acesso › Seu nome de usuário.
+- Testes: 652 de lógica (11 novos de menções, 1 da Caixa) e 3 de tela novos em `tests/e2e/mencoes.spec.ts`; suíte de tela 656 passando depois de encaixar na main com os PRs 7 e 12; o teste de IA (`ia.spec.ts:63`) conferia o salvamento antes da resposta chegar e agora espera por ela. Build, typecheck e lint sem erros.
+- [ ] Rodar o hiadv55 no Supabase de teste e o ok do Felipe para publicar.
 ## Site de vendas: mensagem sem custo e preço por pessoa (18/12/2026)
 
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.

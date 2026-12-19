@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { pode } from './central'
 import { useApi, useSessao } from '../lib/contexto'
 import { naoLidasComunidades } from './conversas'
+import { naoLidas } from './mencoes'
 
 export function useAreas() {
   const api = useApi()
@@ -42,3 +43,11 @@ export function useNaoLidas(): number {
   const m = useQuery({ queryKey: ['com-lista'], queryFn: () => api.comLista(), enabled: !!perfil, refetchInterval: 60_000, retry: false })
   return (c.data ?? []).reduce((s, x) => s + x.naoLidas, 0) + naoLidasComunidades(m.data ?? [])
 }
+
+/** Menções recebidas (hiadv55), lidas a cada 30 s. A Caixa de entrada usa a mesma consulta. */
+export function useMencoes() {
+  const api = useApi()
+  const { perfil } = useSessao()
+  return useQuery({ queryKey: ['mencoes', perfil?.escritorioId], queryFn: () => api.mencoes(), enabled: !!perfil, refetchInterval: 30_000, retry: false })
+}
+export const useMencoesNaoLidas = (): number => naoLidas(useMencoes().data)

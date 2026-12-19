@@ -8,6 +8,7 @@ import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { EdicaoSequencia, Sequencia, TarefaPrevista } from './sequencias'
+import type { Mencao, NovaMencao } from './mencoes'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
 import type { FiltroAuditoria, ItemLixeira, PaginaAuditoria, TipoLixeira } from './lixeira'
@@ -35,6 +36,7 @@ import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Propos
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
+import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
@@ -201,10 +203,18 @@ export interface Api {
   mudarVia(id: string, via: string, motivo: string): Promise<string>
   /** Pessoas da equipe do escritório em uso. */
   equipe(): Promise<Pessoa[]>
+  /** Avisa quem foi chamado com @ num texto salvo (hiadv55). Devolve quantas pessoas foram avisadas. */
+  mencionar(n: NovaMencao): Promise<number>
+  /** Menções recebidas por quem está logado (não lidas e as dos últimos 30 dias). */
+  mencoes(): Promise<Mencao[]>
+  mencaoLida(id: string): Promise<void>
+  mencoesLidasTodas(): Promise<void>
+  /** Troca o próprio nome de usuário (@). Devolve o nome gravado. */
+  meuUsuarioSalvar(usuario: string): Promise<string>
   /** Tarefas abertas; pessoa = e-mail para filtrar, null para todas que o usuário pode ver. */
   tarefas(pessoa: string | null): Promise<Tarefa[]>
   /** Prazo fatal do mesmo processo com a mesma data vira uma tarefa só: devolve juntada=true quando somou à existente. */
-  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean } | void>
+  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean; id?: string } | void>
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
   /** Marca o prazo fatal como conferido por quem está logado (ou desfaz). */
@@ -257,6 +267,14 @@ export interface Api {
   conectorAcao(acao: AcaoConector, id: IdConector, extra?: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }>
   agentes(): Promise<Agente[]>
   configurarAgente(agente: string, ativo: boolean, etapas: string[], modeloId: string | null, parametros?: Record<string, unknown>): Promise<void>
+  /** Galeria de automações prontas (hiadv72). null = função ainda não ativada no servidor. */
+  automacoes(): Promise<GaleriaAutomacoes | null>
+  /** Só o gestor: o que a automação teria feito nos últimos 30 dias. Não cria nada. */
+  simularAutomacao(modelo: string, parametros: Parametros): Promise<Simulacao>
+  /** Só o gestor. Ligar exige confirmo = true e simulação com os mesmos ajustes nas últimas 24 horas. */
+  salvarAutomacao(modelo: string, ativo: boolean, parametros: Parametros, confirmo?: boolean): Promise<void>
+  /** Roda as ligadas do escritório (no máximo a cada 15 minutos; agora = true só para o gestor). Devolve quantas tarefas criou. */
+  rodarAutomacoes(agora?: boolean): Promise<number>
   /** Quantos agentes podem rodar na mesma etapa no plano atual (null = sem limite). */
   agentesPorEtapa(): Promise<number | null>
   /** Mensagens-padrão da Mensageira por etapa (só as que o escritório personalizou). */

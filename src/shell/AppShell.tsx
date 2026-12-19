@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ChamadaGlobal } from '../routes/ChamadaGlobal'
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useSessao } from '../lib/contexto'
+import { useApi, useSessao } from '../lib/contexto'
 import { SessaoExpirada } from '../data/api'
 import { Sidebar } from './Sidebar'
 import { AvisosConversas } from './AvisosConversas'
@@ -38,6 +38,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [livre, setLivre] = useState(false)
   const recursos = useRecursos()
   const permissoes = usePermissoes()
+  const api = useApi()
+  const rodou = useRef<string | null>(null)
+
+  // Automações prontas ligadas (hiadv72): rodam quando alguém da equipe abre o app; o servidor segura em 15 minutos por escritório.
+  const escritorio = sessao.perfil?.escritorioId ?? null
+  useEffect(() => {
+    if (!escritorio || rodou.current === escritorio) return
+    rodou.current = escritorio
+    api.rodarAutomacoes().then((n) => { if (n > 0) { qc.invalidateQueries({ queryKey: ['tarefas'] }); qc.invalidateQueries({ queryKey: ['seu-dia'] }) } }, () => {})
+  }, [api, qc, escritorio])
   const abas = useAbas(`hiadv-abas:${sessao.perfil?.email ?? '-'}:${sessao.perfil?.escritorioId ?? '-'}`)
 
   // Sem sessão: vai ao login uma única vez, guardando para onde voltar.

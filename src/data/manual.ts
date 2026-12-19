@@ -153,7 +153,7 @@ export const MANUAL: ParteManual[] = [
     id: 'configuracoes', titulo: 'Configurações', grupo: 'Administração', rota: '/configuracoes',
     quem: 'Gestor (cada pessoa ajusta a própria conta)',
     paraQue: 'Equipe e acessos, áreas ativas, OABs acompanhadas, dados do escritório, senha e este manual.',
-    passos: ['Convide a equipe e escolha o papel de cada pessoa.', 'Ative as áreas que o escritório atende.', 'Cadastre as OABs para receber as publicações.'],
+    passos: ['Convide a equipe e escolha o papel de cada pessoa.', 'Ative as áreas que o escritório atende.', 'Cadastre as OABs para receber as publicações.', 'Em Rotina da equipe › Automações prontas, simule uma automação e ligue se o resultado fizer sentido. Todas começam pausadas e nenhuma envia mensagem ao cliente.'],
     marcadores: [{ n: 1, alvo: '.pagina-cabeca h1', texto: 'Configurações do escritório.' }],
   },
   {
