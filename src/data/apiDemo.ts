@@ -36,6 +36,7 @@ import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAten
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
+import { diaDoPasso, type PassoSequencia, type Sequencia } from './sequencias'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
@@ -376,6 +377,21 @@ const TIPOS_TAREFA: TipoTarefa[] = [
   ['Diligência', 3, false, 'Onde, o quê e com quem:'], ['Preparar perícia', 5, false, 'Quesitos, documentos médicos e orientação ao cliente.'], ['Preparar audiência', 5, false, 'Testemunhas, documentos e orientação ao cliente.'],
   ['Ligar para o cliente', 1, false, null], ['Cálculo', 3, false, null],
 ].map(([nome, dias, processual, modelo], i) => ({ id: `tt${i + 1}`, nome: nome as string, prazoDias: dias as number | null, responsavel: null, modelo: modelo as string | null, processual: processual as boolean, ativo: true, ordem: (i + 1) * 10 }))
+/** Os três modelos padrão do hiadv62 (Perícia, Exigência do INSS, Petição inicial). */
+const passo = (tipoId: string | null, titulo: string | null, dias: number, prioridade: PassoSequencia['prioridade'], detalhe: string | null = null): PassoSequencia => ({ tipoId, titulo, dias, prioridade, responsavel: null, detalhe })
+const SEQUENCIAS: Sequencia[] = [
+  { id: 'sq1', nome: 'Perícia', referencia: 'Data da perícia', ativo: true, ordem: 10, passos: [
+    passo('tt10', 'Avisar o cliente da perícia', -10, 'alta', 'Data, hora, local e o que levar.'), passo('tt5', 'Pedir laudos e exames atualizados', -10, 'alta'),
+    passo('tt8', null, -5, 'alta'), passo('tt10', 'Confirmar presença na perícia', -1, 'normal'), passo('tt1', 'Conferir como foi a perícia', 1, 'normal'),
+    passo('tt1', 'Conferir se o laudo foi juntado', 20, 'normal')] },
+  { id: 'sq2', nome: 'Exigência do INSS', referencia: 'Ciência da exigência', ativo: true, ordem: 20, passos: [
+    passo('tt1', 'Ler a exigência e listar o que o INSS pediu', 0, 'alta', 'Confira o prazo na carta de exigência.'), passo('tt5', 'Pedir ao cliente os documentos da exigência', 1, 'alta'),
+    passo('tt10', 'Cobrar os documentos que faltam', 7, 'normal'), passo('tt6', 'Cumprir a exigência no Meu INSS', 20, 'alta'), passo('tt1', 'Conferir se a exigência foi baixada', 25, 'normal')] },
+  { id: 'sq3', nome: 'Petição inicial', referencia: 'Início', ativo: true, ordem: 30, passos: [
+    passo('tt5', 'Pedir os documentos da inicial', 0, 'alta'), passo('tt1', 'Conferir CNIS e documentos', 2, 'normal'), passo('tt11', 'Calcular o valor da causa', 5, 'normal'),
+    passo(null, 'Redigir a petição inicial', 7, 'alta'), passo('tt1', 'Revisar a petição inicial', 9, 'normal'), passo('tt6', 'Protocolar a petição inicial', 10, 'alta')] },
+]
+const SEQ_APLICADAS = new Set<string>()
 const TIPO_DA_TAREFA: Record<string, string> = { t1: 'tt5', t2: 'tt3', t3: 'tt2', t4: 'tt1', t5: 'tt4', t6: 'tt11', tp1: 'tt2', t8: 'tt5', t9: 'tt1' }
 
 /** Vínculo tarefa → caso no modo demonstração (hiadv51). t7 é tarefa solta do cliente, sem caso. */
@@ -644,6 +660,33 @@ export function criarApiDemo(): Api {
       const x = t.id ? TIPOS_TAREFA.find((y) => y.id === t.id) : undefined
       if (x) Object.assign(x, dados, { ativo: t.ativo ?? x.ativo })
       else TIPOS_TAREFA.push({ id: `tt${Date.now()}`, ...dados, ativo: true, ordem: TIPOS_TAREFA.length * 10 + 10 })
+    },
+    async tarefaSequencias() { return SEQUENCIAS.map((s) => ({ ...s, passos: s.passos.map((x) => ({ ...x })) })) },
+    async salvarSequencia(s) {
+      const nome = s.nome.trim()
+      if (nome.length < 2) throw new Error('Dê um nome de 2 a 60 letras ao workflow.')
+      if (SEQUENCIAS.some((x) => x.id !== s.id && x.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe um workflow com esse nome.')
+      if (!s.passos.length) throw new Error('Coloque pelo menos uma tarefa no workflow.')
+      const dados = { nome, referencia: s.referencia.trim() || 'Início', passos: s.passos.map((x) => ({ ...x, titulo: x.titulo?.trim() || null })) }
+      const x = s.id ? SEQUENCIAS.find((y) => y.id === s.id) : undefined
+      if (x) Object.assign(x, dados, { ativo: s.ativo ?? x.ativo })
+      else SEQUENCIAS.push({ id: `sq${Date.now()}`, ...dados, ativo: true, ordem: SEQUENCIAS.length * 10 + 10 })
+    },
+    async aplicarSequencia(casoId, sequenciaId, base, tarefas) {
+      const c = CASOS.find((k) => k.id === casoId)
+      const s = SEQUENCIAS.find((x) => x.id === sequenciaId)
+      if (!c || !s) throw new Error('Caso ou workflow não encontrado.')
+      let criadas = 0; let repetidas = 0
+      for (const t of tarefas.filter((x) => x.incluir)) {
+        const chave = `${casoId}:${sequenciaId}:${base}:${t.n}`
+        if (SEQ_APLICADAS.has(chave)) { repetidas++; continue }
+        SEQ_APLICADAS.add(chave)
+        const id = `ts${Date.now()}${t.n}`
+        tarefasDemo().push({ id, titulo: `${t.nome} · ${c.cliente}`, detalhe: [t.detalhe, `Workflow: ${s.nome}.`].filter(Boolean).join('\n'), prazo: t.prazo || diaDoPasso(base, t.dias), fatal: false, responsavel: t.responsavel || EQUIPE[0].email, status: 'aberta', casoId, tipoId: t.tipoId, prioridade: t.prioridade })
+        CRIADA_HA[id] = 0; criadas++
+      }
+      ;(HIST[casoId] ??= []).unshift({ evento: 'tarefa', de: 'workflow', para: null, detalhe: `Workflow "${s.nome}" aplicado: ${criadas} tarefa(s) criada(s)${repetidas ? `, ${repetidas} já existia(m)` : ''}.`, quem: 'Ana Prado', em: new Date().toISOString() })
+      return { criadas, repetidas }
     },
     async definirTipoTarefa(tarefaId, tipoId) {
       const t = tarefasDemo().find((x) => x.id === tarefaId)
