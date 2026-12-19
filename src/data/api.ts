@@ -47,7 +47,7 @@ import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
 import type { AcessoParceiro, Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
 import type { ChamadaApi, ChaveApi, EscopoApi } from './apiPublica'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
-import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
+import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico, VersaoWiki } from './escritorio'
 
 export type Papel = 'code' | 'master' | 'colaborador' | 'parceiro'
 /** code = acesso à área do Coder (papel code, ou acesso_code ligado para um gestor, como o Felipe). */
@@ -269,6 +269,10 @@ export interface Api {
   /** Inclui ou edita; com arquivo, envia para a pasta do escritório antes. */
   salvarBiblioteca(id: string | null, item: NovoItemBiblioteca, arquivo?: File | null): Promise<void>
   retirarBiblioteca(id: string): Promise<void>
+  /** Wiki (hiadv74): histórico do item, a versão mais nova primeiro; [] quando o servidor ainda não tem o histórico. */
+  versoesWiki(id: string): Promise<VersaoWiki[]>
+  /** Wiki (hiadv74): volta o item para a versão escolhida (a atual vira versão também). */
+  restaurarWiki(versaoId: string): Promise<void>
   /** Link temporário (5 min) para baixar o arquivo do item. */
   linkArquivo(caminho: string): Promise<string>
   integracoes(): Promise<Integracao[]>

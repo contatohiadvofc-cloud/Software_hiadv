@@ -44,7 +44,7 @@ import { citadosNovos, comUsuarios, validarUsuario, type Mencao } from './mencoe
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
-import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca } from './escritorio'
+import { AGENTES_EM_BREVE, type Agente, type Integracao, type ItemBiblioteca, type VersaoWiki } from './escritorio'
 import { calcularIndicadoresFunil, validarLead, type EtapaLead, type Lead, type PassagemEtapa } from './atendimentos'
 import type { RegistroHoras } from './horas'
 import { validarAdesao, type Adesao } from './adesao'
@@ -369,13 +369,18 @@ const CLIENTES: ClienteResumo[] = [
 const RELATOS: Record<string, string> = {
   k6: 'Trabalhava como auxiliar de produção quando caiu da escada do setor, em 03/11/2024, e fraturou o punho direito. Ficou afastada pelo INSS até fevereiro de 2025. Voltou ao trabalho, mas não consegue mais carregar caixas nem fazer força com a mão direita.',
 }
+const W = { pasta: null, etiquetas: [] as string[], atualizadoEm: null }
 const BIBLIOTECA: ItemBiblioteca[] = [
-  { id: 'b1', tipo: 'modelo', titulo: 'Inicial de auxílio-acidente (JEF)', area: 'judicial', peca: 'Petição inicial', conteudo: 'MERITÍSSIMO JUÍZO DA __ VARA FEDERAL DE __\n\n{{cliente.nome}}, {{cliente.qualificacao}}…', link: null, arquivo: null, arquivoNome: 'inicial-auxilio-acidente.docx', tamanho: 48211, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-10T12:00:00Z' },
-  { id: 'b2', tipo: 'modelo', titulo: 'Kit do cliente (contrato, procuração, declaração)', area: null, peca: 'Kit do cliente', conteudo: null, link: null, arquivo: null, arquivoNome: 'kit-cliente.docx', tamanho: 61002, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-08T12:00:00Z' },
-  { id: 'b3', tipo: 'modelo', titulo: 'Reclamação trabalhista: verbas rescisórias', area: 'trabalhista', peca: 'Petição inicial', conteudo: 'Modelo fictício para demonstração.', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'rafael@silvaprado.exemplo.br', criadoEm: '2026-11-12T12:00:00Z' },
-  { id: 'b4', tipo: 'jurisprudencia', titulo: 'Tema exemplo: redução da capacidade em grau mínimo', area: 'judicial', peca: null, conteudo: 'Ementa fictícia para demonstração do sistema.', link: 'https://exemplo.br/precedente', arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-09T12:00:00Z' },
-  { id: 'b5', tipo: 'tese', titulo: 'Sequela que exige maior esforço na mesma função', area: 'judicial', peca: null, conteudo: 'Linha de argumentação fictícia para demonstração.', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-11T12:00:00Z' },
+  { id: 'b1', tipo: 'modelo', titulo: 'Inicial de auxílio-acidente (JEF)', area: 'judicial', peca: 'Petição inicial', conteudo: 'MERITÍSSIMO JUÍZO DA __ VARA FEDERAL DE __\n\n{{cliente.nome}}, {{cliente.qualificacao}}…', link: null, arquivo: null, arquivoNome: 'inicial-auxilio-acidente.docx', tamanho: 48211, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-10T12:00:00Z', ...W, pasta: 'Auxílio-acidente', etiquetas: ['JEF', 'INSS'] },
+  { id: 'b2', tipo: 'modelo', titulo: 'Kit do cliente (contrato, procuração, declaração)', area: null, peca: 'Kit do cliente', conteudo: null, link: null, arquivo: null, arquivoNome: 'kit-cliente.docx', tamanho: 61002, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-08T12:00:00Z', ...W, pasta: 'Atendimento' },
+  { id: 'b3', tipo: 'modelo', titulo: 'Reclamação trabalhista: verbas rescisórias', area: 'trabalhista', peca: 'Petição inicial', conteudo: 'Modelo fictício para demonstração.', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'rafael@silvaprado.exemplo.br', criadoEm: '2026-11-12T12:00:00Z', ...W },
+  { id: 'b4', tipo: 'jurisprudencia', titulo: 'Tema exemplo: redução da capacidade em grau mínimo', area: 'judicial', peca: null, conteudo: 'Ementa fictícia para demonstração do sistema.', link: 'https://exemplo.br/precedente', arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-09T12:00:00Z', ...W, pasta: 'Auxílio-acidente', etiquetas: ['STJ'] },
+  { id: 'b5', tipo: 'tese', titulo: 'Sequela que exige maior esforço na mesma função', area: 'judicial', peca: null, conteudo: '## Resumo\nLinha de argumentação fictícia para demonstração.\n\n## Quando usar\n- Sequela consolidada depois do acidente\n- O segurado voltou à mesma função, mas com **maior esforço**\n\n## Fundamento\nArt. 86 da Lei 8.213/91 (texto fictício de demonstração).', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-11-11T12:00:00Z', ...W, pasta: 'Auxílio-acidente', etiquetas: ['INSS', 'perícia'], atualizadoEm: '2026-12-15T14:20:00Z' },
+  { id: 'b6', tipo: 'procedimento', titulo: 'Checklist antes da perícia judicial', area: 'judicial', peca: null, conteudo: '1. Conferir data, hora e local da perícia\n2. Avisar o cliente 7 dias antes\n3. Separar exames e laudos recentes\n4. Enviar quesitos e indicar assistente técnico', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: '2026-12-01T12:00:00Z', ...W, pasta: 'Rotina da equipe', etiquetas: ['perícia'] },
 ]
+const VERSOES_WIKI: Record<string, VersaoWiki[]> = {
+  b5: [{ id: 'v1', titulo: 'Sequela que exige maior esforço na mesma função', tipo: 'tese', conteudo: 'Primeira versão fictícia da tese.', arquivoNome: null, salvoPor: 'ana@silvaprado.exemplo.br', salvoEm: '2026-11-11T12:00:00Z' }],
+}
 const CONECTORES_DEMO: EstadoConector[] = []
 function novoConectorDemo(id: EstadoConector['conector']): EstadoConector {
   return { conector: id, ativo: false, config: {}, temSegredo: false, final: null, temWebhook: false, ultimoTesteEm: null, ultimoTesteOk: null, ultimoTesteMsg: null, ultimaCapturaEm: null, ultimaCapturaMsg: null }
@@ -1187,11 +1192,25 @@ export function criarApiDemo(): Api {
     async salvarBiblioteca(id, item, arquivo) {
       if (item.titulo.trim().length < 2) throw new Error('Dê um título.')
       if (!arquivo && !item.link.trim() && !item.conteudo.trim() && !id) throw new Error('Anexe um arquivo, cole o texto ou informe um link.')
-      const base = { tipo: item.tipo, titulo: item.titulo.trim(), area: item.area || null, peca: item.peca.trim() || null, conteudo: item.conteudo || null, link: item.link.trim() || null }
-      if (id) { const b = BIBLIOTECA.find((x) => x.id === id); if (b) Object.assign(b, base, arquivo ? { arquivoNome: arquivo.name, tamanho: arquivo.size } : {}) }
-      else BIBLIOTECA.push({ id: `b${Date.now()}`, ...base, arquivo: null, arquivoNome: arquivo?.name ?? null, tamanho: arquivo?.size ?? null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: new Date().toISOString() })
+      const base = { tipo: item.tipo, titulo: item.titulo.trim(), area: item.area || null, peca: item.peca.trim() || null, conteudo: item.conteudo || null, link: item.link.trim() || null, pasta: item.pasta.trim() || null, etiquetas: item.etiquetas }
+      const agora = new Date().toISOString()
+      if (id) {
+        const b = BIBLIOTECA.find((x) => x.id === id)
+        if (b) {
+          if (b.titulo !== base.titulo || b.conteudo !== base.conteudo || b.tipo !== base.tipo) (VERSOES_WIKI[id] ??= []).unshift({ id: `v${Date.now()}`, titulo: b.titulo, tipo: b.tipo, conteudo: b.conteudo, arquivoNome: b.arquivoNome, salvoPor: 'ana@silvaprado.exemplo.br', salvoEm: b.atualizadoEm ?? b.criadoEm })
+          Object.assign(b, base, { atualizadoEm: agora }, arquivo ? { arquivoNome: arquivo.name, tamanho: arquivo.size } : {})
+        }
+      } else BIBLIOTECA.push({ id: `b${Date.now()}`, ...base, arquivo: null, arquivoNome: arquivo?.name ?? null, tamanho: arquivo?.size ?? null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: agora, atualizadoEm: null })
     },
     async retirarBiblioteca(id) { const i = BIBLIOTECA.findIndex((b) => b.id === id); if (i >= 0) BIBLIOTECA.splice(i, 1) },
+    async versoesWiki(id) { return (VERSOES_WIKI[id] ?? []).map((v) => ({ ...v })) },
+    async restaurarWiki(versaoId) {
+      for (const [id, lista] of Object.entries(VERSOES_WIKI)) {
+        const v = lista.find((x) => x.id === versaoId); const b = BIBLIOTECA.find((x) => x.id === id)
+        if (v && b) { lista.unshift({ id: `v${Date.now()}`, titulo: b.titulo, tipo: b.tipo, conteudo: b.conteudo, arquivoNome: b.arquivoNome, salvoPor: 'ana@silvaprado.exemplo.br', salvoEm: b.atualizadoEm ?? b.criadoEm }); Object.assign(b, { titulo: v.titulo, tipo: v.tipo, conteudo: v.conteudo, atualizadoEm: new Date().toISOString() }); return }
+      }
+      throw new Error('Versão não encontrada.')
+    },
     async linkArquivo() { throw new Error('Na demonstração os arquivos não são guardados.') },
     async integracoes() { return INTEGRACOES.map((i) => ({ ...i })) },
     async salvarIntegracao(servico, ativo, modo, limite) {
@@ -2246,7 +2265,7 @@ export function criarApiDemo(): Api {
         const ja = DOS_PACOTES.get(slug) ?? new Set<string>()
         if (ja.has(t)) continue
         ja.add(t); DOS_PACOTES.set(slug, ja)
-        BIBLIOTECA.push({ id: `pk-${slug}-${n}-${Date.now()}`, tipo: 'modelo', titulo: t, area: p.areas[0] ?? null, peca: 'Roteiro', conteudo: 'Roteiro de exemplo.', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: new Date().toISOString() })
+        BIBLIOTECA.push({ id: `pk-${slug}-${n}-${Date.now()}`, tipo: 'modelo', titulo: t, area: p.areas[0] ?? null, peca: 'Roteiro', conteudo: 'Roteiro de exemplo.', link: null, arquivo: null, arquivoNome: null, tamanho: null, criadoPor: 'ana@silvaprado.exemplo.br', criadoEm: new Date().toISOString(), ...W, pasta: 'Roteiros do HiAdv' })
         n++
       }
       return n

@@ -788,12 +788,16 @@ export function criarApiSupabase(url: string, chave: string): Api {
       okOuErro(verificar(r))
     },
     async biblioteca(): Promise<ItemBiblioteca[]> {
-      const r = await sb.from('biblioteca').select('id, tipo, titulo, area, peca, conteudo, link, arquivo, arquivo_nome, tamanho, criado_por, criado_em').eq('ativo', true).order('titulo').limit(1000)
+      const base = 'id, tipo, titulo, area, peca, conteudo, link, arquivo, arquivo_nome, tamanho, criado_por, criado_em'
+      let r: { data: Array<Record<string, unknown>> | null; error: PostgrestError | null; status?: number } = await sb.from('biblioteca').select(`${base}, pasta, etiquetas, atualizado_em`).eq('ativo', true).order('titulo').limit(1000)
+      // Sem o hiadv74 as colunas da Wiki não existem: lê como antes.
+      if (r.error && /42703|PGRST204|pasta|etiquetas|atualizado_em/i.test(`${r.error.code} ${r.error.message}`)) r = await sb.from('biblioteca').select(base).eq('ativo', true).order('titulo').limit(1000)
       if (r.error && /biblioteca|42P01|PGRST205/i.test(`${r.error.code} ${r.error.message}`)) return []
       return (verificar(r) ?? []).map((b) => ({
         id: b.id as string, tipo: b.tipo as TipoBiblioteca, titulo: b.titulo as string, area: (b.area as string) ?? null, peca: (b.peca as string) ?? null,
         conteudo: (b.conteudo as string) ?? null, link: (b.link as string) ?? null, arquivo: (b.arquivo as string) ?? null,
         arquivoNome: (b.arquivo_nome as string) ?? null, tamanho: (b.tamanho as number) ?? null, criadoPor: (b.criado_por as string) ?? null, criadoEm: String(b.criado_em),
+        pasta: (b.pasta as string) ?? null, etiquetas: Array.isArray(b.etiquetas) ? (b.etiquetas as string[]) : [], atualizadoEm: (b.atualizado_em as string) ?? null,
       }))
     },
     async salvarBiblioteca(id, item, arquivo) {
@@ -806,7 +810,29 @@ export function criarApiSupabase(url: string, chave: string): Api {
         if (up.error) throw new Error('Não foi possível enviar o arquivo.')
         extra = { arquivo: caminho, arquivo_nome: arquivo.name, tamanho: arquivo.size }
       }
-      okOuErro(verificar(await sb.rpc('biblioteca_salvar', { p_id: id, p: { ...item, ...extra } })))
+      const { pasta, etiquetas, ...resto } = item
+      const salvo = okOuErro(verificar(await sb.rpc('biblioteca_salvar', { p_id: id, p: { ...resto, ...extra } })))
+      const alvo = id ?? (typeof salvo.id === 'string' ? salvo.id : null)
+      if (!alvo) return
+      const org = await sb.rpc('wiki_organizar', { p_id: alvo, p_pasta: pasta.trim() || null, p_etiquetas: etiquetas })
+      if (org.error && faltaNoBanco(org.error)) {
+        if (pasta.trim() || etiquetas.length) throw new Error('O item foi salvo, mas pastas e etiquetas ainda não foram ativadas no servidor.')
+        return
+      }
+      okOuErro(verificar(org))
+    },
+    async versoesWiki(id) {
+      const r = await sb.rpc('wiki_versoes', { p_id: id })
+      if (r.error && faltaNoBanco(r.error)) return []
+      return ((verificar(r) ?? []) as Array<Record<string, unknown>>).map((v) => ({
+        id: String(v.id), titulo: String(v.titulo ?? ''), tipo: v.tipo as TipoBiblioteca, conteudo: (v.conteudo as string) ?? null,
+        arquivoNome: (v.arquivo_nome as string) ?? null, salvoPor: (v.salvo_por as string) ?? null, salvoEm: String(v.salvo_em),
+      }))
+    },
+    async restaurarWiki(versaoId) {
+      const r = await sb.rpc('wiki_restaurar', { p_versao: versaoId })
+      if (r.error && faltaNoBanco(r.error)) throw new Error('O histórico da Wiki ainda não foi ativado no servidor.')
+      okOuErro(verificar(r))
     },
     async retirarBiblioteca(id) { okOuErro(verificar(await sb.rpc('biblioteca_retirar', { p_id: id }))) },
     async linkArquivo(caminho) {

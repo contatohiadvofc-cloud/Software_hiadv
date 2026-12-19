@@ -129,11 +129,11 @@ export const MANUAL: ParteManual[] = [
     ],
   },
   {
-    id: 'biblioteca', titulo: 'Biblioteca de modelos', grupo: 'Gestão', rota: '/biblioteca',
-    quem: 'Todos (o Gestor cria e edita)',
-    paraQue: 'Modelos de procuração, contrato e declarações que viram documento pronto com os dados do cliente.',
-    passos: ['Abra o cliente e toque em “Gerar documento”.', 'Escolha o modelo; a prévia já vem preenchida.', 'Baixe ou envie para assinatura digital, se estiver conectada.'],
-    marcadores: [{ n: 1, alvo: '.pagina-cabeca h1', texto: 'Modelos do escritório.' }],
+    id: 'biblioteca', titulo: 'Wiki do escritório', grupo: 'Gestão', rota: '/wiki',
+    quem: 'Todos leem; o Gestor e quem ele liberar escrevem',
+    paraQue: 'Teses, modelos de peça, jurisprudência e procedimentos da equipe num lugar só, com busca pelo Ctrl K. Os modelos viram documento pronto com os dados do cliente.',
+    passos: ['Escolha a aba (Teses, Modelos, Procedimentos...) ou busque pelo título, texto ou etiqueta.', 'Toque no título para ler a página; “Histórico” mostra as versões anteriores.', 'Num modelo, toque em “Usar”: a prévia já vem preenchida com os dados do cliente.'],
+    marcadores: [{ n: 1, alvo: '.pagina-cabeca h1', texto: 'Wiki do escritório.' }],
   },
   {
     id: 'sara', titulo: 'Sara, a assistente', grupo: 'Assistente e conexões', rota: '/seu-dia',

@@ -129,6 +129,7 @@ describe('rotas e navegação', () => {
     expect(moduloDaRota('/clientes/abc')).toBe('clientes')
     expect(moduloDaRota('/area/previdenciario')).toBe('casos')
     expect(moduloDaRota('/biblioteca')).toBe('documentos')
+    expect(moduloDaRota('/wiki')).toBe('documentos')
     expect(moduloDaRota('/configuracoes')).toBeNull()
     expect(moduloDaRota('/areas')).toBeNull()
     expect(moduloDaRota('/financeiros')).toBeNull()

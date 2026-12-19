@@ -63,7 +63,7 @@ const TODOS_ITENS: ItemNav[] = [
   { id: 'recrutamento', rota: '/recrutamento', rotulo: 'Recrutamento', grupo: 'escritorio', icone: ICONES.recrutamento },
   { id: 'central', rota: '/central', rotulo: 'Central HiAdv', grupo: 'escritorio', icone: ICONES.central, exige: 'code' },
   { id: 'adesoes', rota: '/adesoes', rotulo: 'Adesões', grupo: 'escritorio', icone: ICONES.adesoes, exige: 'code' },
-  { id: 'biblioteca', rota: '/biblioteca', rotulo: 'Biblioteca', grupo: 'ferramentas', icone: ICONES.biblioteca },
+  { id: 'biblioteca', rota: '/wiki', rotulo: 'Wiki', descricao: 'Teses, modelos e procedimentos', grupo: 'ferramentas', icone: ICONES.biblioteca },
   { id: 'integracoes', rota: '/integracoes', rotulo: 'Integrações', grupo: 'ferramentas', icone: ICONES.integracoes },
   { id: 'indicar', rota: '/indicar', rotulo: 'Indique o HiAdv', grupo: 'ferramentas', icone: ICONES.indicar },
   { id: 'seu-hiadv', rota: '/seu-hiadv', rotulo: 'Seu HiAdv', descricao: 'Suporte, implantação e pagamentos do plano', grupo: 'conta', icone: ICONES.manual, exige: 'gestor' },

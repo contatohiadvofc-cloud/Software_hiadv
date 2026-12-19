@@ -70,7 +70,7 @@ export function GerarDocumentoDialog({ aberto, aoFechar, modelo: modeloInicial, 
               <option value="">Escolha o modelo</option>
               {modelos.map((m) => <option key={m.id} value={m.id}>{m.titulo}{ehDocx(m) ? ' (Word)' : ''}</option>)}
             </select>
-            {bib.isSuccess && modelos.length === 0 && <span className="hv-hint">Nenhum modelo com texto ou em Word (.docx) na <Link to="/biblioteca">Biblioteca</Link>.</span>}
+            {bib.isSuccess && modelos.length === 0 && <span className="hv-hint">Nenhum modelo com texto ou em Word (.docx) na <Link to="/wiki">Wiki</Link>.</span>}
           </div>
         )}
         {clienteInicial ? <p className="cad-escolhido"><span>Cliente: <strong>{nomeLimpo(clienteInicial.nome)}</strong></span></p> : <EscolherCliente valor={cli} aoEscolher={setCli} />}

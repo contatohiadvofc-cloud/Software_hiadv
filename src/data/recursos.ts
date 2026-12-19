@@ -24,7 +24,7 @@ export const RECURSOS: Recurso[] = [
   { id: 'publicacoes', grupo: 'ligado', nome: 'Publicações e andamentos', resumo: 'Diário (DJEN) pela OAB e andamentos (DataJud), a cada 30 minutos, já viram tarefa.', onde: { rotulo: 'Publicações', to: '/publicacoes' } },
   { id: 'agenda', grupo: 'ligado', nome: 'Agenda e Google Agenda', resumo: 'Perícias, audiências e prazos; cada pessoa liga o seu link no Google.', onde: { rotulo: 'Agenda no Google', to: '/configuracoes', hash: 'agenda-google' } },
   { id: 'acompanhamento', grupo: 'ligado', nome: 'Acompanhamento pelo cliente', resumo: 'Link pessoal, sem senha, com a fase do caso em palavras simples.', onde: { rotulo: 'Contato do escritório', to: '/configuracoes', hash: 'contato' } },
-  { id: 'documentos', grupo: 'ligado', nome: 'Documentos a partir de modelos', resumo: 'Procuração, contrato e declarações em Word, preenchidos com os dados do cliente.', onde: { rotulo: 'Biblioteca', to: '/biblioteca' } },
+  { id: 'documentos', grupo: 'ligado', nome: 'Documentos a partir de modelos', resumo: 'Procuração, contrato e declarações em Word, preenchidos com os dados do cliente.', onde: { rotulo: 'Wiki', to: '/wiki' } },
   { id: 'financeiro', grupo: 'ligado', nome: 'Financeiro e honorários', resumo: 'Fixo, êxito ou misto, parcelas, atrasos e cobrança pronta no WhatsApp.', onde: { rotulo: 'Financeiro', to: '/financeiro' }, soGestor: true },
   { id: 'relatorios', grupo: 'ligado', nome: 'Relatórios', resumo: 'Gargalos por etapa, produtividade da equipe, atendimentos e dinheiro.', onde: { rotulo: 'Relatórios', to: '/relatorios' }, soGestor: true },
   { id: 'atencao', grupo: 'ligado', nome: 'Avisos e agentes sem custo', resumo: 'Prazo fatal chegando, caso parado, preparo de perícia e rodízio de responsáveis.', onde: { rotulo: 'Regras de atenção', to: '/configuracoes', hash: 'regras' } },
@@ -53,7 +53,7 @@ export const RECURSOS: Recurso[] = [
       'Crie a conta do escritório em zapsign.com.br e escolha o plano.',
       'Em Configurações, Integração, API, copie o token de produção.',
       'Aqui em Integrações, em ZapSign, cadastre o token e escolha como enviar: com um clique (mostra a prévia) ou automático.',
-      'Deixe os modelos do kit (contrato, procuração, declaração) na Biblioteca. O envio para assinatura é liberado na próxima atualização; até lá, gere os documentos em Word pela página do cliente.',
+      'Deixe os modelos do kit (contrato, procuração, declaração) na Wiki. O envio para assinatura é liberado na próxima atualização; até lá, gere os documentos em Word pela página do cliente.',
     ],
   },
 

@@ -50,7 +50,7 @@ export function FecharContrato({ f, aoMudar, aoFechar }: { f: Ficha; aoMudar: ()
       </div>
       <ol className="ficha-contrato-passos">
         <li>
-          <div><strong>Gerar o contrato</strong><span className="muted">Do modelo da Biblioteca, com os dados do cliente e deste caso.</span></div>
+          <div><strong>Gerar o contrato</strong><span className="muted">Do modelo da Wiki, com os dados do cliente e deste caso.</span></div>
           <Button size="sm" variant="secondary" disabled={!cliente} onClick={() => setDoc(true)}>Gerar contrato</Button>
         </li>
         {pode('financeiro', 'criar') && (

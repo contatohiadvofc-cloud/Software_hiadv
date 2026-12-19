@@ -1,6 +1,6 @@
 /**
  * Buscador geral (Ctrl K): junta numa lista só o que a pessoa pode ver — clientes, processos, tarefas e prazos,
- * perícias e audiências, mensagens das Conversas, modelos da Biblioteca e as telas do sistema.
+ * perícias e audiências, mensagens das Conversas, páginas da Wiki e as telas do sistema.
  * Aqui ficam só as regras (casar o termo, montar o item, para onde ele leva); quem busca é o CommandSearch,
  * com as listas que o app já lê, sempre dentro das permissões e do escopo de cada pessoa.
  */
@@ -26,13 +26,13 @@ export const FILTROS: ReadonlyArray<{ id: Filtro; rotulo: string; tipos: readonl
   { id: 'tarefas', rotulo: 'Tarefas e prazos', tipos: ['tarefa', 'prazo'] },
   { id: 'agenda', rotulo: 'Agenda', tipos: ['pericia', 'audiencia'] },
   { id: 'conversas', rotulo: 'Conversas', tipos: ['conversa'] },
-  { id: 'modelos', rotulo: 'Modelos', tipos: ['modelo'] },
+  { id: 'modelos', rotulo: 'Wiki', tipos: ['modelo'] },
   { id: 'telas', rotulo: 'Telas', tipos: ['tela', 'atalho'] },
 ]
 
 export const NOME_TIPO: Record<TipoBusca, string> = {
   cliente: 'Cliente', processo: 'Processo', caso: 'Caso', publicacao: 'Publicação', documento: 'Documento', tarefa: 'Tarefa', prazo: 'Prazo', pericia: 'Perícia', audiencia: 'Audiência',
-  conversa: 'Mensagem', modelo: 'Modelo', tela: 'Tela', atalho: 'Atalho',
+  conversa: 'Mensagem', modelo: 'Wiki', tela: 'Tela', atalho: 'Atalho',
 }
 
 /** Quantos itens cada grupo mostra em "Tudo" (o resto aparece ao tocar no filtro do grupo). */
@@ -100,12 +100,15 @@ export function deConversas(lista: ResultadoBusca[], termo: string): ItemBusca[]
   }))
 }
 
+/** Páginas da Wiki (teses, modelos, procedimentos...): casa também pelo texto, pela pasta e pelas etiquetas. */
 export function deModelos(lista: ItemBiblioteca[], termo: string): ItemBusca[] {
-  return lista.filter((b) => casa(`${b.titulo} ${b.peca ?? ''} ${b.area ?? ''} ${b.arquivoNome ?? ''}`, termo)).slice(0, MAX_ITENS).map((b) => ({
-    chave: `modelo:${b.id}`, tipo: 'modelo', titulo: b.titulo, trecho: [b.peca, b.area].filter(Boolean).join(' · '),
-    destino: { to: '/biblioteca' },
+  return lista.filter((b) => casa(`${b.titulo} ${b.peca ?? ''} ${b.area ?? ''} ${b.arquivoNome ?? ''} ${b.pasta ?? ''} ${(b.etiquetas ?? []).join(' ')} ${b.conteudo ?? ''}`, termo)).slice(0, MAX_ITENS).map((b) => ({
+    chave: `modelo:${b.id}`, tipo: 'modelo', titulo: b.titulo,
+    trecho: [ROTULO_WIKI[b.tipo], b.pasta ?? b.peca, b.area].filter(Boolean).join(' · '),
+    destino: { to: '/wiki', search: { item: b.id } },
   }))
 }
+const ROTULO_WIKI: Record<string, string> = { tese: 'Tese', modelo: 'Modelo', jurisprudencia: 'Jurisprudência', referencia: 'Referência', procedimento: 'Procedimento' }
 
 export type TelaBusca = { id: string; rota: string; rotulo: string; descricao?: string }
 /** Atalhos que só levam a uma tela já existente (nada é feito sem a pessoa confirmar lá). */

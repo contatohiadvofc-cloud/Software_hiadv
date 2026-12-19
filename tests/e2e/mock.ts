@@ -60,6 +60,7 @@ export type Cenario = {
   pericias?: Array<Record<string, unknown>>
   audienciasLista?: Array<Record<string, unknown>>
   biblioteca?: Array<Record<string, unknown>>
+  versoesWiki?: Array<Record<string, unknown>>
   integracoes?: Array<Record<string, unknown>>
   conectores?: Array<Record<string, unknown>>
   agentes?: Array<Record<string, unknown>>
@@ -275,6 +276,8 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'caso_mudar_via') { registrar(); return json(r, { ok: true, id: 'k1-novo' }) }
       if (nome === 'biblioteca_salvar') { registrar(); return json(r, { ok: true, id: 'novo' }) }
       if (nome === 'biblioteca_retirar') { registrar(); return json(r, { ok: true }) }
+      if (nome === 'wiki_organizar' || nome === 'wiki_restaurar') { registrar(); return json(r, { ok: true }) }
+      if (nome === 'wiki_versoes') { registrar(); return json(r, c.versoesWiki ?? []) }
       if (nome === 'integracoes_listar') return json(r, c.integracoes ?? [])
       if (nome === 'conectores_listar') return json(r, c.conectores ?? [])
       if (nome === 'conector_salvar' || nome === 'conector_ativar' || nome === 'conector_remover') {

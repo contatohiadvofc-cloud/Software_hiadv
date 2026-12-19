@@ -1,27 +1,72 @@
-/** Biblioteca, integrações e agentes: tudo é do escritório em uso. */
-export type TipoBiblioteca = 'modelo' | 'jurisprudencia' | 'referencia' | 'tese'
+/** Wiki (antiga Biblioteca), integrações e agentes: tudo é do escritório em uso. */
+export type TipoBiblioteca = 'modelo' | 'jurisprudencia' | 'referencia' | 'tese' | 'procedimento'
 export const TIPOS_BIBLIOTECA: Array<{ tipo: TipoBiblioteca; rotulo: string; plural: string; ajuda: string }> = [
+  { tipo: 'tese', rotulo: 'Tese', plural: 'Teses', ajuda: 'Linhas de argumentação do escritório para cada situação.' },
   { tipo: 'modelo', rotulo: 'Modelo', plural: 'Modelos', ajuda: 'Peças e documentos que servem de base: kit do cliente, requerimento, inicial, quesitos, recursos.' },
   { tipo: 'jurisprudencia', rotulo: 'Jurisprudência', plural: 'Jurisprudência', ajuda: 'Precedentes que o escritório aceita citar, com ementa e link.' },
   { tipo: 'referencia', rotulo: 'Referência', plural: 'Referências', ajuda: 'Doutrina, artigos, notas técnicas e trechos de fundamentação.' },
-  { tipo: 'tese', rotulo: 'Tese', plural: 'Teses', ajuda: 'Linhas de argumentação do escritório para cada situação.' },
+  { tipo: 'procedimento', rotulo: 'Procedimento', plural: 'Procedimentos', ajuda: 'Passo a passo da equipe: protocolo no Meu INSS, checklist de perícia, rotina de prazos.' },
 ]
+/** Abas da Wiki: os tipos e, por último, Arquivos (tudo o que tem arquivo anexado, de qualquer tipo). */
+export type AbaWiki = TipoBiblioteca | 'arquivos'
+export const ABA_ARQUIVOS = { rotulo: 'Arquivos', ajuda: 'Tudo o que tem arquivo anexado (Word, PDF, planilha), de qualquer tipo.' }
+export const naAba = (b: Pick<ItemBiblioteca, 'tipo' | 'arquivo' | 'arquivoNome'>, aba: AbaWiki) => (aba === 'arquivos' ? !!(b.arquivo || b.arquivoNome) : b.tipo === aba)
 
 export type ItemBiblioteca = {
   id: string; tipo: TipoBiblioteca; titulo: string; area: string | null; peca: string | null
   conteudo: string | null; link: string | null; arquivo: string | null; arquivoNome: string | null; tamanho: number | null
   criadoPor: string | null; criadoEm: string
+  /** Wiki (hiadv74): pasta, etiquetas e a última alteração. Sem o script, vêm vazias. */
+  pasta: string | null; etiquetas: string[]; atualizadoEm: string | null
 }
+/** Versão anterior de um item da Wiki (hiadv74). */
+export type VersaoWiki = { id: string; titulo: string; tipo: TipoBiblioteca; conteudo: string | null; arquivoNome: string | null; salvoPor: string | null; salvoEm: string }
 /** Pacote de roteiros pronto (núcleo do HiAdv) que o gestor copia para a biblioteca do escritório. */
 export type PacoteBiblioteca = { slug: string; nome: string; descricao: string; areas: string[]; itens: number; adicionados: number; titulos: string[] }
 
 export function situacaoPacote(p: Pick<PacoteBiblioteca, 'itens' | 'adicionados'>): { pronto: boolean; botao: string } {
-  if (p.adicionados >= p.itens) return { pronto: true, botao: 'Já está na sua biblioteca' }
+  if (p.adicionados >= p.itens) return { pronto: true, botao: 'Já está na sua Wiki' }
   if (p.adicionados > 0) return { pronto: false, botao: `Adicionar os ${p.itens - p.adicionados} que faltam` }
   return { pronto: false, botao: `Adicionar ${p.itens} roteiros` }
 }
 
-export type NovoItemBiblioteca = { tipo: TipoBiblioteca; titulo: string; area: string; peca: string; conteudo: string; link: string }
+export type NovoItemBiblioteca = { tipo: TipoBiblioteca; titulo: string; area: string; peca: string; conteudo: string; link: string; pasta: string; etiquetas: string[] }
+
+/** "INSS, perícia ,  inss" vira ["INSS", "perícia"]: até 10, até 30 letras cada, sem repetir (maiúscula não conta). */
+export function lerEtiquetas(texto: string): string[] {
+  const out: string[] = []
+  for (const parte of texto.split(',')) {
+    const e = parte.replace(/\s+/g, ' ').trim().slice(0, 30)
+    if (e && !out.some((x) => x.toLowerCase() === e.toLowerCase())) out.push(e)
+  }
+  return out.slice(0, 10)
+}
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Cada palavra do filtro precisa aparecer no título, texto, peça, pasta, etiquetas ou nome do arquivo (sem acento). */
+export function casaWiki(b: ItemBiblioteca, filtro: string): boolean {
+  const palavras = semAcento(filtro).split(/\s+/).filter(Boolean)
+  if (!palavras.length) return true
+  const alvo = semAcento([b.titulo, b.peca, b.conteudo, b.pasta, b.arquivoNome, ...b.etiquetas].filter(Boolean).join(' '))
+  return palavras.every((p) => alvo.includes(p))
+}
+
+/** Pastas em uso, em ordem alfabética (para o filtro e para sugerir ao salvar). */
+export const pastasDe = (lista: ItemBiblioteca[]) => [...new Set(lista.map((b) => b.pasta).filter((p): p is string => !!p))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+/** Etiquetas em uso, as mais usadas primeiro. */
+export function etiquetasDe(lista: ItemBiblioteca[]): string[] {
+  const n = new Map<string, number>()
+  for (const b of lista) for (const e of b.etiquetas) n.set(e, (n.get(e) ?? 0) + 1)
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')).map(([e]) => e)
+}
+
+/** Texto do modelo com CPF, NB ou número de processo escrito (dado real de cliente não deve ficar no modelo). */
+export function dadoRealNoTexto(texto: string): string | null {
+  if (/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/.test(texto)) return 'um CPF'
+  if (/\b\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}\b/.test(texto)) return 'um número de processo'
+  if (/\bNB\s*:?\s*\d{3}\.?\d{3}\.?\d{3}-?\d\b/i.test(texto)) return 'um número de benefício'
+  return null
+}
 
 export type Servico = 'claude' | 'zapsign' | 'google_drive' | 'escavador' | 'judit' | 'clicksign' | 'd4sign' | 'asaas'
 export type Integracao = {
@@ -75,7 +120,7 @@ export function faltasDoAgente(a: Agente, integracoes: Integracao[], modeloEscol
   if (modo === 'completo') {
     const ia = integracoes.some((i) => SERVICOS_IA.includes(i.servico) && i.ativo && i.temChave)
     if (a.precisa.includes('claude') && !ia) f.push('Conectar a IA própria em Integrações')
-    if (a.usaModelo && !modeloEscolhido) f.push('Escolher o modelo da Biblioteca')
+    if (a.usaModelo && !modeloEscolhido) f.push('Escolher o modelo da Wiki')
   }
   if (modo === 'basico' && !AGENTES_EM_BREVE.includes(a.agente) && a.etapas.length === 0) f.push('Escolher em quais etapas entra')
   return f

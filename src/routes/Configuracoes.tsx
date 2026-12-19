@@ -221,12 +221,12 @@ function LinhaAgente({ a, integracoes, aoMudar, lista, limite }: { a: Agente; in
           )}
           {a.usaModelo && modo === 'completo' && (
             <div className="hv-field">
-              <label htmlFor={`mod-${a.agente}`}>Modelo da Biblioteca</label>
+              <label htmlFor={`mod-${a.agente}`}>Modelo da Wiki</label>
               <select id={`mod-${a.agente}`} className="hv-input" value={modelo ?? ''} onChange={(e) => setModelo(e.target.value || null)}>
                 <option value="">Escolha um modelo</option>
                 {(bib.data ?? []).filter((b) => b.tipo === 'modelo').map((b) => <option key={b.id} value={b.id}>{b.titulo}</option>)}
               </select>
-              {bib.isSuccess && !bib.data.some((b) => b.tipo === 'modelo') && <span className="hv-hint">Inclua um modelo na Biblioteca primeiro.</span>}
+              {bib.isSuccess && !bib.data.some((b) => b.tipo === 'modelo') && <span className="hv-hint">Inclua um modelo na Wiki primeiro.</span>}
             </div>
           )}
           {a.agente === 'acompanhamento' && (

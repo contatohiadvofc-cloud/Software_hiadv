@@ -5,7 +5,7 @@ const claude = (ativo: boolean, temChave: boolean): Integracao => ({ servico: 'c
 
 describe('escritorio', () => {
   it('diz o que falta para ligar o agente', () => {
-    expect(faltasDoAgente(redatora, [claude(false, true)], null)).toEqual(['Conectar a IA própria em Integrações', 'Escolher o modelo da Biblioteca'])
+    expect(faltasDoAgente(redatora, [claude(false, true)], null)).toEqual(['Conectar a IA própria em Integrações', 'Escolher o modelo da Wiki'])
     expect(faltasDoAgente(redatora, [claude(true, true)], 'm1')).toEqual([])
   })
   it('agente sem custo só pede as etapas', () => {
@@ -45,6 +45,6 @@ describe('pacotes da biblioteca', () => {
     const { situacaoPacote } = await import('../../src/data/escritorio')
     expect(situacaoPacote({ itens: 14, adicionados: 0 })).toEqual({ pronto: false, botao: 'Adicionar 14 roteiros' })
     expect(situacaoPacote({ itens: 14, adicionados: 10 })).toEqual({ pronto: false, botao: 'Adicionar os 4 que faltam' })
-    expect(situacaoPacote({ itens: 8, adicionados: 8 })).toEqual({ pronto: true, botao: 'Já está na sua biblioteca' })
+    expect(situacaoPacote({ itens: 8, adicionados: 8 })).toEqual({ pronto: true, botao: 'Já está na sua Wiki' })
   })
 })
