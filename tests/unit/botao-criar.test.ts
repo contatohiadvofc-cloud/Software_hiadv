@@ -6,8 +6,8 @@ const item = (id: string, tipo: ItemDia['tipo'], dia: string | null): ItemDia =>
 
 describe('+ Criar do topo', () => {
   it('mostra tudo para quem pode tudo, na ordem do dia a dia', () => {
-    expect(opcoesCriar({ tarefas: true, agenda: true, financeiro: true, clientes: true }).map((o) => o.id))
-      .toEqual(['tarefa', 'prazo', 'pericia', 'audiencia', 'honorario', 'cliente'])
+    expect(opcoesCriar({ casos: true, tarefas: true, agenda: true, financeiro: true, clientes: true }).map((o) => o.id))
+      .toEqual(['caso', 'tarefa', 'prazo', 'pericia', 'audiencia', 'honorario', 'cliente'])
   })
   it('esconde o que a pessoa não pode criar', () => {
     expect(opcoesCriar({ tarefas: true, agenda: false, financeiro: false, clientes: false }).map((o) => o.id)).toEqual(['tarefa', 'prazo'])

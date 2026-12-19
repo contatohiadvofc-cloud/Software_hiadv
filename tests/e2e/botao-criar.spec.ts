@@ -23,7 +23,7 @@ test('+ Criar no topo abre o formulário certo, e o menu mostra os números de T
   }
   await page.getByRole('button', { name: 'Criar' }).click()
   const menu = page.getByRole('menu', { name: 'Criar' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['Tarefa ou diligência', 'Prazo fatal', 'Perícia', 'Audiência', 'Honorário', 'Cliente'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Caso', 'Tarefa ou diligência', 'Prazo fatal', 'Perícia', 'Audiência', 'Honorário', 'Cliente'])
   if (FOTOS) { await page.waitForTimeout(400); await page.screenshot({ path: `${FOTOS}/menu-${info.project.name}.png` }) }
   await menu.getByRole('menuitem', { name: 'Prazo fatal' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Criar' })
@@ -34,4 +34,8 @@ test('+ Criar no topo abre o formulário certo, e o menu mostra os números de T
   await page.getByRole('button', { name: 'Criar' }).click()
   await page.getByRole('menuitem', { name: 'Cliente' }).click()
   await expect(page.getByRole('dialog')).toContainText(/cliente/i)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Criar' }).click()
+  await page.getByRole('menuitem', { name: 'Caso' }).click()
+  await expect(page.getByRole('dialog', { name: 'Novo caso' })).toBeVisible()
 })
