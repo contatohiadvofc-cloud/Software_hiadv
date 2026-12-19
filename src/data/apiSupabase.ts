@@ -565,6 +565,8 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }
       const [c, cs, ps, ts] = await Promise.all([
         sb.from('clientes').select('id, nome, telefone, origem, criado_em, codigo, cpf, email').eq('id', id).maybeSingle()
+          // 42501: na produção o papel authenticated não pode ler a coluna "codigo" (permissão por coluna); lê sem ela
+          .then((r) => (r.error?.code === '42501' ? sb.from('clientes').select('id, nome, telefone, origem, criado_em, cpf, email').eq('id', id).maybeSingle() : r))
           .then((r) => (faltaNoBanco(r.error) ? sb.from('clientes').select('id, nome, telefone, origem, criado_em').eq('id', id).maybeSingle() : r)),
         sb.from('casos').select('id, via, status, produto').eq('cliente_id', id).is('arquivado_em', null).order('criado_em', { ascending: false })
           .then((r) => (faltaNoBanco(r.error) ? sb.from('casos').select('id, via, status, produto').eq('cliente_id', id).order('criado_em', { ascending: false }) : r)),
