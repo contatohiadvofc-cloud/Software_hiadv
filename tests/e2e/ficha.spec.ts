@@ -51,6 +51,32 @@ test('linha do tempo: próximos compromissos em cima e o mais recente primeiro (
   await expect(itens).toHaveCount(1)
 })
 
+test('aplicar workflow: prévia com datas a partir da referência e só cria o que ficou marcado (hiadv62)', async ({ page }) => {
+  const linhaDoTempo = { caso: 'k1', processo: null, eventos: [] }
+  const tiposTarefa = [{ id: 'tt1', nome: 'Conferir', prazo_dias: 1, ativo: true, ordem: 10 }, { id: 'tt8', nome: 'Preparar perícia', prazo_dias: 5, modelo: 'Quesitos.', ativo: true, ordem: 80 }]
+  const sequencias = [{ id: 'sq1', nome: 'Perícia', referencia: 'Data da perícia', ativo: true, ordem: 10, passos: [
+    { tipo_id: 'tt8', titulo: null, dias: -5, prioridade: 'alta' },
+    { tipo_id: 'tt1', titulo: 'Conferir como foi a perícia', dias: 1, prioridade: 'normal', responsavel: 'rafael@silvaprado.exemplo.br' },
+  ] }]
+  const est = await simularSupabase(page, { etapas, casos, detalhe, camposArea, linhaDoTempo, tiposTarefa, sequencias })
+  const f = await abrirFicha(page)
+  await f.getByRole('button', { name: 'Aplicar workflow' }).click()
+  const d = page.getByRole('dialog', { name: 'Aplicar workflow' })
+  await d.getByRole('button', { name: /Perícia/ }).click()
+  const s = page.getByRole('dialog', { name: 'Workflow: Perícia' })
+  await s.getByLabel('Data da perícia').fill('20/01/2027')
+  const previa = s.getByRole('list', { name: 'Tarefas que serão criadas' })
+  await expect(previa.getByText('Preparar perícia · Bruno Teixeira')).toBeVisible()
+  await expect(previa.getByText('5 dias antes')).toBeVisible()
+  await expect(s.getByLabel('Prazo').first()).toHaveValue('15/01/2027')
+  await previa.getByRole('checkbox').nth(1).uncheck()
+  await s.getByRole('button', { name: 'Criar 1 tarefa' }).click()
+  await expect(page.getByText('1 tarefa criada neste caso.')).toBeVisible()
+  const ap = est.rpcs.find((x) => x.nome === 'caso_aplicar_sequencia')!.corpo as { p_caso: string; p_sequencia: string; p_data_base: string; p_passos: Array<Record<string, unknown>> }
+  expect(ap).toMatchObject({ p_caso: 'k1', p_sequencia: 'sq1', p_data_base: '2027-01-20' })
+  expect(ap.p_passos).toEqual([{ n: 1, tipo_id: 'tt8', titulo: 'Preparar perícia', dias: -5, prioridade: 'alta', responsavel: 'ana@silvaprado.exemplo.br', detalhe: 'Quesitos.', prazo: '2027-01-15' }])
+})
+
 test('clicar em qualquer parte do cartão abre o caso; "Mover para" não abre', async ({ page }) => {
   await simularSupabase(page, { etapas, casos, detalhe, camposArea })
   await entrar(page)

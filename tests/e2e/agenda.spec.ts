@@ -39,9 +39,9 @@ test('agenda: perícias e audiências por dia, com filtro e link para o cliente'
 })
 
 test('agenda: calendário do mês e da semana, com prazos', async ({ page }) => {
-  // dia de hoje em Brasília (às 21h de Brasília já é amanhã em UTC), 12:30 de Brasília
-  const daqui = (n: number) => { const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(Date.now() + n * 86400000)); return new Date(`${dia}T15:30:00Z`) }
   const diaBR = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+  // dia de Brasília (depois das 21h o dia em UTC já virou), às 12h30 de lá
+  const daqui = (n: number) => new Date(`${diaBR(new Date(Date.now() + n * 86400000))}T15:30:00Z`)
   await simularSupabase(page, {
     pericias: [{ id: 'p1', tipo: 'medica', status: 'agendada', data_hora: daqui(0).toISOString(), local: 'Central de Perícias', cliente: 'Rita Moura', cliente_id: 'c1', responsavel: 'Ana' }],
     audienciasLista: [],
