@@ -428,3 +428,13 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 ## Filtros em seletor segmentado (18/12/2026)
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
+
+## API pública, etapa 1 (19/12/2026)
+
+Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte; API + MCP R$ 198,90 em qualquer plano; a versão 1 já escreve).
+- [x] `docs/sql/hiadv73-api-publica.sql`: tabelas `api_chaves` (só o hash SHA-256 da chave), `api_registro` (12 meses) e `api_uso` (60 por minuto e 10 mil por dia por escritório); funções do ADM `api_chave_criar`, `api_chaves_listar`, `api_chave_revogar` e `api_registro_listar`; funções do servidor `api_contexto`, `api_ler` e `api_escrever` (só `service_role`). O escritório sai sempre da chave. CPF mascarado e campos da ficha só com o escopo `dados_sensiveis`.
+- [x] Função `supabase/functions/api` (publicar com Verify JWT desligado): GET `/v1/casos`, `/v1/casos/{id}`, `/v1/clientes`, `/v1/prazos`, `/v1/tarefas`, `/v1/publicacoes`, `/v1/agenda`, `/v1/financeiro/lancamentos`; POST `/v1/tarefas` e `/v1/casos/{id}/anotacoes`; documentação em `/v1/openapi.json`. Nada apaga, nada fala com o cliente.
+- [x] Integrações › API do escritório (só ADM): criar chave com permissões e validade, ver a chave uma vez só, revogar com confirmação, último uso e últimas chamadas. Sem o SQL no servidor, a seção não aparece.
+- [x] Testes: `bash scripts/testar-sql.sh` (Postgres temporário com dados fictícios: isolamento entre escritórios, escopos, CPF, revogação, validade, plano, limite de 60 por minuto, auditoria), `tests/unit/api-publica-nucleo.test.ts`, `tests/unit/apiPublica.test.ts` e `tests/e2e/api-publica.spec.ts`.
+- [ ] Rodar o hiadv73 no Supabase de teste, publicar a função `api` lá e testar com uma chave de verdade. Produção só com o ok dos gestores.
+- [ ] Etapa 2: servidor MCP (chave e OAuth do Supabase) com propostas de tarefas para confirmar. Etapa 3: página para desenvolvedores e texto de venda.
