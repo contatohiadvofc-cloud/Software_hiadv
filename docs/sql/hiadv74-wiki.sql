@@ -6,7 +6,7 @@
 -- nem em biblioteca_retirar: só acrescenta colunas, uma tabela de versões, um gatilho e três funções.
 --
 -- 1) Tipo novo "procedimento" (POPs da equipe: protocolo no Meu INSS, checklist de perícia...).
--- 2) Colunas pasta, etiquetas, atualizado_em e atualizado_por.
+-- 2) Colunas pasta, etiquetas e atualizado_por (atualizado_em já existe no lanhi-teste; o script só garante).
 -- 3) biblioteca_versoes: antes de cada alteração de texto, título, tipo, área, peça, link ou arquivo, o gatilho guarda
 --    a versão anterior (até 50 por item; as mais antigas saem). Ninguém escreve nela direto.
 -- 4) wiki_organizar(p_id, p_pasta, p_etiquetas): põe o item numa pasta e com etiquetas (quem edita Documentos/Biblioteca).
@@ -181,6 +181,7 @@ commit;
 -- drop trigger if exists biblioteca_versao on public.biblioteca;
 -- drop function if exists public.wiki_restaurar(uuid), public.wiki_versoes(uuid), public.wiki_organizar(uuid, text, text[]), public.hiadv_biblioteca_versao();
 -- drop table if exists public.biblioteca_versoes;
--- alter table public.biblioteca drop column if exists pasta, drop column if exists etiquetas, drop column if exists atualizado_em, drop column if exists atualizado_por;
+-- alter table public.biblioteca drop column if exists pasta, drop column if exists etiquetas, drop column if exists atualizado_por;
+-- (atualizado_em já existia antes deste script no lanhi-teste: não apague.)
 -- (o tipo "procedimento" pode ficar; para tirar, primeiro mude os itens desse tipo para "referencia".)
 -- commit;
