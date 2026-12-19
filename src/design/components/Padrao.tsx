@@ -23,15 +23,25 @@ export function Indicadores({ itens, ativo, aoEscolher, rotulo = 'Resumo' }: { i
   )
 }
 
-export function Filtros<T extends string>({ opcoes, valor, aoMudar, rotulo }: { opcoes: { id: T; rotulo: string; qtd?: number }[]; valor: T; aoMudar: (v: T) => void; rotulo: string }) {
-  return (
-    <div className="hv-chips" role="group" aria-label={rotulo}>
+export function Filtros<T extends string>({ opcoes, valor, aoMudar, rotulo, listaNoCelular }: { opcoes: { id: T; rotulo: string; qtd?: number }[]; valor: T; aoMudar: (v: T) => void; rotulo: string; listaNoCelular?: boolean }) {
+  const chips = (
+    <div className="hv-chips" role="group" aria-label={rotulo} data-some-no-celular={listaNoCelular ? 'sim' : undefined}>
       {opcoes.map((o) => (
         <button key={o.id} type="button" className="hv-chip" aria-pressed={valor === o.id} onClick={() => aoMudar(o.id)}>
           {o.rotulo}{o.qtd !== undefined && <span className="hv-chip-qtd">{o.qtd}</span>}
         </button>
       ))}
     </div>
+  )
+  if (!listaNoCelular) return chips
+  // No celular, muitas opções viram uma lista de escolha numa linha só (no computador continuam os botões).
+  return (
+    <>
+      {chips}
+      <select className="hv-input hv-chips-lista" aria-label={rotulo} value={valor} onChange={(e) => aoMudar(e.target.value as T)}>
+        {opcoes.map((o) => <option key={o.id} value={o.id}>{o.rotulo}{o.qtd !== undefined ? ` (${o.qtd})` : ''}</option>)}
+      </select>
+    </>
   )
 }
 

@@ -1,9 +1,9 @@
-@import '@fontsource/public-sans/latin-400.css';
-@import '@fontsource/public-sans/latin-600.css';
-@import '@fontsource/public-sans/latin-700.css';
-@import '@fontsource/public-sans/latin-800.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/inter/latin-800.css';
 
-/* Site de apresentação do HiAdv. Paleta do felipelanhi.com.br: Marinho, Azul Real, Azul Claro e Public Sans.
+/* Site de apresentação do HiAdv. Paleta do felipelanhi.com.br: Marinho, Azul Real, Azul Claro e Inter.
    Os nomes antigos ficam para não mexer em todo o arquivo: --vinho é a superfície azul-noite, --rose o Azul Claro; botões principais usam --sprint. */
 :root {
   --sprint: #1d4ed8;
@@ -18,8 +18,8 @@
   --tinta-2: #c5d1ea;
   --papel: #0a1730;
   --linha: rgb(255 255 255 / .16);
-  --serifa: 'Public Sans', system-ui, sans-serif;
-  --texto: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serifa: 'Inter', system-ui, sans-serif;
+  --texto: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

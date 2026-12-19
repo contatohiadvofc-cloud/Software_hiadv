@@ -112,3 +112,67 @@ export function lerPlanilhaAtendimentos(texto: string): LeituraPlanilha {
 
 /** Mensagem recebida pelo WhatsApp vinculado, anexada ao atendimento. */
 export type MensagemLead = { id: string; tipo: string; texto: string | null; enviadaEm: string; direcao: 'entrada' | 'saida'; autor: string | null }
+
+/** Indicadores do funil (hiadv_funil_indicadores): conversão e tempo em cada etapa aberta. */
+export type EtapaIndicador = { etapa: EtapaLead; passaram: number; avancaram: number; perderam: number; aqui: number; medianaDias: number | null }
+export type IndicadoresFunil = {
+  dias: number; desde: string | null
+  etapas: EtapaIndicador[]
+  geral: { entraram: number; contratou: number; perdido: number; medianaDiasCliente: number | null }
+}
+/** Uma entrada numa etapa; estimado = data aproximada (antes do histórico existir). */
+export type PassagemEtapa = { leadId: string; etapa: EtapaLead; entrouEm: string; estimado?: boolean }
+export const PERIODOS_FUNIL = [30, 90, 365] as const
+
+const ORDEM_ETAPA: Partial<Record<EtapaLead, number>> = { novo: 1, conversa: 2, proposta: 3, contratou: 4 }
+const DIA_MS = 864e5
+function mediana(v: number[]): number | null {
+  if (!v.length) return null
+  const s = [...v].sort((a, b) => a - b); const m = s.length >> 1
+  return Math.round((s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) * 10) / 10
+}
+
+/** Mesma conta do SQL hiadv67, para a demonstração e os testes. */
+export function calcularIndicadoresFunil(leads: Pick<Lead, 'id' | 'etapa' | 'criadoEm'>[], historico: PassagemEtapa[], agora: Date, dias: number): IndicadoresFunil {
+  const corte = agora.getTime() - dias * DIA_MS
+  const coorte = leads.filter((l) => new Date(l.criadoEm).getTime() >= corte)
+  const ids = new Set(coorte.map((l) => l.id))
+  const porLead = new Map<string, PassagemEtapa[]>()
+  for (const p of historico) if (ids.has(p.leadId)) porLead.set(p.leadId, [...(porLead.get(p.leadId) ?? []), p])
+  const estadias: { etapa: EtapaLead; dias: number }[] = []
+  const rk = new Map<string, number>()
+  for (const l of coorte) {
+    const ps = (porLead.get(l.id) ?? []).sort((a, b) => a.entrouEm.localeCompare(b.entrouEm))
+    ps.forEach((p, i) => { if (ps[i + 1]) estadias.push({ etapa: p.etapa, dias: (new Date(ps[i + 1].entrouEm).getTime() - new Date(p.entrouEm).getTime()) / DIA_MS }) })
+    rk.set(l.id, Math.max(0, ...ps.map((p) => ORDEM_ETAPA[p.etapa] ?? 0)))
+  }
+  const etapas = ETAPAS_ABERTAS.map((etapa): EtapaIndicador => {
+    const r = ORDEM_ETAPA[etapa]!
+    return {
+      etapa,
+      passaram: coorte.filter((l) => rk.get(l.id)! >= r).length,
+      avancaram: coorte.filter((l) => rk.get(l.id)! > r).length,
+      perderam: coorte.filter((l) => l.etapa === 'perdido' && rk.get(l.id) === r).length,
+      aqui: coorte.filter((l) => l.etapa === etapa).length,
+      medianaDias: mediana(estadias.filter((e) => e.etapa === etapa).map((e) => e.dias)),
+    }
+  })
+  const reais = historico.filter((p) => !p.estimado).map((p) => p.entrouEm).sort()
+  const criado = new Map(coorte.map((l) => [l.id, new Date(l.criadoEm).getTime()]))
+  const ateCliente = historico.filter((p) => ids.has(p.leadId) && p.etapa === 'contratou' && !p.estimado).map((p) => (new Date(p.entrouEm).getTime() - criado.get(p.leadId)!) / DIA_MS)
+  return {
+    dias, desde: reais[0] ?? null, etapas,
+    geral: { entraram: coorte.length, contratou: coorte.filter((l) => l.etapa === 'contratou').length, perdido: coorte.filter((l) => l.etapa === 'perdido').length, medianaDiasCliente: mediana(ateCliente) },
+  }
+}
+
+/** "menos de 1 dia", "1 dia", "2,5 dias"; null sem passagens encerradas. */
+export function tempoNaEtapa(d: number | null): string | null {
+  if (d === null) return null
+  if (d < 1) return 'menos de 1 dia'
+  const n = Math.round(d * 10) / 10
+  return `${String(n).replace('.', ',')} ${n === 1 ? 'dia' : 'dias'}`
+}
+
+/** % dos que já saíram da etapa (avançaram ou não fecharam) e foram adiante; null sem base. */
+export const taxaDaEtapa = (e: Pick<EtapaIndicador, 'avancaram' | 'perderam'>) => taxaConversao(e.avancaram, e.perderam)

@@ -33,6 +33,8 @@ test('quem já entrou vê "Abrir o HiAdv"', async ({ page }) => {
 })
 
 test('site acessível (axe)', async ({ page }) => {
+  // contraste medido no estado final: as entradas do site (.surge, legendas) esmaecem por 0,7 s e o axe pegava o meio da transição
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const { default: AxeBuilder } = await import('@axe-core/playwright')
   const r = await new AxeBuilder({ page }).analyze()

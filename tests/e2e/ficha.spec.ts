@@ -69,7 +69,7 @@ test('clicar em qualquer parte do cartão abre o caso; "Mover para" não abre', 
 test('campo vazio mostra "Não informado" e um toque abre a edição', async ({ page }) => {
   await simularSupabase(page, { etapas, casos, detalhe, camposArea })
   const f = await abrirFicha(page)
-  const vazio = f.getByRole('button', { name: 'Preencher Fase' })
+  const vazio = f.getByRole('button', { name: 'Fase: não informado' })
   await expect(vazio).toHaveText('Não informado')
   await vazio.click()
   await expect(f.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible()

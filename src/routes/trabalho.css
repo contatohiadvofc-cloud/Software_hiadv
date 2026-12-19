@@ -21,10 +21,10 @@
 span.tarefa-check-44 { width: 44px; }
 .tarefa-check-bola { width: 26px; height: 26px; border-radius: 999px; border: 2px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; }
 .tarefa-check-44:hover .tarefa-check-bola, .tarefa-check-44:focus-visible .tarefa-check-bola { border-color: var(--accent-text); color: var(--accent-text); }
-.tarefa-check-44:focus-visible { outline: none; box-shadow: var(--focus); }
+.tarefa-check-44:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .tarefa-abrir { display: flex; flex-direction: column; min-width: 0; min-height: 44px; justify-content: center; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .tarefa-abrir:hover .titulo { text-decoration: underline; text-underline-offset: 3px; }
-.tarefa-abrir:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
+.tarefa-abrir:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; border-radius: var(--r-sm); }
 .tarefas-barra { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
 .tarefas-busca { flex: 1 1 220px; min-height: 44px; max-width: 420px; }
 .tarefa-aviso-fatal { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
@@ -46,6 +46,7 @@ span.tarefa-check-44 { width: 44px; }
 .tcal-n { display: inline-block; font-size: var(--fs-xs); font-weight: 600; margin-bottom: 2px; }
 .tcal-item { display: block; width: 100%; margin-top: 2px; padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .tcal-item[data-fatal] { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+.tcal-item[data-interno] { background: var(--warning-soft); color: var(--warning); font-weight: 600; }
 .tcal-mais { font-size: var(--fs-xs); color: var(--ink-3); }
 .tcal-lista { display: none; list-style: none; margin: 0; padding: 0; }
 @media (max-width: 720px) {
@@ -74,7 +75,8 @@ span.tarefa-check-44 { width: 44px; }
 .cliente-dados-topo dt { font-size: var(--fs-xs); color: var(--ink-3); }
 .cliente-dados-topo dd { margin: 0; display: flex; align-items: center; gap: var(--s-1); min-height: 32px; overflow-wrap: anywhere; }
 .copiar { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--ink-2); cursor: pointer; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-xs); }
-.copiar:hover, .copiar:focus-visible { color: var(--accent-text); outline: none; box-shadow: var(--focus); }
+.copiar:hover, .copiar:focus-visible { color: var(--accent-text); }
+.copiar:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .cliente-abas-painel { display: flex; flex-direction: column; gap: var(--s-4); margin-top: var(--s-3); }
 .processo-linha { display: flex; align-items: stretch; gap: var(--s-1); }
 .processo-linha > .hv-row { flex: 1; min-width: 0; }
@@ -174,3 +176,35 @@ span.tarefa-check-44 { width: 44px; }
 .ficha-contrato-passos > li > div strong::before { content: counter(passo) '. '; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ficha-contrato-passos .muted { font-size: var(--fs-sm); }
 .ficha-contrato-passos .ficha-check-form { margin: 0; }
+/* indicadores do funil de Atendimentos */
+.funil-faixa { list-style: none; margin: 0; padding: 0 var(--s-4) var(--s-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.funil-etapa { display: flex; flex-direction: column; gap: 2px; padding: var(--s-3); border-radius: var(--r); background: var(--bg); position: relative; min-width: 0; }
+.funil-etapa strong { font-size: var(--fs-2xl); line-height: 1.15; color: var(--ink); }
+.funil-etapa[data-final='true'] strong { color: var(--success); }
+.funil-nome { font-weight: 700; font-size: var(--fs-sm); color: var(--ink); }
+.funil-sub { color: var(--ink-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.funil-desde { padding: 0 var(--s-4) var(--s-4); margin: 0; }
+.hv-panel:has(.funil-faixa) .hv-panel-head { flex-wrap: wrap; }
+.hv-panel:has(.funil-faixa) .hv-chips { flex-wrap: nowrap; gap: var(--s-1); }
+@media (max-width: 720px) {
+  .funil-faixa { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Carteira de processos (hiadv77): tabela no computador, cartões empilhados no celular. */
+.cart-ordem { flex: 0 0 auto; width: auto; }
+.cart-tabela .cart-num { color: var(--ink); text-decoration: none; }
+.cart-tabela .cart-num:hover { text-decoration: underline; }
+.cart-tabela .hv-badge { margin-top: var(--s-1); }
+.cart-prazo { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); }
+.cart-prazo small { flex-basis: 100%; }
+.cart-prazo[data-tom="vencido"] > .num, .cart-prazo[data-tom="hoje"] > .num { color: var(--danger); font-weight: 600; }
+.cart-fatal { font-size: var(--fs-xs); font-weight: 600; color: var(--danger); }
+@media (max-width: 700px) {
+  .cart-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cart-tabela, .cart-tabela tbody, .cart-tabela tr, .cart-tabela td { display: block; width: 100%; }
+  .cart-tabela tr { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); }
+  .cart-tabela td { border: 0; padding: var(--s-1) 0; display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--s-2); }
+  .cart-tabela td::before { content: attr(data-rotulo); color: var(--ink-2); font-size: var(--fs-xs); }
+  .cart-tabela td[data-rotulo="Processo"] { display: block; }
+  .cart-tabela td[data-rotulo="Processo"]::before { content: none; }
+}

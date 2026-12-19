@@ -9,14 +9,19 @@ import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } fro
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
+import type { FiltroAuditoria, ItemLixeira, PaginaAuditoria, TipoLixeira } from './lixeira'
 import type { Relatorio } from './relatorios'
 import type { DadosCliente, DadosDocumento } from './modelos'
-import type { Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
+import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento } from './financeiro'
+import type { CategoriaFin, FechamentoMes, LinhaContador, LinhaDre, NotasFin, PreviaFechamento, SentidoFin, GrupoDre } from './financeiroContabil'
 import type { ProcessoCompleto } from './processos'
-import type { Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
+import type { ProcessoCarteira } from './carteira'
+import type { Decisao, DecisaoPublicacao, Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
+import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
-import type { EtapaLead, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
+import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
+import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -30,6 +35,7 @@ import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
+import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -66,6 +72,10 @@ export interface Api {
   areas(): Promise<Area[]>
   /** Publicações (DJEN) e andamentos (DataJud) dos processos do escritório, com a tarefa gerada. */
   publicacoes(dias: number, soPublicacoes: boolean): Promise<Publicacao[]>
+  /** Decisões da fila de triagem no mesmo período (hiadv76). */
+  decisoesPublicacoes(dias: number): Promise<DecisaoPublicacao[]>
+  /** Grava a decisão; `null` desfaz. */
+  decidirPublicacao(id: number, decisao: Decisao | null, motivo?: string): Promise<void>
   oabs(): Promise<Oabs>
   /** Só o Gestor. Devolve as OABs normalizadas. */
   salvarOabs(oabs: string[]): Promise<string[]>
@@ -97,6 +107,33 @@ export interface Api {
   finLancar(l: NovoLancamento): Promise<void>
   /** Marca como pago na data (ou desfaz com null). */
   finBaixar(id: string, pagoEm: string | null): Promise<void>
+  /** Boletos do Asaas do escritório (hiadv50) das parcelas do período e das atrasadas; diz também se o Asaas está ligado. */
+  finCobrancas(de: string, ate: string): Promise<CobrancasFin>
+  /** Gera boleto + Pix da parcela no Asaas do escritório (depois da confirmação na tela). */
+  finAsaasCobrar(lancamentoId: string): Promise<{ ok: boolean; mensagem: string }>
+  /** Cancela no Asaas o boleto em aberto da parcela. */
+  finAsaasCancelar(cobrancaId: string): Promise<{ ok: boolean; mensagem: string }>
+  /** Categorias do escritório (hiadv70). null = banco ainda sem o hiadv70 (a tela segue com a etiqueta livre). */
+  finCategorias(): Promise<CategoriaFin[] | null>
+  /** Cria (sem id), renomeia, muda o grupo ou arquiva uma categoria. */
+  finCategoriaSalvar(c: { id?: string; nome: string; sentido?: SentidoFin; grupo?: GrupoDre; ativo?: boolean }): Promise<void>
+  /** DRE em regime de caixa: o que foi recebido e pago no período, por mês e categoria. */
+  finDre(de: string, ate: string): Promise<LinhaDre[]>
+  /** Meses fechados do período. */
+  finFechamentos(de: string, ate: string): Promise<FechamentoMes[]>
+  finFecharPrevia(mes: string): Promise<PreviaFechamento>
+  /** Fecha o mês (AAAA-MM): trava o que foi recebido ou pago nele. */
+  finFechar(mes: string): Promise<void>
+  /** Só o ADM reabre, com motivo. */
+  finReabrir(mes: string, motivo: string): Promise<void>
+  /** Movimento do período para o contador (com CPF/CNPJ; só quem pode exportar). */
+  finExportar(de: string, ate: string): Promise<LinhaContador[]>
+  /** Notas fiscais das parcelas do período e se dá para emitir (Asaas ligado com o serviço municipal). */
+  finNotas(de: string, ate: string): Promise<NotasFin>
+  /** Agenda a NFS-e da parcela recebida no Asaas do escritório (depois da confirmação na tela). */
+  finAsaasNota(lancamentoId: string, descricao: string): Promise<{ ok: boolean; mensagem: string }>
+  /** Pede ao Asaas o cancelamento da nota. */
+  finAsaasNotaCancelar(notaId: string): Promise<{ ok: boolean; mensagem: string }>
   honorarioCriar(h: NovoHonorario): Promise<void>
   /** Lança o êxito sobre o valor recebido pelo cliente; devolve o valor do honorário. */
   honorarioExito(id: string, valorRecebido: number): Promise<number>
@@ -126,12 +163,20 @@ export interface Api {
   tarefaTipos(): Promise<TipoTarefa[] | null>
   /** Cria (sem id) ou altera um tipo de tarefa. */
   salvarTarefaTipo(t: EdicaoTipoTarefa): Promise<void>
+  /** Lembretes de perícia e audiência ao cliente (hiadv63); null quando a função ainda não foi ativada no servidor. */
+  lembretesConfig(): Promise<ConfigLembretes | null>
+  /** Liga ou desliga os lembretes pelo WhatsApp (só o Gestor; ligar exige a confirmação do modelo aprovado). */
+  salvarLembretesConfig(e: EdicaoLembretes): Promise<void>
+  /** Guarda a chave da API do Conversapp no cofre (vazia apaga). */
+  salvarChaveConversapp(chave: string): Promise<void>
   /** Define o tipo da tarefa (null tira). */
   definirTipoTarefa(tarefaId: string, tipoId: string | null): Promise<void>
   /** Liga a tarefa ao caso (null solta). Fica no histórico do caso. */
   vincularTarefaCaso(tarefaId: string, casoId: string | null): Promise<void>
   /** Processo na íntegra: capa, todos os andamentos, tarefas e casos ligados (só do próprio escritório). */
   processo(id: string): Promise<ProcessoCompleto>
+  /** Carteira: todos os processos do escritório (hiadv77). null quando o SQL ainda não foi aplicado. */
+  carteiraProcessos(): Promise<ProcessoCarteira[] | null>
   /** Grava os campos da área (o servidor confere tipo e opções). Devolve quantos mudaram. */
   salvarCampos(id: string, campos: Record<string, string>): Promise<number>
   /** Dados do benefício (NB, DIB…) nas áreas previdenciárias. Devolve quantos mudaram. */
@@ -165,6 +210,13 @@ export interface Api {
   arquivarCaso(id: string, desfazer?: boolean): Promise<void>
   /** hiadv69: registra a data em que o contrato do caso foi fechado (vai para o histórico). data null desfaz. */
   fecharContratoCaso(id: string, data: string | null): Promise<void>
+  /** Clientes, casos e tarefas excluídos (hiadv64). Gestor vê os do escritório; a equipe, os que ela excluiu.
+   *  antigos = true (só fundador) traz também os de mais de 90 dias. */
+  lixeira(antigos?: boolean): Promise<ItemLixeira[]>
+  /** Traz o item de volta (até 90 dias; depois disso, só fundador). Fica na auditoria. */
+  lixeiraRestaurar(tipo: TipoLixeira, id: string): Promise<void>
+  /** Quem fez o quê e quando, do mais recente para o mais antigo. Só gestor; só leitura. */
+  auditoria(f: FiltroAuditoria): Promise<PaginaAuditoria>
   /** Até 100 clientes, em ordem alfabética; termo filtra pelo nome. */
   clientes(termo: string): Promise<ClienteResumo[]>
   cliente(id: string): Promise<ClienteFicha>
@@ -234,8 +286,16 @@ export interface Api {
   criarCaso(c: NovoCaso): Promise<string>
   /** Só o gestor. Com simular = true nada é gravado. */
   importarClientes(itens: NovoCliente[], simular: boolean): Promise<ResultadoImportacao>
+  /** Migração assistida (hiadv71), só o gestor. Com simular = true nada é gravado; gravando, devolve o lote. */
+  migracaoImportar(tipo: TipoMigracao, itens: ItemMigracao[], simular: boolean): Promise<ResultadoMigracao>
+  /** Últimas importações do escritório; null quando a função ainda não foi ativada no servidor. */
+  migracaoLotes(): Promise<LoteMigracao[] | null>
+  /** Até 7 dias depois: arquiva só o que aquele lote criou. */
+  migracaoDesfazer(lote: string): Promise<void>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
+  /** Conversão e tempo em cada etapa, dos atendimentos criados nos últimos `dias`. */
+  funilIndicadores(dias: number): Promise<IndicadoresFunil>
   /** Inclui (id null) ou edita. Devolve o id. */
   salvarLead(id: string | null, l: NovoLead): Promise<string>
   /** Conversa recebida pelo WhatsApp vinculado (mais antigas primeiro). */
@@ -301,6 +361,12 @@ export interface Api {
   acessoSalvar(email: string, a: AjusteMembro, escritorioId?: string): Promise<void>
   /** Desativar não apaga nada: a pessoa só deixa de entrar. */
   acessoAtivo(email: string, ativo: boolean, escritorioId?: string): Promise<void>
+  /** Horário de acesso (SQL hiadv65). null = servidor ainda sem o SQL: ninguém fica travado. */
+  meuHorario(): Promise<MeuHorario | null>
+  /** ADM: o horário do escritório e quem pode entrar fora dele. */
+  expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
+  expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
+  acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
   centralEscritorio(id: string): Promise<DetalheCentral>
@@ -315,6 +381,8 @@ export interface Api {
   centralMotivo(id: string, texto: string): Promise<void>
   /** IA do plano Sênior (chave da Claude do escritório, no servidor). Devolve o rascunho. */
   iaGerar(p: PedidoIA): Promise<string>
+  /** Resumo da publicação em três blocos + tarefas sugeridas (formato "blocos"). Volta cru: a tela confere com lerTriagem. */
+  iaTriagem(p: PedidoIA): Promise<unknown>
   iaUsoMes(): Promise<{ usados: number; limite: number | null } | null>
   exportarTabela(tabela: string, pagina: number): Promise<{ linhas: Record<string, unknown>[]; tamanho: number }>
   iaAvaliar(acao: AcaoIA, pedido: string, util: boolean, comoQueria: string): Promise<void>

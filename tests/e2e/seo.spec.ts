@@ -5,6 +5,8 @@ const paginas: string[] = JSON.parse(readFileSync('scripts/paginas-seo.json', 'u
 
 for (const rota of ['/', ...paginas.map((p: string) => `/${p}/`)]) {
   test(`página de busca ${rota}: título, descrição, canônico e acessibilidade`, async ({ page }) => {
+    // contraste medido no estado final: as entradas do site (.surge, legendas) esmaecem por 0,7 s e o axe pegava o meio da transição
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(rota)
     await expect(page.locator('h1')).toHaveCount(1)
     expect((await page.title()).length).toBeLessThanOrEqual(80)

@@ -1,9 +1,10 @@
 import { Carregando } from '../design/components/Carregando'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useToast } from '../design/components/Toast'
 import { nomeLimpo } from '../data/clientes'
 import { useQuery } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
-import { agruparAgenda, diasDoCalendario, porDia, rotuloDia, semanaDe, somaDias, tituloMes, tituloSemana, type Compromisso } from '../data/agenda'
+import { agruparAgenda, diasDoCalendario, porDia, refDoCompromisso, rotuloDia, semanaDe, somaDias, tituloMes, tituloSemana, type Compromisso } from '../data/agenda'
 import { diaSP, type AlvoDia } from '../data/seuDia'
 import { Panel } from '../design/components/Panel'
 import { Empty } from '../design/components/Empty'
@@ -27,10 +28,15 @@ function nomeDe(c: Compromisso) {
   return c.cliente ? `${c.titulo} · ${nomeLimpo(c.cliente)}` : c.titulo
 }
 
+/** Prazo de tarefa sem horário: diz se o dia é o do interno ou o do fatal. */
+function horaDe(c: Compromisso) {
+  return c.hora || (c.marco === 'interno' ? 'Interno' : c.marco === 'fatal' ? 'Fatal' : 'Prazo')
+}
+
 function alvoDe(c: Compromisso): AlvoDia {
   return {
-    origem: c.tipo === 'prazo' ? 'tarefa' : c.tipo, refId: c.id.replace(/^[pat]:/, ''), titulo: nomeDe(c), sub: c.local, dia: c.dia, hora: c.hora || null,
-    quem: c.quem, tipoRotulo: ROTULO[c.tipo], clienteId: c.clienteId,
+    origem: c.tipo === 'prazo' ? 'tarefa' : c.tipo, refId: refDoCompromisso(c.id), titulo: nomeDe(c), sub: c.local, dia: c.dia, hora: c.hora || null,
+    quem: c.quem, tipoRotulo: c.marco === 'interno' ? 'Prazo interno' : c.marco === 'fatal' ? 'Prazo fatal' : ROTULO[c.tipo], clienteId: c.clienteId,
   }
 }
 
@@ -38,7 +44,7 @@ function Item({ c, aoAbrir }: { c: Compromisso; aoAbrir: (c: Compromisso) => voi
   return (
     <li>
       <button type="button" className="hv-row agenda-item hv-row-botao" data-feito={c.feito || undefined} onClick={() => aoAbrir(c)}>
-        <span className="agenda-hora">{c.hora || 'Prazo'}</span>
+        <span className="agenda-hora">{horaDe(c)}</span>
         <span className="texto">
           <span className="titulo"><span className="hv-dot" style={{ background: COR[c.tipo] }} aria-hidden="true" /> {nomeDe(c)}</span>
           {c.local && <span className="sub">{c.local}</span>}
@@ -76,7 +82,7 @@ function Mes({ ano, mes, hoje, mapa, escolhido, aoEscolher, aoAbrir, aoNovo }: {
               <span className="ag-chips" aria-hidden="true">
                 {itens.slice(0, 3).map((c) => (
                   <span key={c.id} className="ag-chip" data-feito={c.feito || undefined} style={{ ['--cor' as string]: COR[c.tipo] }}>
-                    {c.hora && <b className="num">{c.hora}</b>} {c.titulo}
+                    {c.hora && <b className="num">{c.hora}</b>}{c.marco === 'interno' && <b>Interno</b>} {c.titulo}
                   </span>
                 ))}
                 {itens.length > 3 && <span className="ag-mais">+{itens.length - 3}</span>}
@@ -111,7 +117,7 @@ function Semana({ dias, hoje, mapa, aoAbrir, aoNovo }: { dias: string[]; hoje: s
                 {itens.map((c) => (
                   <li key={c.id}>
                     <button type="button" className="ag-evento" data-feito={c.feito || undefined} style={{ ['--cor' as string]: COR[c.tipo] }} onClick={() => aoAbrir(c)}>
-                      <span className="ag-evento-hora num">{c.hora || 'Prazo'}</span>
+                      <span className="ag-evento-hora num">{horaDe(c)}</span>
                       <span className="ag-evento-titulo">{nomeDe(c)}</span>
                       {c.local && <span className="ag-evento-sub">{c.local}</span>}
                     </button>
@@ -147,6 +153,16 @@ export function Agenda() {
   const semana = useMemo(() => semanaDe(dia), [dia])
   const total = lista.reduce((n, d) => n + d.itens.length, 0)
   const abrir = (c: Compromisso) => setAberto(alvoDe(c))
+  // Link de uma perícia, audiência ou prazo (/agenda?abrir=ID): vai ao dia dele e abre o detalhe.
+  const toast = useToast()
+  const [abrirId, setAbrirId] = useState(() => new URLSearchParams(window.location.search || window.location.hash.split('?')[1] || '').get('abrir'))
+  useEffect(() => {
+    if (!abrirId || !q.isSuccess) return
+    const c = q.data.find((x) => x.id === abrirId)
+    setAbrirId(null)
+    if (c) { setRef(c.dia); setAberto(alvoDe(c)) }
+    else toast('Não encontrei esse compromisso na agenda.', 'danger')
+  }, [abrirId, q.isSuccess, q.data, toast])
 
   function andar(n: number) {
     if (visao === 'semana') { setRef(somaDias(dia, 7 * n)); return }
