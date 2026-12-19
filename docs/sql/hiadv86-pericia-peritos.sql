@@ -140,11 +140,30 @@ end $$;
 -- ---------------------------------------------------------------- 4) ficha da perícia
 create or replace function public.pericia_ficha(p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
-declare esc uuid := public.meu_escritorio(); x public.pericias; k public.casos; sug text[];
+declare esc uuid := public.meu_escritorio(); x public.pericias; k public.casos; sug text[]; v_auto jsonb := '{}'::jsonb; v_docs jsonb;
 begin
   x := public.hiadv86_pericia(p_id);
   if x.id is null then return jsonb_build_object('ok', false, 'erro', 'Perícia não encontrada.'); end if;
   select * into k from public.casos where id = x.caso_id and escritorio_id = esc;
+  -- Preparo marcado sozinho (só leitura: nada é gravado). Quesitos e assistente: a tarefa da perícia foi concluída.
+  select coalesce(jsonb_object_agg(split_part(t.chave, ':', 3), 'Tarefa concluída'), '{}'::jsonb) into v_auto
+    from public.tarefas t where t.escritorio_id = esc and t.status = 'feita'
+     and t.chave in ('pericia:' || x.id || ':quesitos', 'pericia:' || x.id || ':assistente');
+  -- Documentos do cliente: arquivo do tipo certo na aba Documentos do caso (caso_anexos, hiadv53), quando existir.
+  if x.caso_id is not null and to_regclass('public.caso_anexos') is not null then
+    execute $q$
+      select coalesce(jsonb_object_agg(item, nome), '{}'::jsonb) from (
+        select distinct on (item) item, a.nome from public.caso_anexos a
+        cross join lateral (values
+          ('exames', a.categoria = 'exame' or a.nome ~* '(exame|raio|\mrx\M|resson|tomogra|ultrass|ecograf|eletroneuro|densitometr)'),
+          ('laudos', a.categoria in ('laudo', 'atestado') or a.nome ~* '(laudo|atestado|relat[oó]rio m[eé]dico)'),
+          ('receitas', a.nome ~* 'receit'),
+          ('cat', a.nome ~* '(\mcat\M|comunica[cç][aã]o de acidente)')) v(item, bate)
+        where a.caso_id = $1 and a.escritorio_id = $2 and a.removido_em is null and v.bate
+        order by item, a.criado_em desc) d
+    $q$ into v_docs using x.caso_id, esc;
+    v_auto := v_auto || jsonb_strip_nulls(coalesce(v_docs, '{}'::jsonb) - 'quesitos' - 'assistente');
+  end if;
   -- CIDs já informados em outra perícia do mesmo caso: sugestão para não digitar de novo.
   if coalesce(array_length(x.cids, 1), 0) = 0 and x.caso_id is not null then
     select p.cids into sug from public.pericias p where p.caso_id = x.caso_id and p.escritorio_id = esc and p.id <> x.id
@@ -154,7 +173,7 @@ begin
     'id', x.id, 'tipo', x.tipo, 'data_hora', x.data_hora, 'status', x.status, 'caso_id', x.caso_id, 'area', k.via,
     'perito_id', x.perito_id, 'vara', x.vara, 'justica', coalesce(x.justica, case when k.via = 'judicial' then 'federal' end),
     'cids', to_jsonb(x.cids), 'cids_sugeridos', to_jsonb(coalesce(sug, '{}')), 'nomeacao_intimada_em', x.nomeacao_intimada_em,
-    'preparo', x.preparo, 'laudo_entregue_em', x.laudo_entregue_em, 'laudo_intimado_em', x.laudo_intimado_em,
+    'preparo', x.preparo, 'preparo_auto', v_auto, 'laudo_entregue_em', x.laudo_entregue_em, 'laudo_intimado_em', x.laudo_intimado_em,
     'laudo_conclusao', x.laudo_conclusao, 'laudo_avaliacao', x.laudo_avaliacao, 'impugnacao_resultado', x.impugnacao_resultado,
     'tarefas', coalesce((select jsonb_agg(jsonb_build_object('tipo', split_part(t.chave, ':', 3), 'id', t.id, 'prazo', coalesce(t.prazo_fatal, t.prazo), 'status', t.status))
        from public.tarefas t where t.escritorio_id = esc and t.chave like 'pericia:' || x.id || ':%'), '[]'::jsonb));

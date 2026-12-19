@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
+import { useRecursos } from '../data/consultas'
 import { Button } from '../design/components/Button'
 import { Badge } from '../design/components/Badge'
 import { CampoData } from '../design/components/CampoData'
@@ -10,8 +11,8 @@ import { dataBR } from '../data/datas'
 import { diaSP } from '../data/seuDia'
 import {
   CONCLUSOES, DIAS_PADRAO, IMPUGNACOES, ITENS_PREPARO, PERGUNTAS_LAUDO, TAREFAS_PERICIA, conferirEspecialidade, crmTela, ehJudicial,
-  laudosDoMesmoPerito, lerCids, notaLaudo, rotuloEspecialidade, varasDe,
-  type Conclusao, type Impugnacao, type Justica, type PerguntaLaudo, type PericiaFicha, type Perito, type TarefaPericia,
+  laudosDoMesmoPerito, lerCids, lerSugestaoLaudo, notaLaudo, preparoFeito, rotuloEspecialidade, varasDe, MAX_PDF_LAUDO,
+  type Conclusao, type ItemPreparo, type SugestaoLaudo, type Impugnacao, type Justica, type PerguntaLaudo, type PericiaFicha, type Perito, type TarefaPericia,
 } from '../data/pericias'
 import './pericia.css'
 
@@ -201,8 +202,9 @@ function BlocoPreparo({ f }: { f: PericiaFicha }) {
   })
   const judicial = ehJudicial(f)
   const itens = ITENS_PREPARO.filter((i) => judicial || (i.id !== 'quesitos' && i.id !== 'assistente'))
-  const feitos = itens.filter((i) => marcados[i.id]).length
-  const marcar = (id: (typeof itens)[number]['id'], v: boolean) => { const n = { ...marcados, [id]: v }; setMarcados(n); salvar.mutate(n) }
+  const feito = (id: ItemPreparo) => preparoFeito(f, marcados, id)
+  const feitos = itens.filter((i) => feito(i.id)).length
+  const marcar = (id: ItemPreparo, v: boolean) => { const n = { ...marcados, [id]: v }; setMarcados(n); salvar.mutate(n) }
   return (
     <section className="per-bloco" aria-labelledby="per-preparo">
       <div className="per-cabeca"><h3 id="per-preparo">Preparo</h3><span className="muted num">{feitos} de {itens.length}</span></div>
@@ -210,16 +212,23 @@ function BlocoPreparo({ f }: { f: PericiaFicha }) {
         {(['escritorio', 'cliente'] as const).map((g) => (
           <fieldset key={g}>
             <legend>{g === 'escritorio' ? 'Escritório' : 'O cliente leva'}</legend>
-            {itens.filter((i) => i.grupo === g).map((i) => (
-              <label key={i.id} className="alternar hv-check"><input type="checkbox" checked={!!marcados[i.id]} onChange={(e) => marcar(i.id, e.target.checked)} /> {i.rotulo}</label>
-            ))}
+            {itens.filter((i) => i.grupo === g).map((i) => {
+              const auto = f.preparoAuto[i.id]
+              // marcado sozinho: fica marcado enquanto a tarefa estiver concluída ou o arquivo estiver no caso
+              return (
+                <label key={i.id} className="alternar hv-check">
+                  <input type="checkbox" checked={feito(i.id)} disabled={!!auto} onChange={(e) => marcar(i.id, e.target.checked)} />
+                  <span className="per-item">{i.rotulo}{auto && <small className="muted">{auto === 'Tarefa concluída' ? auto : `Em Documentos: ${auto}`}</small>}</span>
+                </label>
+              )
+            })}
           </fieldset>
         ))}
       </div>
       {judicial && (
         <div className="per-acoes">
-          {!marcados.quesitos && <CriarTarefa f={f} tipo="quesitos" inicio={f.nomeacaoIntimadaEm} />}
-          {!marcados.assistente && <CriarTarefa f={f} tipo="assistente" inicio={f.nomeacaoIntimadaEm} />}
+          {!feito('quesitos') && <CriarTarefa f={f} tipo="quesitos" inicio={f.nomeacaoIntimadaEm} />}
+          {!feito('assistente') && <CriarTarefa f={f} tipo="assistente" inicio={f.nomeacaoIntimadaEm} />}
         </div>
       )}
     </section>
@@ -236,6 +245,8 @@ function BlocoLaudo({ f }: { f: PericiaFicha }) {
   const [editando, setEditando] = useState(false)
   const [r, setR] = useState({ conclusao: '' as Conclusao | '', entregueEm: '', intimadoEm: '', respostas: {} as Partial<Record<PerguntaLaudo, boolean>>, nota: '' })
   const [erro, setErro] = useState<string | null>(null)
+  const [sug, setSug] = useState<SugestaoLaudo | null>(null)
+  const podeIA = useRecursos().pode('ia')
   const avaliar = useMutation({
     mutationFn: () => api.avaliarLaudo(f.id, { conclusao: r.conclusao as Conclusao, entregueEm: r.entregueEm, intimadoEm: r.intimadoEm || null, respostas: r.respostas, nota: r.nota }),
     onSuccess: () => { toast('Avaliação do laudo salva.'); setEditando(false); atualizar() },
@@ -251,7 +262,11 @@ function BlocoLaudo({ f }: { f: PericiaFicha }) {
 
   function abrir() {
     setR({ conclusao: f.conclusao ?? '', entregueEm: f.laudoEntregueEm ?? '', intimadoEm: f.laudoIntimadoEm ?? '', respostas: { ...f.avaliacao }, nota: f.avaliacao.nota ?? '' })
-    setErro(null); setEditando(true)
+    setErro(null); setSug(null); setEditando(true)
+  }
+  function sugerir(x: SugestaoLaudo) {
+    setSug(x)
+    setR((a) => ({ ...a, conclusao: x.conclusao ?? a.conclusao, respostas: { ...a.respostas, ...x.respostas } }))
   }
   function enviar(e: React.FormEvent) {
     e.preventDefault()
@@ -269,6 +284,7 @@ function BlocoLaudo({ f }: { f: PericiaFicha }) {
       </div>
       {editando ? (
         <form className="ficha-form" onSubmit={enviar} noValidate>
+          {podeIA && <LerLaudoIA f={f} sug={sug} aoSugerir={sugerir} />}
           <div className="ficha-campos">
             <div className="hv-field"><label htmlFor="pl-ent">Entregue em</label><CampoData id="pl-ent" valor={r.entregueEm} min={f.dataHora.slice(0, 10)} max={diaSP(new Date())} aoMudar={(v) => setR({ ...r, entregueEm: v })} /></div>
             {judicial && <div className="hv-field"><label htmlFor="pl-int">Intimação do laudo</label><CampoData id="pl-int" valor={r.intimadoEm} min={r.entregueEm || undefined} max={diaSP(new Date())} aoMudar={(v) => setR({ ...r, intimadoEm: v })} /></div>}
@@ -287,6 +303,7 @@ function BlocoLaudo({ f }: { f: PericiaFicha }) {
                 <div className="segmentos" role="group" aria-labelledby={`pq-${p.id}`}>
                   {([true, false] as const).map((v) => <button key={String(v)} type="button" aria-pressed={r.respostas[p.id] === v} onClick={() => setR({ ...r, respostas: { ...r.respostas, [p.id]: v } })}>{v ? 'Sim' : 'Não'}</button>)}
                 </div>
+                {sug?.motivos[p.id] && <small className="muted per-motivo">IA: {sug.motivos[p.id]}</small>}
               </div>
             ))}
           </fieldset>
@@ -326,6 +343,53 @@ function BlocoLaudo({ f }: { f: PericiaFicha }) {
         <p className="muted">A avaliação abre depois da perícia.</p>
       )}
     </section>
+  )
+}
+
+/** Lê o PDF (ou o texto colado) do laudo com a IA do escritório e preenche o formulário. Nada é salvo sem o advogado. */
+function LerLaudoIA({ f, sug, aoSugerir }: { f: PericiaFicha; sug: SugestaoLaudo | null; aoSugerir: (s: SugestaoLaudo) => void }) {
+  const api = useApi()
+  const [aberto, setAberto] = useState(false)
+  const arq = useRef<HTMLInputElement>(null)
+  const [pdf, setPdf] = useState<{ nome: string; base64: string } | null>(null)
+  const [texto, setTexto] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const ler = useMutation({
+    mutationFn: async () => lerSugestaoLaudo(await api.iaLaudo({ acao: 'resumo_documento', formato: 'laudo', texto, pdf: pdf ?? undefined, caso: { cids: f.cids.join(', ') || null } })),
+    onSuccess: (x) => { aoSugerir(x); setAberto(false); setErro(null) },
+    onError: (e) => setErro((e as Error).message),
+  })
+  async function escolher(arq: File | undefined) {
+    setErro(null); setPdf(null)
+    if (!arq) return
+    if (arq.type !== 'application/pdf') return setErro('Escolha um arquivo PDF.')
+    if (arq.size > MAX_PDF_LAUDO) return setErro('O PDF passou de 10 MB. Cole o texto do laudo.')
+    const url = await new Promise<string>((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => falha(r.error); r.readAsDataURL(arq) })
+    setPdf({ nome: arq.name, base64: url.slice(url.indexOf(',') + 1) })
+  }
+  if (!aberto) {
+    return (
+      <div className="per-ia">
+        {sug
+          ? <p className="per-ia-aviso" role="status"><strong>Sugestão da IA.</strong> Confira cada resposta antes de salvar.{sug.resumo && ` ${sug.resumo}`}</p>
+          : <Button variant="secondary" size="sm" onClick={() => setAberto(true)}>Ler o laudo com IA</Button>}
+      </div>
+    )
+  }
+  return (
+    <div className="per-ia per-ia-ler">
+      <div className="catalogo-linha">
+        <input ref={arq} type="file" accept="application/pdf,.pdf" hidden aria-label="Escolher o PDF do laudo" onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = '' }} />
+        <Button variant="secondary" size="sm" onClick={() => arq.current?.click()}>{pdf ? 'Trocar PDF' : 'Escolher PDF'}</Button>
+        <span className="muted per-ia-arquivo">{pdf ? pdf.nome : 'Nenhum PDF escolhido'}</span>
+      </div>
+      <div className="hv-field"><label htmlFor="pl-txt">Ou cole o texto</label><textarea id="pl-txt" className="hv-input textarea" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} /></div>
+      {erro && <p className="hv-error" role="alert">{erro}</p>}
+      <div className="catalogo-linha">
+        <Button size="sm" disabled={ler.isPending || (!pdf && !texto.trim())} onClick={() => ler.mutate()}>{ler.isPending ? 'Lendo…' : 'Ler'}</Button>
+        <Button variant="ghost" size="sm" onClick={() => setAberto(false)}>Cancelar</Button>
+      </div>
+    </div>
   )
 }
 

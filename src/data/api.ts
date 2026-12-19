@@ -439,6 +439,8 @@ export interface Api {
   iaGerar(p: PedidoIA): Promise<string>
   /** Resumo da publicação em três blocos + tarefas sugeridas (formato "blocos"). Volta cru: a tela confere com lerTriagem. */
   iaTriagem(p: PedidoIA): Promise<unknown>
+  /** Leitura do laudo pericial pela IA (formato "laudo"): devolve os dados brutos; quem chama confere com lerSugestaoLaudo. */
+  iaLaudo(p: PedidoIA): Promise<unknown>
   iaUsoMes(): Promise<{ usados: number; limite: number | null } | null>
   exportarTabela(tabela: string, pagina: number): Promise<{ linhas: Record<string, unknown>[]; tamanho: number }>
   iaAvaliar(acao: AcaoIA, pedido: string, util: boolean, comoQueria: string): Promise<void>

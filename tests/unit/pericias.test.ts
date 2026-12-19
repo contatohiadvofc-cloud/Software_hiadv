@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { montarPedidoIA } from '../../src/data/iaPrompts'
 import {
+  ESQUEMA_LAUDO, INSTRUCAO_LAUDO, lerSugestaoLaudo, preparoFeito,
   conferirEspecialidade, diasAteLaudo, especialidadesDoCid, laudosDoMesmoPerito, lerCids, lerPericiaFicha, normalizarCid, notaLaudo,
   resumirPeritos, validarPerito, varasDe, type LinhaPerito, type Perito,
 } from '../../src/data/pericias'
@@ -98,5 +101,43 @@ describe('cadastro e leitura', () => {
     expect(f.conclusao).toBeNull()
     expect(f.avaliacao).toEqual({ examinou_membro: false, nota: 'x' })
     expect(f.tarefas.map((t) => t.tipo)).toEqual(['quesitos'])
+  })
+})
+
+describe('preparo marcado sozinho', () => {
+  it('lê do servidor só itens conhecidos e conta com o que foi marcado à mão', () => {
+    const f = lerPericiaFicha({ id: 'p', preparo: { orientado: true }, preparo_auto: { quesitos: 'Tarefa concluída', exames: 'Raio-X.pdf', lixo: 'x', cat: '  ' } })
+    expect(f.preparoAuto).toEqual({ quesitos: 'Tarefa concluída', exames: 'Raio-X.pdf' })
+    expect(preparoFeito(f, f.preparo, 'quesitos')).toBe(true)
+    expect(preparoFeito(f, f.preparo, 'orientado')).toBe(true)
+    expect(preparoFeito(f, f.preparo, 'cat')).toBe(false)
+  })
+})
+
+describe('leitura do laudo pela IA', () => {
+  it('confere a resposta e descarta o que vem fora do formato', () => {
+    const s = lerSugestaoLaudo({
+      conclusao: 'parcial', resumo: '  Reconhece   redução temporária. ',
+      perguntas: { respondeu_quesitos: { resposta: 'sim', motivo: 'Respondeu os 12 quesitos.' }, examinou_membro: { resposta: 'nao', motivo: 'x'.repeat(300) },
+        conclusao_coerente: { resposta: 'incerto', motivo: '' }, considerou_exames: { resposta: 'talvez' }, inventada: { resposta: 'sim' } },
+    })
+    expect(s.conclusao).toBe('parcial')
+    expect(s.resumo).toBe('Reconhece redução temporária.')
+    expect(s.respostas).toEqual({ respondeu_quesitos: true, examinou_membro: false })
+    expect(s.motivos.examinou_membro).toHaveLength(200)
+    expect(lerSugestaoLaudo({ conclusao: 'procedente', perguntas: {} }).conclusao).toBeNull()
+    expect(() => lerSugestaoLaudo('texto')).toThrow()
+  })
+  it('pede o PDF ou o texto e recusa PDF grande', () => {
+    expect(() => montarPedidoIA({ acao: 'resumo_documento', formato: 'laudo' })).toThrow('Escolha o PDF do laudo ou cole o texto.')
+    expect(() => montarPedidoIA({ acao: 'resumo_documento', formato: 'laudo', pdf: { nome: 'l.pdf', base64: 'A'.repeat(15_000_000) } })).toThrow('10 MB')
+    const m = montarPedidoIA({ acao: 'resumo_documento', formato: 'laudo', pdf: { nome: 'laudo.pdf', base64: 'JVBERi0=' } }).mensagem
+    expect(m).toContain('O LAUDO ESTÁ NO PDF ANEXO "laudo.pdf"')
+    expect(m).toContain(INSTRUCAO_LAUDO.split('\n')[0])
+  })
+  it('servidor usa a mesma instrução e as mesmas perguntas', () => {
+    const f = readFileSync('supabase/functions/ia/index.ts', 'utf8')
+    for (const linha of INSTRUCAO_LAUDO.split('\n')) expect(f).toContain(JSON.stringify(linha).slice(1, -1).replace(/\\"/g, '"'))
+    for (const k of (ESQUEMA_LAUDO.properties.perguntas as { required: string[] }).required) expect(f).toContain(`'${k}'`)
   })
 })

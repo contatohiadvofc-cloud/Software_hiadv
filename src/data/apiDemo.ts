@@ -495,9 +495,9 @@ const HIST_PERITOS: LinhaPerito[] = [
 ]
 /** Fichas das perícias da Agenda da prévia (p2 judicial com perito do trabalho e CID ortopédico: mostra o aviso). */
 const FICHAS_PERICIA: Record<string, PericiaFicha> = {
-  p1: { id: 'p1', tipo: 'medica', dataHora: `${dia(0)}T12:30:00Z`, status: 'agendada', casoId: 'k6', area: 'administrativo', peritoId: null, vara: null, justica: null, cids: ['S82.1'], cidsSugeridos: [], nomeacaoIntimadaEm: null, preparo: { orientado: true, exames: true }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
-  p2: { id: 'p2', tipo: 'medica', dataHora: `${dia(3)}T16:15:00Z`, status: 'agendada', casoId: 'k8', area: 'judicial', peritoId: 'pe2', vara: V1, justica: 'federal', cids: ['S82.1', 'M23.2'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-4), preparo: { quesitos: true }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
-  p0: { id: 'p0', tipo: 'medica', dataHora: `${dia(-5)}T13:00:00Z`, status: 'realizada', casoId: 'k1', area: 'judicial', peritoId: 'pe1', vara: V1, justica: 'federal', cids: ['S62.3'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-40), preparo: { quesitos: true, assistente: true, orientado: true, exames: true, laudos: true, receitas: true, cat: true }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p1: { id: 'p1', tipo: 'medica', dataHora: `${dia(0)}T12:30:00Z`, status: 'agendada', casoId: 'k6', area: 'administrativo', peritoId: null, vara: null, justica: null, cids: ['S82.1'], cidsSugeridos: [], nomeacaoIntimadaEm: null, preparo: { orientado: true, exames: true }, preparoAuto: {}, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p2: { id: 'p2', tipo: 'medica', dataHora: `${dia(3)}T16:15:00Z`, status: 'agendada', casoId: 'k8', area: 'judicial', peritoId: 'pe2', vara: V1, justica: 'federal', cids: ['S82.1', 'M23.2'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-4), preparo: {}, preparoAuto: { quesitos: 'Tarefa concluída', exames: 'Ressonância do joelho.pdf' }, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
+  p0: { id: 'p0', tipo: 'medica', dataHora: `${dia(-5)}T13:00:00Z`, status: 'realizada', casoId: 'k1', area: 'judicial', peritoId: 'pe1', vara: V1, justica: 'federal', cids: ['S62.3'], cidsSugeridos: [], nomeacaoIntimadaEm: dia(-40), preparo: { quesitos: true, assistente: true, orientado: true, exames: true, laudos: true, receitas: true, cat: true }, preparoAuto: {}, laudoEntregueEm: null, laudoIntimadoEm: null, conclusao: null, avaliacao: {}, impugnacao: null, tarefas: [] },
 }
 const CLIENTE_PERICIA: Record<string, string> = { p0: 'Bruno Teixeira', p1: 'Rita Moura', p2: 'José Lima' }
 const fichaDemo = (id: string): PericiaFicha => {
@@ -1044,7 +1044,10 @@ export function criarApiDemo(): Api {
     async periciaFicha(id) {
       const f = FICHAS_PERICIA[id]
       if (!f) return null
-      return { ...f, cids: [...f.cids], preparo: { ...f.preparo }, avaliacao: { ...f.avaliacao }, tarefas: f.tarefas.map((t) => ({ ...t })) }
+      // como no servidor: quesitos e assistente marcam sozinhos quando a tarefa da perícia é concluída
+      const auto = { ...f.preparoAuto }
+      for (const t of f.tarefas) if ((t.tipo === 'quesitos' || t.tipo === 'assistente') && tarefasDemo().some((x) => x.id === t.id && x.status === 'feita')) auto[t.tipo] = 'Tarefa concluída'
+      return { ...f, cids: [...f.cids], preparo: { ...f.preparo }, preparoAuto: auto, avaliacao: { ...f.avaliacao }, tarefas: f.tarefas.map((t) => ({ ...t })) }
     },
     async salvarPericiaPerito(id, d) {
       const f = fichaDemo(id)
@@ -1893,6 +1896,27 @@ export function criarApiDemo(): Api {
       const { mensagem } = montarPedidoIA(p)
       await new Promise((r) => setTimeout(r, 400))
       return `Rascunho de demonstração (${p.acao}). Na versão real, este texto é escrito pela IA com a chave da Claude do escritório e chega aqui para você revisar.\n\nO pedido enviado teria ${mensagem.length} caracteres.`
+    },
+    async iaLaudo(p) {
+      montarPedidoIA({ ...p, acao: 'resumo_documento', formato: 'laudo' })
+      await new Promise((r) => setTimeout(r, 500))
+      // demonstração: na versão real quem lê o laudo é a IA do escritório; aqui sai de regras simples sobre o texto
+      const t = (p.texto ?? '').toLowerCase()
+      const nega = /sem incapacidade|não há incapacidade|nao ha incapacidade|apto|capacidade preservada/.test(t)
+      const parcial = /parcial|temporári|temporari/.test(t)
+      const tem = (re: RegExp) => (t ? re.test(t) : null)
+      const r = (v: boolean | null, motivo: string) => ({ resposta: v === null ? 'incerto' : v ? 'sim' : 'nao', motivo })
+      return {
+        conclusao: !t ? null : nega ? 'desfavoravel' : parcial ? 'parcial' : 'favoravel',
+        resumo: t ? 'Demonstração: na versão real, a IA do escritório resume aqui a conclusão do perito.' : 'Demonstração: o PDF seria lido pela IA do escritório.',
+        perguntas: {
+          respondeu_quesitos: r(tem(/quesito/), 'Demonstração: procura as respostas aos quesitos.'),
+          examinou_membro: r(tem(/exame físico|exame fisico|amplitude|palpa/), 'Demonstração: procura a descrição do exame físico.'),
+          conclusao_coerente: r(null, 'Confira: a IA não decide sozinha se a conclusão bate com os achados.'),
+          considerou_exames: r(tem(/resson|raio|tomogra|exame/), 'Demonstração: procura a citação de exames.'),
+          analisou_profissao: r(tem(/profiss|atividade habitual|função|funcao/), 'Demonstração: procura a análise da profissão.'),
+        },
+      }
     },
     async iaTriagem(p) {
       montarPedidoIA({ ...p, formato: 'blocos' })

@@ -1482,6 +1482,18 @@ export function criarApiSupabase(url: string, chave: string): Api {
       if (d.triagem === undefined) throw new Error('A IA do servidor ainda não tem o resumo em blocos. Use "Resumo em texto".')
       return d.triagem
     },
+    async iaLaudo(p) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/ia`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...p, acao: 'resumo_documento', formato: 'laudo' }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; laudo?: unknown; erro?: string } | null
+      if (!d?.ok) throw new Error(d?.erro ?? 'A IA não conseguiu responder agora.')
+      if (d.laudo === undefined) throw new Error('A IA do servidor ainda não lê laudos. Preencha a avaliação à mão.')
+      return d.laudo
+    },
     async exportarTabela(tabela, pagina) {
       const d = verificar(await sb.rpc('hiadv_exportar', { p_tabela: tabela, p_pagina: pagina })) as { linhas?: Record<string, unknown>[]; tamanho?: number } | null
       return { linhas: d?.linhas ?? [], tamanho: Number(d?.tamanho ?? 2000) }

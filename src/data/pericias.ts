@@ -103,6 +103,8 @@ export type PericiaFicha = {
   cidsSugeridos: string[]
   nomeacaoIntimadaEm: string | null
   preparo: Partial<Record<ItemPreparo, boolean>>
+  /** marcado sozinho pelo servidor (só leitura): "Tarefa concluída" ou o nome do arquivo anexado ao caso */
+  preparoAuto: Partial<Record<ItemPreparo, string>>
   laudoEntregueEm: string | null
   laudoIntimadoEm: string | null
   conclusao: Conclusao | null
@@ -306,6 +308,11 @@ const bools = <K extends string>(v: unknown, chaves: readonly { id: K }[]): Part
   if (v && typeof v === 'object') for (const { id } of chaves) { const b = (v as J)[id]; if (typeof b === 'boolean') o[id] = b }
   return o
 }
+const textos = <K extends string>(v: unknown, chaves: readonly { id: K }[]): Partial<Record<K, string>> => {
+  const o: Partial<Record<K, string>> = {}
+  if (v && typeof v === 'object') for (const { id } of chaves) { const t = (v as J)[id]; if (typeof t === 'string' && t.trim()) o[id] = t.trim().slice(0, 160) }
+  return o
+}
 const umDe = <T extends string>(v: unknown, ok: readonly T[]): T | null => (typeof v === 'string' && (ok as readonly string[]).includes(v) ? (v as T) : null)
 const CONCL = ['favoravel', 'parcial', 'desfavoravel'] as const
 const IMPUG = ['nao_impugnado', 'pendente', 'acolhida', 'rejeitada'] as const
@@ -324,7 +331,7 @@ export function lerPericiaFicha(x: J): PericiaFicha {
     id: String(x.id), tipo: String(x.tipo ?? ''), dataHora: String(x.data_hora ?? ''), status: txt(x.status), casoId: txt(x.caso_id), area: txt(x.area),
     peritoId: txt(x.perito_id), vara: txt(x.vara), justica: umDe(x.justica, ['federal', 'estadual'] as const),
     cids: lista(x.cids), cidsSugeridos: lista(x.cids_sugeridos), nomeacaoIntimadaEm: txt(x.nomeacao_intimada_em),
-    preparo: bools(x.preparo, ITENS_PREPARO), laudoEntregueEm: txt(x.laudo_entregue_em), laudoIntimadoEm: txt(x.laudo_intimado_em),
+    preparo: bools(x.preparo, ITENS_PREPARO), preparoAuto: textos(x.preparo_auto, ITENS_PREPARO), laudoEntregueEm: txt(x.laudo_entregue_em), laudoIntimadoEm: txt(x.laudo_intimado_em),
     conclusao: umDe(x.laudo_conclusao, CONCL), avaliacao: { ...bools(av, PERGUNTAS_LAUDO), nota: txt(av.nota) }, impugnacao: umDe(x.impugnacao_resultado, IMPUG),
     tarefas: (Array.isArray(x.tarefas) ? (x.tarefas as J[]) : []).flatMap((t) => {
       const tipo = umDe(t.tipo, TAREF)
@@ -340,3 +347,57 @@ export function lerLinhaPerito(x: J): LinhaPerito {
     avaliacao: x.avaliacao && typeof x.avaliacao === 'object' ? bools(x.avaliacao, PERGUNTAS_LAUDO) : null, impugnacao: umDe(x.impugnacao, IMPUG),
   }
 }
+
+/** Item do preparo feito: marcado à mão ou marcado sozinho (tarefa concluída, documento anexado ao caso). */
+export const preparoFeito = (f: Pick<PericiaFicha, 'preparoAuto'>, marcados: Partial<Record<ItemPreparo, boolean>>, id: ItemPreparo): boolean =>
+  !!marcados[id] || !!f.preparoAuto[id]
+
+// ------------------------------------------------------------------ leitura do laudo pela IA
+
+export { INSTRUCAO_LAUDO, MAX_PDF_LAUDO } from './iaPrompts'
+
+/** Sugestão da IA para a avaliação do laudo. Só preenche o formulário: o advogado confere e salva. */
+export type SugestaoLaudo = {
+  conclusao: Conclusao | null
+  resumo: string
+  respostas: Partial<Record<PerguntaLaudo, boolean>>
+  /** por que a IA respondeu assim (trecho ou motivo curto), para conferir */
+  motivos: Partial<Record<PerguntaLaudo, string>>
+}
+
+
+const PERGUNTA_IA = {
+  type: 'object', additionalProperties: false, required: ['resposta', 'motivo'],
+  properties: { resposta: { type: 'string', enum: ['sim', 'nao', 'incerto'] }, motivo: { type: 'string' } },
+}
+/** Formato que a IA precisa devolver (structured outputs da API da Claude). */
+export const ESQUEMA_LAUDO = {
+  type: 'object', additionalProperties: false, required: ['conclusao', 'resumo', 'perguntas'],
+  properties: {
+    conclusao: { anyOf: [{ type: 'string', enum: ['favoravel', 'parcial', 'desfavoravel'] }, { type: 'null' }] },
+    resumo: { type: 'string' },
+    perguntas: {
+      type: 'object', additionalProperties: false, required: PERGUNTAS_LAUDO.map((p) => p.id),
+      properties: Object.fromEntries(PERGUNTAS_LAUDO.map((p) => [p.id, PERGUNTA_IA])),
+    },
+  },
+}
+
+/** Confere a resposta da IA campo a campo; o que vier fora do formato é descartado. */
+export function lerSugestaoLaudo(v: unknown): SugestaoLaudo {
+  if (!v || typeof v !== 'object') throw new Error('A IA respondeu fora do formato. Tente de novo.')
+  const x = v as J
+  const per = (x.perguntas && typeof x.perguntas === 'object' ? x.perguntas : {}) as J
+  const respostas: SugestaoLaudo['respostas'] = {}
+  const motivos: SugestaoLaudo['motivos'] = {}
+  for (const { id } of PERGUNTAS_LAUDO) {
+    const item = (per[id] && typeof per[id] === 'object' ? per[id] : {}) as J
+    if (item.resposta === 'sim') respostas[id] = true
+    else if (item.resposta === 'nao') respostas[id] = false
+    const m = typeof item.motivo === 'string' ? item.motivo.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+    if (m) motivos[id] = m
+  }
+  const resumo = typeof x.resumo === 'string' ? x.resumo.replace(/\s+/g, ' ').trim().slice(0, 400) : ''
+  return { conclusao: umDe(x.conclusao, CONCL), resumo, respostas, motivos }
+}
+

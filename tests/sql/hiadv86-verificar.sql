@@ -27,6 +27,23 @@ select pg_temp.checar((public.pericia_tarefa_criar('aaaaaaaa-4444-0000-0000-0000
 select pg_temp.checar((public.pericia_tarefa_criar('aaaaaaaa-4444-0000-0000-000000000001', 'quesitos', date '2026-12-01', 15) ->> 'ja')::boolean, 'não duplica');
 select pg_temp.checar((select caso_id from public.tarefas where chave like 'pericia:%quesitos') = 'aaaaaaaa-3333-0000-0000-000000000001', 'tarefa ligada ao caso');
 select pg_temp.checar(jsonb_array_length(public.pericia_ficha('aaaaaaaa-4444-0000-0000-000000000001') -> 'tarefas') = 1, 'ficha mostra a tarefa');
+
+-- preparo marcado sozinho: tarefa concluída e documentos do caso (sem a tabela do hiadv53, nada quebra)
+select pg_temp.checar(public.pericia_ficha('aaaaaaaa-4444-0000-0000-000000000001') -> 'preparo_auto' = '{}'::jsonb, 'sem tarefa feita e sem anexos: nada marcado');
+reset role;
+update public.tarefas set status = 'feita' where chave like 'pericia:aaaaaaaa-4444-0000-0000-000000000001:quesitos';
+create table public.caso_anexos (id uuid primary key default gen_random_uuid(), escritorio_id uuid, caso_id uuid, nome text, categoria text default 'outro', criado_em timestamptz default now(), removido_em timestamptz);
+insert into public.caso_anexos (escritorio_id, caso_id, nome, categoria, removido_em) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-3333-0000-0000-000000000001', 'Ressonância do joelho.pdf', 'outro', null),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-3333-0000-0000-000000000001', 'Documento 3.pdf', 'atestado', null),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-3333-0000-0000-000000000001', 'CAT 2025.pdf', 'outro', now()),
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-3333-0000-0000-000000000001', 'Certidão.pdf', 'outro', null),
+  ('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-3333-0000-0000-000000000001', 'Receita de outro escritório.pdf', 'outro', null);
+set role authenticated;
+select pg_temp.checar(public.pericia_ficha('aaaaaaaa-4444-0000-0000-000000000001') -> 'preparo_auto'
+  = '{"quesitos": "Tarefa concluída", "exames": "Ressonância do joelho.pdf", "laudos": "Documento 3.pdf"}'::jsonb,
+  'marca quesitos pela tarefa e documentos pelo tipo ou nome; ignora removido, sem tipo e de outro escritório');
+select pg_temp.checar(public.pericia_ficha('aaaaaaaa-4444-0000-0000-000000000001') -> 'preparo' = '{"cat": false, "quesitos": true}'::jsonb, 'marcação automática não grava no preparo');
 select pg_temp.checar((public.pericia_tarefa_criar('aaaaaaaa-4444-0000-0000-000000000001', 'apagar_tudo', current_date, 15) ->> 'ok') = 'false', 'tipo desconhecido é recusado');
 
 -- laudo
