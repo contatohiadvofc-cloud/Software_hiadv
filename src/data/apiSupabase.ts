@@ -2,6 +2,7 @@ import { lerChamado, lerCobranca, type Implantacao } from './posvenda'
 import { MODELO_PADRAO, validarChaveConversapp, validarLembretes } from './lembretes'
 import { juntarDetalhe, type Decisao } from './publicacoes'
 import { lerCarteira } from './carteira'
+import { lerLinhaPerito, lerPericiaFicha, lerPerito } from './pericias'
 import { lerTarefaFatal, type TarefaFatal } from './fatais'
 import type { Roteiro } from './chatbot'
 import type { AprendizadoIA } from './iaAprendizado'
@@ -744,6 +745,42 @@ export function criarApiSupabase(url: string, chave: string): Api {
       const r = await sb.rpc('agenda_compromisso_criar', { p_origem: c.origem, p_caso: c.casoId, p_tipo: c.tipo, p_data_hora: isoDeBrasilia(c.dia, c.hora), p_local: c.local.trim() || null, p_modo: c.modo, p_responsavel: c.responsavel || null })
       if (faltaNoBanco(r.error)) throw new Error('O servidor não aceitou lançar perícia ou audiência pela Agenda. Avise o suporte do HiAdv.')
       okOuErro(verificar(r))
+    },
+    async peritos() {
+      const r = await sb.rpc('peritos_lista')
+      if (faltaNoBanco(r.error)) return null
+      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map(lerPerito)
+    },
+    async salvarPerito(p) {
+      const r = await sb.rpc('perito_salvar', { p: { id: p.id ?? null, nome: p.nome.trim(), crm: p.crm, crm_uf: p.crmUf, rqe: p.rqe, especialidades: p.especialidades, atuacao: p.atuacao, observacao: p.observacao, ativo: p.ativo ?? true } })
+      if (faltaNoBanco(r.error)) throw new Error('O cadastro de peritos ainda não foi ativado no servidor. Avise o suporte do HiAdv.')
+      return String(okOuErro(verificar(r)).id)
+    },
+    async periciaFicha(id) {
+      const r = await sb.rpc('pericia_ficha', { p_id: id })
+      if (faltaNoBanco(r.error)) return null
+      return lerPericiaFicha(okOuErro(verificar(r)))
+    },
+    async salvarPericiaPerito(id, d) {
+      okOuErro(verificar(await sb.rpc('pericia_perito_salvar', { p_id: id, p: { perito_id: d.peritoId, vara: d.vara, justica: d.justica, cids: d.cids, nomeacao_intimada_em: d.nomeacaoIntimadaEm } })))
+    },
+    async salvarPreparoPericia(id, preparo) {
+      okOuErro(verificar(await sb.rpc('pericia_preparo_salvar', { p_id: id, p: preparo })))
+    },
+    async avaliarLaudo(id, d) {
+      okOuErro(verificar(await sb.rpc('pericia_laudo_avaliar', { p_id: id, p: { conclusao: d.conclusao, entregue_em: d.entregueEm, intimado_em: d.intimadoEm, respostas: d.respostas, nota: d.nota } })))
+    },
+    async salvarImpugnacaoLaudo(id, resultado) {
+      okOuErro(verificar(await sb.rpc('pericia_impugnacao_salvar', { p_id: id, p_resultado: resultado })))
+    },
+    async criarTarefaPericia(id, tipo, inicio, dias) {
+      const r = okOuErro(verificar(await sb.rpc('pericia_tarefa_criar', { p_id: id, p_tipo: tipo, p_inicio: inicio, p_dias: dias })))
+      return { ja: r.ja === true, prazo: String(r.prazo ?? '') }
+    },
+    async periciasDePeritos() {
+      const r = await sb.rpc('pericias_de_peritos')
+      if (faltaNoBanco(r.error)) return []
+      return ((verificar(r) as Array<Record<string, unknown>> | null) ?? []).map(lerLinhaPerito)
     },
     async salvarRelato(id, relato) {
       const r = await sb.rpc('caso_relato_salvar', { p_caso: id, p_relato: relato })
@@ -1598,6 +1635,18 @@ export function criarApiSupabase(url: string, chave: string): Api {
       // função ia ainda sem o formato em blocos: devolve texto, e a tela avisa
       if (d.triagem === undefined) throw new Error('A IA do servidor ainda não tem o resumo em blocos. Use "Resumo em texto".')
       return d.triagem
+    },
+    async iaLaudo(p) {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) throw new SessaoExpirada()
+      let r: Response
+      try {
+        r = await fetch(`${url}/functions/v1/ia`, { method: 'POST', headers: { apikey: chave, Authorization: `Bearer ${data.session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...p, acao: 'resumo_documento', formato: 'laudo' }) })
+      } catch { throw new Error('Sem conexão com o servidor. Tente de novo.') }
+      const d = (await r.json().catch(() => null)) as { ok?: boolean; laudo?: unknown; erro?: string } | null
+      if (!d?.ok) throw new Error(d?.erro ?? 'A IA não conseguiu responder agora.')
+      if (d.laudo === undefined) throw new Error('A IA do servidor ainda não lê laudos. Preencha a avaliação à mão.')
+      return d.laudo
     },
     async exportarTabela(tabela, pagina) {
       const d = verificar(await sb.rpc('hiadv_exportar', { p_tabela: tabela, p_pagina: pagina })) as { linhas?: Record<string, unknown>[]; tamanho?: number } | null

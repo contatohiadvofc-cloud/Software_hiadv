@@ -1,0 +1,58 @@
+/* Perícia médica e peritos (hiadv86). */
+.per-blocos { display: grid; gap: var(--s-4); margin-top: var(--s-4); }
+.per-bloco { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.per-cabeca { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.per-cabeca h3 { margin: 0; }
+.per-crm { font-weight: 400; }
+.per-aviso { display: grid; gap: var(--s-2); justify-items: start; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
+.per-aviso p { margin: 0; text-wrap: pretty; }
+.per-ok, .per-tarefa-feita { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); color: var(--ink-2); font-size: var(--fs-sm); }
+.per-tarefa { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; gap: var(--s-2) var(--s-3); align-items: end; width: 100%; }
+.per-tarefa > .hv-hint, .per-tarefa > .hv-error, .per-tarefa > .catalogo-linha { grid-column: 1 / -1; }
+.per-dias input { text-align: right; }
+.per-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.per-acoes > p { margin: 0; }
+.per-acoes > .per-tarefa { flex-basis: 100%; }
+.per-preparo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); }
+.per-preparo fieldset, .per-perguntas, .per-esp { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 0; }
+.per-preparo legend, .per-perguntas legend, .per-esp legend { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); padding: 0; margin-bottom: var(--s-1); }
+.per-preparo .alternar { display: flex; min-height: 40px; margin: 0; }
+.per-barra-vara .hv-input { max-width: 24rem; }
+.per-nota-painel { margin: var(--s-3) var(--s-4) var(--s-4); }
+.per-pergunta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.per-pergunta .segmentos button { min-height: 32px; padding: 4px 12px; }
+.per-falhas { margin: 0; padding-left: 1.1rem; color: var(--ink-2); font-size: var(--fs-sm); }
+.per-impug { max-width: 22rem; }
+.per-lista { list-style: none; margin: 0; padding: 0; }
+.per-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.per-lista li > span:first-child { flex: 1 1 14rem; min-width: 0; }
+.per-cadastro { list-style: none; margin: 0; padding: 0; }
+.per-cadastro li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s-3); align-items: start; padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); }
+.per-cadastro li[data-inativo] { opacity: 0.7; }
+.per-cadastro li strong + .hv-badge { margin-left: var(--s-2); }
+.per-cadastro li > div > * + * { margin-top: 2px; }
+.per-qtd { white-space: nowrap; padding-top: 2px; }
+.per-crm-linha { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1fr); gap: var(--s-3); }
+.per-esp-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-4); }
+.per-tabela td[data-baixa] { color: var(--danger); font-weight: 600; }
+.per-tabela small { display: block; font-size: var(--fs-xs); }
+@media (max-width: 600px) {
+  .per-preparo, .per-esp-grade { grid-template-columns: 1fr; }
+  .per-cadastro li { grid-template-columns: minmax(0, 1fr) auto; }
+  .per-cadastro li .per-qtd { grid-column: 1; grid-row: 2; }
+  .per-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .per-tabela, .per-tabela tbody, .per-tabela tr, .per-tabela td { display: block; width: 100%; }
+  .per-tabela tr { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); }
+  .per-tabela td { border: 0; padding: var(--s-1) 0; display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--s-2); }
+  .per-tabela td::before { content: attr(data-rotulo); color: var(--ink-2); font-size: var(--fs-xs); }
+  .per-tabela td[data-rotulo="Perito"] { display: block; }
+  .per-tabela td[data-rotulo="Perito"]::before { content: none; }
+}
+.per-tabela td[data-baixa]::before { color: var(--ink-2); font-weight: 400; }
+.per-preparo fieldset { align-content: start; }
+.per-item { display: grid; gap: 2px; padding-bottom: var(--s-1); }
+.per-item small { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.per-pergunta .per-motivo { flex-basis: 100%; font-size: var(--fs-xs); }
+.per-ia-ler { display: grid; gap: var(--s-2); padding-bottom: var(--s-3); border-bottom: 1px solid var(--line); }
+.per-ia-aviso { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.per-ia-arquivo { font-size: var(--fs-sm); overflow-wrap: anywhere; }

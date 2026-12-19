@@ -191,3 +191,4 @@
 .mencao-av { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-size: .7rem; font-weight: 700; }
 .mencao { color: var(--accent-text); font-weight: 600; }
 .cv-comp .mencao-campo { flex: 1; min-width: 0; display: flex; }
+.detalhe-dia-link { padding: 0; border: 0; background: none; cursor: pointer; text-align: left; }

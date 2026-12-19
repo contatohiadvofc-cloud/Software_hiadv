@@ -19,6 +19,7 @@ import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento
 import type { CategoriaFin, FechamentoMes, LinhaContador, LinhaDre, NotasFin, PreviaFechamento, SentidoFin, GrupoDre } from './financeiroContabil'
 import type { ProcessoCompleto } from './processos'
 import type { ProcessoCarteira } from './carteira'
+import type { Conclusao, Impugnacao, ItemPreparo, Justica, LinhaPerito, PerguntaLaudo, PericiaFicha, Perito, RascunhoPerito, TarefaPericia } from './pericias'
 import type { TarefaFatal } from './fatais'
 import type { Decisao, DecisaoPublicacao, Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
@@ -249,6 +250,19 @@ export interface Api {
   agenda(): Promise<Compromisso[]>
   /** Lança perícia ou audiência já ligada ao caso (hiadv56). */
   criarCompromisso(c: NovoCompromisso): Promise<void>
+  /** Peritos cadastrados pelo escritório (hiadv86). null: o servidor ainda não tem o cadastro. */
+  peritos(): Promise<Perito[] | null>
+  salvarPerito(p: RascunhoPerito): Promise<string>
+  /** Perito, vara, CIDs, preparo, laudo e tarefas de uma perícia (hiadv86). null: o servidor ainda não tem. */
+  periciaFicha(id: string): Promise<PericiaFicha | null>
+  salvarPericiaPerito(id: string, d: { peritoId: string | null; vara: string; justica: Justica | null; cids: string[]; nomeacaoIntimadaEm: string | null }): Promise<void>
+  salvarPreparoPericia(id: string, preparo: Partial<Record<ItemPreparo, boolean>>): Promise<void>
+  avaliarLaudo(id: string, d: { conclusao: Conclusao; entregueEm: string; intimadoEm: string | null; respostas: Partial<Record<PerguntaLaudo, boolean>>; nota: string }): Promise<void>
+  salvarImpugnacaoLaudo(id: string, r: Impugnacao): Promise<void>
+  /** Cria a tarefa com prazo em dias úteis contados de `inicio`; `ja` quando ela já existia. */
+  criarTarefaPericia(id: string, tipo: TarefaPericia, inicio: string, dias: number): Promise<{ ja: boolean; prazo: string }>
+  /** Perícias com perito (painel e prova emprestada). */
+  periciasDePeritos(): Promise<LinhaPerito[]>
   /** Relato do cliente no caso (texto livre). */
   salvarRelato(id: string, relato: string): Promise<void>
   biblioteca(): Promise<ItemBiblioteca[]>
@@ -475,6 +489,8 @@ export interface Api {
   iaGerar(p: PedidoIA): Promise<string>
   /** Resumo da publicação em três blocos + tarefas sugeridas (formato "blocos"). Volta cru: a tela confere com lerTriagem. */
   iaTriagem(p: PedidoIA): Promise<unknown>
+  /** Leitura do laudo pericial pela IA (formato "laudo"): devolve os dados brutos; quem chama confere com lerSugestaoLaudo. */
+  iaLaudo(p: PedidoIA): Promise<unknown>
   iaUsoMes(): Promise<{ usados: number; limite: number | null } | null>
   exportarTabela(tabela: string, pagina: number): Promise<{ linhas: Record<string, unknown>[]; tamanho: number }>
   iaAvaliar(acao: AcaoIA, pedido: string, util: boolean, comoQueria: string): Promise<void>
