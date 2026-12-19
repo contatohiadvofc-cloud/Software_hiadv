@@ -11,6 +11,8 @@ export type Compromisso = {
   hora: string
   local: string
   quem: string
+  /** e-mail de quem responde, quando o servidor manda (filtro por pessoa) */
+  responsavel?: string
   /** já aconteceu (perícia ou audiência realizada): aparece apagado no calendário */
   feito?: boolean
   /** prazo de tarefa: o dia é o do prazo interno ou o do fatal */
@@ -144,4 +146,26 @@ export function validarCompromisso(c: NovoCompromisso): string | null {
   if (!c.tipo) return c.origem === 'pericia' ? 'Escolha o tipo da perícia.' : 'Escolha o tipo da audiência.'
   if (!isoDeBrasilia(c.dia, c.hora)) return 'Confira a data e a hora.'
   return null
+}
+
+/** Pessoa do compromisso para o filtro: chave estável (e-mail, ou o nome quando não há e-mail) e nome para mostrar. */
+export function pessoaDe(c: Compromisso): { chave: string; nome: string } | null {
+  const email = (c.responsavel ?? '').trim().toLowerCase()
+  const bruto = (c.quem ?? '').trim()
+  if (!email && !bruto) return null
+  const base = bruto && !bruto.includes('@') ? bruto : (bruto || email).split('@')[0].split(/[._-]/)[0]
+  return { chave: email || bruto.toLowerCase(), nome: base.charAt(0).toUpperCase() + base.slice(1) }
+}
+
+/** Pessoas que aparecem na agenda, em ordem alfabética. */
+export function pessoasDaAgenda(lista: Compromisso[]): { chave: string; nome: string }[] {
+  const m = new Map<string, string>()
+  for (const c of lista) { const p = pessoaDe(c); if (p && !m.has(p.chave)) m.set(p.chave, p.nome) }
+  return [...m].map(([chave, nome]) => ({ chave, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
+export type FiltroAgenda = { tipos: ReadonlySet<Compromisso['tipo']>; pessoa: string | null; concluidos: boolean }
+/** Tipos marcados, uma pessoa (chave de pessoaDe) ou todas, e se mostra o que já foi feito. */
+export function filtrarAgenda(lista: Compromisso[], f: FiltroAgenda): Compromisso[] {
+  return lista.filter((c) => f.tipos.has(c.tipo) && (f.concluidos || !c.feito) && (!f.pessoa || pessoaDe(c)?.chave === f.pessoa))
 }
