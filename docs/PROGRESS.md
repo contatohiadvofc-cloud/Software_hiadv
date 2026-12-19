@@ -519,5 +519,6 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 
 - [x] Novo número "Fatais a conferir" no topo de Tarefas: conta os prazos fatais abertos que ninguém conferiu, de toda a equipe que a pessoa vê (seja qual for o filtro "Mostrar tarefas de").
 - [x] Ao clicar, a lista vira a fila de conferência, do fatal mais próximo ao mais distante, com o botão "Conferir" na própria linha (com Desfazer). Busca e tipo continuam valendo.
+- [x] Em todas as linhas de Tarefas, o nome ganhou o rótulo "Responsável" (em cima no computador, "Responsável: nome" no celular).
 - [x] Sem SQL novo: usa `hiadv_prazo_conferir` (hiadv30). Lógica em `aConferir` (src/data/tarefas.ts).
 - [x] Testes: tests/unit/tarefas-conferir.test.ts e tests/e2e/tarefas-conferir.spec.ts.

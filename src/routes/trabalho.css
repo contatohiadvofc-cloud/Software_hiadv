@@ -218,3 +218,9 @@ button.caixa-item { width: 100%; border: 0; background: none; font: inherit; tex
   .cart-tabela td[data-rotulo="Processo"]::before { content: none; }
 }
 .tarefas-conferir-dica { margin: 0; padding: var(--s-2) var(--s-4) 0; }
+/* rótulo "Responsável" em cima do nome (no celular fica na mesma linha) */
+.hv-row.tarefa .quem-rotulo { display: block; font-size: var(--fs-xs); color: var(--ink-3); line-height: 1.2; }
+@media (max-width: 720px) {
+  .hv-row.tarefa .quem-rotulo { display: inline; font-size: inherit; }
+  .hv-row.tarefa .quem-rotulo::after { content: ': '; }
+}

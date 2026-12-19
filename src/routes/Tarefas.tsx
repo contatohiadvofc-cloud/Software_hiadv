@@ -39,7 +39,7 @@ function Linha({ t, equipe, urgente, agora, aoConcluir, aoAbrir, podeConcluir, a
         {t.detalhe && <span className="sub">{t.detalhe}</span>}
       </button>
       <span className="quando" data-urgente={urgente ? 'true' : undefined}>{quandoTexto({ id: t.id, tipo: 'tarefa', titulo: '', sub: '', dia: t.prazo, hora: null, quem: '' }, agora)}</span>
-      <span className="quem">{nomeDe(t.responsavel, equipe)}</span>
+      <span className="quem"><span className="quem-rotulo">Responsável</span>{nomeDe(t.responsavel, equipe)}</span>
       {aoConferir && <Button size="sm" variant="secondary" className="tarefa-conferir" aria-label={`Marcar como conferido: ${t.titulo}`} onClick={() => aoConferir(t)}>Conferir</Button>}
     </li>
   )
