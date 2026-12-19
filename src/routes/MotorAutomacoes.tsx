@@ -7,6 +7,7 @@ import { Dialog } from '../design/components/Dialog'
 import { Carregando } from '../design/components/Carregando'
 import { ErrorState } from '../design/components/ErrorState'
 import { useToast } from '../design/components/Toast'
+import { interpretarTexto } from '../data/motorTexto'
 import {
   ACOES, CAMPOS_FIXOS, ETAPAS_FUNIL, GATILHOS, INSS_TIPOS, OPERADORES, VARIAVEIS,
   acaoVazia, avisosDaRegra, camposDa, etapasDa, frase, gatilhoDe, podeLigar, regraVazia, validarRegra,
@@ -29,6 +30,8 @@ function usePainel() {
 export function MotorAutomacoes() {
   const q = usePainel()
   const [editando, setEditando] = useState<Regra | null>(null)
+  const [faltou, setFaltou] = useState<string[] | null>(null)
+  const [pedido, setPedido] = useState('')
   const [ligando, setLigando] = useState<string | null>(null)
   if (q.isLoading) return <Carregando painel texto="Carregando…" />
   if (q.isError) return <ErrorState onRetry={() => q.refetch()} />
@@ -39,10 +42,23 @@ export function MotorAutomacoes() {
     <div className="hv-panel-body automacoes">
       <div className="automacoes-topo">
         <p className="muted num" data-testid="motor-total">{p.regras.length ? `${p.regras.filter((r) => r.ativo).length} de ${p.regras.length} ligadas, sem limite` : 'Nenhuma automação ainda.'}</p>
-        {p.gestor && <Button size="sm" onClick={() => setEditando(regraVazia())}>Nova automação</Button>}
+        {p.gestor && <Button size="sm" onClick={() => { setFaltou(null); setEditando(regraVazia()) }}>Nova automação</Button>}
       </div>
-      {p.regras.length > 0 && <ul className="agentes">{p.regras.map((r) => <CartaoRegra key={r.id} r={r} p={p} aoEditar={() => setEditando(structuredClone(r))} aoLigar={() => setLigando(r.id)} />)}</ul>}
-      {editando && <Editor inicial={editando} p={p} aoFechar={() => setEditando(null)} aoSalvar={(id) => { setEditando(null); setLigando(id) }} />}
+      {p.gestor && (
+        <form className="motor-escrever" onSubmit={(e) => {
+          e.preventDefault()
+          if (pedido.trim().length < 8) return
+          const x = interpretarTexto(pedido, p)
+          setFaltou(x.faltou); setEditando(x.regra)
+        }}>
+          <label htmlFor="motor-pedido">Escreva o que você quer</label>
+          <textarea id="motor-pedido" className="hv-input" rows={2} maxLength={500} value={pedido} onChange={(e) => setPedido(e.target.value)}
+            placeholder="Ex.: Quando a perícia for marcada, quero que o caso vá para Perícia marcada e crie a tarefa “Avisar o cliente”" />
+          <Button size="sm" type="submit" variant="secondary" disabled={pedido.trim().length < 8}>Montar automação</Button>
+        </form>
+      )}
+      {p.regras.length > 0 && <ul className="agentes">{p.regras.map((r) => <CartaoRegra key={r.id} r={r} p={p} aoEditar={() => { setFaltou(null); setEditando(structuredClone(r)) }} aoLigar={() => setLigando(r.id)} />)}</ul>}
+      {editando && <Editor inicial={editando} faltou={faltou} p={p} aoFechar={() => { setEditando(null); setFaltou(null) }} aoSalvar={(id) => { setEditando(null); setFaltou(null); setPedido(''); setLigando(id) }} />}
       {regraLigando && <JanelaLigar r={regraLigando} p={p} aoFechar={() => setLigando(null)} />}
     </div>
   )
@@ -87,7 +103,7 @@ function CartaoRegra({ r, p, aoEditar, aoLigar }: { r: RegraSalva; p: PainelMoto
 }
 
 /** Monta a regra por menus: Quando → Se → Então. A frase embaixo mostra como o HiAdv vai ler. */
-function Editor({ inicial, p, aoFechar, aoSalvar }: { inicial: Regra; p: PainelMotor; aoFechar: () => void; aoSalvar: (id: string) => void }) {
+function Editor({ inicial, faltou, p, aoFechar, aoSalvar }: { inicial: Regra; faltou?: string[] | null; p: PainelMotor; aoFechar: () => void; aoSalvar: (id: string) => void }) {
   const api = useApi()
   const qc = useQueryClient()
   const toast = useToast()
@@ -115,6 +131,12 @@ function Editor({ inicial, p, aoFechar, aoSalvar }: { inicial: Regra; p: PainelM
   return (
     <Dialog open onOpenChange={(v) => { if (!v) aoFechar() }} title={r.id ? 'Editar automação' : 'Nova automação'}>
       <div className="hv-dialog-body catalogo-pilha motor-editor">
+        {faltou && (
+          <div className="motor-montada" role="status" data-testid="motor-montada">
+            <p>Montei a partir do seu texto com as opções do escritório. Confira antes de salvar.</p>
+            {faltou.length > 0 && <p className="agente-falta">Não achei: {faltou.join('; ')}. Escolha abaixo.</p>}
+          </div>
+        )}
         <div className="ficha-campos">
           <div className="hv-field">
             <label htmlFor="motor-nome">Nome</label>

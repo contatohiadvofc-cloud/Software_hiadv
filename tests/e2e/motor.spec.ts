@@ -61,6 +61,35 @@ test('motor: cria regra Quando/Se/Então, salva pausada, simula e liga com confi
   await expect(page.getByTestId('motor-total')).toHaveText('1 de 1 ligadas, sem limite')
 })
 
+test('motor: escrever o que quer monta a regra com as opções do escritório', async ({ page }) => {
+  const est = await simularSupabase(page, { motor: painel() })
+  await abrir(page)
+  await page.getByLabel('Escreva o que você quer').fill('Quando o caso entrar em aguardando documentos, quero que o caso vá para Fazendo inicial e avise o Rafael')
+  await page.getByRole('button', { name: 'Montar automação' }).click()
+  const d = page.getByRole('dialog', { name: 'Nova automação' })
+  await expect(d.getByTestId('motor-montada')).toContainText('Confira antes de salvar.')
+  await expect(d.getByLabel('Entrou em')).toHaveValue('Ag. documentos')
+  await expect(d.getByLabel('Para a etapa')).toHaveValue('Fazendo inicial')
+  await expect(d.getByTestId('motor-frase')).toContainText('Fazendo inicial')
+  await d.getByRole('button', { name: 'Salvar' }).click()
+  const salvo = est.rpcs.find((x) => x.nome === 'motor_salvar')!.corpo as { p: Record<string, unknown> }
+  expect(salvo.p.gatilho).toEqual({ tipo: 'caso_etapa', para: 'Ag. documentos' })
+  expect(salvo.p.acoes).toEqual([{ tipo: 'mover_etapa', etapa: 'Fazendo inicial' }, expect.objectContaining({ tipo: 'avisar', para: 'rafael@silvaprado.exemplo.br' })])
+  await expect(page.getByRole('dialog', { name: /^O caso entrar em aguardando/ })).toBeVisible()
+})
+
+test('motor: o que não achou no texto aparece para escolher', async ({ page }) => {
+  const est = await simularSupabase(page, { motor: painel() })
+  await abrir(page)
+  await page.getByLabel('Escreva o que você quer').fill('quando chegar uma publicação, mova o caso de etapa')
+  await page.getByRole('button', { name: 'Montar automação' }).click()
+  const d = page.getByRole('dialog', { name: 'Nova automação' })
+  await expect(d.getByTestId('motor-montada')).toContainText('Não achei: para qual etapa mover o caso')
+  await d.getByRole('button', { name: 'Salvar' }).click()
+  await expect(d.getByRole('alert')).toBeVisible()
+  expect(est.rpcs.some((x) => x.nome === 'motor_salvar')).toBe(false)
+})
+
 test('motor: regra ligada pausa; pausada pode ser apagada', async ({ page }) => {
   const regra = (id: string, nome: string, ativo: boolean) => ({
     id, nome, area: null, ativo, gatilho: { tipo: 'tarefa_feita' }, condicoes: { modo: 'todas', itens: [] },

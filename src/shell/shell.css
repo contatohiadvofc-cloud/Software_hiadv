@@ -2087,3 +2087,11 @@ div.proc-captura { border-radius: 0; }
 .motor-rodizio legend { font-size: var(--fs-sm, 0.875rem); margin-bottom: var(--s-1); }
 .motor-frase { margin: 0; padding: var(--s-3); background: var(--bg); border-radius: var(--r); }
 .motor-modo, .motor-nova-acao { max-width: 260px; }
+
+/* Motor: escrever o que quer */
+.motor-escrever { display: grid; gap: var(--s-2, 8px); margin-bottom: var(--s-4, 16px); }
+.motor-escrever label { font-weight: 600; }
+.motor-escrever textarea { resize: vertical; min-height: 56px; }
+.motor-escrever .hv-btn { justify-self: start; }
+.motor-montada { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line, #DCE3EE); border-radius: var(--r-sm, 6px); background: var(--surface-2, #F4F7FC); }
+.motor-montada p { margin: 0; }
