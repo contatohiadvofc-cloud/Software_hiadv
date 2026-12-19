@@ -31,6 +31,7 @@ import { FeriadosLocais } from './FeriadosLocais'
 import { TiposDeTarefa } from './TipoTarefa'
 import { SequenciasDeTarefas } from './Sequencias'
 import { LembretesCliente } from './LembretesCliente'
+import { CadastroParceiros } from './Parceiros'
 import { OabsAcompanhadas } from './OabsAcompanhadas'
 import { DistribuicaoConversas } from './DistribuicaoConversas'
 import { AutomacoesProntas } from './AutomacoesProntas'
@@ -543,8 +544,9 @@ export function Configuracoes() {
       { id: 'chatbot', titulo: 'Chatbot de primeiro atendimento', dica: 'Roteiro de perguntas e botões, sem IA, que acolhe o contato e passa o caso à equipe com o resumo.', corpo: <ChatbotRoteiro /> },
       { id: 'mensagens-etapa', titulo: 'Mensagens por etapa', dica: 'O texto que a Mensageira deixa pronto quando o caso chega em cada etapa.', corpo: <MensagensPorEtapa /> },
     ] },
-    { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra e o que cada um vê', secoes: [
+    { id: 'equipe-acessos', titulo: 'Equipe e acessos', resumo: 'Quem entra, o que cada um vê e os parceiros', secoes: [
       { id: 'acessos', titulo: 'Equipe e acessos', dica: 'Convide, mude o papel, libere áreas e desative sem apagar o histórico.', corpo: <EquipeAcessos /> },
+      { id: 'parceiros', titulo: 'Parceiros', dica: 'Quem divide casos com o escritório, por área, e o percentual de cada um.', corpo: <CadastroParceiros /> },
     ] },
     { id: 'lixeira-auditoria', titulo: 'Lixeira e auditoria', resumo: 'Restaurar e ver quem fez o quê', secoes: [
       lixeira,

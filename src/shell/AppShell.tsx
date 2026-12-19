@@ -11,6 +11,7 @@ import { SessaoExpirada } from '../data/api'
 import { Sidebar } from './Sidebar'
 import { AvisosConversas } from './AvisosConversas'
 import { VigiaHorario } from './VigiaHorario'
+import { PortaoSigilo } from '../routes/Parceiros'
 import { BottomBar } from './BottomBar'
 import { CommandSearch } from './CommandSearch'
 import { MenuConta } from './MenuConta'
@@ -144,5 +145,5 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 /** Casca com as páginas internas dentro (carregada à parte, depois do login). */
 export function AppShellRota() {
-  return <AppShell><Outlet /></AppShell>
+  return <PortaoSigilo><AppShell><Outlet /></AppShell></PortaoSigilo>
 }

@@ -20,6 +20,7 @@ import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, type TipoLixeira } from './lixeira'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
+import { lerPercentual, percentualOutros, validarCompartilhamento, validarParceiro, validarRepasse, type AcessoParceiro, type Compartilhamento, type Parceiro } from './parceiros'
 import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
@@ -251,6 +252,8 @@ function emailDemo(): string {
   const v = papelDemo()
   return v === 'fundador' ? 'fundador@hiadv.exemplo.br' : v === 'colaborador' ? MARCOS : v === 'parceiro' ? 'paulo@parceiro.exemplo.br' : ANA
 }
+/** Prova do aceite do termo na demo (IP e navegador), por e-mail do parceiro. */
+const ACEITE_DEMO = new Map<string | null, { ip: string; navegador: string | null }>()
 function auditarDemo(tipo: string, acao: string, alvo: string, alvoNome: string | null) {
   const quem = emailDemo()
   AUDITORIA_DEMO.unshift({ em: new Date().toISOString(), quem, nome: NOMES_DEMO[quem] ?? quem, tipo, acao, alvo, alvoNome })
@@ -287,6 +290,30 @@ const grupoDe = (l: Lancamento): GrupoDre => categoriaDe(l)?.grupo ?? (l.sentido
 const travado = (d: string | null) => !!d && FECHAMENTOS_DEMO.some((f) => f.mes === d.slice(0, 7))
 /** Boletos da demonstração: nada sai do aparelho; o link aponta para a página do Asaas sandbox só como exemplo. */
 const COBRANCAS_DEMO: CobrancaParcela[] = []
+/** hiadv84 na demonstração: o Paulo (parceiro com login, previdenciário) tem a Rita Moura; a Marina ainda não entra no HiAdv. */
+const PARCEIROS_DEMO: Parceiro[] = [
+  { id: 'pa1', nome: 'Paulo Nunes', email: 'paulo@parceiro.exemplo.br', oab: 'OAB/SC 98.765', telefone: '49999220001', areas: ['administrativo', 'judicial'], percentualPadrao: 30, observacao: 'Perícias e audiências na região de Chapecó.', ativo: true, temLogin: true, aceitouEm: null, casosAtivos: 0 },
+  { id: 'pa2', nome: 'Marina Costa', email: 'marina@costa.exemplo.br', oab: 'OAB/SC 45.321', telefone: '49999220002', areas: ['trabalhista'], percentualPadrao: 40, observacao: null, ativo: true, temLogin: false, aceitouEm: null, casosAtivos: 0 },
+]
+type CompDemo = { id: string; caso: string; parceiro: string; percentual: number | null; veDocumentos: boolean; veFinanceiro: boolean; expiraEm: string | null; em: string; por: string; revogadoEm: string | null }
+const COMPART_DEMO: CompDemo[] = [
+  { id: 'cp1', caso: 'k6', parceiro: 'pa1', percentual: 30, veDocumentos: true, veFinanceiro: true, expiraEm: null, em: '2026-12-01T13:00:00Z', por: 'ana@silvaprado.exemplo.br', revogadoEm: null },
+]
+/** Lançamento de repasse → parceiro. */
+const REPASSE_DEMO = new Map<string, string>()
+/** O honorário h1 é do caso da Rita Moura (k6). */
+const CASO_DO_HONORARIO: Record<string, string> = { h1: 'k6' }
+const hojeSP = () => diaSP(new Date())
+const situacaoComp = (c: CompDemo): Compartilhamento['situacao'] => {
+  const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)
+  return c.revogadoEm ? 'revogado' : !p?.ativo ? 'inativo' : c.expiraEm && c.expiraEm < hojeSP() ? 'vencido' : 'ativo'
+}
+/** Casos que o parceiro da demonstração vê agora (com o termo aceito). */
+const casosDoParceiroDemo = () => {
+  const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+  if (!p?.aceitouEm) return new Set<string>()
+  return new Set(COMPART_DEMO.filter((c) => c.parceiro === p.id && situacaoComp(c) === 'ativo').map((c) => c.caso))
+}
 const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { clienteId: string })[] = [
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
@@ -1766,6 +1793,136 @@ export function criarApiDemo(): Api {
     async expedienteSalvar(e) {
       const problema = validarExpediente(e); if (problema) throw new Error(problema)
       HORARIO_DEMO.expediente = { ...e, dias: [...new Set(e.dias)].sort() }
+    },
+    async parceiros() {
+      const gestor = ['master', 'fundador'].includes(papelDemo())
+      return PARCEIROS_DEMO.filter((p) => p.ativo || gestor).map((p) => ({ ...p, areas: [...p.areas],
+        casosAtivos: COMPART_DEMO.filter((c) => c.parceiro === p.id && situacaoComp(c) === 'ativo').length,
+        ...(gestor ? {} : { email: null, oab: null, telefone: null, percentualPadrao: null, observacao: null }) }))
+    },
+    async parceiroSalvar(p) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM cadastra parceiros.')
+      const erro = validarParceiro(p); if (erro) throw new Error(erro)
+      const email = p.email.trim().toLowerCase() || null
+      if (email && PARCEIROS_DEMO.some((x) => x.email === email && x.id !== p.id)) throw new Error('Já existe um parceiro com este e-mail.')
+      const dados = { nome: p.nome.trim(), email, oab: p.oab.trim() || null, telefone: p.telefone.replace(/\D/g, '') || null, areas: [...p.areas],
+        percentualPadrao: lerPercentual(p.percentualPadrao), observacao: p.observacao.trim() || null }
+      const x = p.id ? PARCEIROS_DEMO.find((y) => y.id === p.id) : null
+      if (p.id && !x) throw new Error('Parceiro não encontrado.')
+      if (x) { Object.assign(x, dados); auditarDemo('parceiro', 'alterou parceiro', x.id, x.nome); return x.id }
+      const id = `pa${Date.now()}`
+      PARCEIROS_DEMO.push({ id, ...dados, ativo: true, temLogin: !!email && EQUIPE_DEMO.some((m) => m.email === email && m.papel === 'parceiro'), aceitouEm: null, casosAtivos: 0 })
+      auditarDemo('parceiro', 'cadastrou parceiro', id, dados.nome)
+      return id
+    },
+    async parceiroAtivar(id, ativo) {
+      const x = PARCEIROS_DEMO.find((y) => y.id === id); if (!x) throw new Error('Parceiro não encontrado.')
+      x.ativo = ativo; auditarDemo('parceiro', ativo ? 'reativou parceiro' : 'desativou parceiro', x.id, x.nome)
+    },
+    async casoParceiros(casoId) {
+      const ver = papelDemo()
+      const gestor = ver === 'master' || ver === 'fundador'
+      if (!gestor && !(ver === 'parceiro' && casosDoParceiroDemo().has(casoId))) return []
+      return COMPART_DEMO.filter((c) => c.caso === casoId && (gestor || c.parceiro === 'pa1')).map((c) => {
+        const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)!
+        return { id: c.id, parceiroId: p.id, nome: p.nome, email: p.email, percentual: c.percentual, veDocumentos: c.veDocumentos, veFinanceiro: c.veFinanceiro,
+          expiraEm: c.expiraEm, compartilhadoEm: c.em, compartilhadoPor: c.por, revogadoEm: c.revogadoEm, situacao: situacaoComp(c), temLogin: p.temLogin,
+          ultimoAcesso: AUDITORIA_DEMO.find((a) => a.tipo === 'parceiro' && a.quem === p.email && a.alvo === casoId)?.em ?? null }
+      }).sort((a, b) => Number(!!a.revogadoEm) - Number(!!b.revogadoEm))
+    },
+    async casoCompartilhar(n) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM compartilha casos com parceiros.')
+      if (!CASOS.some((c) => c.id === n.caso)) throw new Error('Caso não encontrado.')
+      const p = PARCEIROS_DEMO.find((x) => x.id === n.parceiro); if (!p) throw new Error('Parceiro não encontrado.')
+      if (!p.ativo) throw new Error('Este parceiro está desativado. Reative no cadastro.')
+      const lista = await this.casoParceiros(n.caso)
+      const erro = validarCompartilhamento(n, hojeSP(), percentualOutros(lista, p.id)); if (erro) throw new Error(erro)
+      const pct = lerPercentual(n.percentual) ?? p.percentualPadrao
+      const x = COMPART_DEMO.find((c) => c.caso === n.caso && c.parceiro === p.id)
+      if (x) Object.assign(x, { percentual: pct, veDocumentos: n.veDocumentos, veFinanceiro: n.veFinanceiro, expiraEm: n.expiraEm || null, revogadoEm: null, ...(x.revogadoEm ? { em: new Date().toISOString() } : {}) })
+      else COMPART_DEMO.push({ id: `cp${Date.now()}`, caso: n.caso, parceiro: p.id, percentual: pct, veDocumentos: n.veDocumentos, veFinanceiro: n.veFinanceiro, expiraEm: n.expiraEm || null, em: new Date().toISOString(), por: emailDemo(), revogadoEm: null })
+      ;(HIST[n.caso] ??= []).unshift({ evento: 'parceria', de: 'compartilhado', para: p.nome, detalhe: `Compartilhado com o parceiro ${p.nome}${pct !== null ? ` (${String(pct).replace('.', ',')}%)` : ''}`, quem: 'Ana Prado', em: new Date().toISOString() })
+      auditarDemo('parceiro', `compartilhou caso com ${p.nome}`, n.caso, CASOS.find((c) => c.id === n.caso)?.cliente ?? null)
+      return { temLogin: p.temLogin }
+    },
+    async casoTirarAcesso(id, desfazer = false) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM tira o acesso de parceiros.')
+      const c = COMPART_DEMO.find((x) => x.id === id); if (!c) throw new Error('Compartilhamento não encontrado.')
+      const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)
+      c.revogadoEm = desfazer ? null : (c.revogadoEm ?? new Date().toISOString())
+      ;(HIST[c.caso] ??= []).unshift({ evento: 'parceria', de: desfazer ? 'devolvido' : 'revogado', para: p?.nome ?? null, detalhe: `${desfazer ? 'Acesso devolvido ao parceiro' : 'Acesso tirado do parceiro'} ${p?.nome ?? ''}`.trim(), quem: 'Ana Prado', em: new Date().toISOString() })
+      auditarDemo('parceiro', `${desfazer ? 'devolveu acesso de' : 'tirou acesso de'} ${p?.nome ?? ''}`, c.caso, CASOS.find((x) => x.id === c.caso)?.cliente ?? null)
+    },
+    async parceiroEstado() {
+      if (papelDemo() !== 'parceiro') return { parceiro: false }
+      const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+      return { parceiro: true, versao: 1, escritorio: 'Silva & Prado Advocacia', aceitoEm: p?.aceitouEm ?? null, casos: casosDoParceiroDemo().size }
+    },
+    async parceiroAceitar() {
+      if (papelDemo() !== 'parceiro') throw new Error('Só o parceiro aceita o termo.')
+      const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+      if (p) p.aceitouEm = new Date().toISOString()
+      auditarDemo('parceiro', 'aceitou o termo de sigilo v1', 'termo de sigilo', null)
+      if (p) ACEITE_DEMO.set(p.email, { ip: '177.20.0.10', navegador: typeof navigator !== 'undefined' ? navigator.userAgent : null })
+    },
+    async parceiroAcessos(parceiroId) {
+      const p = PARCEIROS_DEMO.find((x) => x.id === parceiroId)
+      if (!p) return []
+      const l = AUDITORIA_DEMO.filter((a) => a.quem === p.email && a.tipo === 'parceiro' && !a.acao.startsWith('aceitou o termo'))
+        .map((a): AcessoParceiro => ({ em: a.em, acao: a.acao, caso: a.alvoNome, ip: null, navegador: null }))
+      const ac = ACEITE_DEMO.get(p.email)
+      if (p.aceitouEm) l.push({ em: p.aceitouEm, acao: 'aceitou o termo de sigilo v1', caso: null, ip: ac?.ip ?? '177.20.0.10', navegador: ac?.navegador ?? 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0' })
+      return l.sort((a, b) => b.em.localeCompare(a.em))
+    },
+    async parceiroRegistrar(casoId, acao, detalhe) {
+      if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return
+      const ultima = AUDITORIA_DEMO.find((a) => a.tipo === 'parceiro' && a.alvo === casoId && a.acao === 'abriu o caso')
+      if (acao === 'abriu' && ultima && Date.now() - Date.parse(ultima.em) < 10 * 60e3) return
+      auditarDemo('parceiro', acao === 'abriu' ? 'abriu o caso' : `baixou ${detalhe?.trim() || 'documento'}`, casoId, CASOS.find((c) => c.id === casoId)?.cliente ?? null)
+    },
+    async casoComentar(casoId, texto) {
+      const t = texto.trim()
+      if (!CASOS.some((c) => c.id === casoId)) throw new Error('Caso não encontrado.')
+      if (t.length < 2) throw new Error('Escreva o comentário.')
+      if (t.length > 1000) throw new Error('Comentário com até 1.000 letras.')
+      const quem = NOMES_DEMO[emailDemo()] ?? 'Ana Prado'
+      ;(HIST[casoId] ??= []).unshift({ evento: 'comentario', de: quem, para: null, detalhe: t, quem, em: new Date().toISOString() })
+    },
+    async parceiroMinhaParte(casoId) {
+      if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return null
+      const c = COMPART_DEMO.find((x) => x.caso === casoId && x.parceiro === 'pa1')
+      if (!c?.veFinanceiro) return null
+      const doCaso = LANCAMENTOS.filter((l) => l.sentido === 'entrada' && l.honorarioId && CASO_DO_HONORARIO[l.honorarioId] === casoId)
+      const pct = (c.percentual ?? 0) / 100
+      const soma = (xs: Lancamento[]) => Math.round(xs.reduce((s2, l) => s2 + l.valor, 0) * pct * 100) / 100
+      return { percentual: c.percentual, recebido: soma(doCaso.filter((l) => l.pagoEm)), aReceber: soma(doCaso.filter((l) => !l.pagoEm)),
+        repassado: LANCAMENTOS.filter((l) => REPASSE_DEMO.get(l.id) === 'pa1' && l.pagoEm).reduce((s2, l) => s2 + l.valor, 0) }
+    },
+    async parceriasRateio(de, ate) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Sem acesso a esta área. Peça ao administrador do escritório.')
+      const noPeriodo = (l: Lancamento) => !!l.pagoEm && l.pagoEm >= de && l.pagoEm <= ate
+      return PARCEIROS_DEMO.map((p) => {
+        const casos = COMPART_DEMO.filter((c) => c.parceiro === p.id).map((c) => {
+          const entrou = LANCAMENTOS.filter((l) => l.sentido === 'entrada' && l.honorarioId && CASO_DO_HONORARIO[l.honorarioId] === c.caso && noPeriodo(l)).reduce((s2, l) => s2 + l.valor, 0)
+          return { casoId: c.caso, cliente: CASOS.find((x) => x.id === c.caso)?.cliente ?? null, percentual: c.percentual, entrou, parte: Math.round(entrou * (c.percentual ?? 0)) / 100, ativo: !c.revogadoEm }
+        })
+        const repassado = LANCAMENTOS.filter((l) => REPASSE_DEMO.get(l.id) === p.id && noPeriodo(l)).reduce((s2, l) => s2 + l.valor, 0)
+        const comValor = casos.filter((c) => c.entrou > 0)
+        return { visivel: comValor.length > 0 || casos.some((c) => c.ativo) || repassado > 0,
+          r: { parceiroId: p.id, nome: p.nome, telefone: p.telefone, entrou: comValor.reduce((s2, c) => s2 + c.entrou, 0), parte: comValor.reduce((s2, c) => s2 + c.parte, 0), repassado,
+            casos: comValor.map(({ ativo: _a, ...c }) => c) } }
+      }).filter((x) => x.visivel).map((x) => x.r).sort((a, b) => a.nome.localeCompare(b.nome))
+    },
+    async parceriaRepasse(r) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Sem acesso para lançar no financeiro. Peça ao administrador do escritório.')
+      const erro = validarRepasse(r, hojeSP()); if (erro) throw new Error(erro)
+      const p = PARCEIROS_DEMO.find((x) => x.id === r.parceiro); if (!p) throw new Error('Parceiro não encontrado.')
+      if (travado(r.data)) throw new Error(`O mês de ${r.data.slice(5, 7)}/${r.data.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
+      const id = `l${Date.now()}`
+      LANCAMENTOS.push({ id, sentido: 'saida', etiqueta: 'Repasse a parceiro', titulo: `Repasse a ${p.nome}`, descricao: r.descricao.trim() || null, valor: lerValor(r.valor)!,
+        vencimento: r.data, pagoEm: r.data, clienteId: null, cliente: null, telefone: null, honorarioId: null })
+      REPASSE_DEMO.set(id, p.id)
+      auditarDemo('financeiro', 'lançou repasse a parceiro', id, p.nome)
     },
     async acessoLivreHorario(email, livre) {
       if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
