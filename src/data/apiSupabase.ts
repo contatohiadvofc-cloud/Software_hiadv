@@ -583,21 +583,33 @@ export function criarApiSupabase(url: string, chave: string): Api {
       }
     },
     async cliente(id): Promise<ClienteFicha> {
+      // A ficha abre com os dados do cliente; casos, processos e tarefas são extras:
+      // se um deles falhar, a ficha abre assim mesmo (antes uma falha só derrubava a tela toda).
+      const extra = <T,>(nome: string, r: { data: T | null; error: PostgrestError | null; status?: number }): T | null => {
+        if (!r.error) return r.data
+        if (r.status === 401 || r.error.code === 'PGRST301' || /JWT/i.test(r.error.message)) throw new SessaoExpirada()
+        console.warn(`[ficha do cliente] ${nome} não carregou:`, r.error.code, r.error.message)
+        return null
+      }
       const [c, cs, ps, ts] = await Promise.all([
         sb.from('clientes').select('id, nome, telefone, origem, criado_em, codigo, cpf, email').eq('id', id).maybeSingle()
+          // 42501: na produção o papel authenticated não pode ler a coluna "codigo" (permissão por coluna); lê sem ela
+          .then((r) => (r.error?.code === '42501' ? sb.from('clientes').select('id, nome, telefone, origem, criado_em, cpf, email').eq('id', id).maybeSingle() : r))
           .then((r) => (faltaNoBanco(r.error) ? sb.from('clientes').select('id, nome, telefone, origem, criado_em').eq('id', id).maybeSingle() : r)),
         sb.from('casos').select('id, via, status, produto').eq('cliente_id', id).is('arquivado_em', null).order('criado_em', { ascending: false })
           .then((r) => (faltaNoBanco(r.error) ? sb.from('casos').select('id, via, status, produto').eq('cliente_id', id).order('criado_em', { ascending: false }) : r)),
-        sb.from('processos').select('id, numero_cnj, classe, orgao_julgador, ativo').eq('cliente_id', id).order('criado_em', { ascending: false }),
+        sb.from('processos').select('id, numero_cnj, classe, orgao_julgador, ativo').eq('cliente_id', id).order('criado_em', { ascending: false })
+          .then((r) => (faltaNoBanco(r.error) ? sb.from('processos').select('id, numero_cnj, classe, orgao_julgador').eq('cliente_id', id) : r)),
         sb.from('tarefas').select('id, titulo, detalhe, prazo, prazo_fatal, responsavel').eq('cliente_id', id).eq('status', 'aberta').limit(100),
       ])
+      if (c.error && /invalid input syntax for type uuid|22P02/i.test(`${c.error.code} ${c.error.message}`)) throw new Error('O endereço deste cliente está errado: o código dele não é válido.')
       const cl = verificar(c)
-      if (!cl) throw new Error('Cliente não encontrado.')
+      if (!cl) throw new Error('Cliente não encontrado. Ele pode ter sido arquivado, excluído ou ser de outro escritório.')
       return {
         cliente: lerClienteRpc({ ...cl, id }),
-        casos: (verificar(cs) ?? []).map((x) => ({ id: x.id as string, area: String(x.via ?? ''), status: String(x.status ?? ''), produto: (x.produto as string) ?? null })),
-        processos: (verificar(ps) ?? []).map((x) => ({ id: x.id as string, numeroCnj: (x.numero_cnj as string) ?? null, classe: (x.classe as string) ?? null, orgao: (x.orgao_julgador as string) ?? null, ativo: x.ativo !== false })),
-        tarefas: (verificar(ts) ?? []).map((t) => ({ id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null, prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, interno: internoDe(t.prazo, t.prazo_fatal), responsavel: (t.responsavel as string) ?? null })),
+        casos: (extra('casos', cs) ?? []).map((x) => ({ id: x.id as string, area: String(x.via ?? ''), status: String(x.status ?? ''), produto: (x.produto as string) ?? null })),
+        processos: ((extra('processos', ps) ?? []) as Array<Record<string, unknown>>).map((x) => ({ id: x.id as string, numeroCnj: (x.numero_cnj as string) ?? null, classe: (x.classe as string) ?? null, orgao: (x.orgao_julgador as string) ?? null, ativo: x.ativo !== false })),
+        tarefas: (extra('tarefas', ts) ?? []).map((t) => ({ id: t.id as string, titulo: t.titulo as string, detalhe: (t.detalhe as string) ?? null, prazo: ((t.prazo_fatal ?? t.prazo) as string | null) ?? null, fatal: !!t.prazo_fatal, interno: internoDe(t.prazo, t.prazo_fatal), responsavel: (t.responsavel as string) ?? null })),
       }
     },
     async agenda(): Promise<Compromisso[]> {
