@@ -10,7 +10,8 @@
 --   O MCP (pacote API + MCP) é a etapa 2 e usa estas mesmas funções.
 --
 --   Escrita na versão 1: criar tarefa e anotar no caso. Nada apaga, nada fala com o cliente, nada mexe em cobrança.
---   Tudo o que entra pela API leva origem 'api' e aparece na auditoria e na linha do tempo do caso.
+--   Tudo o que entra pela API fica com criado_por 'api:<prefixo da chave>' (tarefas.origem só aceita 'auto' e 'equipe',
+--   então a tarefa entra como 'equipe') e aparece na auditoria e na linha do tempo do caso.
 --
 -- COMO APLICAR (SQL Editor do Supabase, primeiro no projeto de TESTE lanhi-teste, com dados fictícios):
 --   1. Rode este arquivo inteiro de uma vez. É idempotente: pode rodar de novo sem estragar nada.
@@ -366,8 +367,8 @@ begin
   end if;
 
   if p_acao = 'tarefa_criar' then
-    insert into public.tarefas (tipo, titulo, detalhe, cliente_id, processo_id, caso_id, responsavel, prazo, prazo_fatal, status, origem, escritorio_id)
-      values ('outro', v_titulo, v_det, v_cli, k.processo_id, k.id, v_resp, coalesce(v_prazo, v_fatal), v_fatal, 'aberta', 'api', esc)
+    insert into public.tarefas (tipo, titulo, detalhe, cliente_id, processo_id, caso_id, responsavel, prazo, prazo_fatal, status, origem, criado_por, escritorio_id)
+      values ('outro', v_titulo, v_det, v_cli, k.processo_id, k.id, v_resp, coalesce(v_prazo, v_fatal), v_fatal, 'aberta', 'equipe', quem, esc)
       returning id into v_id;
     if k.id is not null then
       begin perform public.caso_log(k.id, 'tarefa', 'criada pela API', null, left('Tarefa criada pela API: ' || v_titulo, 600));

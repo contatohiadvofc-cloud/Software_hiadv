@@ -18,7 +18,7 @@ create table public.casos (id uuid primary key, escritorio_id uuid, cliente_id u
 create table public.casos_historico (id bigserial, caso_id uuid, em timestamptz default now(), evento text, de text, para text, detalhe text);
 create table public.movimentacoes (id bigserial, processo_id uuid, nome text, complemento text, data_hora timestamptz);
 create table public.tarefas (id uuid primary key default gen_random_uuid(), escritorio_id uuid, tipo text, titulo text, detalhe text, status text default 'aberta',
-  prazo date, prazo_fatal date, responsavel text, cliente_id uuid, processo_id uuid, caso_id uuid, origem text, chave text, criado_em timestamptz default now(), arquivado_em timestamptz);
+  prazo date, prazo_fatal date, responsavel text, cliente_id uuid, processo_id uuid, caso_id uuid, origem text not null default 'equipe' check (origem in ('auto', 'equipe')), chave text, criado_por text, criado_em timestamptz default now(), arquivado_em timestamptz);
 create table public.pericias (id uuid primary key, escritorio_id uuid, cliente_id uuid, caso_id uuid, tipo text, data_hora timestamptz, local text, responsavel text, status text);
 create table public.audiencias (id uuid primary key, escritorio_id uuid, cliente_id uuid, caso_id uuid, tipo text, data_hora timestamptz, local text, responsavel text, status text);
 create table public.fin_lancamentos (id uuid primary key, escritorio_id uuid, titulo text, valor numeric, sentido text, vencimento date, pago_em date);
