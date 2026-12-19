@@ -514,3 +514,9 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 - [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
 - [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
 - [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.
+
+## Topo, menu recolhível e Seu dia (19/12/2026)
+
+- [x] Topo (PR 61): busca em cima, abas internas numa faixa clara abaixo, seta de voltar no começo das abas (Voltar grande só no celular).
+- [x] Menu da esquerda recolhe para só ícones (áreas com sigla) e volta com ícone e texto; escolha guardada no aparelho (`hiadv-menu-recolhido`).
+- [x] Seu dia: contadores numa faixa só, ações de "Precisa de atenção" em texto, casos parados agrupados, agenda acima do calendário, "Modo foco" ao lado da saudação, "Como vai o escritório" recolhido (`hiadv-seu-dia-gestao`), botão de tema saiu do topo (fica no menu da conta).
