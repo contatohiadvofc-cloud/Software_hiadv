@@ -65,7 +65,7 @@ export function Aderir() {
 
         {etapa === 'inicio' && (
           <section className="ad-inicio" aria-labelledby="ad-titulo">
-            {busca.previa === 'usada' && <p className="ad-nota" role="status">Você já fez a prévia hoje neste aparelho. O próximo passo é o teste de 90 dias, com os dados do seu escritório e sem perder nada ao contratar.</p>}
+            {busca.previa === 'usada' && <p className="ad-nota" role="status">Você já fez a prévia hoje neste aparelho. O próximo passo é o teste de 30 dias, com os dados do seu escritório e sem perder nada ao contratar.</p>}
             <h1 id="ad-titulo">Qual HiAdv combina com o seu escritório?</h1>
             <p>Cinco perguntas, menos de um minuto. No fim você vê o plano recomendado, o que ele inclui e pede a adesão. Quem libera o acesso é a equipe do HiAdv, pelo WhatsApp.</p>
             <button type="button" className="ad-botao ad-botao-claro" onClick={() => setEtapa(0)}>Começar</button>
@@ -124,7 +124,7 @@ export function Aderir() {
               </div>
               <h3 className="ad-sub">O que o {p.nome} inclui</h3>
               <ul className="ad-inclui">{p.destaques.map((d) => <li key={d}>{d}</li>)}</ul>
-              <p className="ad-dica">{p.limites}. Teste grátis de 90 dias com tudo liberado. Sem cartão para começar.</p>
+              <p className="ad-dica">{p.limites}. Teste grátis de 30 dias com tudo liberado. Sem cartão para começar.</p>
               {p.id !== IMPLANTACAO.plano && <p className="ad-dica">A configuração é pelo Manual, no seu ritmo, e a migração da sua planilha de clientes é gratuita.</p>}
             </section>
 

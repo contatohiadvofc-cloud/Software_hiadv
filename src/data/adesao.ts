@@ -58,8 +58,8 @@ export const PLANOS: Plano[] = [
     destaques: ['O mesmo que o Sênior'] },
 ]
 
-/** Teste grátis: 90 dias com tudo do Sênior (sem o Pacote Sara), até 60 processos, 1 gestor e 2 pessoas da equipe. */
-export const TESTE = { dias: 90, processos: 60, gestores: 1, colaboradores: 2, plano: 'senior' as PlanoId }
+/** Teste grátis: 30 dias com tudo do Sênior (sem o Pacote Sara), até 60 processos, 1 gestor e 2 pessoas da equipe. */
+export const TESTE = { dias: 30, processos: 60, gestores: 1, colaboradores: 2, plano: 'senior' as PlanoId }
 
 /** Quantas pessoas cabem numa chamada de voz ou vídeo: o total de acessos do plano (no Master, o contratado). */
 export function limiteChamada(plano: PlanoId | null | undefined, contratado?: number | null): number {

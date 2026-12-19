@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('o site de apresentação abre em hiadv.com.br e leva ao questionário e ao acesso', async ({ page }) => {
   await page.goto('/?ref=ABC2345')
   await expect(page.getByRole('heading', { level: 1, name: 'Intimação vira prazo. Prazo vira tarefa.' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Testar grátis por 90 dias' })).toHaveAttribute('href', '/aderir?ref=ABC2345')
+  await expect(page.getByRole('link', { name: 'Testar grátis por 30 dias' })).toHaveAttribute('href', '/aderir?ref=ABC2345')
   await expect(page.getByRole('link', { name: 'Calcular um prazo agora' })).toHaveAttribute('href', '#prazo')
   await expect(page.getByRole('link', { name: 'Falar com o HiAdv no WhatsApp' })).toHaveAttribute('href', /wa\.me\/5549999730572/)
   await page.getByRole('link', { name: 'Entrar', exact: true }).first().click()
