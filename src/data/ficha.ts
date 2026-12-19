@@ -32,6 +32,7 @@ export function textoEvento(h: EventoHistorico): string {
   if (h.evento === 'marco' && h.de === 'protocolo') return `Protocolo registrado: ${h.detalhe ?? ''}`.trim()
   if (h.evento === 'exigencia') return `Exigência registrada (prazo fatal ${dataBR(h.para)}): ${h.detalhe ?? ''}`
   if (h.evento === 'via' && h.para) return `Aberto um caso novo na via “${h.para}”${h.detalhe?.includes(' · ') ? ` (${h.detalhe.split(' · ').slice(1).join(' · ')})` : ''}`
+  if (h.evento === 'comentario' && h.detalhe) return h.de ? `${h.de}: ${h.detalhe}` : h.detalhe
   if (h.evento === 'checklist') return h.para === 'desmarcado' ? 'Desmarcou um item do checklist' : 'Marcou um item do checklist'
   if (h.detalhe) return h.detalhe
   return h.evento.charAt(0).toUpperCase() + h.evento.slice(1)

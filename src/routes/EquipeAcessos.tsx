@@ -17,6 +17,7 @@ import {
 } from '../data/permissoes'
 import { NOMES_VER_COMO, definirPapelDemo, emDemo, papelDemo, type PapelDemo } from '../lib/verComo'
 import { HorarioAcesso, useHorarioEscritorio } from './HorarioAcesso'
+import { podeExcluirMembro, quemRecebe } from '../data/exclusao'
 import './acessos.css'
 
 type PapelEditavel = AjusteMembro['papel']
@@ -192,6 +193,55 @@ function Convidar({ membros, escritorioId, aoFechar }: { membros: MembroAcesso[]
   )
 }
 
+/** Excluir de vez quem já está desativado (hiadv85). As tarefas abertas passam para alguém antes. */
+function ExcluirMembro({ membro, membros, escritorioId, aoFechar }: { membro: MembroAcesso; membros: MembroAcesso[]; escritorioId?: string; aoFechar: () => void }) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const previa = useQuery({ queryKey: ['exclusao-previa', membro.email, escritorioId], queryFn: () => api.acessoExclusaoPrevia(membro.email, escritorioId) })
+  const opcoes = quemRecebe(membros, membro.email)
+  const [para, setPara] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const tarefas = previa.data?.tarefas ?? 0
+  const excluir = useMutation({
+    mutationFn: () => api.acessoExcluir(membro.email, tarefas > 0 ? para : null, escritorioId),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['acessos-equipe'] }); qc.invalidateQueries({ queryKey: ['equipe'] }); qc.invalidateQueries({ queryKey: ['tarefas'] })
+      const quem = opcoes.find((o) => o.email === para)?.nome
+      toast(r.tarefas > 0 && quem ? `${membro.nome} foi excluído(a). ${r.tarefas === 1 ? 'A tarefa aberta passou' : `As ${r.tarefas} tarefas abertas passaram`} para ${quem}.` : `${membro.nome} foi excluído(a).`)
+      aoFechar()
+    },
+    onError: (e) => setErro(e instanceof Error ? e.message : 'Não foi possível excluir.'),
+  })
+  function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (tarefas > 0 && !para) { setErro('Escolha quem vai receber as tarefas abertas.'); return }
+    excluir.mutate()
+  }
+  return (
+    <Dialog open onOpenChange={(v) => !v && aoFechar()} title={`Excluir ${membro.nome}?`}>
+      <form className="ac-form" onSubmit={enviar}>
+        <p>O login de {membro.nome} é apagado e o e-mail fica livre para um convite novo. O nome continua nas tarefas, conversas e na auditoria, marcado como conta excluída, porque esse histórico é do escritório.</p>
+        {previa.isLoading && <Carregando texto="Conferindo as tarefas abertas…" />}
+        {previa.isSuccess && previa.data === null && <p className="ac-aviso" role="note">A exclusão ainda não foi ligada no servidor. Por enquanto, a pessoa fica só desativada.</p>}
+        {tarefas > 0 && (
+          <label className="ac-campo"><span>{tarefas === 1 ? 'Passar a tarefa aberta para' : `Passar as ${tarefas} tarefas abertas para`}</span>
+            <select className="hv-input" value={para} onChange={(e) => { setPara(e.target.value); setErro(null) }}>
+              <option value="">Escolha uma pessoa</option>
+              {opcoes.map((o) => <option key={o.email} value={o.email}>{o.nome}</option>)}
+            </select>
+          </label>
+        )}
+        {erro && <p className="ac-erro" role="alert">{erro}</p>}
+        <div className="ac-botoes">
+          <Button variant="secondary" onClick={aoFechar}>Cancelar</Button>
+          <Button type="submit" variant="danger" loading={excluir.isPending} disabled={previa.isLoading || previa.data === null}>Excluir</Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
 export function VerComo() {
   const [atual, setAtual] = useState<PapelDemo>(papelDemo)
   return (
@@ -223,6 +273,7 @@ export function EquipeAcessos({ escritorioId }: { escritorioId?: string }) {
   const [editando, setEditando] = useState<MembroAcesso | null>(null)
   const [convidando, setConvidando] = useState(false)
   const [desativar, setDesativar] = useState<MembroAcesso | null>(null)
+  const [excluindo, setExcluindo] = useState<MembroAcesso | null>(null)
   const ativo = useMutation({
     mutationFn: ({ m, v }: { m: MembroAcesso; v: boolean }) => api.acessoAtivo(m.email, v, escritorioId),
     onSuccess: (_r, { m, v }) => {
@@ -276,6 +327,7 @@ export function EquipeAcessos({ escritorioId }: { escritorioId?: string }) {
                     {m.ativo
                       ? <Button size="sm" variant="ghost" onClick={() => setDesativar(m)} aria-label={`Desativar ${m.nome}`}>Desativar</Button>
                       : <Button size="sm" variant="ghost" loading={ativo.isPending} onClick={() => ativo.mutate({ m, v: true })} aria-label={`Reativar ${m.nome}`}>Reativar</Button>}
+                    {podeExcluirMembro(m, acesso?.email) && <Button size="sm" variant="ghost" className="ac-excluir" onClick={() => setExcluindo(m)} aria-label={`Excluir ${m.nome}`}>Excluir</Button>}
                   </>}
                 </div>
               </li>
@@ -284,10 +336,11 @@ export function EquipeAcessos({ escritorioId }: { escritorioId?: string }) {
         </ul>
       )}
       {editando && <EditarMembro membro={editando} membros={membros} escritorioId={escritorioId} aoFechar={() => setEditando(null)} />}
+      {excluindo && <ExcluirMembro membro={excluindo} membros={membros} escritorioId={escritorioId} aoFechar={() => setExcluindo(null)} />}
       {convidando && <Convidar membros={membros} escritorioId={escritorioId} aoFechar={() => setConvidando(false)} />}
       <Dialog open={!!desativar} onOpenChange={(v) => !v && setDesativar(null)} title={`Desativar ${desativar?.nome ?? ''}?`}>
         <div className="ac-form">
-          <p>A pessoa deixa de entrar no HiAdv neste escritório. Nada é apagado: tarefas, conversas e o histórico continuam guardados, e dá para reativar quando quiser.</p>
+          <p>A pessoa deixa de entrar no HiAdv neste escritório. Nada é apagado: tarefas, conversas e o histórico continuam guardados, e dá para reativar quando quiser. Depois de desativada, aparece também o botão Excluir, para tirar a conta de vez.</p>
           <div className="ac-botoes">
             <Button variant="secondary" onClick={() => setDesativar(null)}>Cancelar</Button>
             <Button variant="danger" onClick={confirmarDesativar}>Desativar</Button>

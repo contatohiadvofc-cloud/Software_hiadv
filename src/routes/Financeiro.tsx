@@ -22,6 +22,7 @@ import { usePermissoes } from '../lib/acessos'
 import { useRecursos } from '../data/consultas'
 import { descricaoNota, mesFechado, motivoSemNota, notaCancelavel, notaViva, opcoesCategoria, resumoNota, type NotaParcela, type NotasFin } from '../data/financeiroContabil'
 import { FinanceiroContabil } from './FinanceiroContabil'
+import { RateioParcerias, useParceiros } from './Parceiros'
 import { CampoData } from '../design/components/CampoData'
 
 function useInvalidarFinanceiro() {
@@ -271,10 +272,14 @@ export function Financeiro() {
   const q = useQuery({ queryKey: ['financeiro', perfil?.escritorioId, mes], queryFn: () => api.finLista(de, ate), enabled: !!perfil && gestor })
   const cobs = useQuery({ queryKey: ['fin-cobrancas', perfil?.escritorioId, mes], queryFn: () => api.finCobrancas(de, ate), enabled: !!perfil && gestor })
   const porLancamento = useMemo(() => new Map((cobs.data?.itens ?? []).map((c) => [c.lancamentoId, c])), [cobs.data])
-  const [aba, setAba] = useState<'lancamentos' | 'dre'>('lancamentos')
+  const [aba, setAba] = useState<'lancamentos' | 'dre' | 'parcerias'>('lancamentos')
+  // Banco sem o hiadv84: a aba Parcerias não aparece.
+  const parc = useParceiros(!!perfil && gestor)
+  const temParcerias = parc.isSuccess
   // Banco sem o hiadv70 (categorias null): a aba do DRE não aparece.
   const cats = useQuery({ queryKey: ['fin-categorias', perfil?.escritorioId], queryFn: () => api.finCategorias(), enabled: !!perfil && gestor })
   const temDre = Array.isArray(cats.data)
+  const verLanc = aba === 'lancamentos' || (aba === 'dre' && !temDre) || (aba === 'parcerias' && !temParcerias)
   const notas = useQuery({ queryKey: ['fin-notas', perfil?.escritorioId, mes], queryFn: () => api.finNotas(de, ate), enabled: !!perfil && gestor })
   const notaPor = useMemo(() => new Map((notas.data?.itens ?? []).map((n) => [n.lancamentoId, n])), [notas.data])
   const fech = useQuery({ queryKey: ['fin-fechamentos', perfil?.escritorioId, mes.slice(0, 4)], queryFn: () => api.finFechamentos(`${mes.slice(0, 4)}-01-01`, `${mes.slice(0, 4)}-12-31`), enabled: !!perfil && gestor })
@@ -325,16 +330,18 @@ export function Financeiro() {
         <Button size="sm" variant="ghost" aria-label="Próximo mês" onClick={() => setMes(mesVizinho(mes, 1))}>›</Button>
         {mesFechado(fechados, mes) && <span className="fin-selo">Fechado</span>}
       </div>
-      {temDre && (
+      {(temDre || temParcerias) && (
         <div className="segmentos fin-abas" role="group" aria-label="Visão do Financeiro">
-          <button type="button" aria-pressed={aba === 'lancamentos'} onClick={() => setAba('lancamentos')}>Lançamentos</button>
-          <button type="button" aria-pressed={aba === 'dre'} onClick={() => setAba('dre')}>DRE e fechamento</button>
+          <button type="button" aria-pressed={verLanc} onClick={() => setAba('lancamentos')}>Lançamentos</button>
+          {temDre && <button type="button" aria-pressed={aba === 'dre'} onClick={() => setAba('dre')}>DRE e fechamento</button>}
+          {temParcerias && <button type="button" aria-pressed={aba === 'parcerias'} onClick={() => setAba('parcerias')}>Parcerias</button>}
         </div>
       )}
       {temDre && aba === 'dre' && <FinanceiroContabil mes={mes} hoje={hoje} />}
+      {temParcerias && aba === 'parcerias' && <RateioParcerias de={de} ate={ate} nomeMes={nomeDoMes(mes)} />}
 
-      {(aba === 'lancamentos' || !temDre) && q.isError && <Panel><ErrorState onRetry={() => q.refetch()} /></Panel>}
-      {(aba === 'lancamentos' || !temDre) && q.isSuccess && (
+      {verLanc && q.isError && <Panel><ErrorState onRetry={() => q.refetch()} /></Panel>}
+      {verLanc && q.isSuccess && (
         <>
           <Indicadores rotulo={`Resumo de ${nomeDoMes(mes)}`} itens={cartoes.map(([rot, v, tom]) => ({ id: rot, rotulo: rot, valor: moeda(v), tom: tom && v > 0 ? 'risco' as const : undefined }))} />
           {r.atrasados.length > 0 && (
@@ -363,7 +370,7 @@ export function Financeiro() {
           </Panel>
         </>
       )}
-      {(aba === 'lancamentos' || !temDre) && q.isLoading && <Carregando texto="Carregando…" />}
+      {verLanc && q.isLoading && <Carregando texto="Carregando…" />}
 
       <NovoHonorarioDialog aberto={dialogo === 'contrato'} aoFechar={() => setDialogo(null)} />
       <NovoLancamentoDialog aberto={dialogo === 'lancamento'} aoFechar={() => setDialogo(null)} />

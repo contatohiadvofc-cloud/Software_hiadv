@@ -20,6 +20,7 @@ import { PRESETS, limitarMatriz, type MembroAcesso } from './permissoes'
 import { papelDemo } from '../lib/verComo'
 import { expirado, filtrarAuditoria, type ItemLixeira, type RegistroAuditoria, type TipoLixeira } from './lixeira'
 import { EXPEDIENTE_PADRAO, validarExpediente, type HorarioEscritorio } from './horario'
+import { lerPercentual, percentualOutros, validarCompartilhamento, validarParceiro, validarRepasse, type AcessoParceiro, type Compartilhamento, type Parceiro } from './parceiros'
 import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLancamento, vencimentoBoleto, type CobrancaParcela, type Honorario, type Lancamento } from './financeiro'
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
@@ -50,11 +51,16 @@ import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
+import { escolher, validarDistribuicao, type Distribuicao } from './distribuicao'
+import { nomeConfere, nomeNaEquipe, type TestesCentral } from './exclusao'
 import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
+import { validarNovaChave, type ChaveApi } from './apiPublica'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 /** Horário de acesso da demonstração: começa desligado, como no servidor. */
+/** Chaves da API pública no modo demonstração (nada sai do navegador). */
+const CHAVES_API_DEMO: ChaveApi[] = []
 const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
 
 const EQUIPE_DEMO: MembroAcesso[] = [
@@ -62,11 +68,24 @@ const EQUIPE_DEMO: MembroAcesso[] = [
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
   { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis', papel: 'colaborador', fundador: false, ativo: true, preset: 'estagiario', permissoes: PRESETS.estagiario.matriz, ultimoAcesso: null },
   { email: 'paulo@parceiro.exemplo.br', nome: 'Paulo Nunes', papel: 'parceiro', fundador: false, ativo: true, preset: 'leitura', permissoes: limitarMatriz('parceiro', PRESETS.leitura.matriz), ultimoAcesso: null },
+  { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza', papel: 'colaborador', fundador: false, ativo: false, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-10-02T14:20:00Z' },
 ]
+/** Pessoas excluídas (hiadv85): somem de Equipe e acessos e ficam com "(conta excluída)" no histórico. */
+const EXCLUIDOS_DEMO = new Set<string>()
+/** Escritórios de teste da Central (hiadv85). */
+const TESTES_DEMO: TestesCentral = {
+  parados: [
+    { id: 'teste-rocha', nome: 'Rocha Advocacia (demonstração)', cidade: 'Chapecó/SC', situacao: 'teste', testeAte: new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10), ultimoUso: new Date(Date.now() - 60 * 864e5).toISOString(), pessoas: 2, clientes: 3 },
+    { id: 'teste-lopes', nome: 'Lopes & Faria (demonstração)', cidade: 'Concórdia/SC', situacao: 'suspenso', testeAte: new Date(Date.now() - 12 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 },
+  ],
+  excluidos: [
+    { id: 'teste-mattos', nome: 'Mattos Advogados (demonstração)', cidade: 'Joaçaba/SC', excluidoEm: new Date(Date.now() - 62 * 864e5).toISOString(), excluidoPor: 'felipe@hiadv.exemplo.br', apagarEm: new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10) },
+  ],
+}
 const hojeDemo = () => new Date().toISOString().slice(0, 10)
 const LEADS: Lead[] = [
-  { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString() },
-  { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString() },
+  { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString(), distribuicao: 'vez' },
+  { id: 'ld2', nome: 'Paula Rech', telefone: '49999220002', origem: 'Indicação', area: 'trabalhista', assunto: 'Horas extras sem pagamento.', etapa: 'conversa', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), clienteId: null, criadoEm: new Date(Date.now() - 5 * 864e5).toISOString(), distribuicao: 'retorno:40' },
   { id: 'ld3', nome: 'Sérgio Batista', telefone: null, origem: 'Site', area: 'judicial', assunto: 'Auxílio-doença negado.', etapa: 'proposta', motivoPerda: null, responsavel: null, proximoContato: null, clienteId: null, criadoEm: new Date(Date.now() - 9 * 864e5).toISOString() },
 ]
 const diasAtras = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
@@ -234,6 +253,8 @@ function emailDemo(): string {
   const v = papelDemo()
   return v === 'fundador' ? 'fundador@hiadv.exemplo.br' : v === 'colaborador' ? MARCOS : v === 'parceiro' ? 'paulo@parceiro.exemplo.br' : ANA
 }
+/** Prova do aceite do termo na demo (IP e navegador), por e-mail do parceiro. */
+const ACEITE_DEMO = new Map<string | null, { ip: string; navegador: string | null }>()
 function auditarDemo(tipo: string, acao: string, alvo: string, alvoNome: string | null) {
   const quem = emailDemo()
   AUDITORIA_DEMO.unshift({ em: new Date().toISOString(), quem, nome: NOMES_DEMO[quem] ?? quem, tipo, acao, alvo, alvoNome })
@@ -270,6 +291,30 @@ const grupoDe = (l: Lancamento): GrupoDre => categoriaDe(l)?.grupo ?? (l.sentido
 const travado = (d: string | null) => !!d && FECHAMENTOS_DEMO.some((f) => f.mes === d.slice(0, 7))
 /** Boletos da demonstração: nada sai do aparelho; o link aponta para a página do Asaas sandbox só como exemplo. */
 const COBRANCAS_DEMO: CobrancaParcela[] = []
+/** hiadv84 na demonstração: o Paulo (parceiro com login, previdenciário) tem a Rita Moura; a Marina ainda não entra no HiAdv. */
+const PARCEIROS_DEMO: Parceiro[] = [
+  { id: 'pa1', nome: 'Paulo Nunes', email: 'paulo@parceiro.exemplo.br', oab: 'OAB/SC 98.765', telefone: '49999220001', areas: ['administrativo', 'judicial'], percentualPadrao: 30, observacao: 'Perícias e audiências na região de Chapecó.', ativo: true, temLogin: true, aceitouEm: null, casosAtivos: 0 },
+  { id: 'pa2', nome: 'Marina Costa', email: 'marina@costa.exemplo.br', oab: 'OAB/SC 45.321', telefone: '49999220002', areas: ['trabalhista'], percentualPadrao: 40, observacao: null, ativo: true, temLogin: false, aceitouEm: null, casosAtivos: 0 },
+]
+type CompDemo = { id: string; caso: string; parceiro: string; percentual: number | null; veDocumentos: boolean; veFinanceiro: boolean; expiraEm: string | null; em: string; por: string; revogadoEm: string | null }
+const COMPART_DEMO: CompDemo[] = [
+  { id: 'cp1', caso: 'k6', parceiro: 'pa1', percentual: 30, veDocumentos: true, veFinanceiro: true, expiraEm: null, em: '2026-12-01T13:00:00Z', por: 'ana@silvaprado.exemplo.br', revogadoEm: null },
+]
+/** Lançamento de repasse → parceiro. */
+const REPASSE_DEMO = new Map<string, string>()
+/** O honorário h1 é do caso da Rita Moura (k6). */
+const CASO_DO_HONORARIO: Record<string, string> = { h1: 'k6' }
+const hojeSP = () => diaSP(new Date())
+const situacaoComp = (c: CompDemo): Compartilhamento['situacao'] => {
+  const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)
+  return c.revogadoEm ? 'revogado' : !p?.ativo ? 'inativo' : c.expiraEm && c.expiraEm < hojeSP() ? 'vencido' : 'ativo'
+}
+/** Casos que o parceiro da demonstração vê agora (com o termo aceito). */
+const casosDoParceiroDemo = () => {
+  const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+  if (!p?.aceitouEm) return new Set<string>()
+  return new Set(COMPART_DEMO.filter((c) => c.parceiro === p.id && situacaoComp(c) === 'ativo').map((c) => c.caso))
+}
 const HONORARIOS: (Omit<Honorario, 'recebido' | 'aReceber' | 'atrasado'> & { clienteId: string })[] = [
   { id: 'h1', clienteId: 'c1', tipo: 'misto', descricao: 'Auxílio-acidente: entrada + êxito', valorFixo: 3000, parcelas: 6, percentualExito: 30, status: 'ativo', criadoEm: '2026-09-01T12:00:00Z' },
 ]
@@ -355,6 +400,21 @@ const MENCOES_DEMO: Mencao[] = [
   { id: 'mc3', origem: 'conversa', origemId: 'cv-equipe', de: 'marcos@silvaprado.exemplo.br', deNome: 'Marcos Lima', titulo: 'Equipe Silva & Prado', trecho: '@anaprado a perícia do Paulo foi remarcada para quinta às 14h.', criadoEm: new Date(Date.now() - 2 * 864e5).toISOString(), lidaEm: new Date(Date.now() - 2 * 864e5).toISOString() },
 ]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
+let DIST_DEMO: Omit<Distribuicao, 'pessoas' | 'agora' | 'expediente'> & { pessoas: Array<Pick<Distribuicao['pessoas'][number], 'email' | 'incluida' | 'horario'>> } | null = null
+function distribuicaoDemo(): Distribuicao {
+  const abertas = (email: string) => LEADS.filter((l) => l.responsavel === email && ['novo', 'conversa', 'proposta'].includes(l.etapa)).length
+  const salvo = DIST_DEMO
+  const ordem = salvo ? [...salvo.pessoas.map((p) => p.email), ...EQUIPE.map((p) => p.email).filter((e) => !salvo.pessoas.some((p) => p.email === e))] : EQUIPE.map((p) => p.email)
+  const pessoas = ordem.map((email) => {
+    const s = salvo?.pessoas.find((p) => p.email === email)
+    return { email, nome: EQUIPE.find((p) => p.email === email)?.nome ?? email, incluida: salvo ? !!s?.incluida : true, horario: s?.horario ? { ...s.horario, dias: [...s.horario.dias] } : null, abertas: abertas(email) }
+  })
+  const base = salvo ?? { configurado: false, modo: 'carga' as const, retornoDias: 90, ultimo: null }
+  // Expediente do escritório: o mesmo do Horário de acesso (hiadv65).
+  const ex = HORARIO_DEMO.expediente
+  const expediente = { dias: [...ex.dias] as number[], inicio: ex.inicio, fim: ex.fim }
+  return { ...base, expediente, pessoas, agora: base.configurado ? escolher({ ...base, expediente, pessoas }, new Date()) : null }
+}
 
 // Automações prontas da demonstração: nascem pausadas; a simulação mostra exemplos fictícios e nada é criado.
 type EstadoAuto = { ativo: boolean; parametros: Parametros; simuladaEm: string | null; simuladaParametros: Parametros | null; simuladaTotal: number | null; ligadaEm: string | null; ligadaPor: string | null }
@@ -837,7 +897,7 @@ export function criarApiDemo(): Api {
       ;(HIST[id] ??= []).unshift({ evento: 'via', de: AREA_DO_CASO[id], para: via, detalhe: `Caso novo aberto em ${via}${motivo.trim() ? ` · ${motivo.trim()}` : ''}`, quem: 'Ana Prado', em: agora })
       return novoId
     },
-    async equipe() { return comUsuarios(EQUIPE.map((p) => ({ ...p, papel: EQUIPE_DEMO.find((x) => x.email === p.email)?.papel ?? (p.email.startsWith('ana@') ? 'master' : 'colaborador') }))) },
+    async equipe() { return comUsuarios(EQUIPE.map((p) => ({ ...p, papel: EQUIPE_DEMO.find((x) => x.email === p.email)?.papel ?? (p.email.startsWith('ana@') ? 'master' : 'colaborador') }))).map((p) => EXCLUIDOS_DEMO.has(p.email) ? { ...p, nome: nomeNaEquipe(p.nome, true), usuario: null } : p) },
     async mencionar(n) {
       const equipe = comUsuarios(EQUIPE)
       return citadosNovos(n.texto, n.antes).filter((u) => equipe.some((p) => p.usuario === u && !p.email.startsWith('ana@'))).length
@@ -1527,6 +1587,15 @@ export function criarApiDemo(): Api {
       l.desfeitoEm = new Date().toISOString(); l.podeDesfazer = false
     },
     async leads() { return LEADS.map((l) => ({ ...l })) },
+    async distribuicao() { return distribuicaoDemo() },
+    async salvarDistribuicao(d) {
+      const erro = validarDistribuicao(d)
+      if (erro) throw new Error(erro)
+      HORARIO_DEMO.expediente = { ...HORARIO_DEMO.expediente, dias: [...new Set(d.expediente.dias)].sort((a, b) => a - b) as typeof HORARIO_DEMO.expediente.dias, inicio: d.expediente.inicio, fim: d.expediente.fim }
+      DIST_DEMO = { configurado: true, modo: d.modo, retornoDias: d.retornoDias, ultimo: DIST_DEMO?.ultimo ?? null,
+        pessoas: d.pessoas.map((p) => ({ email: p.email, incluida: p.incluida, horario: p.horario ? { ...p.horario, dias: [...p.horario.dias] } : null })) }
+      return distribuicaoDemo()
+    },
     async funilIndicadores(dias) { return calcularIndicadoresFunil([...LEADS, ...LEADS_ANTIGOS], HIST_LEADS, new Date(), dias) },
     async leadMensagens(id) { return id === 'ld1' ? [{ id: 'm1', tipo: 'texto', texto: 'Oi, boa tarde. Trabalhei 2 anos fazendo hora extra sem receber.', enviadaEm: '2026-11-01T12:00:00Z', direcao: 'entrada' as const, autor: null }] : [] },
     async whatsappResponder() { throw new Error('Na demonstração nada é enviado.') },
@@ -1696,7 +1765,20 @@ export function criarApiDemo(): Api {
       const m = EQUIPE_DEMO.find((x) => x.papel === ver)
       return ver === 'colaborador' || ver === 'parceiro' ? { ativo: m?.ativo ?? true, permissoes: m?.permissoes ?? {} } : { ativo: true, permissoes: {} }
     },
-    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO)) as MembroAcesso[] },
+    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO.filter((m) => !EXCLUIDOS_DEMO.has(m.email)))) as MembroAcesso[] },
+    async acessoExclusaoPrevia(email) { return { tarefas: tarefasDemo().filter((t) => t.status === 'aberta' && t.responsavel === email).length } },
+    async acessoExcluir(email, passarPara) {
+      const m = EQUIPE_DEMO.find((x) => x.email === email); if (!m || EXCLUIDOS_DEMO.has(email)) throw new Error('Pessoa não encontrada.')
+      if (m.fundador) throw new Error('Fundador não é excluído por aqui.')
+      if (m.ativo) throw new Error('Desative a pessoa antes de excluir.')
+      const abertas = tarefasDemo().filter((t) => t.status === 'aberta' && t.responsavel === email)
+      if (abertas.length) {
+        if (!passarPara || !EQUIPE_DEMO.some((x) => x.email === passarPara && x.ativo)) throw new Error('Escolha uma pessoa ativa deste escritório para receber as tarefas.')
+        abertas.forEach((t) => { t.responsavel = passarPara })
+      }
+      EXCLUIDOS_DEMO.add(email)
+      return { tarefas: abertas.length }
+    },
     async acessoConvidar(c) {
       const email = c.email.trim().toLowerCase()
       if (EQUIPE_DEMO.some((m) => m.email === email)) throw new Error('Essa pessoa já está na equipe.')
@@ -1725,9 +1807,170 @@ export function criarApiDemo(): Api {
       const problema = validarExpediente(e); if (problema) throw new Error(problema)
       HORARIO_DEMO.expediente = { ...e, dias: [...new Set(e.dias)].sort() }
     },
+    async parceiros() {
+      const gestor = ['master', 'fundador'].includes(papelDemo())
+      return PARCEIROS_DEMO.filter((p) => p.ativo || gestor).map((p) => ({ ...p, areas: [...p.areas],
+        casosAtivos: COMPART_DEMO.filter((c) => c.parceiro === p.id && situacaoComp(c) === 'ativo').length,
+        ...(gestor ? {} : { email: null, oab: null, telefone: null, percentualPadrao: null, observacao: null }) }))
+    },
+    async parceiroSalvar(p) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM cadastra parceiros.')
+      const erro = validarParceiro(p); if (erro) throw new Error(erro)
+      const email = p.email.trim().toLowerCase() || null
+      if (email && PARCEIROS_DEMO.some((x) => x.email === email && x.id !== p.id)) throw new Error('Já existe um parceiro com este e-mail.')
+      const dados = { nome: p.nome.trim(), email, oab: p.oab.trim() || null, telefone: p.telefone.replace(/\D/g, '') || null, areas: [...p.areas],
+        percentualPadrao: lerPercentual(p.percentualPadrao), observacao: p.observacao.trim() || null }
+      const x = p.id ? PARCEIROS_DEMO.find((y) => y.id === p.id) : null
+      if (p.id && !x) throw new Error('Parceiro não encontrado.')
+      if (x) { Object.assign(x, dados); auditarDemo('parceiro', 'alterou parceiro', x.id, x.nome); return x.id }
+      const id = `pa${Date.now()}`
+      PARCEIROS_DEMO.push({ id, ...dados, ativo: true, temLogin: !!email && EQUIPE_DEMO.some((m) => m.email === email && m.papel === 'parceiro'), aceitouEm: null, casosAtivos: 0 })
+      auditarDemo('parceiro', 'cadastrou parceiro', id, dados.nome)
+      return id
+    },
+    async parceiroAtivar(id, ativo) {
+      const x = PARCEIROS_DEMO.find((y) => y.id === id); if (!x) throw new Error('Parceiro não encontrado.')
+      x.ativo = ativo; auditarDemo('parceiro', ativo ? 'reativou parceiro' : 'desativou parceiro', x.id, x.nome)
+    },
+    async casoParceiros(casoId) {
+      const ver = papelDemo()
+      const gestor = ver === 'master' || ver === 'fundador'
+      if (!gestor && !(ver === 'parceiro' && casosDoParceiroDemo().has(casoId))) return []
+      return COMPART_DEMO.filter((c) => c.caso === casoId && (gestor || c.parceiro === 'pa1')).map((c) => {
+        const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)!
+        return { id: c.id, parceiroId: p.id, nome: p.nome, email: p.email, percentual: c.percentual, veDocumentos: c.veDocumentos, veFinanceiro: c.veFinanceiro,
+          expiraEm: c.expiraEm, compartilhadoEm: c.em, compartilhadoPor: c.por, revogadoEm: c.revogadoEm, situacao: situacaoComp(c), temLogin: p.temLogin,
+          ultimoAcesso: AUDITORIA_DEMO.find((a) => a.tipo === 'parceiro' && a.quem === p.email && a.alvo === casoId)?.em ?? null }
+      }).sort((a, b) => Number(!!a.revogadoEm) - Number(!!b.revogadoEm))
+    },
+    async casoCompartilhar(n) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM compartilha casos com parceiros.')
+      if (!CASOS.some((c) => c.id === n.caso)) throw new Error('Caso não encontrado.')
+      const p = PARCEIROS_DEMO.find((x) => x.id === n.parceiro); if (!p) throw new Error('Parceiro não encontrado.')
+      if (!p.ativo) throw new Error('Este parceiro está desativado. Reative no cadastro.')
+      const lista = await this.casoParceiros(n.caso)
+      const erro = validarCompartilhamento(n, hojeSP(), percentualOutros(lista, p.id)); if (erro) throw new Error(erro)
+      const pct = lerPercentual(n.percentual) ?? p.percentualPadrao
+      const x = COMPART_DEMO.find((c) => c.caso === n.caso && c.parceiro === p.id)
+      if (x) Object.assign(x, { percentual: pct, veDocumentos: n.veDocumentos, veFinanceiro: n.veFinanceiro, expiraEm: n.expiraEm || null, revogadoEm: null, ...(x.revogadoEm ? { em: new Date().toISOString() } : {}) })
+      else COMPART_DEMO.push({ id: `cp${Date.now()}`, caso: n.caso, parceiro: p.id, percentual: pct, veDocumentos: n.veDocumentos, veFinanceiro: n.veFinanceiro, expiraEm: n.expiraEm || null, em: new Date().toISOString(), por: emailDemo(), revogadoEm: null })
+      ;(HIST[n.caso] ??= []).unshift({ evento: 'parceria', de: 'compartilhado', para: p.nome, detalhe: `Compartilhado com o parceiro ${p.nome}${pct !== null ? ` (${String(pct).replace('.', ',')}%)` : ''}`, quem: 'Ana Prado', em: new Date().toISOString() })
+      auditarDemo('parceiro', `compartilhou caso com ${p.nome}`, n.caso, CASOS.find((c) => c.id === n.caso)?.cliente ?? null)
+      return { temLogin: p.temLogin }
+    },
+    async casoTirarAcesso(id, desfazer = false) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Só o ADM tira o acesso de parceiros.')
+      const c = COMPART_DEMO.find((x) => x.id === id); if (!c) throw new Error('Compartilhamento não encontrado.')
+      const p = PARCEIROS_DEMO.find((x) => x.id === c.parceiro)
+      c.revogadoEm = desfazer ? null : (c.revogadoEm ?? new Date().toISOString())
+      ;(HIST[c.caso] ??= []).unshift({ evento: 'parceria', de: desfazer ? 'devolvido' : 'revogado', para: p?.nome ?? null, detalhe: `${desfazer ? 'Acesso devolvido ao parceiro' : 'Acesso tirado do parceiro'} ${p?.nome ?? ''}`.trim(), quem: 'Ana Prado', em: new Date().toISOString() })
+      auditarDemo('parceiro', `${desfazer ? 'devolveu acesso de' : 'tirou acesso de'} ${p?.nome ?? ''}`, c.caso, CASOS.find((x) => x.id === c.caso)?.cliente ?? null)
+    },
+    async parceiroEstado() {
+      if (papelDemo() !== 'parceiro') return { parceiro: false }
+      const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+      return { parceiro: true, versao: 1, escritorio: 'Silva & Prado Advocacia', aceitoEm: p?.aceitouEm ?? null, casos: casosDoParceiroDemo().size }
+    },
+    async parceiroAceitar() {
+      if (papelDemo() !== 'parceiro') throw new Error('Só o parceiro aceita o termo.')
+      const p = PARCEIROS_DEMO.find((x) => x.email === 'paulo@parceiro.exemplo.br')
+      if (p) p.aceitouEm = new Date().toISOString()
+      auditarDemo('parceiro', 'aceitou o termo de sigilo v1', 'termo de sigilo', null)
+      if (p) ACEITE_DEMO.set(p.email, { ip: '177.20.0.10', navegador: typeof navigator !== 'undefined' ? navigator.userAgent : null })
+    },
+    async parceiroAcessos(parceiroId) {
+      const p = PARCEIROS_DEMO.find((x) => x.id === parceiroId)
+      if (!p) return []
+      const l = AUDITORIA_DEMO.filter((a) => a.quem === p.email && a.tipo === 'parceiro' && !a.acao.startsWith('aceitou o termo'))
+        .map((a): AcessoParceiro => ({ em: a.em, acao: a.acao, caso: a.alvoNome, ip: null, navegador: null }))
+      const ac = ACEITE_DEMO.get(p.email)
+      if (p.aceitouEm) l.push({ em: p.aceitouEm, acao: 'aceitou o termo de sigilo v1', caso: null, ip: ac?.ip ?? '177.20.0.10', navegador: ac?.navegador ?? 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0' })
+      return l.sort((a, b) => b.em.localeCompare(a.em))
+    },
+    async parceiroRegistrar(casoId, acao, detalhe) {
+      if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return
+      const ultima = AUDITORIA_DEMO.find((a) => a.tipo === 'parceiro' && a.alvo === casoId && a.acao === 'abriu o caso')
+      if (acao === 'abriu' && ultima && Date.now() - Date.parse(ultima.em) < 10 * 60e3) return
+      auditarDemo('parceiro', acao === 'abriu' ? 'abriu o caso' : `baixou ${detalhe?.trim() || 'documento'}`, casoId, CASOS.find((c) => c.id === casoId)?.cliente ?? null)
+    },
+    async casoComentar(casoId, texto) {
+      const t = texto.trim()
+      if (!CASOS.some((c) => c.id === casoId)) throw new Error('Caso não encontrado.')
+      if (t.length < 2) throw new Error('Escreva o comentário.')
+      if (t.length > 1000) throw new Error('Comentário com até 1.000 letras.')
+      const quem = NOMES_DEMO[emailDemo()] ?? 'Ana Prado'
+      ;(HIST[casoId] ??= []).unshift({ evento: 'comentario', de: quem, para: null, detalhe: t, quem, em: new Date().toISOString() })
+    },
+    async parceiroMinhaParte(casoId) {
+      if (papelDemo() !== 'parceiro' || !casosDoParceiroDemo().has(casoId)) return null
+      const c = COMPART_DEMO.find((x) => x.caso === casoId && x.parceiro === 'pa1')
+      if (!c?.veFinanceiro) return null
+      const doCaso = LANCAMENTOS.filter((l) => l.sentido === 'entrada' && l.honorarioId && CASO_DO_HONORARIO[l.honorarioId] === casoId)
+      const pct = (c.percentual ?? 0) / 100
+      const soma = (xs: Lancamento[]) => Math.round(xs.reduce((s2, l) => s2 + l.valor, 0) * pct * 100) / 100
+      return { percentual: c.percentual, recebido: soma(doCaso.filter((l) => l.pagoEm)), aReceber: soma(doCaso.filter((l) => !l.pagoEm)),
+        repassado: LANCAMENTOS.filter((l) => REPASSE_DEMO.get(l.id) === 'pa1' && l.pagoEm).reduce((s2, l) => s2 + l.valor, 0) }
+    },
+    async parceriasRateio(de, ate) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Sem acesso a esta área. Peça ao administrador do escritório.')
+      const noPeriodo = (l: Lancamento) => !!l.pagoEm && l.pagoEm >= de && l.pagoEm <= ate
+      return PARCEIROS_DEMO.map((p) => {
+        const casos = COMPART_DEMO.filter((c) => c.parceiro === p.id).map((c) => {
+          const entrou = LANCAMENTOS.filter((l) => l.sentido === 'entrada' && l.honorarioId && CASO_DO_HONORARIO[l.honorarioId] === c.caso && noPeriodo(l)).reduce((s2, l) => s2 + l.valor, 0)
+          return { casoId: c.caso, cliente: CASOS.find((x) => x.id === c.caso)?.cliente ?? null, percentual: c.percentual, entrou, parte: Math.round(entrou * (c.percentual ?? 0)) / 100, ativo: !c.revogadoEm }
+        })
+        const repassado = LANCAMENTOS.filter((l) => REPASSE_DEMO.get(l.id) === p.id && noPeriodo(l)).reduce((s2, l) => s2 + l.valor, 0)
+        const comValor = casos.filter((c) => c.entrou > 0)
+        return { visivel: comValor.length > 0 || casos.some((c) => c.ativo) || repassado > 0,
+          r: { parceiroId: p.id, nome: p.nome, telefone: p.telefone, entrou: comValor.reduce((s2, c) => s2 + c.entrou, 0), parte: comValor.reduce((s2, c) => s2 + c.parte, 0), repassado,
+            casos: comValor.map(({ ativo: _a, ...c }) => c) } }
+      }).filter((x) => x.visivel).map((x) => x.r).sort((a, b) => a.nome.localeCompare(b.nome))
+    },
+    async parceriaRepasse(r) {
+      if (!['master', 'fundador'].includes(papelDemo())) throw new Error('Sem acesso para lançar no financeiro. Peça ao administrador do escritório.')
+      const erro = validarRepasse(r, hojeSP()); if (erro) throw new Error(erro)
+      const p = PARCEIROS_DEMO.find((x) => x.id === r.parceiro); if (!p) throw new Error('Parceiro não encontrado.')
+      if (travado(r.data)) throw new Error(`O mês de ${r.data.slice(5, 7)}/${r.data.slice(0, 4)} está fechado. Peça ao ADM para reabrir.`)
+      const id = `l${Date.now()}`
+      LANCAMENTOS.push({ id, sentido: 'saida', etiqueta: 'Repasse a parceiro', titulo: `Repasse a ${p.nome}`, descricao: r.descricao.trim() || null, valor: lerValor(r.valor)!,
+        vencimento: r.data, pagoEm: r.data, clienteId: null, cliente: null, telefone: null, honorarioId: null })
+      REPASSE_DEMO.set(id, p.id)
+      auditarDemo('financeiro', 'lançou repasse a parceiro', id, p.nome)
+    },
     async acessoLivreHorario(email, livre) {
       if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
       HORARIO_DEMO.livres = livre ? [...new Set([...HORARIO_DEMO.livres, email])] : HORARIO_DEMO.livres.filter((x) => x !== email)
+    },
+    async centralTestes() { return JSON.parse(JSON.stringify(TESTES_DEMO)) as TestesCentral },
+    async centralExcluirTeste(id, nomeDigitado) {
+      const i = TESTES_DEMO.parados.findIndex((t) => t.id === id); if (i < 0) throw new Error('Só dá para excluir escritório que nunca pagou e está com o teste vencido ou suspenso.')
+      const t = TESTES_DEMO.parados[i]!
+      if (!nomeConfere(nomeDigitado, t.nome)) throw new Error('Digite o nome do escritório exatamente como aparece.')
+      TESTES_DEMO.parados.splice(i, 1)
+      const apagarEm = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10)
+      TESTES_DEMO.excluidos.push({ id: t.id, nome: t.nome, cidade: t.cidade, excluidoEm: new Date().toISOString(), excluidoPor: 'voce@hiadv.exemplo.br', apagarEm })
+      return { apagarEm, cobrancasAsaas: 0 }
+    },
+    async centralRestaurarTeste(id) {
+      const i = TESTES_DEMO.excluidos.findIndex((t) => t.id === id); if (i < 0) throw new Error('Este escritório não está entre os excluídos.')
+      const e = TESTES_DEMO.excluidos.splice(i, 1)[0]!
+      TESTES_DEMO.parados.push({ id: e.id, nome: e.nome, cidade: e.cidade, situacao: 'teste', testeAte: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 })
+    },
+    async centralCancelarAsaas() { return { canceladas: 0, falhas: 0 } },
+    async apiPublicaVer() {
+      return { endereco: 'https://demo.supabase.co/functions/v1/api/v1', chaves: CHAVES_API_DEMO.map((c) => ({ ...c, escopos: [...c.escopos] })), chamadas: [] }
+    },
+    async apiChaveCriar(nome, escopos, validadeDias) {
+      const problema = validarNovaChave(nome, escopos); if (problema) throw new Error(problema)
+      const k = 'hiadv_live_' + Array.from({ length: 48 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+      const agora = new Date()
+      CHAVES_API_DEMO.unshift({ id: `demo-${agora.getTime()}`, nome: nome.trim(), prefixo: k.slice(0, 15), escopos: [...new Set(escopos)], criadoPor: 'demo@hiadv.com.br', criadoEm: agora.toISOString(),
+        expiraEm: validadeDias ? new Date(agora.getTime() + validadeDias * 86400000).toISOString() : null, revogadaEm: null, ultimoUsoEm: null, chamadas30d: 0 })
+      return k
+    },
+    async apiChaveRevogar(id) {
+      const c = CHAVES_API_DEMO.find((x) => x.id === id && !x.revogadaEm); if (!c) throw new Error('Chave não encontrada ou já revogada.')
+      c.revogadaEm = new Date().toISOString()
     },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },

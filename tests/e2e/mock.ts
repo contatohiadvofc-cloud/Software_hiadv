@@ -95,6 +95,9 @@ export type Cenario = {
   /** Controladoria de acessos: matriz da pessoa logada (undefined = servidor sem o SQL hiadv26) e a equipe do ADM. */
   permissoes?: Record<string, unknown> | null
   acessosEquipe?: Array<Record<string, unknown>>
+  /** hiadv68: resposta de distribuicao_obter e motivos dos atendimentos. */
+  distribuicao?: Record<string, unknown>
+  leadsDistribuicao?: Array<{ id: string; distribuicao: string }>
   /** Galeria de automações prontas (hiadv72); undefined = servidor sem o SQL. */
   automacoes?: Record<string, unknown>
   simulacao?: Record<string, unknown>
@@ -102,6 +105,9 @@ export type Cenario = {
   /** Horário de acesso (hiadv65): o que a pessoa logada recebe e a configuração do escritório. undefined = sem o SQL. */
   meuHorario?: Record<string, unknown> | null
   expediente?: Record<string, unknown>
+  /** API pública (hiadv73): chaves do escritório. undefined = servidor sem o SQL (a seção some). */
+  apiChaves?: Array<Record<string, unknown>>
+  apiChamadas?: Array<Record<string, unknown>>
 }
 
 function b64url(o: object) {
@@ -353,6 +359,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         return json(r, { ok: true, simulado: b.p_simular, novos: linhas.length - erros, existentes: 0, erros, linhas })
       }
       if (nome === 'hiadv_leads') return json(r, c.leads ?? [])
+      if (nome === 'hiadv_leads_distribuicao') return json(r, c.leadsDistribuicao ?? [])
+      if (nome === 'distribuicao_obter') return json(r, { ok: true, ...(c.distribuicao ?? {}) })
+      if (nome === 'distribuicao_salvar') { const b = registrar() as { p: Record<string, unknown> }; return json(r, { ok: true, ...(c.distribuicao ?? {}), configurado: true, modo: b.p.modo, retorno_dias: b.p.retorno_dias, expediente: b.p.expediente, agora: { email: 'ana@silvaprado.exemplo.br', motivo: b.p.modo } }) }
       if (nome === 'hiadv_funil_indicadores') {
         const pedido = (req.postDataJSON() ?? {}) as Record<string, unknown>
         return json(r, { ok: true, dias: pedido.p_dias, desde: null, etapas: [], geral: { entraram: 0, contratou: 0, perdido: 0, mediana_dias_cliente: null }, ...(c.funil ?? {}) })
@@ -402,6 +411,19 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_config_google') return json(r, { client_id: null, api_key: null, app_id: null, drive_ligado: false })
       if (nome === 'hiadv_minhas_permissoes') return json(r, c.permissoes === undefined ? null : { ativo: true, permissoes: c.permissoes })
       if (nome === 'hiadv_acessos_equipe') { registrar(); return json(r, c.acessosEquipe ?? []) }
+      if (nome === 'api_chaves_listar') return c.apiChaves === undefined ? json(r, { code: 'PGRST202', message: 'Could not find the function public.api_chaves_listar' }, 404) : json(r, c.apiChaves)
+      if (nome === 'api_registro_listar') return json(r, c.apiChamadas ?? [])
+      if (nome === 'api_chave_criar') {
+        const b = registrar()
+        const chave = 'hiadv_live_' + 'a1'.repeat(24)
+        c.apiChaves?.unshift({ id: `k${(c.apiChaves?.length ?? 0) + 1}`, nome: b.p_nome, prefixo: chave.slice(0, 15), escopos: b.p_escopos, criado_por: 'gestor@exemplo.br', criado_em: new Date().toISOString(), expira_em: null, revogada_em: null, ultimo_uso_em: null, chamadas_30d: 0 })
+        return json(r, { ok: true, id: 'k-novo', chave })
+      }
+      if (nome === 'api_chave_revogar') {
+        const b = registrar()
+        const k = c.apiChaves?.find((x) => x.id === b.p_id); if (k) k.revogada_em = new Date().toISOString()
+        return json(r, { ok: true })
+      }
       if (nome === 'hiadv_meu_horario') return json(r, c.meuHorario ?? null)
       if (nome === 'hiadv_expediente_ver') return json(r, c.expediente ?? { expediente: { ligado: false, dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00', fuso: 'America/Sao_Paulo' }, livres: [] })
       if (nome === 'hiadv_expediente_salvar' || nome === 'hiadv_acesso_livre_horario') { registrar(); return json(r, { ok: true }) }

@@ -458,6 +458,22 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
 
+## Distribuição das conversas do WhatsApp · hiadv68 (18/12/2026)
+- [x] Configurações › Rotina da equipe › "Conversas do WhatsApp" (só o gestor, com WhatsApp ou captação no plano): quem recebe, "Um de cada vez" (ordem ajustável) ou "Menos conversas abertas", expediente do escritório (dias e horas) e horário próprio por pessoa, e "Cliente que volta" (padrão 90 dias, zero desliga). Mostra quem recebe uma conversa nova agora.
+- [x] Servidor: `hiadv68_escolher` decide no recebimento do WhatsApp, do formulário do site e do Lead Ads. Cliente que volta dentro do prazo fica com o mesmo atendente ativo; no expediente, só quem está trabalhando; fora dele, quem começa primeiro. Sem configuração salva, vale o jeito de antes (menos atendimentos abertos, toda a equipe). O expediente usa `escritorio_expediente`, a mesma tabela do horário de acesso (hiadv65).
+- [x] Card de Atendimentos: uma linha com o motivo (na vez do rodízio, menos conversas abertas, fora do expediente, voltou em N dias). SQL testado em Postgres 16 com dados fictícios.
+- [ ] Aplicar o `docs/sql/hiadv68-distribuicao-conversas.sql` no Supabase de teste (depois do hiadv38 e do hiadv39), conferir e só depois na produção, com o ok dos gestores.
+## API pública, etapa 1 (19/12/2026)
+
+Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte; API + MCP R$ 198,90 em qualquer plano; a versão 1 já escreve).
+- [x] 19/12: hiadv73 aplicado no TESTE (lanhi-teste), `hiadv73_conferir` 6/6 ok. Função `api` publicada no teste com Verify JWT desligado (arquivo único: index.ts + nucleo.ts). Testado com chave temporária, depois apagada: leitura das 7 listas, criação de tarefa, 401 sem chave e com chave errada, 403 por escopo. Ajuste: `tarefas.origem` só aceita 'auto' e 'equipe', então a tarefa da API entra como 'equipe' com `criado_por` 'api:<prefixo>'.
+- [x] 19/12 (BRT 18/12 21h40): com o ok do Felipe, hiadv73 aplicado na PRODUÇÃO ntcoww (`hiadv73_conferir` 6/6 ok) e função `api` publicada lá com Verify JWT desligado (sem chave: 401; índice e openapi: 200). Aplicar também no hiadv-producao novo na migração.
+- [x] `docs/sql/hiadv73-api-publica.sql`: tabelas `api_chaves` (só o hash SHA-256 da chave), `api_registro` (12 meses) e `api_uso` (60 por minuto e 10 mil por dia por escritório); funções do ADM `api_chave_criar`, `api_chaves_listar`, `api_chave_revogar` e `api_registro_listar`; funções do servidor `api_contexto`, `api_ler` e `api_escrever` (só `service_role`). O escritório sai sempre da chave. CPF mascarado e campos da ficha só com o escopo `dados_sensiveis`.
+- [x] Função `supabase/functions/api` (publicar com Verify JWT desligado): GET `/v1/casos`, `/v1/casos/{id}`, `/v1/clientes`, `/v1/prazos`, `/v1/tarefas`, `/v1/publicacoes`, `/v1/agenda`, `/v1/financeiro/lancamentos`; POST `/v1/tarefas` e `/v1/casos/{id}/anotacoes`; documentação em `/v1/openapi.json`. Nada apaga, nada fala com o cliente.
+- [x] Integrações › API do escritório (só ADM): criar chave com permissões e validade, ver a chave uma vez só, revogar com confirmação, último uso e últimas chamadas. Sem o SQL no servidor, a seção não aparece.
+- [x] Testes: `bash scripts/testar-sql.sh` (Postgres temporário com dados fictícios: isolamento entre escritórios, escopos, CPF, revogação, validade, plano, limite de 60 por minuto, auditoria), `tests/unit/api-publica-nucleo.test.ts`, `tests/unit/apiPublica.test.ts` e `tests/e2e/api-publica.spec.ts`.
+- [ ] Etapa 2: servidor MCP (chave e OAuth do Supabase) com propostas de tarefas para confirmar. Etapa 3: página para desenvolvedores e texto de venda.
+
 ## Ficha do cliente que não abria (19/12/2026)
 
 - [x] Causa: na produção, `clientes` tem permissão por coluna para `authenticated`, e `codigo` (hiadv28) ficou de fora. O select da ficha pedia `codigo` e o banco devolvia 42501 "permission denied for table clientes" para qualquer cliente.
@@ -471,6 +487,26 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] "Mostrar concluídos": prazos de tarefas feitas passam a vir (apagados), junto com perícias e audiências realizadas; desmarcar esconde tudo o que já foi feito.
 - [x] Feriados nacionais (fixos, Carnaval, Sexta-feira Santa, Corpus Christi) e os do escritório aparecem no calendário (número em vermelho, nome no computador e no título do dia); recesso forense de 20/12 a 20/01 com fundo mais escuro. A contagem de prazo continua no servidor. Lógica única em `src/data/feriados.ts`, usada também pela prévia.
 - [x] Sem SQL novo. Testes: tests/unit/agenda-filtros.test.ts e agenda.spec.ts.
+
+## Parceiros por caso e por área · hiadv84 (19/12/2026)
+
+- [x] Configurações › Equipe e acessos › Parceiros: cadastro (nome, OAB, WhatsApp com máscara, e-mail, áreas, percentual padrão, observação), editar, desativar e reativar com desfazer. Selos de "Entra no HiAdv", "Sigilo aceito em…" e quantos casos ele tem. Login é opcional: ele entra pelo convite de Equipe e acessos como Parceiro, com o mesmo e-mail.
+- [x] Ficha do caso › Parceiros (só o ADM): "Compartilhar com parceiro" com percentual do caso (padrão do cadastro), "vê os documentos", "vê a parte dele" e data de fim opcional; a soma dos parceiros do caso não passa de 100%. "Tirar acesso" corta na hora, com desfazer, e "Devolver acesso". Mostra o último acesso dele ao caso. Tudo entra no histórico do caso e na auditoria.
+- [x] Novo caso: numa área com parceiro ligado, o ADM vê "Vai para o parceiro?" e o caso já nasce compartilhado.
+- [x] Termo de sigilo obrigatório (pedido do Felipe, 19/12): sem o aceite o parceiro não entra no sistema. O app mostra só a tela do termo ("Li e aceito" ou "Não aceito, sair"), sem menu nem busca, e o servidor recusa toda requisição dele (`hiadv84_portao` dentro do `hiadv_pre_request` do hiadv30), menos o perfil e o próprio termo. Se a versão do termo subir, ele é barrado de novo até aceitar. O aceite guarda IP e navegador, e o ADM vê em Configurações › Parceiros › Acessos o histórico de cada parceiro (aceite, casos abertos, documentos baixados).
+- [x] Parceiro: termo de sigilo (LGPD) no primeiro acesso, sem ele nenhum caso aparece; na ficha, a seção Parceria com a parte dele (percentual, recebido, a receber, já repassado) e o campo de comentário. Ele vê o caso inteiro (histórico, tarefas, prazos, perícias, publicações do processo do caso) e nenhum outro. Cada caso aberto fica registrado (uma vez a cada 10 minutos).
+- [x] Comentário no caso para todos que veem o caso, com o nome de quem escreveu, na linha do tempo.
+- [x] Financeiro › Parcerias: por parceiro, quanto entrou nos casos dele no mês (pelo dia do pagamento), a parte dele, o repassado e o que falta. "Registrar repasse" lança a saída paga "Repasse a parceiro" (entra no DRE; mês fechado trava) e oferece o aviso pronto no WhatsApp, que o advogado revisa e envia.
+- [x] `docs/sql/hiadv84-parceiros.sql`: tabelas `parceiros`, `caso_parceiros`, `parceiro_aceites` com RLS (leitura só do próprio escritório, escrita só pelas funções); `fin_lancamentos.parceiro_id`; `hiadv_meus_casos()` passa a somar os casos compartilhados valendo (não revogado, não vencido, parceiro ativo, termo aceito), o que cobre quadro, clientes, agenda e busca; política das tarefas ampliada para as tarefas do caso compartilhado; `caso_linha_do_tempo` libera tarefas, publicações e agenda do caso ao parceiro dele (troca de trechos guardada para reverter). Ao compartilhar com quem tem login, garante o mínimo para trabalhar (casos ver, tarefas ver/criar/editar, agenda ver, documentos se liberados), sempre com "só os meus". Testado num Postgres 16 local com tabelas de mentira: idempotente, parceiro sem termo não vê nada, vê só o caso dele, outro escritório não vê o cadastro, parceiro não vê rateio nem compartilha, "Tirar acesso" some com caso e tarefas.
+- [ ] Aplicar o hiadv84 no lanhi-teste e depois na produção, com o ok dos gestores. Sem ele, a seção da ficha e a aba Parcerias não aparecem e o cadastro avisa que falta o script.
+- Limites deste lote: "sem documentos" esconde as peças na tela e não dá a permissão de documentos; os anexos do caso (aba Documentos, hiadv53) ainda não existem, então "baixou" só passa a ser registrado quando ela chegar. Aviso de prazo ao parceiro: os prazos e tarefas do caso aparecem na tela Tarefas dele, e perícias e audiências do caso na Agenda e no Seu dia; no Seu dia, como para a equipe, só entram as tarefas em que ele é o responsável.
+
+## 19/12/2026 · Central HiAdv sem cara de IA
+- Ficha do escritório: sem a faixa azul no topo (fundo branco com linha embaixo), avatar redondo neutro sem a "aba de pasta", fechar como botão discreto, selos nos tons normais (verde, âmbar, vermelho).
+- Resumo da ficha sem caixas dentro da ficha: plano, saúde e uso separados por linhas finas; anotação como texto.
+- Abas da ficha só com sublinhado; filtros da Central e os `.segmentos` de todo o app (Adesões, Financeiro, Peças, Caixa, Painel do INSS, Novo no dia...) no mesmo seletor segmentado do PR 45.
+- Passo atual do "Novo escritório" sem bolinha preta cheia; "Pós-venda" passou a botão secundário (uma ação primária por tela).
+- Testes: tsc, lint, vitest 842, Playwright 784 passados.
 
 ## Prazos fatais cumpridos no prazo (19/12/2026)
 

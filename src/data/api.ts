@@ -25,6 +25,7 @@ import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from
 import type { Roteiro } from './chatbot'
 import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
 import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
+import type { Distribuicao } from './distribuicao'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -38,8 +39,11 @@ import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
 import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
+import type { TestesCentral } from './exclusao'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
+import type { AcessoParceiro, Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
+import type { ChamadaApi, ChaveApi, EscopoApi } from './apiPublica'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -322,6 +326,10 @@ export interface Api {
   migracaoDesfazer(lote: string): Promise<void>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
+  /** Só o gestor: quem recebe as conversas novas do WhatsApp e da captação. null = servidor sem o hiadv68. */
+  distribuicao(): Promise<Distribuicao | null>
+  /** Só o gestor. Devolve a configuração salva. */
+  salvarDistribuicao(d: Distribuicao): Promise<Distribuicao>
   /** Conversão e tempo em cada etapa, dos atendimentos criados nos últimos `dias`. */
   funilIndicadores(dias: number): Promise<IndicadoresFunil>
   /** Inclui (id null) ou edita. Devolve o id. */
@@ -389,14 +397,56 @@ export interface Api {
   acessoSalvar(email: string, a: AjusteMembro, escritorioId?: string): Promise<void>
   /** Desativar não apaga nada: a pessoa só deixa de entrar. */
   acessoAtivo(email: string, ativo: boolean, escritorioId?: string): Promise<void>
+  /** hiadv85: quantas tarefas abertas a pessoa tem (para escolher quem recebe). null = servidor sem o SQL. */
+  acessoExclusaoPrevia(email: string, escritorioId?: string): Promise<{ tarefas: number } | null>
+  /** Excluir de vez quem já está desativado: login apagado, nome fica no histórico. */
+  acessoExcluir(email: string, passarPara: string | null, escritorioId?: string): Promise<{ tarefas: number }>
   /** Horário de acesso (SQL hiadv65). null = servidor ainda sem o SQL: ninguém fica travado. */
   meuHorario(): Promise<MeuHorario | null>
   /** ADM: o horário do escritório e quem pode entrar fora dele. */
   expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
   expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
   acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
+  /** hiadv84: parceiros do escritório. A equipe recebe nome e áreas; contatos e percentual, só o ADM. */
+  parceiros(): Promise<Parceiro[]>
+  /** Cria ou altera o parceiro (só ADM). Devolve o id. */
+  parceiroSalvar(p: EdicaoParceiro): Promise<string>
+  /** Desativar corta na hora o acesso a todos os casos dele; reativar devolve. */
+  parceiroAtivar(id: string, ativo: boolean): Promise<void>
+  /** Parceiros do caso (ADM) ou o próprio compartilhamento (parceiro). */
+  casoParceiros(casoId: string): Promise<Compartilhamento[]>
+  /** Compartilha o caso (ou ajusta o compartilhamento). temLogin = false: ele ainda não entra no HiAdv. */
+  casoCompartilhar(n: NovoCompartilhamento): Promise<{ temLogin: boolean }>
+  /** "Tirar acesso": corta na hora. desfazer = true devolve. */
+  casoTirarAcesso(id: string, desfazer?: boolean): Promise<void>
+  /** Para quem entrou como parceiro: precisa aceitar o termo de sigilo? null = banco sem o hiadv84. */
+  parceiroEstado(): Promise<EstadoParceiro | null>
+  parceiroAceitar(): Promise<void>
+  /** Histórico de acesso de um parceiro (aceite do termo, casos abertos, documentos baixados). Só o ADM. */
+  parceiroAcessos(parceiroId: string): Promise<AcessoParceiro[]>
+  /** Registro do que o parceiro abriu ou baixou (não faz nada para quem não é parceiro). */
+  parceiroRegistrar(casoId: string, acao: 'abriu' | 'baixou', detalhe?: string): Promise<void>
+  /** Comentário no caso, com o nome de quem escreveu (histórico e linha do tempo). */
+  casoComentar(casoId: string, texto: string): Promise<void>
+  /** A parte do parceiro logado neste caso; null se ele não vê o financeiro. */
+  parceiroMinhaParte(casoId: string): Promise<MinhaParte | null>
+  /** Rateio das parcerias no período (pelo pago_em). null = banco sem o hiadv84. */
+  parceriasRateio(de: string, ate: string): Promise<RateioParceiro[] | null>
+  /** Lança o repasse como saída paga "Repasse a parceiro". */
+  parceriaRepasse(r: NovoRepasse): Promise<void>
+  /** API pública (SQL hiadv73), só ADM. null = servidor ainda sem o SQL: a tela some. */
+  apiPublicaVer(): Promise<{ endereco: string; chaves: ChaveApi[]; chamadas: ChamadaApi[] } | null>
+  /** Cria a chave e devolve o texto dela, que só aparece desta vez. */
+  apiChaveCriar(nome: string, escopos: EscopoApi[], validadeDias: number | null): Promise<string>
+  apiChaveRevogar(id: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
+  /** hiadv85: testes parados que podem sair e os excluídos (90 dias para restaurar). null = servidor sem o SQL. */
+  centralTestes(): Promise<TestesCentral | null>
+  centralExcluirTeste(id: string, nomeDigitado: string): Promise<{ apagarEm: string; cobrancasAsaas: number }>
+  centralRestaurarTeste(id: string): Promise<void>
+  /** Cancela no Asaas as cobranças já emitidas de um escritório excluído. */
+  centralCancelarAsaas(id: string): Promise<{ canceladas: number; falhas: number }>
   centralEscritorio(id: string): Promise<DetalheCentral>
   centralAssinatura(id: string, f: AssinaturaForm): Promise<void>
   centralAjuste(id: string, recurso: string, valor: 'plano' | 'liberado' | 'bloqueado', validoAte: string | null): Promise<void>
