@@ -7,7 +7,7 @@
 .hv-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   min-height: var(--touch); padding: 0 var(--s-4);
-  border: 1px solid transparent; border-radius: var(--r-pill);
+  border: 1px solid transparent; border-radius: var(--r-sm);
   font-weight: 600; font-size: var(--fs-md); cursor: pointer; white-space: nowrap;
   text-decoration: none;
   transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
@@ -30,12 +30,12 @@
 .hv-field label, .hv-field .nd-rotulo { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
 .hv-input {
   min-height: var(--touch); padding: 0 var(--s-3);
-  border: 1px solid var(--line); border-radius: var(--r);
-  background: var(--surface-2); color: var(--ink); width: 100%;
+  border: 1px solid var(--line-campo); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink); width: 100%;
   transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 .hv-input::placeholder { color: var(--ink-3); }
-.hv-input:hover { border-color: var(--line-strong); }
+.hv-input:hover { border-color: var(--ink-3); }
 /* em foco o campo clareia e ganha a borda azul */
 .hv-input:focus, .hv-input:focus-visible { border-color: var(--accent); background: var(--surface); }
 .hv-input[aria-invalid='true'] { border-color: var(--danger); }
@@ -61,16 +61,16 @@
 .hv-cal-dia[aria-pressed='true'] { background: var(--accent); color: #fff; font-weight: 700; }
 .hv-cal-dia:disabled { opacity: .35; cursor: not-allowed; }
 .hv-cal-pe { display: flex; justify-content: space-between; margin-top: var(--s-2); }
-.hv-cal-acao { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 600; cursor: pointer; }
+.hv-cal-acao { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 600; cursor: pointer; }
 .hv-cal-acao:hover:not(:disabled) { background: var(--accent-soft); }
 .hv-cal-acao:disabled { opacity: .4; cursor: not-allowed; }
 .hv-hint { font-size: var(--fs-sm); color: var(--ink-2); }
 .hv-error { font-size: var(--fs-sm); color: var(--danger); font-weight: 500; }
 
 /* ---------- selo ---------- */
-.hv-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; background: var(--surface-2); color: var(--ink-2); }
+.hv-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 4px; font-size: var(--fs-xs); font-weight: 600; background: var(--surface-2); color: var(--ink-2); }
 .hv-badge[data-tone='info'] { background: var(--info-soft); color: var(--info); }
-.hv-badge[data-tone='success'] { background: var(--check); color: var(--check-ink); } /* Verde Check puro, texto escuro (5,7:1) */
+.hv-badge[data-tone='success'] { background: var(--success-soft); color: var(--success); } /* "feito" em verde */
 .hv-badge[data-tone='warning'] { background: var(--warning-soft); color: var(--warning); }
 .hv-badge[data-tone='danger'] { background: var(--danger-soft); color: var(--danger); }
 .hv-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
@@ -109,7 +109,7 @@
 .hv-errorstate .t { color: var(--danger); }
 
 /* ---------- diálogo ---------- */
-.hv-overlay { position: fixed; inset: 0; background: rgb(23 11 16 / 0.5); z-index: 50; }
+.hv-overlay { position: fixed; inset: 0; background: rgb(11 27 51 / 0.5); z-index: 50; }
 .hv-dialog {
   position: fixed; z-index: 51; left: 50%; top: 6vh; transform: translateX(-50%);
   width: min(820px, calc(100vw - 24px)); max-height: 88vh; overflow: auto;
@@ -128,7 +128,7 @@
 .hv-toast { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r); background: var(--ink); color: var(--surface); box-shadow: var(--shadow-pop); font-weight: 500; }
 .hv-toast-acao { flex: none; min-height: 32px; padding: 0 var(--s-3); border: 1px solid currentColor; border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .hv-toast[data-tone='danger'] { background: var(--danger-solid); color: #fff; }
-.hv-toast[data-tone='success'] { background: var(--check); color: var(--check-ink); }
+.hv-toast[data-tone='success'] { background: var(--success); color: var(--surface); }
 
 /* ---------- tecla ---------- */
 .hv-kbd { font-family: var(--font); font-size: var(--fs-xs); padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; color: var(--ink-2); background: var(--surface); }
@@ -151,7 +151,7 @@
 @media (prefers-reduced-motion: reduce) { .hv-esq i { animation: none; } }
 .hv-toast-x { margin-left: 4px; border: 0; background: transparent; color: inherit; opacity: .7; font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: var(--r-sm); cursor: pointer; flex: none; }
 .hv-toast-x:hover { opacity: 1; background: rgb(255 255 255 / .08); }
-.hv-toast-x:focus-visible { outline: 2px solid var(--focus); }
+.hv-toast-x:focus-visible { outline: 2px solid var(--focus-cor); }
 
 /* Linhas clicáveis (Seu dia, Processos) e detalhes */
 .hv-row.hv-row-botao { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
@@ -174,4 +174,8 @@
 @keyframes menu-mover-abre { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .menu-mover-lista { animation: none; } }
 .menu-mover-lista[data-cima] { top: auto; bottom: calc(100% + 4px); }
-.hv-doc-tipo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 11px; font-weight: 700; letter-spacing: .02em; vertical-align: 1px; }
+.hv-dialog[data-variant='cheia'] { top: 3vh; width: min(1120px, calc(100vw - 48px)); max-height: 94vh; }
+.hv-dialog[data-variant='cheia'] .hv-dialog-head { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.hv-dialog-head:has(.ficha-modos) h2 { flex: 1; min-width: 0; }
+.hv-dialog-head:has(.ficha-modos) { gap: var(--s-2); }
+.hv-doc-tipo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 11px; font-weight: 700; letter-spacing: .02em; vertical-align: 1px; }

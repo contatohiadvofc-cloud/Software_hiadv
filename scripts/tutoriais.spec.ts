@@ -3,8 +3,8 @@ import { TUTORIAIS } from './tutoriais'
 
 const CSS = `.previa-barra, .previa-cartao, .previa-fim, .sv-cookies { display: none !important; }
 #tut-leg { position: fixed; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 99999; max-width: 88vw; padding: 14px 20px; border-radius: 14px;
-  background: rgba(14,14,14,.92); color: #fff; font: 700 clamp(17px, 4.6vw, 26px)/1.25 'Public Sans', system-ui, sans-serif; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); border: 2px solid #9e2b48; }
-#tut-tit { position: fixed; left: 0; right: 0; top: 0; z-index: 99999; padding: 10px 16px; background: #9e2b48; color: #fff; font: 800 clamp(14px, 3.6vw, 20px)/1.2 'Public Sans', system-ui, sans-serif; text-align: center; }
+  background: rgba(14,14,14,.92); color: #fff; font: 700 clamp(17px, 4.6vw, 26px)/1.25 'Inter', system-ui, sans-serif; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); border: 2px solid #9e2b48; }
+#tut-tit { position: fixed; left: 0; right: 0; top: 0; z-index: 99999; padding: 10px 16px; background: #9e2b48; color: #fff; font: 800 clamp(14px, 3.6vw, 20px)/1.2 'Inter', system-ui, sans-serif; text-align: center; }
 #tut-toque { position: fixed; z-index: 99998; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(201,168,114,.55); border: 3px solid #c9a872; pointer-events: none; transition: opacity .4s; }`
 
 async function legenda(page: Page, titulo: string, texto: string) {

@@ -2,7 +2,7 @@
 .gp-icones { display: flex; flex-wrap: wrap; gap: 6px; }
 .gp-icones button { all: unset; box-sizing: border-box; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r); border: 2px solid transparent; background: var(--surface-2); font-size: 22px; cursor: pointer; }
 .gp-icones button[aria-pressed="true"] { border-color: var(--accent); }
-.gp-icones button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gp-icones button:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .gp-icones .gp-cor { font-size: 0; }
 .gp-icones .gp-cor::after { content: ''; width: 24px; height: 24px; border-radius: 50%; background: var(--c); }
 .gp-avatar[data-custom] { font-size: 38px; }
@@ -11,7 +11,7 @@
 .cv-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .cv-seg button { min-height: 36px; padding: 0 12px; border-radius: var(--r-lg); border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .cv-seg button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-.cv-seg button:focus-visible { outline: 2px solid var(--focus); }
+.cv-seg button:focus-visible { outline: 2px solid var(--focus-cor); }
 .cv-mudo { color: var(--ink-3); margin-left: 4px; font-size: 12px; }
 .cv-fixa { color: var(--ink-3); font-size: 12px; }
 .cv-badge[data-mudo] { background: var(--ink-3); }
@@ -30,7 +30,7 @@
 
 /* Comunidades: seleção em massa, ícone, confirmação (390px primeiro) */
 .cv-confirma-bts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: var(--s-3); }
-.cv-oficial { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 11px; font-weight: 700; vertical-align: middle; }
+.cv-oficial { margin-left: 6px; padding: 1px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: 11px; font-weight: 700; vertical-align: middle; }
 .cv-sel-av { position: relative; display: inline-flex; flex: none; }
 .cv-sel-marca { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--surface); background: var(--surface-2); color: #fff; font-style: normal; font-size: 12px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 1px var(--line-strong); }
 .cv-sel-marca[data-on] { background: var(--accent); box-shadow: none; }
@@ -75,18 +75,19 @@
 .cv-balao.cv-apagada .cv-texto { display: inline-flex; align-items: center; gap: 6px; }
 /* C-015: citação leva à original, que pisca em destaque */
 button.cv-citada { width: 100%; border: 0; border-left: 3px solid var(--check); color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-button.cv-citada:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.cv-citada:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
 .cv-linha[data-destaque] .cv-balao { animation: cv-destaque 1.6s ease-out; }
 @keyframes cv-destaque { 0%, 40% { box-shadow: 0 0 0 3px var(--check); } 100% { box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .cv-linha[data-destaque] .cv-balao { animation: none; outline: 3px solid var(--check); } }
 
 /* C-018: filtros da lista */
+.cv-filtros-li { list-style: none; }
 .cv-filtros { list-style: none; display: flex; gap: 6px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; }
 .cv-filtros::-webkit-scrollbar { display: none; }
-.cv-filtros button { flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.cv-filtros button { flex: none; min-height: 36px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .cv-filtros button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-ink, var(--ink)); }
-.cv-filtros button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.cv-pausada { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink-3); font-size: 11px; font-weight: 600; }
+.cv-filtros button:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; }
+.cv-pausada { margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--surface-2); color: var(--ink-3); font-size: 11px; font-weight: 600; }
 
 /* C-022: todo interruptor (role=switch) desliza, em qualquer painel das conversas */
 input[type="checkbox"][role="switch"] { appearance: none; -webkit-appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer; transition: background .15s; }
@@ -119,7 +120,7 @@ input[type="checkbox"][role="switch"]:focus-visible { outline: 2px solid var(--f
 .cv-contato-aviso { margin: 0; padding: 8px 12px; border-radius: var(--r); background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-sm); text-align: center; }
 .cv-contato-perigo { display: flex; flex-wrap: wrap; gap: 8px; }
 .cv-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; list-style: none; padding: 0; }
-.cv-etiquetas > i, .cv-etiquetas > li { font-style: normal; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #fff; background: var(--c, var(--ink-3)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-etiquetas > i, .cv-etiquetas > li { font-style: normal; display: inline-flex; align-items: center; gap: 2px; padding: 1px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; background: var(--c, var(--ink-3)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-etiquetas-grandes > li { font-size: 13px; padding: 2px 4px 2px 10px; min-height: 32px; }
 .cv-etiquetas-grandes button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
 .cv-etiquetas-grandes button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }

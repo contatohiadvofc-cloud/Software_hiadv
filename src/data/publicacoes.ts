@@ -138,3 +138,45 @@ export function juntarDetalhe(atual: string | null, novo: string): string {
   if (!n || a.includes(n)) return a
   return (a ? `${a}\n\nOutra intimação com o mesmo prazo:\n${n}` : n).slice(0, 4000)
 }
+
+// ---------- Fila de triagem (hiadv76) ----------
+
+export type Decisao = 'cumprir' | 'recorrer' | 'nao_recorrer' | 'ciencia' | 'descartar'
+export type DecisaoPublicacao = { id: number; decisao: Decisao; motivo: string | null; porEmail: string; porNome: string; em: string }
+export type Situacao = 'triar' | 'decidida'
+
+export const ROTULO_DECISAO: Record<Decisao, string> = {
+  cumprir: 'Cumprir', recorrer: 'Recorrer', nao_recorrer: 'Não recorrer', ciencia: 'Apenas ciência', descartar: 'Descartada',
+}
+/** Cumprir e recorrer viram tarefa com prazo; as outras só ficam registradas. */
+export const DECISAO_COM_TAREFA: Decisao[] = ['cumprir', 'recorrer']
+export const MOTIVOS_DESCARTE = ['Duplicada', 'Não é processo do escritório', 'Já tratada fora do sistema', 'Só informativa, sem ato'] as const
+
+/** A triar: publicação do DJEN sem decisão e sem tarefa. Andamentos do tribunal não entram na fila. */
+export function situacaoDe(p: Publicacao, d: DecisaoPublicacao | undefined): Situacao | null {
+  if (!p.publicacao) return null
+  return d || p.tarefa ? 'decidida' : 'triar'
+}
+
+export function contarATriar(lista: Publicacao[], decisoes: Map<number, DecisaoPublicacao>): number {
+  return lista.filter((p) => situacaoDe(p, decisoes.get(p.id)) === 'triar').length
+}
+
+/** Próxima publicação a triar depois de `atual` (na ordem da lista), voltando ao começo; null quando acabou. */
+export function proximaATriar(lista: Publicacao[], decisoes: Map<number, DecisaoPublicacao>, atual: number | null, pular: Set<number> = new Set()): Publicacao | null {
+  const fila = lista.filter((p) => situacaoDe(p, decisoes.get(p.id)) === 'triar' && p.id !== atual && !pular.has(p.id))
+  if (!fila.length) return null
+  const i = atual == null ? -1 : lista.findIndex((p) => p.id === atual)
+  return fila.find((p) => lista.indexOf(p) > i) ?? fila[0]
+}
+
+/** Onde está o prazo dentro do texto, para grifar: [início, fim) no próprio texto, ou null. */
+export function trechoDoPrazo(texto: string | null): [number, number] | null {
+  if (!texto) return null
+  // uma letra por letra (sem acento, em maiúscula), para as posições baterem com o texto original
+  const t = Array.from(texto).map((c) => (c.normalize('NFD')[0] ?? c).toUpperCase().charAt(0) || c).join('')
+  if (t.length !== texto.length) return null
+  const m = /PRAZO (?:LEGAL )?(?:COMUM )?(?:SUCESSIVO )?(?:DE )?(?:\d{1,3}\s*(?:\(\s*[A-Z]+(?: [A-Z]+)?\s*\)\s*)?|[A-Z]+(?: [A-Z]+)? \(\d{1,3}\)\s*)DIAS?(?: UTEIS| CORRIDOS)?/.exec(t)
+    ?? /\bEM \d{1,3}\s*(?:\([A-Z ]+\)\s*)?DIAS?(?: UTEIS| CORRIDOS)?/.exec(t)
+  return m ? [m.index, m.index + m[0].length] : null
+}

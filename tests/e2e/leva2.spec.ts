@@ -171,3 +171,30 @@ test('colaborador também liga a agenda, mas não vê o contato do escritório',
   await expect(page.getByRole('button', { name: 'Ligar agenda no Google' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Contato do escritório' })).toHaveCount(0)
 })
+
+test('atendimentos: faixa do funil mostra conversão e tempo por etapa e troca o período', async ({ page }) => {
+  const pedidos: number[] = []
+  page.on('request', (q) => { if (q.url().includes('/rpc/hiadv_funil_indicadores')) pedidos.push(Number((q.postDataJSON() ?? {}).p_dias)) })
+  await simularSupabase(page, { leads: structuredClone(leads), funil: {
+    desde: '2026-12-01T10:00:00Z',
+    etapas: [
+      { etapa: 'novo', passaram: 10, avancaram: 8, perderam: 2, aqui: 0, mediana_dias: 0.5 },
+      { etapa: 'conversa', passaram: 8, avancaram: 5, perderam: 2, aqui: 1, mediana_dias: 2 },
+      { etapa: 'proposta', passaram: 5, avancaram: 3, perderam: 1, aqui: 1, mediana_dias: null },
+    ],
+    geral: { entraram: 10, contratou: 3, perdido: 5, mediana_dias_cliente: 9.5 },
+  } })
+  await ir(page, '/atendimentos')
+  const faixa = page.getByRole('list', { name: 'Etapas do funil' })
+  await expect(faixa.getByRole('listitem')).toHaveCount(4)
+  await expect(faixa.getByRole('listitem').nth(0)).toContainText('80%')
+  await expect(faixa.getByRole('listitem').nth(0)).toContainText('costuma ficar menos de 1 dia')
+  await expect(faixa.getByRole('listitem').nth(1)).toContainText('71%')
+  await expect(faixa.getByRole('listitem').nth(2)).toContainText('tempo: sem base ainda')
+  await expect(faixa.getByRole('listitem').nth(3)).toContainText('3 de 8 encerrados')
+  await expect(faixa.getByRole('listitem').nth(3)).toContainText('em 9,5 dias')
+  await expect(page.getByText('Tempo nas etapas contado desde 01/12/2026.')).toBeVisible()
+  await page.getByRole('group', { name: 'Período dos indicadores' }).getByRole('button', { name: '30 dias' }).click()
+  await expect.poll(() => pedidos).toContain(30)
+  expect(pedidos[0]).toBe(90)
+})

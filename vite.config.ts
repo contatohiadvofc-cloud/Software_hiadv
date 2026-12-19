@@ -30,8 +30,6 @@ function primeiraPintura(): Plugin {
           const tag = new RegExp(`<link rel="stylesheet"[^>]*href="[^"]*${nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`)
           if (tag.test(fonte)) { fonte = fonte.replace(tag, `<style>${String(item.source)}</style>`) }
         }
-        // a serifa só aparece no Meu Processo: pré-carregar nas outras páginas gerava aviso de fonte não usada
-        if (pagina === 'meu-processo.html') for (const nome of Object.keys(bundle)) if (/source-serif-4-latin-600-normal-.*\.woff2$/.test(nome)) dicas.push(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${nome}">`)
         html.source = fonte.replace('</head>', `${dicas.join('')}</head>`)
       }
       // o arquivo .css continua publicado: partes do aplicativo abertas depois ainda podem pedi-lo
