@@ -8,6 +8,7 @@ import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { EdicaoSequencia, Sequencia, TarefaPrevista } from './sequencias'
+import type { Mencao, NovaMencao } from './mencoes'
 import type { ClienteFicha, ClienteResumo, EdicaoCliente } from './clientes'
 import type { Compromisso, NovoCompromisso } from './agenda'
 import type { FiltroAuditoria, ItemLixeira, PaginaAuditoria, TipoLixeira } from './lixeira'
@@ -17,12 +18,14 @@ import type { CobrancasFin, Honorario, Lancamento, NovoHonorario, NovoLancamento
 import type { CategoriaFin, FechamentoMes, LinhaContador, LinhaDre, NotasFin, PreviaFechamento, SentidoFin, GrupoDre } from './financeiroContabil'
 import type { ProcessoCompleto } from './processos'
 import type { ProcessoCarteira } from './carteira'
+import type { TarefaFatal } from './fatais'
 import type { Decisao, DecisaoPublicacao, Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
 import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
 import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
+import type { Distribuicao } from './distribuicao'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
@@ -34,9 +37,13 @@ import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Propos
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
 import type { AcaoIA, PedidoIA } from './iaPrompts'
 import type { ConfigGoogle } from '../lib/drive'
+import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
+import type { TestesCentral } from './exclusao'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
+import type { AcessoParceiro, Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
+import type { ChamadaApi, ChaveApi, EscopoApi } from './apiPublica'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -184,6 +191,8 @@ export interface Api {
   processo(id: string): Promise<ProcessoCompleto>
   /** Carteira: todos os processos do escritório (hiadv77). null quando o SQL ainda não foi aplicado. */
   carteiraProcessos(): Promise<ProcessoCarteira[] | null>
+  /** Tarefas com prazo fatal desde o dia (AAAA-MM-DD), para o % de fatais cumpridos no prazo. */
+  tarefasFatais(desde: string): Promise<TarefaFatal[]>
   /** Grava os campos da área (o servidor confere tipo e opções). Devolve quantos mudaram. */
   salvarCampos(id: string, campos: Record<string, string>): Promise<number>
   /** Dados do benefício (NB, DIB…) nas áreas previdenciárias. Devolve quantos mudaram. */
@@ -198,10 +207,18 @@ export interface Api {
   mudarVia(id: string, via: string, motivo: string): Promise<string>
   /** Pessoas da equipe do escritório em uso. */
   equipe(): Promise<Pessoa[]>
+  /** Avisa quem foi chamado com @ num texto salvo (hiadv55). Devolve quantas pessoas foram avisadas. */
+  mencionar(n: NovaMencao): Promise<number>
+  /** Menções recebidas por quem está logado (não lidas e as dos últimos 30 dias). */
+  mencoes(): Promise<Mencao[]>
+  mencaoLida(id: string): Promise<void>
+  mencoesLidasTodas(): Promise<void>
+  /** Troca o próprio nome de usuário (@). Devolve o nome gravado. */
+  meuUsuarioSalvar(usuario: string): Promise<string>
   /** Tarefas abertas; pessoa = e-mail para filtrar, null para todas que o usuário pode ver. */
   tarefas(pessoa: string | null): Promise<Tarefa[]>
   /** Prazo fatal do mesmo processo com a mesma data vira uma tarefa só: devolve juntada=true quando somou à existente. */
-  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean } | void>
+  criarTarefa(n: NovaTarefa): Promise<{ juntada: boolean; id?: string } | void>
   /** 'feita' conclui; 'aberta' desfaz a conclusão. */
   mudarTarefa(id: string, status: 'feita' | 'aberta'): Promise<void>
   /** Marca o prazo fatal como conferido por quem está logado (ou desfaz). */
@@ -254,6 +271,14 @@ export interface Api {
   conectorAcao(acao: AcaoConector, id: IdConector, extra?: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }>
   agentes(): Promise<Agente[]>
   configurarAgente(agente: string, ativo: boolean, etapas: string[], modeloId: string | null, parametros?: Record<string, unknown>): Promise<void>
+  /** Galeria de automações prontas (hiadv72). null = função ainda não ativada no servidor. */
+  automacoes(): Promise<GaleriaAutomacoes | null>
+  /** Só o gestor: o que a automação teria feito nos últimos 30 dias. Não cria nada. */
+  simularAutomacao(modelo: string, parametros: Parametros): Promise<Simulacao>
+  /** Só o gestor. Ligar exige confirmo = true e simulação com os mesmos ajustes nas últimas 24 horas. */
+  salvarAutomacao(modelo: string, ativo: boolean, parametros: Parametros, confirmo?: boolean): Promise<void>
+  /** Roda as ligadas do escritório (no máximo a cada 15 minutos; agora = true só para o gestor). Devolve quantas tarefas criou. */
+  rodarAutomacoes(agora?: boolean): Promise<number>
   /** Quantos agentes podem rodar na mesma etapa no plano atual (null = sem limite). */
   agentesPorEtapa(): Promise<number | null>
   /** Mensagens-padrão da Mensageira por etapa (só as que o escritório personalizou). */
@@ -310,6 +335,10 @@ export interface Api {
   migracaoDesfazer(lote: string): Promise<void>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
+  /** Só o gestor: quem recebe as conversas novas do WhatsApp e da captação. null = servidor sem o hiadv68. */
+  distribuicao(): Promise<Distribuicao | null>
+  /** Só o gestor. Devolve a configuração salva. */
+  salvarDistribuicao(d: Distribuicao): Promise<Distribuicao>
   /** Conversão e tempo em cada etapa, dos atendimentos criados nos últimos `dias`. */
   funilIndicadores(dias: number): Promise<IndicadoresFunil>
   /** Inclui (id null) ou edita. Devolve o id. */
@@ -377,14 +406,56 @@ export interface Api {
   acessoSalvar(email: string, a: AjusteMembro, escritorioId?: string): Promise<void>
   /** Desativar não apaga nada: a pessoa só deixa de entrar. */
   acessoAtivo(email: string, ativo: boolean, escritorioId?: string): Promise<void>
+  /** hiadv85: quantas tarefas abertas a pessoa tem (para escolher quem recebe). null = servidor sem o SQL. */
+  acessoExclusaoPrevia(email: string, escritorioId?: string): Promise<{ tarefas: number } | null>
+  /** Excluir de vez quem já está desativado: login apagado, nome fica no histórico. */
+  acessoExcluir(email: string, passarPara: string | null, escritorioId?: string): Promise<{ tarefas: number }>
   /** Horário de acesso (SQL hiadv65). null = servidor ainda sem o SQL: ninguém fica travado. */
   meuHorario(): Promise<MeuHorario | null>
   /** ADM: o horário do escritório e quem pode entrar fora dele. */
   expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
   expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
   acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
+  /** hiadv84: parceiros do escritório. A equipe recebe nome e áreas; contatos e percentual, só o ADM. */
+  parceiros(): Promise<Parceiro[]>
+  /** Cria ou altera o parceiro (só ADM). Devolve o id. */
+  parceiroSalvar(p: EdicaoParceiro): Promise<string>
+  /** Desativar corta na hora o acesso a todos os casos dele; reativar devolve. */
+  parceiroAtivar(id: string, ativo: boolean): Promise<void>
+  /** Parceiros do caso (ADM) ou o próprio compartilhamento (parceiro). */
+  casoParceiros(casoId: string): Promise<Compartilhamento[]>
+  /** Compartilha o caso (ou ajusta o compartilhamento). temLogin = false: ele ainda não entra no HiAdv. */
+  casoCompartilhar(n: NovoCompartilhamento): Promise<{ temLogin: boolean }>
+  /** "Tirar acesso": corta na hora. desfazer = true devolve. */
+  casoTirarAcesso(id: string, desfazer?: boolean): Promise<void>
+  /** Para quem entrou como parceiro: precisa aceitar o termo de sigilo? null = banco sem o hiadv84. */
+  parceiroEstado(): Promise<EstadoParceiro | null>
+  parceiroAceitar(): Promise<void>
+  /** Histórico de acesso de um parceiro (aceite do termo, casos abertos, documentos baixados). Só o ADM. */
+  parceiroAcessos(parceiroId: string): Promise<AcessoParceiro[]>
+  /** Registro do que o parceiro abriu ou baixou (não faz nada para quem não é parceiro). */
+  parceiroRegistrar(casoId: string, acao: 'abriu' | 'baixou', detalhe?: string): Promise<void>
+  /** Comentário no caso, com o nome de quem escreveu (histórico e linha do tempo). */
+  casoComentar(casoId: string, texto: string): Promise<void>
+  /** A parte do parceiro logado neste caso; null se ele não vê o financeiro. */
+  parceiroMinhaParte(casoId: string): Promise<MinhaParte | null>
+  /** Rateio das parcerias no período (pelo pago_em). null = banco sem o hiadv84. */
+  parceriasRateio(de: string, ate: string): Promise<RateioParceiro[] | null>
+  /** Lança o repasse como saída paga "Repasse a parceiro". */
+  parceriaRepasse(r: NovoRepasse): Promise<void>
+  /** API pública (SQL hiadv73), só ADM. null = servidor ainda sem o SQL: a tela some. */
+  apiPublicaVer(): Promise<{ endereco: string; chaves: ChaveApi[]; chamadas: ChamadaApi[] } | null>
+  /** Cria a chave e devolve o texto dela, que só aparece desta vez. */
+  apiChaveCriar(nome: string, escopos: EscopoApi[], validadeDias: number | null): Promise<string>
+  apiChaveRevogar(id: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
+  /** hiadv85: testes parados que podem sair e os excluídos (90 dias para restaurar). null = servidor sem o SQL. */
+  centralTestes(): Promise<TestesCentral | null>
+  centralExcluirTeste(id: string, nomeDigitado: string): Promise<{ apagarEm: string; cobrancasAsaas: number }>
+  centralRestaurarTeste(id: string): Promise<void>
+  /** Cancela no Asaas as cobranças já emitidas de um escritório excluído. */
+  centralCancelarAsaas(id: string): Promise<{ canceladas: number; falhas: number }>
   centralEscritorio(id: string): Promise<DetalheCentral>
   centralAssinatura(id: string, f: AssinaturaForm): Promise<void>
   centralAjuste(id: string, recurso: string, valor: 'plano' | 'liberado' | 'bloqueado', validoAte: string | null): Promise<void>

@@ -43,7 +43,7 @@ for (const tut of TUTORIAIS) {
       if (p.rolar) { await page.mouse.wheel(0, p.rolar); await page.waitForTimeout(400) }
       await page.waitForTimeout(p.espera ?? 2200)
     }
-    await legenda(page, tut.titulo, 'Teste grátis por 14 dias em hiadv.com.br')
+    await legenda(page, tut.titulo, 'Teste grátis por 90 dias em hiadv.com.br')
     await page.waitForTimeout(2200)
   })
 }
