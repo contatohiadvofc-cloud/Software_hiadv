@@ -34,7 +34,7 @@ import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './
 import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
-import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
+import { destaquesDoCartao, itensDoCartao, nomeDaEtapa, registrarRotulos, type CasoCard, type Etapa, type ExtraCartao } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
@@ -179,6 +179,9 @@ const ETAPAS: Record<string, Etapa[]> = {
     { status: 'impugnar laudo', ordem: 8, final: false, pedeMotivo: false }, { status: 'ag. julgamento', ordem: 9, final: false, pedeMotivo: false },
   ],
 }
+/** Etapas da área em ordem, renumeradas 1..n (a demonstração guarda as mudanças do Gestor só na memória). */
+const etapasEmOrdem = (area: string) => (ETAPAS[area] ?? []).sort((a, b) => a.ordem - b.ordem).map((e, i) => Object.assign(e, { ordem: i + 1 }))
+const ETAPA_AREAS = ['administrativo', 'judicial', 'trabalhista', 'civel', 'bancario', 'penal', 'extrajudicial']
 const CASOS: CasoCard[] = [
   { id: 'k1', cliente: 'Bruno Teixeira', status: 'protocolado', dias: 12, produto: 'Reclamação trabalhista', numeroCnj: null, gateOk: 4, gateTotal: 5 },
   { id: 'k2', cliente: 'Carla Mendes', status: 'ag. documentação', dias: 19, produto: 'Reclamação trabalhista', numeroCnj: null, gateOk: 2, gateTotal: 5 },
@@ -190,6 +193,23 @@ const CASOS: CasoCard[] = [
   { id: 'k8', cliente: 'José Lima', status: 'impugnar laudo', dias: 3, produto: 'Auxílio-acidente', numeroCnj: null, gateOk: 6, gateTotal: 6 },
 ]
 const AREA_DO_CASO: Record<string, string> = { k1: 'trabalhista', k2: 'trabalhista', k3: 'trabalhista', k4: 'trabalhista', k5: 'trabalhista', k6: 'administrativo', k7: 'administrativo', k8: 'judicial' }
+
+// O que mais o cartão mostra na demonstração (hiadv87) e a escolha de cada área (sem escolha = padrão).
+const CARTAO: Record<string, string[] | null> = {}
+const horaDemo = (n: number, h: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10) + `T${String(h + 3).padStart(2, '0')}:30:00Z`
+function extraDemo(id: string): ExtraCartao {
+  const R: Record<string, ExtraCartao> = {
+    k1: { responsavel: 'rafael@silvaprado.exemplo.br', responsavelNome: 'Rafael Souza', prazo: dia(-1), prazoFatal: true, tarefas: 2, telefone: '(49) 99922-0101', entrada: dia(-40) },
+    k2: { responsavel: 'marcos@silvaprado.exemplo.br', responsavelNome: 'Marcos Lima', prazo: dia(-2), prazoFatal: false, tarefas: 1, telefone: '(49) 99922-0102', entrada: dia(-25) },
+    k3: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(12), prazoFatal: false, tarefas: 1, agendaTipo: 'Audiência', agendaEm: horaDemo(0, 14), telefone: '(49) 99922-0103', entrada: dia(-60) },
+    k4: { responsavel: 'rafael@silvaprado.exemplo.br', responsavelNome: 'Rafael Souza', prazo: dia(6), prazoFatal: true, tarefas: 1, entrada: dia(-90) },
+    k5: { responsavel: 'julia@silvaprado.exemplo.br', responsavelNome: 'Júlia Reis', tarefas: 0, agendaTipo: 'Audiência', agendaEm: horaDemo(6, 10), entrada: dia(-8) },
+    k6: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(3), prazoFatal: false, tarefas: 2, agendaTipo: 'Perícia', agendaEm: horaDemo(0, 9), telefone: '(49) 99922-0106', nb: '712.345.678-9', der: dia(-70), entrada: dia(-120) },
+    k7: { responsavel: 'julia@silvaprado.exemplo.br', responsavelNome: 'Júlia Reis', prazo: dia(9), prazoFatal: false, tarefas: 1, telefone: '(49) 99922-0107', entrada: dia(-22) },
+    k8: { responsavel: 'ana@silvaprado.exemplo.br', responsavelNome: 'Ana Prado', prazo: dia(0), prazoFatal: true, tarefas: 1, nb: '698.112.334-0', der: dia(-200), entrada: dia(-300) },
+  }
+  return R[id] ?? {}
+}
 
 const MOTIVOS = ['Dispensa sem justa causa', 'Pedido de demissão', 'Justa causa', 'Rescisão indireta', 'Acordo (art. 484-A)', 'Término de contrato', 'Ainda trabalha']
 const DEFS: Record<string, CampoDef[]> = {
@@ -560,6 +580,7 @@ export function criarApiDemo(): Api {
   const avisar = () => ouvintes.forEach((f) => f(logado))
 
   let chaveInss: import('./inss').ChaveInss = { ativa: false }
+  let geridFaixa = 0
   const minutasDemo: Minuta[] = [{
     id: 'mn1', casoId: 'k2', cliente: 'Carla Mendes', titulo: 'Petição inicial trabalhista · Carla Mendes', status: 'rascunho', criadoEm: new Date().toISOString(),
     aprovadoPor: null, aprovadoEm: null, protocoloNumero: null, protocoloEm: null, protocoloMsg: null, faltas: ['comarca'],
@@ -587,6 +608,14 @@ export function criarApiDemo(): Api {
     async inssChave() { return chaveInss },
     async inssChaveGerar() { chaveInss = { ativa: true, criada: new Date().toISOString(), ultimoUso: null }; return codigoExtensao('https://demo.supabase.co', 'sb_publishable_demo', Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')) },
     async inssChaveRevogar() { chaveInss = { ativa: false } },
+    // Monitor GERID na demonstração: escritório no Júnior (15), com 13 protocolos ativos, para mostrar o aviso de 80%.
+    async geridCota() { return { cota: 15 + geridFaixa, usados: 13, faixa: geridFaixa, base: 15, cheiaDesde: null, bloqueiaNovos: false } },
+    async geridContratar(faixa) {
+      if (faixa === geridFaixa) throw new Error('Essa já é a faixa do escritório.')
+      geridFaixa = faixa
+      return { cobranca: null }
+    },
+    async centralGeridFaixa(_id, faixa) { geridFaixa = faixa },
     ...suporteDemo((id) => CLIENTES.find((c) => c.id === id)?.nome ?? null, (id) => [...PORTAIS.values()].some((p) => p.cliente === id) || id === 'c1'),
     async temSessao() { return logado },
     async entrar(_email, senha) {
@@ -647,7 +676,14 @@ export function criarApiDemo(): Api {
       ]
     },
     async quadro(area) {
-      return { etapas: ETAPAS[area] ?? [], casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
+      registrarRotulos(area, ETAPAS[area] ?? [])
+      const defs = DEFS[area] ?? []
+      const itens = itensDoCartao(area, CARTAO[area] ?? null, defs)
+      const doCartao = defs.filter((d) => itens.includes(`campo:${d.chave}`)).map((d) => ({ ...d, noCartao: true }))
+      return {
+        etapas: etapasEmOrdem(area).map((e) => ({ ...e })), itens,
+        casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, extra: extraDemo(c.id), destaques: destaquesDoCartao(doCartao, CAMPOS[c.id]) })),
+      }
     },
     async moverCaso(id, status) {
       const c = CASOS.find((x) => x.id === id)
@@ -804,7 +840,7 @@ export function criarApiDemo(): Api {
           return { item: `i${i}`, rotulo: r, feito, data: feito ? (m || dia(-3)) : null }
         }),
         historico: [...(HIST[id] ?? []), { evento: 'status', de: null, para: c.status, detalhe: null, quem: 'Ana Prado', em: new Date(Date.now() - c.dias * 86400000).toISOString() }],
-        etapas: ETAPAS[area] ?? [],
+        etapas: etapasEmOrdem(area).filter((e) => !e.oculta || e.status === c.status).map((e) => ({ ...e })),
       }
     },
     async salvarCampos(id, campos) {
@@ -1484,7 +1520,7 @@ export function criarApiDemo(): Api {
     },
     async criarCaso(c) {
       const cli = CLIENTES.find((x) => x.id === c.cliente); if (!cli) throw new Error('Cliente não encontrado.')
-      const etapas = ETAPAS[c.area]; if (!etapas?.length) throw new Error('Essa área não está ativa no escritório.')
+      const etapas = etapasEmOrdem(c.area).filter((e) => !e.oculta && !e.final); if (!etapas.length) throw new Error('Essa área não está ativa no escritório.')
       const id = `k${CASOS.length + 1}-${Date.now() % 100000}`
       const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.doc ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
       CASOS.push({ id, cliente: cli.nome, status: etapas[0].status, dias: 0, produto: prod, numeroCnj: null, gateOk: 0, gateTotal: 5 })
@@ -2096,8 +2132,66 @@ export function criarApiDemo(): Api {
       }
       return n
     },
+    async etapasLista(area) {
+      return (AREAS[atual] ?? []).filter((a) => !area || a.area === area).map((a) => {
+        const casosDaArea = CASOS.filter((c) => AREA_DO_CASO[c.id] === a.area)
+        const etapas = etapasEmOrdem(a.area).map((e) => ({
+          ...e, casos: casosDaArea.filter((c) => c.status === e.status && !CASOS_ARQUIVADOS.has(c.id)).length,
+          arquivados: casosDaArea.filter((c) => c.status === e.status && CASOS_ARQUIVADOS.has(c.id)).length,
+        }))
+        registrarRotulos(a.area, etapas)
+        return { area: a.area, nome: a.nome, etapas }
+      })
+    },
+    async etapaSalvar(e) {
+      if (!ETAPA_AREAS.includes(e.area)) throw new Error('Esta área não tem quadro editável.')
+      const nome = e.nome.trim().replace(/\s+/g, ' ')
+      const lista = etapasEmOrdem(e.area)
+      if (nome.length < 2 || nome.length > 40) throw new Error('O nome da etapa tem de 2 a 40 letras.')
+      if (lista.some((x) => x.status !== e.status && nomeDaEtapa(x).toLowerCase() === nome.toLowerCase())) throw new Error('Já existe uma etapa com esse nome nesta área.')
+      if (e.status) {
+        const x = lista.find((y) => y.status === e.status); if (!x) throw new Error('Etapa não encontrada.')
+        x.nome = nome
+        if (x.propria) { x.final = e.final; x.pedeMotivo = e.pedeMotivo }
+        return x.status
+      }
+      let chave = nome.toLowerCase(); let n = 1
+      while (lista.some((y) => y.status === chave)) chave = `${nome.toLowerCase()} · ${++n}`
+      const depois = e.final ? lista.length : lista.filter((y) => !y.final).length
+      lista.forEach((y) => { if (y.ordem > depois) y.ordem++ })
+      ETAPAS[e.area] = [...lista, { status: chave, nome, ordem: depois + 1, final: e.final, pedeMotivo: e.pedeMotivo, propria: true }]
+      etapasEmOrdem(e.area)
+      return chave
+    },
+    async etapasOrdenar(area, ordem) {
+      const lista = etapasEmOrdem(area)
+      if ([...ordem].sort().join('|') !== lista.map((e) => e.status).sort().join('|')) throw new Error('A lista mudou enquanto você editava. Abra de novo e tente outra vez.')
+      for (const e of lista) e.ordem = ordem.indexOf(e.status) + 1
+    },
+    async etapaOcultar(area, status, oculta) {
+      const lista = etapasEmOrdem(area); const e = lista.find((x) => x.status === status); if (!e) throw new Error('Etapa não encontrada.')
+      if (oculta && CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status && !CASOS_ARQUIVADOS.has(c.id))) throw new Error('Ainda há casos nesta etapa. Mova os casos antes de ocultar.')
+      if (oculta && !e.final && !lista.some((x) => x.status !== status && !x.final && !x.oculta)) throw new Error('A área precisa de ao menos uma etapa aberta.')
+      e.oculta = oculta
+    },
+    async etapaExcluir(area, status) {
+      const lista = etapasEmOrdem(area); const e = lista.find((x) => x.status === status); if (!e) throw new Error('Etapa não encontrada.')
+      if (!e.propria) throw new Error('As etapas padrão não se excluem; dá para ocultar.')
+      if (CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status)) throw new Error('Há casos (abertos ou arquivados) nesta etapa. Mova os casos antes de excluir.')
+      ETAPAS[area] = lista.filter((x) => x.status !== status)
+    },
+    async cartaoOpcoes(area) {
+      return { salvos: CARTAO[area] ? [...CARTAO[area]!] : null, campos: (DEFS[area] ?? []).map((d) => ({ ...d })) }
+    },
+    async cartaoSalvar(area, itens) {
+      if (!(AREAS[atual] ?? []).some((a) => a.area === area)) throw new Error('Área não encontrada no escritório.')
+      if (itens === null) { delete CARTAO[area]; return }
+      const limpos = [...new Set(itens)]
+      if (limpos.length > 7) throw new Error('O cartão mostra no máximo 7 informações.')
+      CARTAO[area] = limpos
+    },
     async etapasDoEscritorio() {
-      return (AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).filter((e) => !e.final).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
+      return (AREAS[atual] ?? []).flatMap((a) => etapasEmOrdem(a.area).filter((e) => !e.final && !e.oculta).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
     },
   }
 }

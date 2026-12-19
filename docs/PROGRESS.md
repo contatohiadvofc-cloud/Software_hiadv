@@ -27,6 +27,7 @@ Testes: 12 de lógica (Vitest) e 25 de tela no computador e no celular (Playwrig
 - [x] Clientes: lista com filtro e página do cliente (casos, processos, tarefas); busca abre o cliente.
 - [x] Agenda: perícias e audiências dos próximos 30 dias por dia, com filtro.
 - [x] Agenda em calendário (18/12): Mês (grade com os compromissos no computador e pontos no celular, o dia tocado mostra a lista), Semana (7 colunas no computador, um dia embaixo do outro no celular) e Lista. Prazos fatais das tarefas abertas entram com o filtro "Prazos"; o mês mostra também os últimos 45 dias, com o que foi realizado apagado.
+- [x] Monitor GERID como complemento pago (19/12, rascunho): o Leitor/Painel do INSS vale desde o Júnior, com cota de protocolos ativos por plano (Júnior 15, Pleno 50, Sênior 150, teste 60) e faixas extras (+100 R$ 29,90, +300 R$ 59,90, +1.000 R$ 119,90). Barra de uso no Painel do INSS, troca de faixa em Seu HiAdv > Plano e pagamentos (gera a cobrança) e ajuste na Central. Ao encher, protocolos novos seguem 30 dias; depois esperam a troca de faixa, e os já acompanhados nunca param. SQL `docs/sql/hiadv88-monitor-gerid.sql` (testado em Postgres local com `bash scripts/testar-sql.sh hiadv88`; AGUARDA teste no lanhi-teste). Extensão 1.1.0 avisa quando um protocolo novo fica de fora.
 - [x] Lixeira e auditoria (18/12, publicado): Configurações > Lixeira e auditoria. Lixeira com clientes, casos e tarefas excluídos nos últimos 90 dias, quem excluiu, quanto falta e Restaurar (a equipe vê só o que excluiu; o gestor, tudo). Depois de 90 dias o item continua guardado e só o fundador vê e restaura (decisão do Felipe). Auditoria só do gestor, só leitura, com filtros por pessoa, tipo e período e "Ver mais antigos". SQL `docs/sql/hiadv64-lixeira-auditoria.sql` (AGUARDA teste); sem ele as telas avisam que falta ligar no servidor.
 - [x] Indicadores do funil (18/12, publicado): em Atendimentos, "Como o funil está indo" com % que seguiu adiante e tempo típico (mediana) em cada etapa, quem está parado nela e quantos viraram clientes, em 30/90 dias ou 12 meses. SQL `docs/sql/hiadv67-funil-indicadores.sql` (histórico lead_etapas por gatilho + hiadv_funil_indicadores), a aplicar no teste. Atendimentos de antes do script entram com data aproximada.
 - [ ] Prazo interno ao lado do fatal (18/12, PR aberto): cartões, lista, calendário de Tarefas, Agenda, tarefa, processo e Seu dia mostram "Interno dd/mm · Fatal dd/mm". A calculadora (publicações) sugere o interno N dias úteis antes do fatal, pulando os feriados da contagem (N nas Regras de atenção, padrão 2) e deixa mudar; na tarefa, o campo de data do prazo fatal passa a ser o do interno. N fica em `docs/sql/hiadv60-prazo-interno.sql` (AGUARDA teste); sem ele vale 2.
@@ -514,6 +515,28 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 - [x] Conta só tarefas com prazo fatal que venceu dentro do período escolhido; arquivadas ficam de fora. Tarefa feita sem data de conclusão aparece à parte e não entra no percentual.
 - [x] Sem SQL novo: lê `tarefas` (RLS do escritório). Lê só `responsavel, prazo_fatal, status, feito_em` das tarefas não arquivadas; a data de conclusão é `feito_em` (conferido no lanhi-teste em 19/12). Lógica em `src/data/fatais.ts`.
 - [x] Testes: tests/unit/fatais.test.ts e relatorios.spec.ts.
+
+## Etapas do quadro de cada escritório (19/12/2026)
+
+- [x] `docs/sql/hiadv81-etapas-do-escritorio.sql`: `fluxo_status.escritorio_id` (vazio = padrão) e `escritorio_etapas` (nome, ordem e oculta por escritório). RPCs `etapas_lista`, `etapa_salvar`, `etapas_ordenar`, `etapa_ocultar` e `etapa_excluir` (só master/code, com auditoria). Guarda em `casos` contra etapa de outro escritório. `caso_detalhe`, `mp_inicio`, `hiadv_caso_criar__base`, `caso_mudar_via`, `caso_exigencia` e `automacoes_listar` passam a ver só as etapas do escritório (trocas no texto da função, com conferência). Testado num Postgres 16 local. Pendente: rodar no teste e na produção.
+- [x] Configurações › Escritório › Etapas do quadro: renomear, subir/descer, ocultar, criar (encerra o caso, pede motivo) e excluir as próprias. Ocultar e excluir travam com caso na etapa. "Editar etapas" no quadro para o Gestor.
+- [x] Quadro, ficha e demais telas usam o nome do escritório (`rotuloEtapa(status, area)` com os nomes lidos de `etapas_lista`). Sem o SQL no banco, tudo segue com a lista padrão.
+- [x] Testes: `tests/unit/etapas-escritorio.test.ts` e `tests/e2e/etapas-quadro.spec.ts`.
+
+## Topo, menu recolhível e Seu dia (19/12/2026)
+
+- [x] Topo (PR 61): busca em cima, abas internas numa faixa clara abaixo, seta de voltar no começo das abas (Voltar grande só no celular).
+- [x] Menu da esquerda recolhe para só ícones (áreas com sigla) e volta com ícone e texto; escolha guardada no aparelho (`hiadv-menu-recolhido`).
+- [x] Seu dia: contadores numa faixa só, ações de "Precisa de atenção" em texto, casos parados agrupados, agenda acima do calendário, "Modo foco" ao lado da saudação, "Como vai o escritório" recolhido (`hiadv-seu-dia-gestao`), botão de tema saiu do topo (fica no menu da conta).
+
+## Cartão do quadro escolhido pelo escritório (19/12/2026)
+- Pedido do Felipe: além dos dias na etapa, o cartão mostra o que importa, e cada escritório escolhe o que aparece.
+- SQL `docs/sql/hiadv87-cartao-do-quadro.sql` (testado num Postgres 16 local com dados fictícios; AINDA NÃO RODOU no teste nem na produção): tabela `escritorio_cartao` (até 7 itens por área), `cartao_salvar` (só Gestor, com auditoria) e `casos_quadro_cartao` (responsável, próximo prazo e se é fatal, tarefas abertas, próxima perícia/audiência, telefone, NB, DER, entrada; só o próprio escritório e respeitando "só os meus"). Honorários ficam fora de propósito.
+- Configurações › Etapas do quadro › "O que aparece no cartão": caixas por área, "x de 7", Salvar cartão e Voltar ao padrão. O nome do cliente aparece sempre.
+- Padrão sem escolha: benefício, processo, dias, checklist e os campos marcados "no cartão" vêm antes do que é novo (prazo, responsável), para nada sumir.
+- Prazo em vermelho com 3 dias ou menos (vencido incluído); "Fatal" quando é prazo fatal. Responsável com as iniciais.
+- Sem o SQL, o cartão continua como antes (e já mostra as iniciais do responsável, que vinham do quadro).
+- Testes: `tests/unit/cartao-quadro.test.ts`, `tests/e2e/cartao-quadro.spec.ts`.
 
 ## Tarefas: fila "Fatais a conferir" (19/12/2026)
 

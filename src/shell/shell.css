@@ -50,6 +50,7 @@ a.lateral-item:hover { background: var(--surface-2); }
   min-height: 42px; padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r);
   background: var(--surface-2); color: var(--ink-3); cursor: text; text-align: left;
 }
+.topo-acoes { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; flex: none; }
 .topo-busca span:not(.hv-kbd) { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "+ Criar" do topo: um botão, um menu curto */
 .criar { position: relative; flex: none; }
@@ -256,6 +257,10 @@ fieldset.ficha-grupo > legend { padding: 0; }
 .cartao .menu-mover-lista { min-width: 200px; right: auto; }
 .cartao-meta { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--fs-xs); color: var(--ink-3); font-weight: 500; }
 [data-parado='true'] { color: var(--warning); font-weight: 600; }
+.cartao-prazo { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+.cartao-prazo[data-alerta='true'] { color: var(--danger); }
+.cartao-linha { font-size: var(--fs-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cartao-quem { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: var(--r-pill); background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); font-size: 10px; font-weight: 700; letter-spacing: .02em; }
 .cartao-mover select { width: 100%; min-height: 36px; margin-top: var(--s-1); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink-2); font-size: var(--fs-sm); padding: 0 var(--s-2); }
 .tabela-caixa { overflow-x: auto; }
 .tabela { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
@@ -2129,3 +2134,24 @@ div.proc-captura { border-radius: 0; }
 .ct-r-excluir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 @media (max-width: 640px) { .ct-teste { flex-direction: column; align-items: stretch; } }
 .ac-excluir { color: var(--danger); }
+
+/* ---------- Seu dia (19/12): contadores numa faixa só, atenção mais leve ---------- */
+@media (min-width: 601px) {
+  .sd-contadores { gap: 0; background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--r); box-shadow: var(--shadow-card); overflow: hidden; }
+  .sd-contador { min-height: 76px; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  .sd-contador + .sd-contador { border-left: 1px solid var(--line); }
+  .sd-contador:hover { background: var(--surface-2); }
+  .sd-contador[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
+  .sd-contador:focus-visible { outline-offset: -2px; }
+  .sd-contador .sd-icone { display: none; }
+}
+.sd-saudacao { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+.sd-foco-bt { border: 0; background: none; padding: 4px 0; color: var(--accent-text); font: 600 var(--fs-sm)/1.2 var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.sd-foco-bt:hover { text-decoration-thickness: 2px; }
+.sd-foco-bt:focus-visible { outline: 2px solid var(--focus-cor); outline-offset: 2px; border-radius: 2px; }
+.atencao-acao .hv-btn[data-variant='ghost'] { color: var(--accent-text); }
+.sd-gestao-fechada { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-5); }
+.sd-gestao-fechada h2 { margin: 0; font-size: var(--fs-md); }
+.sd-gestao-acoes { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.sd-lateral > .seu-dia-ancora:first-child { margin-bottom: calc(-1 * var(--s-4)); }
+.sd-gestao-fechada .hv-btn { color: var(--accent-text); }

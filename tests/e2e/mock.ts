@@ -37,6 +37,12 @@ export type Cenario = {
   /** hiadv51: resposta de caso_linha_do_tempo e de tarefa_tipos_lista */
   linhaDoTempo?: Record<string, unknown>
   tiposTarefa?: Array<Record<string, unknown>>
+  /** hiadv87: resposta de casos_quadro_cartao ({ itens, casos }). Sem ela, a função 'não existe' e vale o cartão de sempre. */
+  cartaoQuadro?: Record<string, unknown>
+  /** hiadv87: linhas de escritorio_cartao. Sem elas, a tabela 'não existe'. */
+  cartaoSalvo?: Array<Record<string, unknown>>
+  /** hiadv81: resposta de etapas_lista ({ gestor, areas }). Sem ela, a função 'não existe' e vale fluxo_status. */
+  etapasLista?: Record<string, unknown>
   /** hiadv62: resposta de tarefa_sequencias_lista */
   sequencias?: Array<Record<string, unknown>>
   camposArea?: Array<Record<string, unknown>>
@@ -88,6 +94,8 @@ export type Cenario = {
   rhErroEnvio?: string
   inssLinha?: unknown[]
   inssPainel?: unknown[]
+  /** hiadv88: cota do Monitor GERID (undefined = servidor sem o SQL) */
+  geridCota?: Record<string, unknown>
   /** hiadv55: menções recebidas (mencoes_minhas) */
   mencoes?: Array<Record<string, unknown>>
   minutas?: Array<Record<string, unknown>>
@@ -181,6 +189,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'hiadv_inss_chave_gerar') { estado.rpcs.push({ nome, corpo: {} }); return json(r, 'f'.repeat(64)) }
       if (nome === 'hiadv_inss_linha') return json(r, c.inssLinha ?? [])
       if (nome === 'hiadv_inss_painel') return json(r, c.inssPainel ?? [])
+      if (nome === 'hiadv_gerid_cota') return c.geridCota ? json(r, c.geridCota) : json(r, { code: 'PGRST202', message: 'Could not find the function public.hiadv_gerid_cota' }, 404)
       if (nome === 'mencoes_minhas') return json(r, c.mencoes ?? [])
       if (nome === 'mencao_registrar' || nome === 'mencao_lida' || nome === 'mencoes_lidas_todas') {
         const corpo = (req.postDataJSON() ?? {}) as Record<string, unknown>
@@ -188,7 +197,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         if (nome === 'mencao_lida') { const m = c.mencoes?.find((x) => x.id === corpo.p_id); if (m) m.lida_em ??= '2026-12-18T05:00:00Z' }
         return json(r, { ok: true, avisados: nome === 'mencao_registrar' ? 1 : undefined })
       }
-      if (nome.startsWith('hiadv_chamado') || nome.startsWith('hiadv_implantacao') || nome.startsWith('hiadv_cobranca') || ['hiadv_contratar', 'hiadv_minhas_cobrancas', 'hiadv_central_cobrancas', 'hiadv_central_posvenda'].includes(nome)) {
+      if (nome.startsWith('hiadv_chamado') || nome.startsWith('hiadv_implantacao') || nome.startsWith('hiadv_cobranca') || ['hiadv_contratar', 'hiadv_gerid_contratar', 'hiadv_minhas_cobrancas', 'hiadv_central_cobrancas', 'hiadv_central_posvenda'].includes(nome)) {
         const b = (req.postDataJSON() ?? {}) as Record<string, unknown>
         estado.rpcs.push({ nome, corpo: b })
         const agora = new Date().toISOString()
@@ -200,6 +209,14 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
         if (nome === 'hiadv_implantacao_marcar') { if (b.p_feito) pv.feitos[String(b.p_item)] = { em: agora, por: 'gestor@exemplo.br' }; else delete pv.feitos[String(b.p_item)]; return json(r, { ok: true }) }
         if (nome === 'hiadv_cobranca_dados_ver') return json(r, null)
         if (nome === 'hiadv_contratar') { const id = `cb-${pv.cobrancas.length + 1}`; pv.cobrancas.unshift({ id, escritorio: 'esc-1', descricao: 'HiAdv Sênior · mensalidade de 12/2026', valor: 328.79, vencimento: '2026-12-10', status: 'rascunho' }); return json(r, { ok: true, cobranca: id, vencimento: '2026-12-10', valor: 328.79 }) }
+        if (nome === 'hiadv_gerid_contratar') {
+          const corpo = (req.postDataJSON() ?? {}) as { p_faixa?: number }
+          estado.rpcs.push({ nome, corpo })
+          if (c.geridCota) { c.geridCota.faixa = corpo.p_faixa; c.geridCota.cota = Number(c.geridCota.base) + Number(corpo.p_faixa) }
+          const id = `cb-${pv.cobrancas.length + 1}`
+          pv.cobrancas.unshift({ id, escritorio: 'esc-1', descricao: 'HiAdv Monitor GERID +100 protocolos · 12/2026', valor: 29.9, vencimento: '2026-12-28', status: 'rascunho' })
+          return json(r, { ok: true, cobranca: id, vencimento: '2026-12-28', valor: 29.9 })
+        }
         if (nome === 'hiadv_minhas_cobrancas') return json(r, pv.cobrancas)
         if (nome === 'hiadv_central_cobrancas') return json(r, pv.cobrancas.map((x) => ({ cobranca: x, escritorio_nome: 'Escritório Teste' })))
         if (nome === 'hiadv_cobranca_config') return json(r, c.papel === 'code' ? { ambiente: 'sandbox', tem_chave: false, tem_webhook: false } : null)
@@ -442,6 +459,11 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
       if (nome === 'hiadv_caso_contrato_fechar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, mudou: true }) }
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
+      if (nome === 'etapas_lista') return c.etapasLista ? json(r, c.etapasLista) : json(r, { code: 'PGRST202', message: 'Could not find the function public.etapas_lista' }, 404)
+      if (nome === 'etapa_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, status: 'nova' }) }
+      if (nome === 'casos_quadro_cartao') return c.cartaoQuadro ? json(r, c.cartaoQuadro) : json(r, { code: 'PGRST202', message: 'Could not find the function public.casos_quadro_cartao' }, 404)
+      if (nome === 'cartao_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
+      if (nome === 'etapas_ordenar' || nome === 'etapa_ocultar' || nome === 'etapa_excluir') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
       if (nome === 'tarefa_sequencias_lista') return json(r, c.sequencias ?? null)
       if (nome === 'tarefa_sequencia_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 'sq-novo' }) }
       if (nome === 'caso_aplicar_sequencia') {
@@ -501,6 +523,7 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
     if (p.includes('/storage/v1/object/curriculos/')) { estado.uploads.push('curriculos/' + p.split('/storage/v1/object/curriculos/')[1]); return json(r, { Key: 'ok' }) }
     if (p.includes('/storage/v1/object/biblioteca/')) { estado.uploads.push(p.split('/storage/v1/object/biblioteca/')[1]); return json(r, { Key: 'ok' }) }
     if (p.endsWith('/rest/v1/area_campos')) return json(r, c.camposArea ?? [])
+    if (p.endsWith('/rest/v1/escritorio_cartao')) return c.cartaoSalvo ? json(r, c.cartaoSalvo) : json(r, { code: '42P01', message: 'relation "public.escritorio_cartao" does not exist' }, 404)
     if (p.endsWith('/rest/v1/fluxo_status')) return json(r, c.etapas ?? [])
     return json(r, [])
   })
