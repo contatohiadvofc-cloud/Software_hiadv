@@ -37,6 +37,8 @@ export type Cenario = {
   /** hiadv51: resposta de caso_linha_do_tempo e de tarefa_tipos_lista */
   linhaDoTempo?: Record<string, unknown>
   tiposTarefa?: Array<Record<string, unknown>>
+  /** hiadv81: resposta de etapas_lista ({ gestor, areas }). Sem ela, a função 'não existe' e vale fluxo_status. */
+  etapasLista?: Record<string, unknown>
   /** hiadv62: resposta de tarefa_sequencias_lista */
   sequencias?: Array<Record<string, unknown>>
   camposArea?: Array<Record<string, unknown>>
@@ -407,6 +409,9 @@ export async function simularSupabase(page: Page, c: Cenario = {}) {
       if (nome === 'caso_linha_do_tempo') return json(r, c.linhaDoTempo ?? null)
       if (nome === 'hiadv_caso_contrato_fechar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, mudou: true }) }
       if (nome === 'tarefa_tipos_lista') return json(r, c.tiposTarefa ?? null)
+      if (nome === 'etapas_lista') return c.etapasLista ? json(r, c.etapasLista) : json(r, { code: 'PGRST202', message: 'Could not find the function public.etapas_lista' }, 404)
+      if (nome === 'etapa_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, status: 'nova' }) }
+      if (nome === 'etapas_ordenar' || nome === 'etapa_ocultar' || nome === 'etapa_excluir') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true }) }
       if (nome === 'tarefa_sequencias_lista') return json(r, c.sequencias ?? null)
       if (nome === 'tarefa_sequencia_salvar') { estado.rpcs.push({ nome, corpo: (req.postDataJSON() ?? {}) as Record<string, unknown> }); return json(r, { ok: true, id: 'sq-novo' }) }
       if (nome === 'caso_aplicar_sequencia') {

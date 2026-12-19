@@ -3,7 +3,7 @@ import type { AprendizadoIA } from './iaAprendizado'
 import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade, Etiqueta, NotaContato, EventoContato } from './conversas'
 import type { CanalChamada } from './chamada'
 import type { ItemDia } from './seuDia'
-import type { Quadro } from './quadro'
+import type { AreaEtapas, EdicaoEtapa, Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
@@ -268,6 +268,15 @@ export interface Api {
   chatbotAtivar(ativo: boolean): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
   etapasDoEscritorio(): Promise<EtapaEscritorio[]>
+  /** Etapas do quadro como o escritório as vê, por área (hiadv81). null = função ainda não ativada no servidor. */
+  etapasLista(area?: string): Promise<AreaEtapas[] | null>
+  /** Cria (sem status) ou altera uma etapa. Só o Gestor. Devolve a chave da etapa. */
+  etapaSalvar(e: EdicaoEtapa): Promise<string>
+  /** Nova ordem das etapas da área (todas as chaves). */
+  etapasOrdenar(area: string, ordem: string[]): Promise<void>
+  etapaOcultar(area: string, status: string, oculta: boolean): Promise<void>
+  /** Só etapa criada pelo escritório e sem casos. */
+  etapaExcluir(area: string, status: string): Promise<void>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */
   pacotes(): Promise<PacoteBiblioteca[]>
   /** Só o gestor: copia os roteiros que ainda faltam; devolve quantos entraram. */

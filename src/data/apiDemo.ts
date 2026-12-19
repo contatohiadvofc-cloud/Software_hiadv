@@ -31,7 +31,7 @@ import { PRODUTOS_PREV, areaPrevidenciaria, soDigitos, validarCliente } from './
 import { normal as normalMig, type ItemMigracao, type LinhaMigracao, type LoteMigracao } from './migracao'
 import { CredencialInvalida } from './api'
 import { diaSP, type ItemDia } from './seuDia'
-import { destaquesDoCartao, type CasoCard, type Etapa } from './quadro'
+import { destaquesDoCartao, nomeDaEtapa, registrarRotulos, type CasoCard, type Etapa } from './quadro'
 import { ordenarAtencao, REGRAS_PADRAO, validarRegras, type Falha, type ItemAtencao, type ParDuplicado, type RegrasAtencao } from './atencao'
 import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, validarExigencia, validarProtocolo, type EventoHistorico, type Ficha } from './ficha'
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
@@ -156,6 +156,9 @@ const ETAPAS: Record<string, Etapa[]> = {
     { status: 'impugnar laudo', ordem: 8, final: false, pedeMotivo: false }, { status: 'ag. julgamento', ordem: 9, final: false, pedeMotivo: false },
   ],
 }
+/** Etapas da área em ordem, renumeradas 1..n (a demonstração guarda as mudanças do Gestor só na memória). */
+const etapasEmOrdem = (area: string) => (ETAPAS[area] ?? []).sort((a, b) => a.ordem - b.ordem).map((e, i) => Object.assign(e, { ordem: i + 1 }))
+const ETAPA_AREAS = ['administrativo', 'judicial', 'trabalhista', 'civel', 'bancario', 'penal', 'extrajudicial']
 const CASOS: CasoCard[] = [
   { id: 'k1', cliente: 'Bruno Teixeira', status: 'protocolado', dias: 12, produto: 'Reclamação trabalhista', numeroCnj: null, gateOk: 4, gateTotal: 5 },
   { id: 'k2', cliente: 'Carla Mendes', status: 'ag. documentação', dias: 19, produto: 'Reclamação trabalhista', numeroCnj: null, gateOk: 2, gateTotal: 5 },
@@ -567,7 +570,8 @@ export function criarApiDemo(): Api {
       ]
     },
     async quadro(area) {
-      return { etapas: ETAPAS[area] ?? [], casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
+      registrarRotulos(area, ETAPAS[area] ?? [])
+      return { etapas: etapasEmOrdem(area).map((e) => ({ ...e })), casos: CASOS.filter((c) => AREA_DO_CASO[c.id] === area && !CASOS_ARQUIVADOS.has(c.id)).map((c) => ({ ...c, destaques: destaquesDoCartao(DEFS[area] ?? [], CAMPOS[c.id]) })) }
     },
     async moverCaso(id, status) {
       const c = CASOS.find((x) => x.id === id)
@@ -718,7 +722,7 @@ export function criarApiDemo(): Api {
           return { item: `i${i}`, rotulo: r, feito, data: feito ? (m || dia(-3)) : null }
         }),
         historico: [...(HIST[id] ?? []), { evento: 'status', de: null, para: c.status, detalhe: null, quem: 'Ana Prado', em: new Date(Date.now() - c.dias * 86400000).toISOString() }],
-        etapas: ETAPAS[area] ?? [],
+        etapas: etapasEmOrdem(area).filter((e) => !e.oculta || e.status === c.status).map((e) => ({ ...e })),
       }
     },
     async salvarCampos(id, campos) {
@@ -1347,7 +1351,7 @@ export function criarApiDemo(): Api {
     },
     async criarCaso(c) {
       const cli = CLIENTES.find((x) => x.id === c.cliente); if (!cli) throw new Error('Cliente não encontrado.')
-      const etapas = ETAPAS[c.area]; if (!etapas?.length) throw new Error('Essa área não está ativa no escritório.')
+      const etapas = etapasEmOrdem(c.area).filter((e) => !e.oculta && !e.final); if (!etapas.length) throw new Error('Essa área não está ativa no escritório.')
       const id = `k${CASOS.length + 1}-${Date.now() % 100000}`
       const prod = areaPrevidenciaria(c.area) ? (PRODUTOS_PREV.find((p) => p.valor === c.produto)?.doc ?? 'Outro benefício') : (c.area === 'trabalhista' ? 'Reclamação trabalhista' : c.area)
       CASOS.push({ id, cliente: cli.nome, status: etapas[0].status, dias: 0, produto: prod, numeroCnj: null, gateOk: 0, gateTotal: 5 })
@@ -1776,8 +1780,56 @@ export function criarApiDemo(): Api {
       }
       return n
     },
+    async etapasLista(area) {
+      return (AREAS[atual] ?? []).filter((a) => !area || a.area === area).map((a) => {
+        const casosDaArea = CASOS.filter((c) => AREA_DO_CASO[c.id] === a.area)
+        const etapas = etapasEmOrdem(a.area).map((e) => ({
+          ...e, casos: casosDaArea.filter((c) => c.status === e.status && !CASOS_ARQUIVADOS.has(c.id)).length,
+          arquivados: casosDaArea.filter((c) => c.status === e.status && CASOS_ARQUIVADOS.has(c.id)).length,
+        }))
+        registrarRotulos(a.area, etapas)
+        return { area: a.area, nome: a.nome, etapas }
+      })
+    },
+    async etapaSalvar(e) {
+      if (!ETAPA_AREAS.includes(e.area)) throw new Error('Esta área não tem quadro editável.')
+      const nome = e.nome.trim().replace(/\s+/g, ' ')
+      const lista = etapasEmOrdem(e.area)
+      if (nome.length < 2 || nome.length > 40) throw new Error('O nome da etapa tem de 2 a 40 letras.')
+      if (lista.some((x) => x.status !== e.status && nomeDaEtapa(x).toLowerCase() === nome.toLowerCase())) throw new Error('Já existe uma etapa com esse nome nesta área.')
+      if (e.status) {
+        const x = lista.find((y) => y.status === e.status); if (!x) throw new Error('Etapa não encontrada.')
+        x.nome = nome
+        if (x.propria) { x.final = e.final; x.pedeMotivo = e.pedeMotivo }
+        return x.status
+      }
+      let chave = nome.toLowerCase(); let n = 1
+      while (lista.some((y) => y.status === chave)) chave = `${nome.toLowerCase()} · ${++n}`
+      const depois = e.final ? lista.length : lista.filter((y) => !y.final).length
+      lista.forEach((y) => { if (y.ordem > depois) y.ordem++ })
+      ETAPAS[e.area] = [...lista, { status: chave, nome, ordem: depois + 1, final: e.final, pedeMotivo: e.pedeMotivo, propria: true }]
+      etapasEmOrdem(e.area)
+      return chave
+    },
+    async etapasOrdenar(area, ordem) {
+      const lista = etapasEmOrdem(area)
+      if ([...ordem].sort().join('|') !== lista.map((e) => e.status).sort().join('|')) throw new Error('A lista mudou enquanto você editava. Abra de novo e tente outra vez.')
+      for (const e of lista) e.ordem = ordem.indexOf(e.status) + 1
+    },
+    async etapaOcultar(area, status, oculta) {
+      const lista = etapasEmOrdem(area); const e = lista.find((x) => x.status === status); if (!e) throw new Error('Etapa não encontrada.')
+      if (oculta && CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status && !CASOS_ARQUIVADOS.has(c.id))) throw new Error('Ainda há casos nesta etapa. Mova os casos antes de ocultar.')
+      if (oculta && !e.final && !lista.some((x) => x.status !== status && !x.final && !x.oculta)) throw new Error('A área precisa de ao menos uma etapa aberta.')
+      e.oculta = oculta
+    },
+    async etapaExcluir(area, status) {
+      const lista = etapasEmOrdem(area); const e = lista.find((x) => x.status === status); if (!e) throw new Error('Etapa não encontrada.')
+      if (!e.propria) throw new Error('As etapas padrão não se excluem; dá para ocultar.')
+      if (CASOS.some((c) => AREA_DO_CASO[c.id] === area && c.status === status)) throw new Error('Há casos (abertos ou arquivados) nesta etapa. Mova os casos antes de excluir.')
+      ETAPAS[area] = lista.filter((x) => x.status !== status)
+    },
     async etapasDoEscritorio() {
-      return (AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).filter((e) => !e.final).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
+      return (AREAS[atual] ?? []).flatMap((a) => etapasEmOrdem(a.area).filter((e) => !e.final && !e.oculta).map((e) => ({ area: a.area, areaNome: a.nome, status: e.status })))
     },
   }
 }

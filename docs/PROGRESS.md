@@ -443,3 +443,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] Causa: na produção, `clientes` tem permissão por coluna para `authenticated`, e `codigo` (hiadv28) ficou de fora. O select da ficha pedia `codigo` e o banco devolvia 42501 "permission denied for table clientes" para qualquer cliente.
 - [x] `api.cliente`: em 42501, lê de novo sem `codigo`; casos, processos e tarefas com falha viram lista vazia (com aviso no console) e não derrubam a ficha. A tela de erro e a janela da tarefa mostram o motivo.
 - [x] `docs/sql/hiadv79-clientes-codigo-leitura.sql`: `grant select (codigo) on public.clientes to authenticated`. Aplicado no teste e na produção (ntcoww) em 19/12, com o ok do Felipe; conferido (equipe lê, anon não).
+
+## Etapas do quadro de cada escritório (19/12/2026)
+
+- [x] `docs/sql/hiadv81-etapas-do-escritorio.sql`: `fluxo_status.escritorio_id` (vazio = padrão) e `escritorio_etapas` (nome, ordem e oculta por escritório). RPCs `etapas_lista`, `etapa_salvar`, `etapas_ordenar`, `etapa_ocultar` e `etapa_excluir` (só master/code, com auditoria). Guarda em `casos` contra etapa de outro escritório. `caso_detalhe`, `mp_inicio`, `hiadv_caso_criar__base`, `caso_mudar_via`, `caso_exigencia` e `automacoes_listar` passam a ver só as etapas do escritório (trocas no texto da função, com conferência). Testado num Postgres 16 local. Pendente: rodar no teste e na produção.
+- [x] Configurações › Escritório › Etapas do quadro: renomear, subir/descer, ocultar, criar (encerra o caso, pede motivo) e excluir as próprias. Ocultar e excluir travam com caso na etapa. "Editar etapas" no quadro para o Gestor.
+- [x] Quadro, ficha e demais telas usam o nome do escritório (`rotuloEtapa(status, area)` com os nomes lidos de `etapas_lista`). Sem o SQL no banco, tudo segue com a lista padrão.
+- [x] Testes: `tests/unit/etapas-escritorio.test.ts` e `tests/e2e/etapas-quadro.spec.ts`.

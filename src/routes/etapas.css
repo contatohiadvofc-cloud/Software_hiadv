@@ -1,0 +1,6 @@
+/* Configurações › Etapas do quadro (hiadv81) */
+.etapas-area { max-width: 320px; }
+.etapas-lista .tipos-nome { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.etapas-n { min-width: 1.5em; color: var(--ink-3); font-weight: 500; }
+.etapas-lista .tipos-acoes { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 520px) { .etapas-lista .tipos-acoes { justify-content: flex-start; } }
