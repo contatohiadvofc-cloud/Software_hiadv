@@ -20,6 +20,7 @@ import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, type Ficha } from './ficha'
 import type { CampoDef, TipoCampo } from './campos'
 import { internoDe, type CasoVinculo, type Pessoa, type Tarefa, type TipoTarefa } from './tarefas'
 import { lerPasso, passoParaServidor, type Sequencia } from './sequencias'
+import type { Mencao } from './mencoes'
 import type { ProcessoCompleto } from './processos'
 import type { Situacao } from './central'
 import { lerMinuta } from './minutas'
@@ -470,7 +471,30 @@ export function criarApiSupabase(url: string, chave: string): Api {
       return String(r.id)
     },
     async equipe(): Promise<Pessoa[]> {
-      return (verificar(await sb.from('equipe').select('email, nome').order('nome')) ?? []).map((p) => ({ email: String(p.email), nome: String(p.nome || p.email) }))
+      // hiadv55: nome de usuário para o @; sem a coluna (ou sem a leitura liberada), cai no caminho antigo.
+      let r = await sb.from('equipe').select('email, nome, usuario, papel').order('nome')
+      if (faltaNoBanco(r.error) || r.error?.code === '42501') r = await sb.from('equipe').select('email, nome').order('nome') as unknown as typeof r
+      return ((verificar(r) ?? []) as Record<string, unknown>[]).map((p) => ({ email: String(p.email), nome: String(p.nome || p.email), usuario: (p.usuario as string) ?? null, papel: (p.papel as string) ?? null }))
+    },
+    async mencionar(n) {
+      const r = await sb.rpc('mencao_registrar', { p_origem: n.origem, p_origem_id: n.origemId, p_titulo: n.titulo, p_texto: n.texto, p_antes: n.antes ?? null })
+      if (faltaNoBanco(r.error)) throw new Error('As menções ainda não foram ativadas no servidor.')
+      return Number(okOuErro(verificar(r)).avisados ?? 0)
+    },
+    async mencoes() {
+      const r = await sb.rpc('mencoes_minhas', { p_limite: 60 })
+      if (faltaNoBanco(r.error)) return []
+      return ((verificar(r) ?? []) as Record<string, unknown>[]).map((m) => ({
+        id: String(m.id), origem: m.origem as Mencao['origem'], origemId: String(m.origem_id), de: String(m.de), deNome: String(m.de_nome || m.de),
+        titulo: String(m.titulo ?? ''), trecho: String(m.trecho ?? ''), criadoEm: String(m.criado_em), lidaEm: (m.lida_em as string) ?? null,
+      }))
+    },
+    async mencaoLida(id) { verificar(await sb.rpc('mencao_lida', { p_id: id })) },
+    async mencoesLidasTodas() { verificar(await sb.rpc('mencoes_lidas_todas')) },
+    async meuUsuarioSalvar(usuario) {
+      const r = await sb.rpc('meu_usuario_salvar', { p_usuario: usuario })
+      if (faltaNoBanco(r.error)) throw new Error('Esta função ainda não foi ativada no servidor.')
+      return String(okOuErro(verificar(r)).usuario)
     },
     async tarefas(pessoa): Promise<Tarefa[]> {
       const ler = (cols: string) => { let q = sb.from('tarefas').select(cols).eq('status', 'aberta').limit(500); if (pessoa) q = q.eq('responsavel', pessoa); return q }
@@ -498,7 +522,7 @@ export function criarApiSupabase(url: string, chave: string): Api {
           const interno = [internoDe(t0.prazo, n.prazo), internoDe(n.interno, n.prazo)].filter(Boolean).sort()[0] ?? n.prazo
           verificar(await sb.rpc('tarefa_editar', { p_id: t0.id, p_titulo: t0.titulo, p_detalhe: juntarDetalhe(t0.detalhe, n.detalhe), p_prazo: interno, p_responsavel: t0.responsavel }))
           if (n.casoId) { const v = await sb.rpc('tarefa_vincular_caso', { p_tarefa: t0.id, p_caso: n.casoId }); if (!faltaNoBanco(v.error)) okOuErro(verificar(v)) }
-          return { juntada: true }
+          return { juntada: true, id: t0.id }
         }
       }
       // prazo fatal com prazo interno: a coluna prazo guarda o interno e prazo_fatal guarda o fatal (hiadv30 mantém o prazo já gravado)
@@ -520,6 +544,7 @@ export function criarApiSupabase(url: string, chave: string): Api {
         // sem a marcação de fatal no banco, a data que fica é a do fatal (nunca só a do interno)
         else if (interno) verificar(await sb.rpc('tarefa_editar', { p_id: t.id, p_titulo: n.titulo.trim(), p_detalhe: n.detalhe.trim() || null, p_prazo: n.prazo, p_responsavel: n.responsavel || null }))
       }
+      return { juntada: false, id: t?.id ? String(t.id) : undefined }
     },
     async conferirPrazo(id, desfazer = false) {
       okOuErro(verificar(await sb.rpc('hiadv_prazo_conferir', { p_id: id, p_desfazer: desfazer })))

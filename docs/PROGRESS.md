@@ -328,6 +328,15 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
 
+## Menções com @ na Caixa de entrada (18/12/2026)
+
+- Pedido do Felipe: chamar um colega com @usuario (ex.: @danielelanhi) e a menção chegar na Caixa de entrada dele. Vale em tarefas (detalhe e anotações, ao criar e ao editar), casos (relato e nota da passagem de etapa) e conversas da equipe (só quem está na conversa).
+- [x] SQL `docs/sql/hiadv55-mencoes.sql`: `equipe.usuario` (gerado do nome, sem acento e espaço, único no escritório, com leitura liberada), tabela `mencoes` com RLS por escritório e destinatário, e as RPCs `mencao_registrar` (só avisa quem entrou agora no texto, confere que quem escreve vê o lugar), `mencoes_minhas` (sem acesso ao lugar, vem só "mencionou você numa tarefa"), `mencao_lida`, `mencoes_lidas_todas` e `meu_usuario_salvar`.
+- [x] Campo `TextoComMencao`: "@" abre a lista da equipe (setas, Enter, Tab, Esc, toque). Regras em `src/data/mencoes.ts`.
+- [x] Caixa de entrada: filtro "Menções" (com as lidas dos últimos 30 dias, mais claras), ponto de nova, "Marcar todas como lidas", contador na Caixa do menu, aviso com som e janelinha. Tocar abre a tarefa (`/tarefas?t=`), a conversa ou a ficha do caso na própria Caixa.
+- [x] Configurações › Seu acesso › Seu nome de usuário.
+- Testes: 652 de lógica (11 novos de menções, 1 da Caixa) e 3 de tela novos em `tests/e2e/mencoes.spec.ts`; suíte de tela 656 passando depois de encaixar na main com os PRs 7 e 12; o teste de IA (`ia.spec.ts:63`) conferia o salvamento antes da resposta chegar e agora espera por ela. Build, typecheck e lint sem erros.
+- [ ] Rodar o hiadv55 no Supabase de teste e o ok do Felipe para publicar.
 ## Site de vendas: mensagem sem custo e preço por pessoa (18/12/2026)
 
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
