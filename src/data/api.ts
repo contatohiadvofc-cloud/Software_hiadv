@@ -3,8 +3,9 @@ import type { AprendizadoIA } from './iaAprendizado'
 import type { Anexo, Comunidade, ComunidadeForm, Conversa, Mensagem, ChamadaAtiva, Contato, Fala, ReuniaoPassada, ContatoForm, PedidoEntrada, ResultadoBusca, PessoaComunidade, PessoaEquipe, GrupoInfo, DadosComunidade, PreferenciaComunidade, MembroComunidade, Etiqueta, NotaContato, EventoContato } from './conversas'
 import type { CanalChamada } from './chamada'
 import type { ItemDia } from './seuDia'
-import type { Quadro } from './quadro'
+import type { AreaEtapas, EdicaoEtapa, Quadro } from './quadro'
 import type { Ficha, NovaExigencia } from './ficha'
+import type { CampoDef } from './campos'
 import type { CargaPessoa, Falha, ItemAtencao, ParDuplicado, RegrasAtencao } from './atencao'
 import type { EdicaoTarefa, EdicaoTipoTarefa, NovaTarefa, Pessoa, Tarefa, TipoTarefa, VinculoTarefa } from './tarefas'
 import type { EdicaoSequencia, Sequencia, TarefaPrevista } from './sequencias'
@@ -19,18 +20,20 @@ import type { CategoriaFin, FechamentoMes, LinhaContador, LinhaDre, NotasFin, Pr
 import type { ProcessoCompleto } from './processos'
 import type { ProcessoCarteira } from './carteira'
 import type { Conclusao, Impugnacao, ItemPreparo, Justica, LinhaPerito, PerguntaLaudo, PericiaFicha, Perito, RascunhoPerito, TarefaPericia } from './pericias'
+import type { TarefaFatal } from './fatais'
 import type { Decisao, DecisaoPublicacao, Oabs, PedidoPrazo, Publicacao, ResultadoPrazo } from './publicacoes'
 import type { NovoCaso, NovoCliente, ResultadoImportacao } from './cadastro'
 import type { ItemMigracao, LoteMigracao, ResultadoMigracao, TipoMigracao } from './migracao'
 import type { Roteiro } from './chatbot'
 import type { ConfigLembretes, EdicaoLembretes } from './lembretes'
 import type { EtapaLead, IndicadoresFunil, Lead, LinhaPlanilha, MensagemLead, NovoLead } from './atendimentos'
+import type { Distribuicao } from './distribuicao'
 import type { NovasHoras, RegistroHoras } from './horas'
 import type { Portal, SituacaoPortal } from './portal'
 import type { ConversaCliente, GrupoAtualizacoes, MensagemCliente, StatusAtualizacao } from './suporte'
 import type { PedidoDocumento } from './pedidos'
 import type { VersaoAutos } from './autos'
-import type { ChaveInss, ItemPainelInss, RequerimentoInss } from './inss'
+import type { ChaveInss, CotaGerid, ItemPainelInss, RequerimentoInss } from './inss'
 import type { Minuta, ResultadoProtocolo, ResumoProtocolo } from './minutas'
 import type { Candidatura, DadosVaga, Entrevista, Etapa, FormCandidatura, Proposta, RespostaPublica, StatusVaga, TipoResposta, Vaga, VagaPublica } from './recrutamento'
 import type { Adesao, Cortesia, FormAdesao, Indicacao, PlanoId, Respostas, StatusAdesao } from './adesao'
@@ -41,6 +44,7 @@ import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, N
 import type { TestesCentral } from './exclusao'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
+import type { AcessoParceiro, Compartilhamento, EdicaoParceiro, EstadoParceiro, MinhaParte, NovoCompartilhamento, NovoRepasse, Parceiro, RateioParceiro } from './parceiros'
 import type { ChamadaApi, ChaveApi, EscopoApi } from './apiPublica'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
@@ -189,6 +193,8 @@ export interface Api {
   processo(id: string): Promise<ProcessoCompleto>
   /** Carteira: todos os processos do escritório (hiadv77). null quando o SQL ainda não foi aplicado. */
   carteiraProcessos(): Promise<ProcessoCarteira[] | null>
+  /** Tarefas com prazo fatal desde o dia (AAAA-MM-DD), para o % de fatais cumpridos no prazo. */
+  tarefasFatais(desde: string): Promise<TarefaFatal[]>
   /** Grava os campos da área (o servidor confere tipo e opções). Devolve quantos mudaram. */
   salvarCampos(id: string, campos: Record<string, string>): Promise<number>
   /** Dados do benefício (NB, DIB…) nas áreas previdenciárias. Devolve quantos mudaram. */
@@ -302,6 +308,19 @@ export interface Api {
   chatbotAtivar(ativo: boolean): Promise<void>
   /** Etapas das áreas ativas, para escolher quando cada agente entra. */
   etapasDoEscritorio(): Promise<EtapaEscritorio[]>
+  /** Etapas do quadro como o escritório as vê, por área (hiadv81). null = função ainda não ativada no servidor. */
+  etapasLista(area?: string): Promise<AreaEtapas[] | null>
+  /** Cria (sem status) ou altera uma etapa. Só o Gestor. Devolve a chave da etapa. */
+  etapaSalvar(e: EdicaoEtapa): Promise<string>
+  /** Nova ordem das etapas da área (todas as chaves). */
+  etapasOrdenar(area: string, ordem: string[]): Promise<void>
+  etapaOcultar(area: string, status: string, oculta: boolean): Promise<void>
+  /** Só etapa criada pelo escritório e sem casos. */
+  etapaExcluir(area: string, status: string): Promise<void>
+  /** O que o cartão do quadro mostra nesta área (hiadv87). salvos = null: o padrão. null no todo = função ainda não ativada. */
+  cartaoOpcoes(area: string): Promise<{ salvos: string[] | null; campos: CampoDef[] } | null>
+  /** Só o Gestor. itens = null volta ao padrão. */
+  cartaoSalvar(area: string, itens: string[] | null): Promise<void>
   /** Pacotes de roteiros prontos (previdenciário, trabalhista). */
   pacotes(): Promise<PacoteBiblioteca[]>
   /** Só o gestor: copia os roteiros que ainda faltam; devolve quantos entraram. */
@@ -335,6 +354,10 @@ export interface Api {
   migracaoDesfazer(lote: string): Promise<void>
   /** Atendimentos (pessoas interessadas que ainda não são clientes): abertos e os fechados nos últimos 60 dias. */
   leads(): Promise<Lead[]>
+  /** Só o gestor: quem recebe as conversas novas do WhatsApp e da captação. null = servidor sem o hiadv68. */
+  distribuicao(): Promise<Distribuicao | null>
+  /** Só o gestor. Devolve a configuração salva. */
+  salvarDistribuicao(d: Distribuicao): Promise<Distribuicao>
   /** Conversão e tempo em cada etapa, dos atendimentos criados nos últimos `dias`. */
   funilIndicadores(dias: number): Promise<IndicadoresFunil>
   /** Inclui (id null) ou edita. Devolve o id. */
@@ -412,6 +435,33 @@ export interface Api {
   expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
   expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
   acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
+  /** hiadv84: parceiros do escritório. A equipe recebe nome e áreas; contatos e percentual, só o ADM. */
+  parceiros(): Promise<Parceiro[]>
+  /** Cria ou altera o parceiro (só ADM). Devolve o id. */
+  parceiroSalvar(p: EdicaoParceiro): Promise<string>
+  /** Desativar corta na hora o acesso a todos os casos dele; reativar devolve. */
+  parceiroAtivar(id: string, ativo: boolean): Promise<void>
+  /** Parceiros do caso (ADM) ou o próprio compartilhamento (parceiro). */
+  casoParceiros(casoId: string): Promise<Compartilhamento[]>
+  /** Compartilha o caso (ou ajusta o compartilhamento). temLogin = false: ele ainda não entra no HiAdv. */
+  casoCompartilhar(n: NovoCompartilhamento): Promise<{ temLogin: boolean }>
+  /** "Tirar acesso": corta na hora. desfazer = true devolve. */
+  casoTirarAcesso(id: string, desfazer?: boolean): Promise<void>
+  /** Para quem entrou como parceiro: precisa aceitar o termo de sigilo? null = banco sem o hiadv84. */
+  parceiroEstado(): Promise<EstadoParceiro | null>
+  parceiroAceitar(): Promise<void>
+  /** Histórico de acesso de um parceiro (aceite do termo, casos abertos, documentos baixados). Só o ADM. */
+  parceiroAcessos(parceiroId: string): Promise<AcessoParceiro[]>
+  /** Registro do que o parceiro abriu ou baixou (não faz nada para quem não é parceiro). */
+  parceiroRegistrar(casoId: string, acao: 'abriu' | 'baixou', detalhe?: string): Promise<void>
+  /** Comentário no caso, com o nome de quem escreveu (histórico e linha do tempo). */
+  casoComentar(casoId: string, texto: string): Promise<void>
+  /** A parte do parceiro logado neste caso; null se ele não vê o financeiro. */
+  parceiroMinhaParte(casoId: string): Promise<MinhaParte | null>
+  /** Rateio das parcerias no período (pelo pago_em). null = banco sem o hiadv84. */
+  parceriasRateio(de: string, ate: string): Promise<RateioParceiro[] | null>
+  /** Lança o repasse como saída paga "Repasse a parceiro". */
+  parceriaRepasse(r: NovoRepasse): Promise<void>
   /** API pública (SQL hiadv73), só ADM. null = servidor ainda sem o SQL: a tela some. */
   apiPublicaVer(): Promise<{ endereco: string; chaves: ChaveApi[]; chamadas: ChamadaApi[] } | null>
   /** Cria a chave e devolve o texto dela, que só aparece desta vez. */
@@ -573,6 +623,12 @@ export interface Api {
   inssPainel(): Promise<ItemPainelInss[]>
   /** Liga um requerimento sem caso ao caso certo. */
   inssVincular(protocolo: string, casoId: string): Promise<void>
+  /** Monitor GERID (hiadv88): protocolos ativos e cota. null = servidor ainda sem o SQL. Fundador pode pedir de outro escritório. */
+  geridCota(escritorioId?: string): Promise<CotaGerid | null>
+  /** Gestor troca a faixa (0, 100, 300 ou 1.000 protocolos a mais). Faixa paga devolve a cobrança criada. */
+  geridContratar(faixa: number): Promise<{ cobranca: string | null; valor?: number; vencimento?: string }>
+  /** Fundador ajusta a faixa pela Central, sem cobrança. */
+  centralGeridFaixa(escritorioId: string, faixa: number): Promise<void>
   /** Peças da Redatora (todas ou de um caso), sem as descartadas. */
   minutas(casoId?: string): Promise<Minuta[]>
   /** Pede o rascunho agora (o servidor confere Redatora, modelo, IA e dados completos). */

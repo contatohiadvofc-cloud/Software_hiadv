@@ -19,7 +19,7 @@ test('plano mínimo de cada recurso', () => {
   expect(planoMinimo('whatsapp')).toBe('premium')
   expect(planoMinimo('captacao')).toBe('senior')
   expect(planoMinimo('chatbot')).toBe('senior')
-  expect(planoMinimo('leitor_inss')).toBe('premium')
+  expect(planoMinimo('leitor_inss')).toBe('pro')
   expect(RECURSOS_POR_PLANO.pro).toContain('atendimentos')
   expect(RECURSOS_POR_PLANO.senior).not.toContain('sara')
   expect(planoMinimo('ia')).toBe('premium')

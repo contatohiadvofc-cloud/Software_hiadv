@@ -7,6 +7,7 @@ import { areasParaLigar, nomeDaArea } from '../data/areas'
 import { useLigarArea } from './AreasDeAtuacao'
 import { PRODUTOS_PREV, areaPrevidenciaria, cpfValido, validarCliente, type NovoCliente } from '../data/cadastro'
 import { ImportadorPlanilha } from './Migracao'
+import { PerguntaParceiros } from './Parceiros'
 import { Dialog } from '../design/components/Dialog'
 import { Button } from '../design/components/Button'
 import { erroCampoCliente, mascaraCpf, mascaraTelefone, nomeLimpo, separarCodigoNome, type EdicaoCliente } from '../data/clientes'
@@ -104,15 +105,18 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
   const [produto, setProduto] = useState('auxilio_acidente')
   const [responsavel, setResponsavel] = useState('')
   const [relato, setRelato] = useState('')
+  const [parceiros, setParceiros] = useState<string[]>([])
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => {
     if (!aberto) return
+    setParceiros([])
     setModo('buscar'); setBusca(''); setTermo(''); setNovo(VAZIO); setProduto('auxilio_acidente'); setResponsavel(''); setRelato(''); setErro(null)
     setCliente(clienteId ? { id: clienteId, nome: clienteNome ?? 'Cliente' } : null)
     setArea(areaInicial ?? areas.data?.[0]?.area ?? '')
   }, [aberto]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!area && areas.data?.length) setArea(areaInicial ?? areas.data[0].area) }, [areas.data, area, areaInicial])
+  useEffect(() => { setParceiros([]) }, [area])
   useEffect(() => { const t = setTimeout(() => setTermo(busca.trim()), 250); return () => clearTimeout(t) }, [busca])
   const achados = useQuery({
     queryKey: ['clientes', perfil?.escritorioId, termo], queryFn: () => api.clientes(termo),
@@ -125,10 +129,15 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
       if (!(areas.data ?? []).some((a) => a.area === area)) await ligarArea.mutateAsync({ area, ativa: true })
       if (!c) { const r = await api.criarCliente(novo); c = { id: r.id, nome: novo.nome.trim() } }
       const id = await api.criarCaso({ cliente: c.id, area, produto: areaPrevidenciaria(area) ? produto : null, relato, responsavel: responsavel || null })
-      return { id, cliente: c }
+      // hiadv84: o caso já nasce com os parceiros marcados (percentual padrão de cada um). Falhar aqui não desfaz o caso.
+      let semParceiro = 0
+      for (const p of parceiros) {
+        try { await api.casoCompartilhar({ caso: id, parceiro: p, percentual: '', veDocumentos: true, veFinanceiro: true, expiraEm: '' }) } catch { semParceiro++ }
+      }
+      return { id, cliente: c, semParceiro }
     },
-    onSuccess: ({ id, cliente: c }) => {
-      toast(`Caso aberto em ${areas.data?.find((a) => a.area === area)?.nome ?? nomeDaArea(area)}.`)
+    onSuccess: ({ id, cliente: c, semParceiro }) => {
+      toast(`Caso aberto em ${areas.data?.find((a) => a.area === area)?.nome ?? nomeDaArea(area)}.${semParceiro ? ' Não deu para compartilhar com o parceiro: faça pela ficha do caso.' : parceiros.length ? ' Compartilhado com o parceiro.' : ''}`)
       qc.invalidateQueries({ queryKey: ['quadro', perfil?.escritorioId, area] })
       qc.invalidateQueries({ queryKey: ['cliente', perfil?.escritorioId, c.id] })
       qc.invalidateQueries({ queryKey: ['clientes', perfil?.escritorioId] })
@@ -210,6 +219,7 @@ export function NovoCasoDialog({ aberto, aoFechar, aoCriar, clienteId, clienteNo
             {(equipe.data ?? []).map((p) => <option key={p.email} value={p.email}>{p.nome}</option>)}
           </select>
         </div>
+        <PerguntaParceiros area={area} marcados={parceiros} aoMudar={setParceiros} />
         <div className="hv-field">
           <label htmlFor="cad-relato">Relato do cliente (opcional)</label>
           <textarea id="cad-relato" className="hv-input textarea" rows={4} maxLength={8000} value={relato} onChange={(e) => setRelato(e.target.value)}

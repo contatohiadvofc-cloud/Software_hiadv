@@ -69,6 +69,7 @@ function Atencao() {
   const { perfil } = useSessao()
   const [ficha, setFicha] = useState<{ id: string; nome: string } | null>(null)
   const [alvo, setAlvo] = useState<AlvoDia | null>(null)
+  const [verParados, setVerParados] = useState(false)
   const q = useQuery({ queryKey: ['atencao', perfil?.escritorioId, perfil?.email], queryFn: () => api.atencao(), enabled: !!perfil })
   const preparo = useMutation({
     mutationFn: (it: ItemAtencao) => api.criarPreparo(it.evento ?? 'pericia', it.id),
@@ -83,10 +84,13 @@ function Atencao() {
     <p className="atencao-erro" role="status">Não deu para carregar o que precisa de atenção. <button type="button" className="hv-link" onClick={() => q.refetch()}>Tentar de novo</button></p>
   )
   if (!q.isSuccess || itens.length === 0) return null
+  const parados = itens.filter((it) => it.tipo === 'parado')
+  const agrupa = parados.length > 1 && !verParados
+  const visiveis = agrupa ? itens.filter((it) => it.tipo !== 'parado') : itens
   return (
     <Panel title="Precisa de atenção" labelId="h-precisa">
       <ul className="seu-dia-lista atencao-lista">
-        {itens.map((it) => {
+        {visiveis.map((it) => {
           const quem = it.escalado ? nomeCurto(it.responsavel) : null
           const hojeSP = diaSP(new Date())
           const rotulo = rotuloAtencao(it, hojeSP)
@@ -97,13 +101,23 @@ function Atencao() {
                 <span className="titulo">{it.tipo === 'prazo' ? it.titulo : nomeLimpo(it.titulo)}</span><span className="sub">{it.detalhe}{quem && ` · com ${quem}`}</span>
               </button>
               <span className="atencao-acao">
-                {it.tipo === 'preparo' && <Button size="sm" variant="secondary" disabled={preparo.isPending} onClick={() => preparo.mutate(it)}>Criar preparação</Button>}
-                {it.tipo === 'parado' && it.casoId && <Button size="sm" variant="secondary" onClick={() => setFicha({ id: it.casoId!, nome: it.titulo })}>Abrir caso</Button>}
-                {it.tipo === 'prazo' && <Link to="/tarefas" className="hv-btn" data-variant="secondary" data-size="sm">Ver tarefa</Link>}
+                {it.tipo === 'preparo' && <Button size="sm" variant="ghost" disabled={preparo.isPending} onClick={() => preparo.mutate(it)}>Criar preparação</Button>}
+                {it.tipo === 'parado' && it.casoId && <Button size="sm" variant="ghost" onClick={() => setFicha({ id: it.casoId!, nome: it.titulo })}>Abrir caso</Button>}
+                {it.tipo === 'prazo' && <Link to="/tarefas" className="hv-btn" data-variant="ghost" data-size="sm">Ver tarefa</Link>}
               </span>
             </li>
           )
         })}
+        {agrupa && (
+          <li className="hv-row atencao-item atencao-grupo" data-tipo="parado">
+            <span className="tipo"><span className="hv-dot" data-tipo="parado" aria-hidden="true" />Casos parados</span>
+            <button type="button" className="texto hv-row-texto" aria-expanded={false} onClick={() => setVerParados(true)}>
+              <span className="titulo"><span className="num">{parados.length}</span> casos sem andar</span>
+              <span className="sub">{parados.slice(0, 3).map((p) => nomeLimpo(p.titulo)).join(', ')}{parados.length > 3 ? ' e outros' : ''}</span>
+            </button>
+            <span className="atencao-acao"><Button size="sm" variant="ghost" onClick={() => setVerParados(true)}>Ver os {parados.length}</Button></span>
+          </li>
+        )}
       </ul>
       <FichaCaso casoId={ficha?.id ?? null} nome={ficha?.nome ?? ''} aoFechar={() => { setFicha(null); qc.invalidateQueries({ queryKey: ['atencao'] }) }} />
       <DetalheDia alvo={alvo} aoFechar={() => { setAlvo(null); qc.invalidateQueries({ queryKey: ['atencao'] }) }} />
@@ -218,16 +232,27 @@ function Grafico({ meses }: { meses: Relatorio['financeiro']['meses'] }) {
 const PERIODOS = [{ id: '30', rotulo: '30 dias' }, { id: '90', rotulo: '3 meses' }, { id: '365', rotulo: '12 meses' }] as const
 
 /** Faixa de gestão (só Gestor): casos por área, contratos e conversão, e o que entrou no caixa. */
+const CHAVE_GESTAO = 'hiadv-seu-dia-gestao'
+
 function PainelGestao() {
   const api = useApi()
   const { perfil } = useSessao()
   const [dias, setDias] = useState<'30' | '90' | '365'>('90')
-  const q = useQuery({ queryKey: ['relatorio', perfil?.escritorioId, Number(dias)], queryFn: () => api.relatorio(Number(dias)), enabled: !!perfil })
+  // fica recolhido até a pessoa abrir; a escolha é lembrada neste aparelho
+  const [aberto, setAberto] = useState(() => { try { return localStorage.getItem(CHAVE_GESTAO) === '1' } catch { return false } })
+  const trocar = () => setAberto((a) => { try { localStorage.setItem(CHAVE_GESTAO, a ? '0' : '1') } catch { /* sem armazenamento */ } return !a })
+  const q = useQuery({ queryKey: ['relatorio', perfil?.escritorioId, Number(dias)], queryFn: () => api.relatorio(Number(dias)), enabled: !!perfil && aberto })
+  if (!aberto) return (
+    <section className="hv-panel sd-gestao-fechada" aria-labelledby="h-gestao">
+      <h2 id="h-gestao">Como vai o escritório</h2>
+      <Button size="sm" variant="ghost" aria-expanded={false} onClick={trocar}>Mostrar</Button>
+    </section>
+  )
   const r = q.data
   const areas = r ? casosPorArea(r.etapas) : []
   const conv = r ? taxaConversao(r.atendimentos) : null
   return (
-    <Panel title="Como vai o escritório" labelId="h-gestao" action={<Filtros rotulo="Período" valor={dias} aoMudar={setDias} opcoes={[...PERIODOS]} />}>
+    <Panel title="Como vai o escritório" labelId="h-gestao" action={<span className="sd-gestao-acoes"><Filtros rotulo="Período" valor={dias} aoMudar={setDias} opcoes={[...PERIODOS]} /><Button size="sm" variant="ghost" aria-expanded onClick={trocar}>Esconder</Button></span>}>
       {q.isLoading && <Carregando painel texto="Carregando…" />}
       {q.isError && <ErrorState onRetry={() => q.refetch()} />}
       {r && (
@@ -366,12 +391,14 @@ export function SeuDia() {
 
   return (
     <div className="pagina seu-dia">
-      <div className="pagina-cabeca">
+      <div className="pagina-cabeca sd-cabeca">
         <div>
           <p className="muted pagina-data">{data.charAt(0).toUpperCase() + data.slice(1)}</p>
-          <h1>{saudacao(agora)}{primeiroNome ? `, ${primeiroNome}` : ''}</h1>
+          <div className="sd-saudacao">
+            <h1>{saudacao(agora)}{primeiroNome ? `, ${primeiroNome}` : ''}</h1>
+            <button type="button" className="sd-foco-bt" onClick={() => setFoco(true)} title="Atalho: F">Modo foco</button>
+          </div>
         </div>
-        <Button variant="secondary" onClick={() => setFoco(true)} title="Atalho: F">Modo foco</Button>
       </div>
       {foco && <ModoFoco itens={focoDoDia(g)} agora={agora} sair={sairDoFoco} aoAbrir={(a) => { setFoco(false); setAlvo(a) }} />}
 
@@ -381,7 +408,6 @@ export function SeuDia() {
         <div className="sd-atencao"><Atencao /></div>
 
         <aside className="sd-lateral" aria-label="Agenda">
-          <MiniCalendario hoje={hoje} comItens={comItens} escolhido={dia} aoEscolher={escolherDia} />
           <div ref={agendaRef} className="seu-dia-ancora" />
           <Panel title={dia ? nomeDia.charAt(0).toUpperCase() + nomeDia.slice(1) : 'Sua agenda'} labelId="h-agenda">
             {(faixa || dia) && (
@@ -411,6 +437,7 @@ export function SeuDia() {
               </>
             )}
           </Panel>
+          <MiniCalendario hoje={hoje} comItens={comItens} escolhido={dia} aoEscolher={escolherDia} />
         </aside>
 
         {gestor && <div className="sd-gestao-faixa"><PainelGestao /></div>}

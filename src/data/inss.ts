@@ -102,3 +102,12 @@ export function nbDoTexto(texto: string): string | null {
 export function nomePdfInss(cliente: string, texto: string): string {
   return `${cliente.trim().toUpperCase()} - NB ${nbDoTexto(texto) ?? '[número do benefício]'}`
 }
+
+/** Monitor GERID: cota de protocolos ativos do escritório (hiadv88). cota null = escritório antigo, sem limite. */
+export type CotaGerid = { cota: number | null; usados: number; faixa: number; base: number | null; cheiaDesde: string | null; bloqueiaNovos: boolean }
+export function lerCotaGerid(v: unknown): CotaGerid | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const x = v as Record<string, unknown>
+  const n = (y: unknown) => (y == null ? null : Number(y))
+  return { cota: n(x.cota), usados: Number(x.usados ?? 0), faixa: Number(x.faixa ?? 0), base: n(x.base), cheiaDesde: (x.cheia_desde as string) ?? null, bloqueiaNovos: !!x.bloqueia_novos }
+}
