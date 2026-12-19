@@ -202,10 +202,15 @@ export function useAbas(chave: string) {
   return { abas: estado.abas, ativa: estado.ativa, ativar, fechar, nova, voltar, podeVoltar }
 }
 
-export function BarraAbas({ abas, ativa, ativar, fechar, nova }: Pick<ReturnType<typeof useAbas>, 'abas' | 'ativa' | 'ativar' | 'fechar' | 'nova'>) {
+export function BarraAbas({ abas, ativa, ativar, fechar, nova, voltar, podeVoltar }: Pick<ReturnType<typeof useAbas>, 'abas' | 'ativa' | 'ativar' | 'fechar' | 'nova' | 'voltar' | 'podeVoltar'>) {
   const cheia = abas.length >= MAX_ABAS
   return (
     <nav className="abas" aria-label="Abas abertas">
+      {/* seta de voltar desta aba, como a do navegador: some quando não há tela anterior */}
+      <button type="button" className="abas-voltar" aria-label="Voltar para a tela anterior" title="Voltar (tela anterior desta aba)"
+        hidden={!podeVoltar} onClick={voltar}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+      </button>
       <ul className="abas-lista">
         {abas.map((a) => (
           <li key={a.id} className="aba" data-ativa={a.id === ativa || undefined}

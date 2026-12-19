@@ -105,7 +105,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <BarraPrevia />
         <div className="topo-pilha">
         <AvisoSemInternet />
-        <BarraAbas abas={abas.abas} ativa={abas.ativa} ativar={abas.ativar} fechar={abas.fechar} nova={abas.nova} />
         <header className="topo">
           {(abas.podeVoltar || loc.pathname !== '/seu-dia') && (
             <button type="button" className="topo-voltar" data-pilha={abas.podeVoltar ? 'sim' : undefined} aria-label="Voltar para a tela anterior" title="Voltar" onClick={abas.voltar}>
@@ -121,10 +120,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="topo-busca-curta" aria-hidden="true">Buscar</span>
             <span aria-hidden="true"><Kbd>Ctrl K</Kbd></span>
           </button>
-          <BotaoCriar />
-          <BotaoTema />
-          <MenuConta />
+          <span className="topo-acoes">
+            <BotaoCriar />
+            <BotaoTema />
+            <MenuConta />
+          </span>
         </header>
+        <BarraAbas abas={abas.abas} ativa={abas.ativa} ativar={abas.ativar} fechar={abas.fechar} nova={abas.nova} voltar={abas.voltar} podeVoltar={abas.podeVoltar} />
         </div>
         <PuxarParaAtualizar />
         <main className="conteudo" id="conteudo" tabIndex={-1}><OfertaDesbloqueio />
