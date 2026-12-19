@@ -17,6 +17,8 @@ test('perícia: aviso de especialidade, tarefa em dias úteis, preparo e laudos 
   await ir(page, '/agenda?abrir=p2')
   const d = page.getByRole('dialog', { name: 'Perícia médica' })
   await expect(d.getByText('Bruno Demo Faria')).toBeVisible()
+  // o card mostra o caso (não só o cliente) e abre a ficha
+  await expect(d.getByRole('button', { name: 'Auxílio-acidente (Impugnar laudo)' })).toBeVisible()
   await expect(d.getByText('Especialidade diferente')).toBeVisible()
   await expect(d.getByText(/Os CIDs pedem Ortopedia e Traumatologia/)).toBeVisible()
   await d.getByRole('button', { name: 'Criar tarefa: avaliar impugnação da nomeação' }).click()
