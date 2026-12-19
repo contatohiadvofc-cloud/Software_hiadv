@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import './linhaDoTempo.css'
 import './etapas.css'
@@ -32,6 +32,14 @@ export function EtapasDoQuadro() {
   const [edicao, setEdicao] = useState<EdicaoEtapa | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [excluir, setExcluir] = useState<Etapa | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const abertaPara = edicao ? edicao.status ?? 'nova' : null
+  // O formulário fica embaixo da lista: ao abrir, ele vem para a vista e o nome ganha o foco.
+  useEffect(() => {
+    if (!abertaPara) return
+    form.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    form.current?.querySelector<HTMLInputElement>('#etapa-nome')?.focus({ preventScroll: true })
+  }, [abertaPara])
 
   const areas = q.data ?? []
   const atual = areas.find((a) => a.area === area) ?? areas[0]
@@ -122,7 +130,7 @@ export function EtapasDoQuadro() {
         ))}
       </ol>
       {edicao ? (
-        <form className="catalogo-pilha tipos-form" onSubmit={enviar} noValidate aria-label={edicao.status ? 'Editar etapa' : 'Nova etapa'}>
+        <form ref={form} className="catalogo-pilha tipos-form" onSubmit={enviar} noValidate aria-label={edicao.status ? 'Editar etapa' : 'Nova etapa'}>
           <div className="hv-field">
             <label htmlFor="etapa-nome">Nome da etapa</label>
             <input id="etapa-nome" className="hv-input" maxLength={40} value={edicao.nome} onChange={(e) => { setEdicao({ ...edicao, nome: e.target.value }); setErro(null) }} />
