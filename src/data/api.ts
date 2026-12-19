@@ -39,6 +39,7 @@ import type { GaleriaAutomacoes, Parametros, Simulacao } from './automacoes'
 import type { AssinaturaForm, DetalheCentral, EscritorioCentral, MeusRecursos, NovoEscritorio, PagamentoCentral, PainelCentral } from './central'
 import type { AjusteMembro, ConviteMembro, Matriz, MembroAcesso } from './permissoes'
 import type { Expediente, HorarioEscritorio, MeuHorario } from './horario'
+import type { ChamadaApi, ChaveApi, EscopoApi } from './apiPublica'
 import type { AcaoConector, EstadoConector, IdConector } from './conectores'
 import type { Agente, EtapaEscritorio, Integracao, ItemBiblioteca, NovoItemBiblioteca, PacoteBiblioteca, Servico } from './escritorio'
 
@@ -392,6 +393,11 @@ export interface Api {
   expedienteVer(escritorioId?: string): Promise<HorarioEscritorio>
   expedienteSalvar(e: Expediente, escritorioId?: string): Promise<void>
   acessoLivreHorario(email: string, livre: boolean, escritorioId?: string): Promise<void>
+  /** API pública (SQL hiadv73), só ADM. null = servidor ainda sem o SQL: a tela some. */
+  apiPublicaVer(): Promise<{ endereco: string; chaves: ChaveApi[]; chamadas: ChamadaApi[] } | null>
+  /** Cria a chave e devolve o texto dela, que só aparece desta vez. */
+  apiChaveCriar(nome: string, escopos: EscopoApi[], validadeDias: number | null): Promise<string>
+  apiChaveRevogar(id: string): Promise<void>
   /** Central HiAdv: só o papel code. */
   centralEscritorios(): Promise<EscritorioCentral[]>
   centralEscritorio(id: string): Promise<DetalheCentral>
