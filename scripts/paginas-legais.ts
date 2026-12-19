@@ -95,7 +95,7 @@ const TERMOS: Secao[] = [
 
 function gerar(slug: string, titulo: string, trilha: string, descricao: string, secoes: Secao[]) {
 const corpo = secoes.map(([t, ps], i) => `        <section aria-labelledby="pp-${i}"><h2 id="pp-${i}">${esc(t)}</h2>\n${ps.map((p) => `          <p>${esc(p)}</p>`).join('\n')}\n        </section>`).join('\n')
-const marca = '<span class="marca-pasta" aria-hidden="true"><i></i><b>Hi</b></span><span class="marca-nome" aria-hidden="true">Adv</span>'
+const marca = '<svg class="marca-simbolo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="#1d4ed8"/><path d="M37.25 29V71M37.25 48.5H56.75Q62.75 48.5 62.75 54.5V71" fill="none" stroke="#fff" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="62.75" cy="32" r="6" fill="#6f9bff"/></svg><span class="marca-nome" aria-hidden="true">hiadv</span>'
 const html = `<!doctype html>
 <html lang="pt-BR">
   <head>
