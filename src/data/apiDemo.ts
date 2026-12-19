@@ -24,6 +24,7 @@ import { lerValor, motivoSemBoleto, previaParcelas, validarHonorario, validarLan
 import { motivoSemNota, notaCancelavel, validarCategoria, type CategoriaFin, type FechamentoMes, type GrupoDre, type NotaParcela } from './financeiroContabil'
 import { juntarDetalhe, oabTela, prazoNoTexto, resumoDaPublicacao, validarPrazo, type DecisaoPublicacao, type Publicacao } from './publicacoes'
 import { digitosCnj, mascaraCnj, type ProcessoCompleto } from './processos'
+import { feriadoNacional } from './feriados'
 import { lerValor as lerValorCausa, type ProcessoCarteira } from './carteira'
 import { nomeDaArea } from './areas'
 import { CONECTORES, validarCampos, type EstadoConector } from './conectores'
@@ -48,6 +49,7 @@ import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, ty
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
 import { escolher, validarDistribuicao, type Distribuicao } from './distribuicao'
+import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
@@ -362,6 +364,22 @@ function distribuicaoDemo(): Distribuicao {
   const expediente = { dias: [...ex.dias] as number[], inicio: ex.inicio, fim: ex.fim }
   return { ...base, expediente, pessoas, agora: base.configurado ? escolher({ ...base, expediente, pessoas }, new Date()) : null }
 }
+
+// Automações prontas da demonstração: nascem pausadas; a simulação mostra exemplos fictícios e nada é criado.
+type EstadoAuto = { ativo: boolean; parametros: Parametros; simuladaEm: string | null; simuladaParametros: Parametros | null; simuladaTotal: number | null; ligadaEm: string | null; ligadaPor: string | null }
+const AUTOMACOES_DEMO: Record<string, EstadoAuto> = {}
+const EXEMPLOS_AUTO: Record<string, { titulo: string; detalhe: string }[]> = {
+  pericia_preparo: [{ titulo: 'Preparar a perícia · Rita Moura', detalhe: 'Preparo criado com o roteiro de sempre.' }],
+  audiencia_preparo: [{ titulo: 'Preparar a audiência · Bruno Teixeira', detalhe: 'Preparo criado com o roteiro de sempre.' }],
+  caso_parado: [{ titulo: 'Revisar caso parado · Paula Nunes', detalhe: 'O caso está em "Análise de documentos" sem movimento há 34 dias.' }],
+  prazo_fatal_perto: [{ titulo: 'Conferir prazo fatal · Contestação', detalhe: 'O prazo fatal é amanhã e a tarefa ainda está aberta (responsável: Rafael Souza).' }],
+  caso_novo_conferir: [{ titulo: 'Conferir dados e documentos · Lúcia Farias', detalhe: 'Caso novo em "Triagem". Confira os dados do cliente e os documentos antes de seguir.' }],
+  atendimento_sem_resposta: [{ titulo: 'Responder atendimento · Contato do site', detalhe: 'O contato espera resposta há 26 horas.' }],
+  honorario_vencido: [{ titulo: 'Cobrar parcela · Carla Mendes', detalhe: 'Mensagem pronta para revisar e enviar (nada é enviado sozinho): Olá, Carla! Lembramos que a parcela 2/6, de R$ 450,00, venceu há 4 dias. Se já pagou, desconsidere.' }],
+  cliente_sem_novidade: [{ titulo: 'Atualizar o cliente · José Lima', detalhe: 'Mensagem pronta para revisar e enviar (nada é enviado sozinho): Olá, José! Passando para contar que o seu caso segue na etapa "Aguardando perícia".' }],
+  beneficio_concedido: [{ titulo: 'Conferir implantação e cálculo · Rita Moura', detalhe: 'O caso chegou em "Concedido". Confira a implantação, a DIB e o cálculo dos atrasados.' }],
+  caso_concluido: [],
+}
 function tarefasDemo() {
   TAREFAS ??= [
     { id: 't1', titulo: 'Pedir CTPS ao cliente', detalhe: 'Carla Mendes · trabalhista', prazo: dia(-2), fatal: false, responsavel: EQUIPE[2].email, status: 'aberta' },
@@ -432,20 +450,9 @@ function dia(n: number): string {
 
 /** Na prévia, o que não conta no prazo: fim de semana, feriados nacionais, Carnaval e o recesso forense
  *  de 20/12 a 20/01 (CPC, art. 220). O servidor de verdade usa a tabela de feriados do escritório. */
-const FERIADOS_FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
-/** Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi, contados a partir da Páscoa. */
-function feriadosMoveis(ano: number): string[] {
-  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451)
-  const mes = Math.floor((h + l - 7 * m + 114) / 31), diaP = ((h + l - 7 * m + 114) % 31) + 1
-  const pascoa = Date.UTC(ano, mes - 1, diaP, 12)
-  return [-48, -47, -2, 60].map((n) => new Date(pascoa + n * 86400000).toISOString().slice(0, 10))
-}
 function naoContaDemo(d: Date): boolean {
   const iso = d.toISOString().slice(0, 10), md = iso.slice(5)
-  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || FERIADOS_FIXOS.includes(md) || md >= '12-20' || md <= '01-20' ||
-    feriadosMoveis(d.getUTCFullYear()).includes(iso)
+  return d.getUTCDay() === 0 || d.getUTCDay() === 6 || md >= '12-20' || md <= '01-20' || feriadoNacional(iso) !== null
 }
 /** Prazo fatal da prévia daqui a `n` dias, empurrado para o próximo dia que conta. */
 function fatalDemo(n: number): string {
@@ -946,7 +953,7 @@ export function criarApiDemo(): Api {
     },
     async agenda(): Promise<Compromisso[]> {
       const x = (id: string, tipo: Compromisso['tipo'], titulo: string, cid: string, n: number, hora: string, local: string, quem: string): Compromisso =>
-        ({ id, tipo, titulo, cliente: CLIENTES.find((c) => c.id === cid)!.nome, clienteId: cid, dia: dia(n), hora, local, quem })
+        ({ id, tipo, titulo, cliente: CLIENTES.find((c) => c.id === cid)!.nome, clienteId: cid, dia: dia(n), hora, local, quem, responsavel: EQUIPE.find((e) => e.nome.startsWith(quem))?.email })
       return [
         x('p1', 'pericia', 'Perícia médica', 'c1', 0, '09:30', 'Central de Perícias · Joaçaba', 'Ana'),
         x('a1', 'audiencia', 'Audiência inicial', 'c5', 0, '14:00', 'Virtual · 1ª Vara do Trabalho', 'Rafael'),
@@ -955,6 +962,8 @@ export function criarApiDemo(): Api {
         x('p3', 'pericia', 'Perícia social', 'c8', 12, '08:00', 'Visita domiciliar', 'Júlia'),
         { ...x('t-pz1', 'prazo', 'Prazo: réplica à contestação', 'c5', 2, '', '1ª Vara do Trabalho', 'Rafael'), cliente: '' },
         ...marcosDoPrazo({ ...x('t-pz2', 'prazo', 'Prazo: recurso inominado', 'c3', 9, '', 'JEF · 2ª Turma Recursal', 'Ana'), cliente: '' }, prazoInterno(dia(9), 2, '0000-01-01')),
+        { ...x('p0', 'pericia', 'Perícia médica', 'c2', -5, '10:00', 'Central de Perícias · Joaçaba', 'Rafael'), feito: true },
+        { ...x('t-pz0', 'prazo', 'Prazo: contrarrazões', 'c5', -3, '', '1ª Vara do Trabalho', 'Ana'), cliente: '', feito: true, marco: 'fatal' as const },
         ...COMPROMISSOS_DEMO,
       ]
     },
@@ -1031,6 +1040,46 @@ export function criarApiDemo(): Api {
       })
     },
     async agentesPorEtapa() { return null },
+    async automacoes(): Promise<GaleriaAutomacoes> {
+      const etapas = [...new Set((AREAS[atual] ?? []).flatMap((a) => (ETAPAS[a.area] ?? []).map((e) => e.status)).concat('Concedido'))]
+      return {
+        limite: 10, gestor: true, equipe: EQUIPE.map((e) => ({ email: e.email, nome: e.nome })), etapas,
+        itens: CATALOGO_AUTOMACOES.map((c) => {
+          const e = AUTOMACOES_DEMO[`${atual}:${c.modelo}`]
+          return { ...c, ativo: e?.ativo ?? false, parametros: e?.parametros ?? {}, simuladaEm: e?.simuladaEm ?? null, simuladaParametros: e?.simuladaParametros ?? null,
+            simuladaTotal: e?.simuladaTotal ?? null, ligadaEm: e?.ligadaEm ?? null, ligadaPor: e?.ligadaPor ?? null, rodouEm: null, criouTotal: 0, ultimoErro: null }
+        }),
+      }
+    },
+    async simularAutomacao(modelo, parametros) {
+      const c = CATALOGO_AUTOMACOES.find((x) => x.modelo === modelo)
+      if (!c) throw new Error('Automação desconhecida.')
+      const g = await this.automacoes()
+      const erro = validarParametros(c.campos, parametros, { equipe: g!.equipe.map((e) => e.email), etapas: g!.etapas })
+      if (erro) throw new Error(erro)
+      const p = normalizarParametros(c.campos, parametros)
+      const itens = (EXEMPLOS_AUTO[modelo] ?? []).map((x) => ({ ...x, responsavel: EQUIPE[1].email, prazo: dia(0), quando: new Date(Date.now() - 3 * 86400000).toISOString(), ja: false }))
+      const k = `${atual}:${modelo}`
+      const e = AUTOMACOES_DEMO[k] ?? { ativo: false, parametros: p, simuladaEm: null, simuladaParametros: null, simuladaTotal: null, ligadaEm: null, ligadaPor: null }
+      AUTOMACOES_DEMO[k] = { ...e, parametros: e.ativo ? e.parametros : p, simuladaEm: new Date().toISOString(), simuladaParametros: p, simuladaTotal: itens.length }
+      return { total: itens.length, itens, parametros: p }
+    },
+    async salvarAutomacao(modelo, ativo, parametros, confirmo) {
+      const c = CATALOGO_AUTOMACOES.find((x) => x.modelo === modelo)
+      if (!c) throw new Error('Automação desconhecida.')
+      const k = `${atual}:${modelo}`
+      const e = AUTOMACOES_DEMO[k]
+      if (!ativo) { if (e) AUTOMACOES_DEMO[k] = { ...e, ativo: false }; return }
+      const g = (await this.automacoes())!
+      const erro = validarParametros(c.campos, parametros, { equipe: g.equipe.map((x) => x.email), etapas: g.etapas })
+      if (erro) throw new Error(erro)
+      const p = normalizarParametros(c.campos, parametros)
+      if (!confirmo) throw new Error('Confirme para ligar.')
+      if (!e || !simulacaoValida(e, p)) throw new Error('Simule com estes ajustes antes de ligar.')
+      if (!cabeNoPlano(g, modelo)) throw new Error(`Seu plano permite ${g.limite} automações ligadas. Pause uma para ligar esta.`)
+      AUTOMACOES_DEMO[k] = { ...e, ativo: true, parametros: p, ligadaEm: e.ativo ? e.ligadaEm : new Date().toISOString(), ligadaPor: EQUIPE[0].email }
+    },
+    async rodarAutomacoes() { return 0 },
     async chatbotRoteiro() { return ROTEIRO_DEMO.atual },
     async chatbotAtivar(ativo) {
       if (!ROTEIRO_DEMO.atual) throw new Error('Salve o roteiro antes de ligar.')

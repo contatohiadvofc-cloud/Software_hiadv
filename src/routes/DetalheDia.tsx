@@ -114,6 +114,7 @@ export function DetalheDia({ alvo, aoFechar }: { alvo: AlvoDia | null; aoFechar:
 
             {tarefa?.fatal && <ConferenciaPrazo tarefa={tarefa} equipe={equipe.data ?? []} />}
             {alvo.origem === 'tarefa' && alvo.refId && tarefas.isLoading && <p className="muted" role="status">Carregando a tarefa…</p>}
+            {clienteId && cliente.isError && <p className="hv-error" role="alert">Não deu para carregar o cliente desta tarefa. {(cliente.error as Error)?.message}</p>}
 
             {(casoDoAlvo || casos.length > 0) && (
               <section aria-labelledby="detalhe-casos">
