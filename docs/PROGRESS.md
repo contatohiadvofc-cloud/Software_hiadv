@@ -523,6 +523,12 @@ Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte;
 - [x] Quadro, ficha e demais telas usam o nome do escritório (`rotuloEtapa(status, area)` com os nomes lidos de `etapas_lista`). Sem o SQL no banco, tudo segue com a lista padrão.
 - [x] Testes: `tests/unit/etapas-escritorio.test.ts` e `tests/e2e/etapas-quadro.spec.ts`.
 
+## Topo, menu recolhível e Seu dia (19/12/2026)
+
+- [x] Topo (PR 61): busca em cima, abas internas numa faixa clara abaixo, seta de voltar no começo das abas (Voltar grande só no celular).
+- [x] Menu da esquerda recolhe para só ícones (áreas com sigla) e volta com ícone e texto; escolha guardada no aparelho (`hiadv-menu-recolhido`).
+- [x] Seu dia: contadores numa faixa só, ações de "Precisa de atenção" em texto, casos parados agrupados, agenda acima do calendário, "Modo foco" ao lado da saudação, "Como vai o escritório" recolhido (`hiadv-seu-dia-gestao`), botão de tema saiu do topo (fica no menu da conta).
+
 ## Cartão do quadro escolhido pelo escritório (19/12/2026)
 - Pedido do Felipe: além dos dias na etapa, o cartão mostra o que importa, e cada escritório escolhe o que aparece.
 - SQL `docs/sql/hiadv87-cartao-do-quadro.sql` (testado num Postgres 16 local com dados fictícios; AINDA NÃO RODOU no teste nem na produção): tabela `escritorio_cartao` (até 7 itens por área), `cartao_salvar` (só Gestor, com auditoria) e `casos_quadro_cartao` (responsável, próximo prazo e se é fatal, tarefas abertas, próxima perícia/audiência, telefone, NB, DER, entrada; só o próprio escritório e respeitando "só os meus"). Honorários ficam fora de propósito.

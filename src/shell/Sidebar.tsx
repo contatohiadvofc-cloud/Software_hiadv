@@ -32,16 +32,38 @@ export const MENU_MAX = 420
 const MENU_PADRAO = 248
 export const limitarMenu = (px: number) => Math.round(Math.max(MENU_MIN, Math.min(MENU_MAX, px)))
 
+const CHAVE_RECOLHIDO = 'hiadv-menu-recolhido'
+export const MENU_RECOLHIDO = 68
+
+/** Menu recolhido (só ícones) ou aberto (ícone e texto); a escolha fica guardada neste aparelho. */
+function useRecolhido() {
+  const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_RECOLHIDO) === '1' } catch { return false } })
+  useEffect(() => {
+    try { localStorage.setItem(CHAVE_RECOLHIDO, recolhido ? '1' : '0') } catch { /* sem armazenamento */ }
+    if (recolhido) document.documentElement.dataset.menu = 'recolhido'
+    else delete document.documentElement.dataset.menu
+  }, [recolhido])
+  return [recolhido, setRecolhido] as const
+}
+
+/** Siglas de uma área para o menu recolhido (ex.: "Previdenciário judicial" vira "PJ"). */
+export function siglaArea(nome: string): string {
+  const p = nome.trim().split(/\s+/).filter((x) => x.length > 2 || /^[A-ZÀ-Ú]/.test(x))
+  if (!p.length) return nome.slice(0, 2).toUpperCase()
+  return (p.length === 1 ? p[0]!.slice(0, 2) : p[0]![0]! + p[1]![0]!).toUpperCase()
+}
+
 /** Divisória na borda direita do menu: arrastar (ou setas) muda a largura; dois cliques voltam ao padrão. */
-function DivisorMenu() {
+function DivisorMenu({ recolhido }: { recolhido: boolean }) {
   const [largura, setLargura] = useState(() => {
     try { return limitarMenu(Number(localStorage.getItem(CHAVE_LARGURA)) || MENU_PADRAO) } catch { return MENU_PADRAO }
   })
   const arrasto = useRef<number | null>(null)
   useEffect(() => {
-    document.documentElement.style.setProperty('--sidebar-w', `${largura}px`)
+    document.documentElement.style.setProperty('--sidebar-w', `${recolhido ? MENU_RECOLHIDO : largura}px`)
     try { localStorage.setItem(CHAVE_LARGURA, String(largura)) } catch { /* sem armazenamento */ }
-  }, [largura])
+  }, [largura, recolhido])
+  if (recolhido) return null
   const soltar = () => { arrasto.current = null; delete document.body.dataset.arrastando }
   return (
     <button type="button" className="lateral-divisor" aria-label="Largura do menu: arraste, ou use as setas" title="Arraste para mudar a largura (dois cliques voltam ao padrão)"
@@ -83,10 +105,11 @@ export function Sidebar() {
   const cont = useContadoresMenu()
   const itens = useNavegacao()
   const veCasos = usePermissoes().pode('casos')
+  const [recolhido, setRecolhido] = useRecolhido()
   const doGrupo = (g: Grupo) => itens.filter((it) => it.grupo === g)
   const item = (it: ItemNav) => (
-    <Link key={it.id} to={it.rota as never} className="lateral-item" activeProps={{ 'aria-current': 'page' }}>
-      <Icone d={it.icone} />{it.rotulo}
+    <Link key={it.id} to={it.rota as never} className="lateral-item" activeProps={{ 'aria-current': 'page' }} title={recolhido ? it.rotulo : undefined}>
+      <Icone d={it.icone} /><span className="lateral-texto">{it.rotulo}</span>
       {it.id === 'conversas' && nao > 0 && <b className="lateral-badge" aria-label={`${nao} mensagens não lidas`}>{numMenu(nao)}</b>}
       {it.id === 'tarefas' && cont.tarefas > 0 && <b className="lateral-badge" data-tom="suave" aria-label={`${cont.tarefas} para hoje ou atrasadas`}>{numMenu(cont.tarefas)}</b>}
       {it.id === 'publicacoes' && cont.publicacoes > 0 && <b className="lateral-badge" data-tom="suave" aria-label={cont.triagem ? `${cont.publicacoes} publicações a triar nos últimos 7 dias` : `${cont.publicacoes} publicações sem tarefa nos últimos 7 dias`}>{numMenu(cont.publicacoes)}</b>}
@@ -105,8 +128,14 @@ export function Sidebar() {
   }
 
   return (
-    <nav className="lateral" aria-label="Navegação principal">
-      <div className="lateral-topo"><Link to="/seu-dia" className="lateral-marca" aria-label="HiAdv: ir para Seu dia" title="Ir para Seu dia"><Marca /></Link></div>
+    <nav className="lateral" aria-label="Navegação principal" data-recolhido={recolhido || undefined}>
+      <div className="lateral-topo">
+        <Link to="/seu-dia" className="lateral-marca" aria-label="HiAdv: ir para Seu dia" title="Ir para Seu dia"><Marca compacta={recolhido} /></Link>
+        <button type="button" className="lateral-recolher" aria-expanded={!recolhido} aria-label={recolhido ? 'Abrir o menu' : 'Recolher o menu'} title={recolhido ? 'Abrir o menu' : 'Recolher o menu (só ícones)'}
+          onClick={() => setRecolhido((r) => !r)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path d={recolhido ? 'M13 10l2 2-2 2' : 'M16 10l-2 2 2 2'} /></svg>
+        </button>
+      </div>
       <OfficeSwitcher />
       <div className="lateral-meio">
         <div className="lateral-grupo">{doGrupo('principal').map(item)}</div>
@@ -118,7 +147,9 @@ export function Sidebar() {
             {areas.data && areas.data.length === 0 && <li className="lateral-nota">{TEXTO_SEM_AREAS}</li>}
             {areas.data?.map((a) => (
               <li key={a.area}>
-                <Link to="/area/$slug" params={{ slug: a.area }} className="lateral-item" activeProps={{ 'aria-current': 'page' }}>{a.nome}</Link>
+                <Link to="/area/$slug" params={{ slug: a.area }} className="lateral-item" activeProps={{ 'aria-current': 'page' }} title={recolhido ? a.nome : undefined}>
+                  <span className="lateral-sigla" aria-hidden="true" data-sigla={siglaArea(a.nome)} /><span className="lateral-texto">{a.nome}</span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -127,7 +158,7 @@ export function Sidebar() {
         {grupo('ferramentas')}
       </div>
       <div className="lateral-grupo lateral-rodape">{doGrupo('conta').map(item)}</div>
-      <DivisorMenu />
+      <DivisorMenu recolhido={recolhido} />
     </nav>
   )
 }
