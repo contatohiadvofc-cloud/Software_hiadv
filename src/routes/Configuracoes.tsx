@@ -14,6 +14,7 @@ import { rotuloEtapa } from '../data/quadro'
 import { textoFalha, validarRegras, type RegrasAtencao } from '../data/atencao'
 import { useAreas } from '../data/consultas'
 import { FichaCaso } from './FichaCaso'
+import { MeuUsuario } from './MeuUsuario'
 import { Panel } from '../design/components/Panel'
 import { AgendaNoGoogle, ContatoEscritorio } from './ConfigContatoAgenda'
 import { RecursosDoHiAdv } from './Recursos'
@@ -487,7 +488,8 @@ export function Configuracoes() {
   const limiteQ = useQuery({ queryKey: ['agentes-por-etapa', perfil?.escritorioId], queryFn: () => api.agentesPorEtapa(), enabled: !!perfil && gestor })
   const atualizar = () => { qc.invalidateQueries({ queryKey: ['integracoes'] }); qc.invalidateQueries({ queryKey: ['agentes'] }) }
 
-  const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Este aparelho e a sua agenda', secoes: [
+  const seuAcesso: Grupo = { id: 'seu-acesso', titulo: 'Seu acesso', resumo: 'Seu @, este aparelho e a sua agenda', secoes: [
+    { id: 'nome-usuario', titulo: 'Seu nome de usuário', dica: 'Como a equipe chama você com @ nas tarefas, nos casos e nas conversas.', corpo: <MeuUsuario /> },
     { id: 'aparelho', titulo: 'Este aparelho', dica: 'Desbloqueio rápido neste celular ou computador.', corpo: <DesbloqueioNesteAparelho /> },
     { id: 'agenda-google', titulo: 'Agenda no Google', dica: 'Seus prazos, perícias e audiências no calendário do celular.', corpo: <AgendaNoGoogle /> },
   ] }

@@ -1,4 +1,5 @@
 import { LeitorInssCartao } from './LeitorInss'
+import { ApiPublicaCartao } from './ApiPublica'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApi, useSessao } from '../lib/contexto'
@@ -156,6 +157,7 @@ export function Integracoes() {
         Intimações vêm da ferramenta conectada, que responde pela captura. O HiAdv organiza, calcula o prazo e cria a tarefa. O controle oficial continua sendo o painel do tribunal.
       </p>
       <LeitorInssCartao />
+      {gestor && <ApiPublicaCartao />}
       <div className="conectores-filtros">
         <input className="hv-input" type="search" aria-label="Buscar integração" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <div className="conectores-chips" role="group" aria-label="Categoria">

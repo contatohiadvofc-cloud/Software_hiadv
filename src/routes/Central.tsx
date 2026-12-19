@@ -15,6 +15,7 @@ import { Button } from '../design/components/Button'
 import { Dialog } from '../design/components/Dialog'
 import { useToast } from '../design/components/Toast'
 import { focarAoMontar } from '../lib/foco'
+import { diasDesde, fraseApagar, fraseParado, nomeConfere, type TesteParado } from '../data/exclusao'
 
 const nomePlano = (id: PlanoId | null) => (id ? PLANOS.find((p) => p.id === id)?.nome ?? id : 'Sem plano (tudo aberto)')
 const tom = (s: Situacao | null) => (s === 'ativo' ? 'success' : s === 'teste' ? 'info' : s === 'atraso' ? 'warning' : 'neutral') as 'success' | 'info' | 'warning' | 'neutral'
@@ -235,7 +236,8 @@ function AbaHistorico({ e }: { e: EscritorioCentral }) {
   )
 }
 
-function AbaResumo({ e }: { e: EscritorioCentral }) {
+function AbaResumo({ e, excluivel }: { e: EscritorioCentral; excluivel: boolean }) {
+  const [excluindo, setExcluindo] = useState(false)
   const acima = acimaDoLimite(e)
   const lim = (u: number, l: number | null) => (l ? `${u} de ${l}` : String(u))
   const itens: [string, string][] = [
@@ -263,6 +265,13 @@ function AbaResumo({ e }: { e: EscritorioCentral }) {
       <div className="ct-r-uso">{uso.map(([k, v]) => <div key={k}><span className="ct-r-rot">{k}</span><strong>{v}</strong></div>)}</div>
       <dl className="ct-resumo">{itens.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {e.obs && <p className="ct-r-obs"><span className="ct-r-rot">Anotação</span>{e.obs}</p>}
+      {excluivel && (
+        <div className="ct-r-excluir">
+          <p className="muted">Este escritório nunca pagou e o teste está vencido ou suspenso.</p>
+          <Button size="sm" variant="danger" onClick={() => setExcluindo(true)}>Excluir escritório de teste</Button>
+        </div>
+      )}
+      {excluindo && <ExcluirTeste t={e} aoFechar={() => setExcluindo(false)} />}
     </div>
   )
 }
@@ -270,7 +279,7 @@ function AbaResumo({ e }: { e: EscritorioCentral }) {
 const ABAS = ['Resumo', 'Pessoas', 'Acessos', 'Assinatura', 'Controle', 'Histórico'] as const
 type Aba = (typeof ABAS)[number]
 
-function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) {
+function Ficha({ e, excluivel, aoFechar }: { e: EscritorioCentral; excluivel: boolean; aoFechar: () => void }) {
   const [aba, setAba] = useState<Aba>('Resumo')
   return (
     <Dialog open onOpenChange={(v) => { if (!v) aoFechar() }} title={e.nome} variant="painel" hideTitle>
@@ -291,7 +300,7 @@ function Ficha({ e, aoFechar }: { e: EscritorioCentral; aoFechar: () => void }) 
           {ABAS.map((a) => <button key={a} type="button" role="tab" id={`ct-tab-${a}`} aria-selected={aba === a} aria-controls="ct-aba-corpo" onClick={() => setAba(a)}>{a}</button>)}
         </div>
         <div id="ct-aba-corpo" role="tabpanel" aria-labelledby={`ct-tab-${aba}`}>
-          {aba === 'Resumo' && <AbaResumo e={e} />}
+          {aba === 'Resumo' && <AbaResumo e={e} excluivel={excluivel} />}
           {aba === 'Pessoas' && <AbaPessoas e={e} />}
           {aba === 'Acessos' && <div className="ct-aba"><p className="muted">Como fundador, você ajusta papéis e permissões deste escritório como se fosse o ADM dele. Tudo fica na auditoria.</p><EquipeAcessos escritorioId={e.id} /></div>}
           {aba === 'Assinatura' && <AbaAssinatura key={e.id} e={e} />}
@@ -377,11 +386,109 @@ type Filtro = 'todos' | Situacao
 type Vista = 'cartoes' | 'tabela'
 
 /** Central HiAdv: receita do mês, saúde de cada escritório e a ficha completa (plano, pagamento, recursos, pessoas, histórico). */
+/** Excluir escritório de teste que nunca pagou (hiadv85). Fica 90 dias em Excluídos e depois é apagado de vez. */
+function ExcluirTeste({ t, aoFechar }: { t: Pick<TesteParado, 'id' | 'nome'>; aoFechar: () => void }) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [nome, setNome] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const cancelarAsaas = useMutation({
+    mutationFn: () => api.centralCancelarAsaas(t.id),
+    onSuccess: (r) => { if (r.falhas > 0) toast(`${r.falhas} cobrança(s) não saíram do Asaas. Cancele por lá.`, 'danger'); else if (r.canceladas > 0) toast(`${r.canceladas} cobrança(s) canceladas no Asaas.`) },
+    onError: (e) => toast(e instanceof Error ? e.message : 'Não foi possível cancelar no Asaas.', 'danger', { rotulo: 'Tentar de novo', fazer: () => cancelarAsaas.mutate() }),
+  })
+  const excluir = useMutation({
+    mutationFn: () => api.centralExcluirTeste(t.id, nome),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['central'] })
+      toast(`${t.nome} foi para Excluídos. ${fraseApagar(r.apagarEm)}.`)
+      if (r.cobrancasAsaas > 0) cancelarAsaas.mutate()
+      aoFechar()
+    },
+    onError: (e) => setErro(e instanceof Error ? e.message : 'Não foi possível excluir.'),
+  })
+  const confere = nomeConfere(nome, t.nome)
+  return (
+    <Dialog open onOpenChange={(v) => !v && aoFechar()} title={`Excluir ${t.nome}?`}>
+      <form className="ac-form" onSubmit={(e) => { e.preventDefault(); if (confere) excluir.mutate() }}>
+        <p>A equipe toda perde o acesso agora e as cobranças em aberto são canceladas, inclusive no Asaas. O escritório fica 90 dias em Excluídos, onde dá para restaurar. Depois disso, os dados, os arquivos e os logins dele são apagados de vez.</p>
+        <label className="ac-campo"><span>Para confirmar, digite o nome do escritório: <strong>{t.nome}</strong></span>
+          <input className="hv-input" value={nome} onChange={(e) => { setNome(e.target.value); setErro(null) }} autoComplete="off" ref={focarAoMontar} /></label>
+        {erro && <p className="ac-erro" role="alert">{erro}</p>}
+        <div className="ac-botoes">
+          <Button variant="secondary" onClick={aoFechar}>Cancelar</Button>
+          <Button type="submit" variant="danger" disabled={!confere} loading={excluir.isPending}>Excluir escritório</Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+function TestesParados({ aoAbrir, naLista }: { aoAbrir: (id: string) => void; naLista: Set<string> }) {
+  const api = useApi()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const q = useQuery({ queryKey: ['central', 'testes'], queryFn: () => api.centralTestes() })
+  const [excluindo, setExcluindo] = useState<TesteParado | null>(null)
+  const restaurar = useMutation({
+    mutationFn: (id: string) => api.centralRestaurarTeste(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['central'] }); toast('Escritório restaurado. A equipe que estava ativa voltou a entrar.') },
+    onError: (e) => toast(e instanceof Error ? e.message : 'Não foi possível restaurar.', 'danger'),
+  })
+  if (q.isLoading) return <Carregando texto="Carregando os testes…" />
+  if (q.isError) return <ErrorState onRetry={() => q.refetch()} />
+  if (q.data === null) return <p className="muted">A exclusão de escritórios de teste ainda não foi ligada no servidor (script hiadv85).</p>
+  const { parados, excluidos } = q.data!
+  return (
+    <div className="ct-testes">
+      <section aria-labelledby="ct-parados">
+        <h3 id="ct-parados">Testes parados <span className="muted">{parados.length}</span></h3>
+        <p className="muted">Escritórios que nunca pagaram e estão com o teste vencido ou suspenso.</p>
+        {parados.length === 0 ? <p className="muted">Nenhum teste parado.</p> : (
+          <ul className="ct-teste-lista">
+            {parados.map((t) => {
+              const uso = diasDesde(t.ultimoUso)
+              return (
+                <li key={t.id} className="ct-teste">
+                  <div>{naLista.has(t.id) ? <button type="button" className="ct-link" onClick={() => aoAbrir(t.id)}>{t.nome}</button> : <strong>{t.nome}</strong>}
+                    <small className="muted">{[t.cidade, fraseParado(t), `${t.pessoas} ${t.pessoas === 1 ? 'pessoa' : 'pessoas'}`, `${t.clientes} ${t.clientes === 1 ? 'cliente' : 'clientes'}`, uso == null ? 'nunca usou' : `último uso há ${uso} dias`].filter(Boolean).join(' · ')}</small></div>
+                  <Button size="sm" variant="ghost" className="ac-excluir" onClick={() => setExcluindo(t)} aria-label={`Excluir ${t.nome}`}>Excluir</Button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+      <section aria-labelledby="ct-excluidos">
+        <h3 id="ct-excluidos">Excluídos <span className="muted">{excluidos.length}</span></h3>
+        <p className="muted">Ficam 90 dias aqui para restaurar. Depois são apagados de vez.</p>
+        {excluidos.length === 0 ? <p className="muted">Nenhum escritório excluído.</p> : (
+          <ul className="ct-teste-lista">
+            {excluidos.map((e) => (
+              <li key={e.id} className="ct-teste">
+                <div><strong>{e.nome}</strong>
+                  <small className="muted">{[e.cidade, `excluído em ${isoParaTela(e.excluidoEm)}${e.excluidoPor ? ` por ${e.excluidoPor}` : ''}`, fraseApagar(e.apagarEm)].filter(Boolean).join(' · ')}</small></div>
+                <Button size="sm" variant="secondary" loading={restaurar.isPending && restaurar.variables === e.id} onClick={() => restaurar.mutate(e.id)} aria-label={`Restaurar ${e.nome}`}>Restaurar</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {excluindo && <ExcluirTeste t={excluindo} aoFechar={() => setExcluindo(null)} />}
+    </div>
+  )
+}
+
 export function Central() {
   const api = useApi()
   const { perfil } = useSessao()
   const code = !!perfil?.code
-  const q = useQuery({ queryKey: ['central'], queryFn: () => api.centralEscritorios(), enabled: !!perfil && code })
+  const q0 = useQuery({ queryKey: ['central'], queryFn: () => api.centralEscritorios(), enabled: !!perfil && code })
+  const testes = useQuery({ queryKey: ['central', 'testes'], queryFn: () => api.centralTestes(), enabled: !!perfil && code })
+  // Excluídos saem da lista principal e ficam só no painel de testes (hiadv85).
+  const fora = useMemo(() => new Set((testes.data?.excluidos ?? []).map((x) => x.id)), [testes.data])
+  const q = { ...q0, data: q0.data?.filter((e) => !fora.has(e.id)) } as typeof q0
   const [aberto, setAberto] = useState<string | null>(null)
   const [novo, setNovo] = useState(false)
   const [filtro, setFiltro] = useState<Filtro>('todos')
@@ -395,7 +502,7 @@ export function Central() {
     <div className="pagina">
       <div className="pagina-cabeca">
         <div><h1>Central HiAdv</h1><p className="muted">Receita, saúde e controle de cada escritório. Tudo o que muda aqui fica no histórico.</p></div>
-        <div className="ct-cabeca-acoes"><Link to="/central/pos-venda" className="hv-btn" data-variant="primary">Pós-venda</Link><Link to="/central/manuais" className="hv-btn" data-variant="secondary">Manuais do Coder</Link>
+        <div className="ct-cabeca-acoes"><Link to="/central/pos-venda" className="hv-btn" data-variant="secondary">Pós-venda</Link><Link to="/central/manuais" className="hv-btn" data-variant="secondary">Manuais do Coder</Link>
         <Button variant={novo ? 'secondary' : 'primary'} onClick={() => setNovo(!novo)} aria-expanded={novo}>{novo ? 'Fechar' : 'Novo escritório'}</Button></div>
       </div>
       {novo && <Panel title="Novo escritório" labelId="ct-novo"><div className="hv-panel-body"><NovoEscritorioForm aoCriar={(id) => { setNovo(false); setAberto(id) }} /></div></Panel>}
@@ -456,7 +563,8 @@ export function Central() {
           )}
         </Panel>
       )}
-      {ficha && <Ficha e={ficha} aoFechar={() => setAberto(null)} />}
+      {ficha && <Ficha e={ficha} excluivel={!!testes.data?.parados.some((t) => t.id === ficha.id)} aoFechar={() => setAberto(null)} />}
+      <Panel title="Testes que não seguiram" labelId="ct-testes-titulo"><div className="hv-panel-body"><TestesParados aoAbrir={setAberto} naLista={new Set((q.data ?? []).map((e) => e.id))} /></div></Panel>
       <Panel title="Google Drive do HiAdv" labelId="ct-google"><div className="hv-panel-body"><ConfigGoogleForm /></div></Panel>
     </div>
   )

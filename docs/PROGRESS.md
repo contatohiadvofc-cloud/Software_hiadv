@@ -328,6 +328,15 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - 18/12/2026: app recarrega sozinho quando sai versão nova (src/lib/atualizacao.ts), só sem janela aberta ou campo em edição; procura versão nova a cada 30 min e ao voltar para o app.
 
+## Menções com @ na Caixa de entrada (18/12/2026)
+
+- Pedido do Felipe: chamar um colega com @usuario (ex.: @danielelanhi) e a menção chegar na Caixa de entrada dele. Vale em tarefas (detalhe e anotações, ao criar e ao editar), casos (relato e nota da passagem de etapa) e conversas da equipe (só quem está na conversa).
+- [x] SQL `docs/sql/hiadv55-mencoes.sql`: `equipe.usuario` (gerado do nome, sem acento e espaço, único no escritório, com leitura liberada), tabela `mencoes` com RLS por escritório e destinatário, e as RPCs `mencao_registrar` (só avisa quem entrou agora no texto, confere que quem escreve vê o lugar), `mencoes_minhas` (sem acesso ao lugar, vem só "mencionou você numa tarefa"), `mencao_lida`, `mencoes_lidas_todas` e `meu_usuario_salvar`.
+- [x] Campo `TextoComMencao`: "@" abre a lista da equipe (setas, Enter, Tab, Esc, toque). Regras em `src/data/mencoes.ts`.
+- [x] Caixa de entrada: filtro "Menções" (com as lidas dos últimos 30 dias, mais claras), ponto de nova, "Marcar todas como lidas", contador na Caixa do menu, aviso com som e janelinha. Tocar abre a tarefa (`/tarefas?t=`), a conversa ou a ficha do caso na própria Caixa.
+- [x] Configurações › Seu acesso › Seu nome de usuário.
+- Testes: 652 de lógica (11 novos de menções, 1 da Caixa) e 3 de tela novos em `tests/e2e/mencoes.spec.ts`; suíte de tela 656 passando depois de encaixar na main com os PRs 7 e 12; o teste de IA (`ia.spec.ts:63`) conferia o salvamento antes da resposta chegar e agora espera por ela. Build, typecheck e lint sem erros.
+- [ ] Rodar o hiadv55 no Supabase de teste e o ok do Felipe para publicar.
 ## Site de vendas: mensagem sem custo e preço por pessoa (18/12/2026)
 
 - [x] Fato "Mensagem sem custo" no topo e bloco "Mensagem com o cliente sem custo" na seção do Meu Processo.
@@ -449,6 +458,17 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
 
+## API pública, etapa 1 (19/12/2026)
+
+Plano aprovado pelo Felipe em 18/12 (API no Sênior; API Base R$ 98,90 à parte; API + MCP R$ 198,90 em qualquer plano; a versão 1 já escreve).
+- [x] 19/12: hiadv73 aplicado no TESTE (lanhi-teste), `hiadv73_conferir` 6/6 ok. Função `api` publicada no teste com Verify JWT desligado (arquivo único: index.ts + nucleo.ts). Testado com chave temporária, depois apagada: leitura das 7 listas, criação de tarefa, 401 sem chave e com chave errada, 403 por escopo. Ajuste: `tarefas.origem` só aceita 'auto' e 'equipe', então a tarefa da API entra como 'equipe' com `criado_por` 'api:<prefixo>'.
+- [x] 19/12 (BRT 18/12 21h40): com o ok do Felipe, hiadv73 aplicado na PRODUÇÃO ntcoww (`hiadv73_conferir` 6/6 ok) e função `api` publicada lá com Verify JWT desligado (sem chave: 401; índice e openapi: 200). Aplicar também no hiadv-producao novo na migração.
+- [x] `docs/sql/hiadv73-api-publica.sql`: tabelas `api_chaves` (só o hash SHA-256 da chave), `api_registro` (12 meses) e `api_uso` (60 por minuto e 10 mil por dia por escritório); funções do ADM `api_chave_criar`, `api_chaves_listar`, `api_chave_revogar` e `api_registro_listar`; funções do servidor `api_contexto`, `api_ler` e `api_escrever` (só `service_role`). O escritório sai sempre da chave. CPF mascarado e campos da ficha só com o escopo `dados_sensiveis`.
+- [x] Função `supabase/functions/api` (publicar com Verify JWT desligado): GET `/v1/casos`, `/v1/casos/{id}`, `/v1/clientes`, `/v1/prazos`, `/v1/tarefas`, `/v1/publicacoes`, `/v1/agenda`, `/v1/financeiro/lancamentos`; POST `/v1/tarefas` e `/v1/casos/{id}/anotacoes`; documentação em `/v1/openapi.json`. Nada apaga, nada fala com o cliente.
+- [x] Integrações › API do escritório (só ADM): criar chave com permissões e validade, ver a chave uma vez só, revogar com confirmação, último uso e últimas chamadas. Sem o SQL no servidor, a seção não aparece.
+- [x] Testes: `bash scripts/testar-sql.sh` (Postgres temporário com dados fictícios: isolamento entre escritórios, escopos, CPF, revogação, validade, plano, limite de 60 por minuto, auditoria), `tests/unit/api-publica-nucleo.test.ts`, `tests/unit/apiPublica.test.ts` e `tests/e2e/api-publica.spec.ts`.
+- [ ] Etapa 2: servidor MCP (chave e OAuth do Supabase) com propostas de tarefas para confirmar. Etapa 3: página para desenvolvedores e texto de venda.
+
 ## Ficha do cliente que não abria (19/12/2026)
 
 - [x] Causa: na produção, `clientes` tem permissão por coluna para `authenticated`, e `codigo` (hiadv28) ficou de fora. O select da ficha pedia `codigo` e o banco devolvia 42501 "permission denied for table clientes" para qualquer cliente.
@@ -475,3 +495,10 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 - [x] `docs/sql/hiadv84-parceiros.sql`: tabelas `parceiros`, `caso_parceiros`, `parceiro_aceites` com RLS (leitura só do próprio escritório, escrita só pelas funções); `fin_lancamentos.parceiro_id`; `hiadv_meus_casos()` passa a somar os casos compartilhados valendo (não revogado, não vencido, parceiro ativo, termo aceito), o que cobre quadro, clientes, agenda e busca; política das tarefas ampliada para as tarefas do caso compartilhado; `caso_linha_do_tempo` libera tarefas, publicações e agenda do caso ao parceiro dele (troca de trechos guardada para reverter). Ao compartilhar com quem tem login, garante o mínimo para trabalhar (casos ver, tarefas ver/criar/editar, agenda ver, documentos se liberados), sempre com "só os meus". Testado num Postgres 16 local com tabelas de mentira: idempotente, parceiro sem termo não vê nada, vê só o caso dele, outro escritório não vê o cadastro, parceiro não vê rateio nem compartilha, "Tirar acesso" some com caso e tarefas.
 - [ ] Aplicar o hiadv84 no lanhi-teste e depois na produção, com o ok dos gestores. Sem ele, a seção da ficha e a aba Parcerias não aparecem e o cadastro avisa que falta o script.
 - Limites deste lote: "sem documentos" esconde as peças na tela e não dá a permissão de documentos; os anexos do caso (aba Documentos, hiadv53) ainda não existem, então "baixou" só passa a ser registrado quando ela chegar. Aviso de prazo ao parceiro: os prazos e tarefas do caso aparecem na tela Tarefas dele, e perícias e audiências do caso na Agenda e no Seu dia; no Seu dia, como para a equipe, só entram as tarefas em que ele é o responsável.
+
+## 19/12/2026 · Central HiAdv sem cara de IA
+- Ficha do escritório: sem a faixa azul no topo (fundo branco com linha embaixo), avatar redondo neutro sem a "aba de pasta", fechar como botão discreto, selos nos tons normais (verde, âmbar, vermelho).
+- Resumo da ficha sem caixas dentro da ficha: plano, saúde e uso separados por linhas finas; anotação como texto.
+- Abas da ficha só com sublinhado; filtros da Central e os `.segmentos` de todo o app (Adesões, Financeiro, Peças, Caixa, Painel do INSS, Novo no dia...) no mesmo seletor segmentado do PR 45.
+- Passo atual do "Novo escritório" sem bolinha preta cheia; "Pós-venda" passou a botão secundário (uma ação primária por tela).
+- Testes: tsc, lint, vitest 842, Playwright 784 passados.

@@ -39,6 +39,7 @@ import { AREAS_PREVIDENCIARIAS, BENEFICIO_DEFS, etapaDeExigencia, prazoInterno, 
 import { telaParaValor, validarCampo, type CampoDef } from './campos'
 import type { CasoVinculo, Pessoa, Tarefa, TipoTarefa } from './tarefas'
 import { diaDoPasso, type PassoSequencia, type Sequencia } from './sequencias'
+import { citadosNovos, comUsuarios, validarUsuario, type Mencao } from './mencoes'
 import { casaClienteCompleto, erroCampoCliente, type ClienteResumo } from './clientes'
 import { cpfValido } from './cadastro'
 import { marcosDoPrazo, nomeTipo, validarCompromisso, type Compromisso } from './agenda'
@@ -49,11 +50,15 @@ import { validarAdesao, type Adesao } from './adesao'
 import { validarCandidatura, validarEntrevista, validarProposta, validarVaga, type Candidatura, type Vaga } from './recrutamento'
 import { montarPedidoIA } from './iaPrompts'
 import { validarNovo, type DetalheCentral, type EscritorioCentral } from './central'
+import { nomeConfere, nomeNaEquipe, type TestesCentral } from './exclusao'
 import { CATALOGO_AUTOMACOES, cabeNoPlano, normalizarParametros, simulacaoValida, validarParametros, type GaleriaAutomacoes, type Parametros } from './automacoes'
 import { casa } from './buscaGeral'
+import { validarNovaChave, type ChaveApi } from './apiPublica'
 
 /** Equipe fictícia para a tela "Equipe e acessos" e para o "Ver como" da demonstração. */
 /** Horário de acesso da demonstração: começa desligado, como no servidor. */
+/** Chaves da API pública no modo demonstração (nada sai do navegador). */
+const CHAVES_API_DEMO: ChaveApi[] = []
 const HORARIO_DEMO: HorarioEscritorio = { expediente: { ...EXPEDIENTE_PADRAO, dias: [...EXPEDIENTE_PADRAO.dias] }, livres: [] }
 
 const EQUIPE_DEMO: MembroAcesso[] = [
@@ -61,7 +66,20 @@ const EQUIPE_DEMO: MembroAcesso[] = [
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima', papel: 'colaborador', fundador: false, ativo: true, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-11-26T17:40:00Z' },
   { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis', papel: 'colaborador', fundador: false, ativo: true, preset: 'estagiario', permissoes: PRESETS.estagiario.matriz, ultimoAcesso: null },
   { email: 'paulo@parceiro.exemplo.br', nome: 'Paulo Nunes', papel: 'parceiro', fundador: false, ativo: true, preset: 'leitura', permissoes: limitarMatriz('parceiro', PRESETS.leitura.matriz), ultimoAcesso: null },
+  { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza', papel: 'colaborador', fundador: false, ativo: false, preset: 'advogado', permissoes: PRESETS.advogado.matriz, ultimoAcesso: '2026-10-02T14:20:00Z' },
 ]
+/** Pessoas excluídas (hiadv85): somem de Equipe e acessos e ficam com "(conta excluída)" no histórico. */
+const EXCLUIDOS_DEMO = new Set<string>()
+/** Escritórios de teste da Central (hiadv85). */
+const TESTES_DEMO: TestesCentral = {
+  parados: [
+    { id: 'teste-rocha', nome: 'Rocha Advocacia (demonstração)', cidade: 'Chapecó/SC', situacao: 'teste', testeAte: new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10), ultimoUso: new Date(Date.now() - 60 * 864e5).toISOString(), pessoas: 2, clientes: 3 },
+    { id: 'teste-lopes', nome: 'Lopes & Faria (demonstração)', cidade: 'Concórdia/SC', situacao: 'suspenso', testeAte: new Date(Date.now() - 12 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 },
+  ],
+  excluidos: [
+    { id: 'teste-mattos', nome: 'Mattos Advogados (demonstração)', cidade: 'Joaçaba/SC', excluidoEm: new Date(Date.now() - 62 * 864e5).toISOString(), excluidoPor: 'felipe@hiadv.exemplo.br', apagarEm: new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10) },
+  ],
+}
 const hojeDemo = () => new Date().toISOString().slice(0, 10)
 const LEADS: Lead[] = [
   { id: 'ld1', nome: 'Marcos Antunes', telefone: '49999220001', origem: 'Instagram', area: 'administrativo', assunto: 'Fraturou o punho no trabalho em 2023, voltou a trabalhar com dor.', etapa: 'novo', motivoPerda: null, responsavel: 'ana@silvaprado.exemplo.br', proximoContato: hojeDemo(), clienteId: null, criadoEm: new Date().toISOString() },
@@ -373,6 +391,11 @@ const CONFIG_AGENTES: Record<string, { ativo: boolean; etapas: string[]; modeloI
 const EQUIPE: Pessoa[] = [
   { email: 'ana@silvaprado.exemplo.br', nome: 'Ana Prado' }, { email: 'rafael@silvaprado.exemplo.br', nome: 'Rafael Souza' },
   { email: 'marcos@silvaprado.exemplo.br', nome: 'Marcos Lima' }, { email: 'julia@silvaprado.exemplo.br', nome: 'Júlia Reis' },
+]
+const MENCOES_DEMO: Mencao[] = [
+  { id: 'mc1', origem: 'tarefa', origemId: 't2', de: 'rafael@silvaprado.exemplo.br', deNome: 'Rafael Souza', titulo: 'Contestação', trecho: 'Minuta pronta na pasta. @anaprado revisa a parte das horas extras antes de protocolar?', criadoEm: new Date(Date.now() - 25 * 6e4).toISOString(), lidaEm: null },
+  { id: 'mc2', origem: 'caso', origemId: 'k2', de: 'julia@silvaprado.exemplo.br', deNome: 'Júlia Reis', titulo: 'Carla Mendes · trabalhista', trecho: 'Documentos conferidos. @anaprado pode passar para a petição.', criadoEm: new Date(Date.now() - 20 * 3600e3).toISOString(), lidaEm: null },
+  { id: 'mc3', origem: 'conversa', origemId: 'cv-equipe', de: 'marcos@silvaprado.exemplo.br', deNome: 'Marcos Lima', titulo: 'Equipe Silva & Prado', trecho: '@anaprado a perícia do Paulo foi remarcada para quinta às 14h.', criadoEm: new Date(Date.now() - 2 * 864e5).toISOString(), lidaEm: new Date(Date.now() - 2 * 864e5).toISOString() },
 ]
 let TAREFAS: Array<Tarefa & { status: string }> | null = null
 
@@ -845,7 +868,15 @@ export function criarApiDemo(): Api {
       ;(HIST[id] ??= []).unshift({ evento: 'via', de: AREA_DO_CASO[id], para: via, detalhe: `Caso novo aberto em ${via}${motivo.trim() ? ` · ${motivo.trim()}` : ''}`, quem: 'Ana Prado', em: agora })
       return novoId
     },
-    async equipe() { return EQUIPE.map((p) => ({ ...p })) },
+    async equipe() { return comUsuarios(EQUIPE.map((p) => ({ ...p, papel: EQUIPE_DEMO.find((x) => x.email === p.email)?.papel ?? (p.email.startsWith('ana@') ? 'master' : 'colaborador') }))).map((p) => EXCLUIDOS_DEMO.has(p.email) ? { ...p, nome: nomeNaEquipe(p.nome, true), usuario: null } : p) },
+    async mencionar(n) {
+      const equipe = comUsuarios(EQUIPE)
+      return citadosNovos(n.texto, n.antes).filter((u) => equipe.some((p) => p.usuario === u && !p.email.startsWith('ana@'))).length
+    },
+    async mencoes() { return MENCOES_DEMO.map((m) => ({ ...m })) },
+    async mencaoLida(id) { const m = MENCOES_DEMO.find((x) => x.id === id); if (m) m.lidaEm ??= new Date().toISOString() },
+    async mencoesLidasTodas() { for (const m of MENCOES_DEMO) m.lidaEm ??= new Date().toISOString() },
+    async meuUsuarioSalvar(u) { const e = validarUsuario(u); if (e) throw new Error(e); return u.trim().replace(/^@/, '').toLowerCase() },
     async tarefas(pessoa) {
       return tarefasDemo().filter((t) => t.status === 'aberta' && (!pessoa || t.responsavel === pessoa)).map(({ status: _s, ...t }) => ({ ...t }))
     },
@@ -858,6 +889,7 @@ export function criarApiDemo(): Api {
       const nova = { id: pub?.tarefa?.id ?? `t${Date.now()}`, titulo: n.titulo.trim(), detalhe: n.detalhe.trim() || null, prazo: n.prazo || null, fatal: !!(n.fatal && n.prazo), interno: n.fatal && n.interno && n.prazo && n.interno < n.prazo ? n.interno : null, responsavel: n.responsavel || null, status: 'aberta', casoId: n.casoId ?? null, tipoId: n.tipoId ?? null, clienteId: PROCESSOS_DEMO.find((x) => x.id === n.processoId)?.clienteId ?? null }
       tarefasDemo().push(nova)
       CRIADA_HA[nova.id] = 0
+      return { juntada: false, id: nova.id }
     },
     async conferirPrazo(id, desfazer = false) {
       const t = tarefasDemo().find((x) => x.id === id)
@@ -1695,7 +1727,20 @@ export function criarApiDemo(): Api {
       const m = EQUIPE_DEMO.find((x) => x.papel === ver)
       return ver === 'colaborador' || ver === 'parceiro' ? { ativo: m?.ativo ?? true, permissoes: m?.permissoes ?? {} } : { ativo: true, permissoes: {} }
     },
-    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO)) as MembroAcesso[] },
+    async acessosEquipe() { return JSON.parse(JSON.stringify(EQUIPE_DEMO.filter((m) => !EXCLUIDOS_DEMO.has(m.email)))) as MembroAcesso[] },
+    async acessoExclusaoPrevia(email) { return { tarefas: tarefasDemo().filter((t) => t.status === 'aberta' && t.responsavel === email).length } },
+    async acessoExcluir(email, passarPara) {
+      const m = EQUIPE_DEMO.find((x) => x.email === email); if (!m || EXCLUIDOS_DEMO.has(email)) throw new Error('Pessoa não encontrada.')
+      if (m.fundador) throw new Error('Fundador não é excluído por aqui.')
+      if (m.ativo) throw new Error('Desative a pessoa antes de excluir.')
+      const abertas = tarefasDemo().filter((t) => t.status === 'aberta' && t.responsavel === email)
+      if (abertas.length) {
+        if (!passarPara || !EQUIPE_DEMO.some((x) => x.email === passarPara && x.ativo)) throw new Error('Escolha uma pessoa ativa deste escritório para receber as tarefas.')
+        abertas.forEach((t) => { t.responsavel = passarPara })
+      }
+      EXCLUIDOS_DEMO.add(email)
+      return { tarefas: abertas.length }
+    },
     async acessoConvidar(c) {
       const email = c.email.trim().toLowerCase()
       if (EQUIPE_DEMO.some((m) => m.email === email)) throw new Error('Essa pessoa já está na equipe.')
@@ -1857,6 +1902,37 @@ export function criarApiDemo(): Api {
     async acessoLivreHorario(email, livre) {
       if (!EQUIPE_DEMO.some((x) => x.email === email)) throw new Error('Pessoa não encontrada.')
       HORARIO_DEMO.livres = livre ? [...new Set([...HORARIO_DEMO.livres, email])] : HORARIO_DEMO.livres.filter((x) => x !== email)
+    },
+    async centralTestes() { return JSON.parse(JSON.stringify(TESTES_DEMO)) as TestesCentral },
+    async centralExcluirTeste(id, nomeDigitado) {
+      const i = TESTES_DEMO.parados.findIndex((t) => t.id === id); if (i < 0) throw new Error('Só dá para excluir escritório que nunca pagou e está com o teste vencido ou suspenso.')
+      const t = TESTES_DEMO.parados[i]!
+      if (!nomeConfere(nomeDigitado, t.nome)) throw new Error('Digite o nome do escritório exatamente como aparece.')
+      TESTES_DEMO.parados.splice(i, 1)
+      const apagarEm = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10)
+      TESTES_DEMO.excluidos.push({ id: t.id, nome: t.nome, cidade: t.cidade, excluidoEm: new Date().toISOString(), excluidoPor: 'voce@hiadv.exemplo.br', apagarEm })
+      return { apagarEm, cobrancasAsaas: 0 }
+    },
+    async centralRestaurarTeste(id) {
+      const i = TESTES_DEMO.excluidos.findIndex((t) => t.id === id); if (i < 0) throw new Error('Este escritório não está entre os excluídos.')
+      const e = TESTES_DEMO.excluidos.splice(i, 1)[0]!
+      TESTES_DEMO.parados.push({ id: e.id, nome: e.nome, cidade: e.cidade, situacao: 'teste', testeAte: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), ultimoUso: null, pessoas: 1, clientes: 0 })
+    },
+    async centralCancelarAsaas() { return { canceladas: 0, falhas: 0 } },
+    async apiPublicaVer() {
+      return { endereco: 'https://demo.supabase.co/functions/v1/api/v1', chaves: CHAVES_API_DEMO.map((c) => ({ ...c, escopos: [...c.escopos] })), chamadas: [] }
+    },
+    async apiChaveCriar(nome, escopos, validadeDias) {
+      const problema = validarNovaChave(nome, escopos); if (problema) throw new Error(problema)
+      const k = 'hiadv_live_' + Array.from({ length: 48 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('')
+      const agora = new Date()
+      CHAVES_API_DEMO.unshift({ id: `demo-${agora.getTime()}`, nome: nome.trim(), prefixo: k.slice(0, 15), escopos: [...new Set(escopos)], criadoPor: 'demo@hiadv.com.br', criadoEm: agora.toISOString(),
+        expiraEm: validadeDias ? new Date(agora.getTime() + validadeDias * 86400000).toISOString() : null, revogadaEm: null, ultimoUsoEm: null, chamadas30d: 0 })
+      return k
+    },
+    async apiChaveRevogar(id) {
+      const c = CHAVES_API_DEMO.find((x) => x.id === id && !x.revogadaEm); if (!c) throw new Error('Chave não encontrada ou já revogada.')
+      c.revogadaEm = new Date().toISOString()
     },
     async centralEscritorios() { return CENTRAL.map(({ detalhe: _d, ...e }) => ({ ...e, limites: { ...e.limites }, uso: { ...e.uso } })) },
     async centralEscritorio(id) { const e = CENTRAL.find((x) => x.id === id); if (!e) throw new Error('Escritório não encontrado.'); return JSON.parse(JSON.stringify(e.detalhe)) },
