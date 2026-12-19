@@ -191,7 +191,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
           ))}
         </div>
         <p className="busca-nota muted" aria-live="polite">
-          {!q.trim() ? (abertos.length ? (toque ? 'Toque para abrir de novo.' : 'Use as setas e Enter. Esc fecha.') : 'Busque clientes, CPF, processos, publicações, tarefas, prazos, perícias, mensagens, modelos e telas.')
+          {!q.trim() ? (abertos.length ? (toque ? 'Toque para abrir de novo.' : 'Use as setas e Enter. Esc fecha.') : 'Busque clientes, CPF, processos, publicações, tarefas, prazos, perícias, mensagens, Wiki e telas.')
             : termo.length < MIN_LETRAS ? 'Digite pelo menos 2 letras.'
             : carregando && !todos.length ? 'Buscando…'
             : falhou && !todos.length ? 'Não foi possível buscar agora. Tente de novo.'

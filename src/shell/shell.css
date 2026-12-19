@@ -398,6 +398,31 @@ li.hv-row.cliente-caso { cursor: default; }
   .biblioteca-acoes { justify-content: flex-start; }
 }
 
+/* ---------- wiki (a biblioteca com páginas, pastas, etiquetas e histórico) ---------- */
+.wiki-filtros { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: flex-start; }
+.wiki-filtros .filtro-largo { flex: 1 1 260px; }
+.wiki-filtros .hv-field:not(.filtro-largo) { flex: 0 1 220px; margin-bottom: var(--s-4); }
+.wiki-etiquetas { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: calc(-1 * var(--s-2)) 0 var(--s-3); }
+.wiki-etiqueta { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 4px; padding: 4px 10px; font: inherit; font-size: var(--fs-xs); font-weight: 600; min-height: 32px; cursor: pointer; }
+.wiki-etiqueta[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.wiki-abrir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.wiki-abrir:hover { color: var(--accent-text); text-decoration: underline; }
+.wiki-resumo { color: var(--ink-2); }
+.wiki-etiquetas-item { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wiki-meta { margin: 0 0 var(--s-2); }
+.wiki-texto { line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.wiki-texto h2, .wiki-texto h3, .wiki-texto h4 { margin: var(--s-4) 0 var(--s-2); line-height: 1.3; }
+.wiki-texto h2 { font-size: var(--fs-lg, 1.15rem); }
+.wiki-texto h3, .wiki-texto h4 { font-size: var(--fs-md, 1rem); }
+.wiki-texto p, .wiki-texto ul, .wiki-texto ol { margin: 0 0 var(--s-3); }
+.wiki-texto ul, .wiki-texto ol { padding-left: 1.4em; }
+.wiki-texto code { font-size: .9em; background: var(--surface-2); border-radius: 4px; padding: 1px 4px; }
+.wiki-pagina-acoes { flex-wrap: wrap; margin-top: var(--s-4); }
+.wiki-versoes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.wiki-versoes > li { border-top: 1px solid var(--line); padding-top: var(--s-3); }
+.wiki-versoes > li:first-child { border-top: 0; padding-top: 0; }
+.wiki-versao-cabeca { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; }
+
 /* ---------- configurações ---------- */
 .integracoes, .agentes { list-style: none; margin: 0; padding: 0; }
 .integracao, .agente { padding: var(--s-4); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s-3); }

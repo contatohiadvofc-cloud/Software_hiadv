@@ -66,7 +66,7 @@ describe('itens de cada fonte', () => {
   })
   it('modelo da biblioteca casa pelo nome da peça', () => {
     const b = { id: 'b1', tipo: 'modelo', titulo: 'Inicial auxílio-acidente', area: 'Previdenciário', peca: 'Petição inicial' } as ItemBiblioteca
-    expect(deModelos([b], 'peticao inicial')[0].destino).toEqual({ to: '/biblioteca' })
+    expect(deModelos([b], 'peticao inicial')[0].destino).toEqual({ to: '/wiki', search: { item: 'b1' } })
   })
   it('telas e atalhos só aparecem se a pessoa vê a tela', () => {
     const telas = [{ id: 'tarefas', rota: '/tarefas', rotulo: 'Tarefas' }, { id: 'financeiro', rota: '/financeiro', rotulo: 'Financeiro' }]

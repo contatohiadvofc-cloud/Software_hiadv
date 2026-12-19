@@ -105,7 +105,7 @@ export const TUTORIAIS: Tutorial[] = [
   },
   {
     id: 'redatora', grupo: 'Casos e peças', titulo: 'Redatora: rascunho da peça',
-    resumo: 'Quando o caso chega à etapa escolhida com os dados e o checklist completos, a IA do próprio escritório escreve o rascunho a partir do modelo e das teses da Biblioteca. O rascunho vai para revisão em Peças; nada sai sem o advogado.',
+    resumo: 'Quando o caso chega à etapa escolhida com os dados e o checklist completos, a IA do próprio escritório escreve o rascunho a partir do modelo e das teses da Wiki. O rascunho vai para revisão em Peças; nada sai sem o advogado.',
     fluxo: [
       { t: 'Caso completo', d: 'dados + checklist na etapa escolhida', quem: 'equipe' },
       { t: 'Redatora escreve', d: 'modelo + teses do escritório', quem: 'sistema' },
@@ -127,7 +127,7 @@ export const TUTORIAIS: Tutorial[] = [
       'Plano Pleno em diante. Sem IA conectada ou sem modelo, a Redatora explica o que falta e não roda.',
       'A peça não é aprovada enquanto tiver [completar:].',
     ],
-    ondeFica: 'Configurações > Agentes · Biblioteca · Menu > Peças · Ficha do caso',
+    ondeFica: 'Configurações > Agentes · Wiki · Menu > Peças · Ficha do caso',
     termos: ['IA', 'minuta', 'rascunho', 'modelo', 'tese', 'jurisprudência', 'completar'],
   },
   {

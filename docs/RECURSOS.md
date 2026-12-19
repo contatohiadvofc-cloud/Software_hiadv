@@ -50,7 +50,7 @@ Onde fica: Contato do escritório.
 
 Procuração, contrato e declarações em Word, preenchidos com os dados do cliente.
 
-Onde fica: Biblioteca.
+Onde fica: Wiki.
 
 ### Financeiro e honorários (Gestor)
 
@@ -127,7 +127,7 @@ Onde fica: Integrações.
 - Crie a conta do escritório em zapsign.com.br e escolha o plano.
 - Em Configurações, Integração, API, copie o token de produção.
 - Aqui em Integrações, em ZapSign, cadastre o token e escolha como enviar: com um clique (mostra a prévia) ou automático.
-- Deixe os modelos do kit (contrato, procuração, declaração) na Biblioteca. O envio para assinatura é liberado na próxima atualização; até lá, gere os documentos em Word pela página do cliente.
+- Deixe os modelos do kit (contrato, procuração, declaração) na Wiki. O envio para assinatura é liberado na próxima atualização; até lá, gere os documentos em Word pela página do cliente.
 
 Custo: Plano da ZapSign contratado pelo escritório (há plano gratuito com poucos envios por mês).
 

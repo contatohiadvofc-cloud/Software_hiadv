@@ -41,7 +41,7 @@ export function recursoDaRota(caminho: string): string | null {
   if (caminho.startsWith('/tarefas')) return 'prazos'
   if (caminho.startsWith('/agenda')) return 'agenda'
   if (caminho.startsWith('/clientes')) return 'clientes'
-  if (caminho.startsWith('/biblioteca')) return 'documentos'
+  if (caminho.startsWith('/wiki') || caminho.startsWith('/biblioteca')) return 'documentos'
   if (caminho.startsWith('/recrutamento')) return 'recrutamento'
   if (caminho.startsWith('/inss')) return 'leitor_inss'
   if (caminho.startsWith('/pecas')) return 'redatora'

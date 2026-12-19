@@ -29,7 +29,7 @@ const MANUAL_CODER_TODO: SecaoManual[] = [
     'Recrutamento: a IA sugere e o gestor decide; nada de idade, foto, gênero, raça, religião, estado civil ou endereço; gravação só com aceite.',
   ] },
   { id: 'modulos', titulo: 'Módulos prontos', itens: [
-    'Seu dia (com Modo foco), Áreas e casos, Tarefas e prazos, Agenda, Clientes e ficha do caso, Biblioteca.',
+    'Seu dia (com Modo foco), Áreas e casos, Tarefas e prazos, Agenda, Clientes e ficha do caso, Wiki.',
     'Publicações pela OAB, Atendimentos (do contato ao cliente), link de acompanhamento do cliente.',
     'Financeiro (honorário fixo no Júnior; êxito e misto e Relatórios do Pleno em diante), Integrações, Configurações e Manual do escritório.',
     'Conversas da equipe, comunidades moderadas, contatos, áudio com revisão, transcrição e busca no histórico.',

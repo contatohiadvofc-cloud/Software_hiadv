@@ -34,7 +34,7 @@ test('agentes: recusa do servidor aparece; quem não é gestor não entra', asyn
   await simularSupabase(page, { integracoes, agentes, etapas: [{ status: 'fazendo inicial', ordem: 3, final: false, pede_motivo: false }], recusarAgente: 'Ative a Claude em Integrações antes de ligar este agente.' })
   await abrir(page)
   const r = page.locator('.agente', { hasText: 'Redatora' })
-  await expect(r.getByText(/Para ligar: Conectar a IA própria em Integrações · Escolher o modelo da Biblioteca/)).toBeVisible()
+  await expect(r.getByText(/Para ligar: Conectar a IA própria em Integrações · Escolher o modelo da Wiki/)).toBeVisible()
   await r.getByRole('button', { name: 'Configurar Redatora', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Configurar: Redatora' })
   await d.getByLabel('Fazendo inicial').check()

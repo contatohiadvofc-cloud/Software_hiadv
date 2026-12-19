@@ -429,3 +429,18 @@ Quadro, lista e ficha do caso por área; área trabalhista completa; clientes; t
 ## Filtros em seletor segmentado (18/12/2026)
 
 - [x] `.hv-chips` vira um seletor segmentado: faixa cinza com a opção escolhida em branco, sem sombra e sem bloco azul (processo, Publicações, Seu dia, Tarefas e demais filtros). No celular, quando quebra linha, sai a faixa e fica só a escolhida em branco.
+
+## Wiki do escritório, fase 1 (19/12/2026)
+
+- [x] A Biblioteca vira a Wiki (menu "Wiki", endereço `/wiki`; `/biblioteca` continua abrindo). Mesma tabela `biblioteca`, porque a Redatora, os agentes e o gerador de documentos já leem dela.
+- [x] Abas Teses, Modelos, Jurisprudência, Referências, Procedimentos (tipo novo) e Arquivos (tudo o que tem arquivo anexado). Abre na primeira aba com itens.
+- [x] Página de leitura com texto formatado simples (`##`, listas, `1.`, `**negrito**`, links e variáveis), sem HTML vindo do banco (`src/data/textoWiki.ts` + `TextoWiki.tsx`).
+- [x] Pastas, etiquetas e busca sem acento no título, texto, pasta e etiquetas; no Ctrl K o grupo virou "Wiki", casa pelo texto e abre a página (`/wiki?item=<id>`).
+- [x] Histórico de versões com Ver e Restaurar (restaurar guarda a versão atual também e vai para a auditoria).
+- [x] Editar, incluir e retirar seguem a permissão Documentos/Wiki (ADM e quem ele liberar); quem só lê vê as páginas e o histórico.
+- [x] Modelo com CPF, NB ou número de processo escrito pede confirmação antes de salvar (dado de cliente não deve ficar no modelo).
+- [x] `docs/sql/hiadv74-wiki.sql`: tipo `procedimento`, colunas `pasta`, `etiquetas`, `atualizado_em`, `atualizado_por`, tabela `biblioteca_versoes` (gatilho, até 50 por item), `wiki_organizar`, `wiki_versoes`, `wiki_restaurar`. Não mexe em `biblioteca_salvar`. Testado em Postgres 16 local (versões, restaurar, permissão, outro escritório, limite de etiquetas e de versões).
+- [x] Sem o script no banco, a Wiki funciona como a Biblioteca de antes; pasta ou etiqueta preenchida avisa que ainda não foi ativada.
+- [ ] Rodar o hiadv74 no Supabase de teste. Se ele avisar que `biblioteca_salvar` confere a lista de tipos, incluir "procedimento" nela antes de usar a aba Procedimentos.
+- [x] Testes: tests/unit/wiki.test.ts e tests/e2e/biblioteca.spec.ts (Wiki), suíte completa passando.
+- Fases seguintes (plano aprovado pelo Felipe): 2) campos próprios da tese e documento gerado salvo na aba Documentos do caso; 3) IA que sugere texto com "Aplicar" (só nos planos com IA) e importação de .docx, .md e Notion.

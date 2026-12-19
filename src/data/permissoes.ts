@@ -51,7 +51,7 @@ export const MODULOS: readonly InfoModulo[] = [
   { id: 'publicacoes', nome: 'Publicações/Prazos', dica: 'Intimações das OABs e contagem de prazos.', acoes: ['ver', 'criar', 'editar'], sensivel: false, parceiro: false, temEscopo: false },
   { id: 'conversas', nome: 'Conversas', dica: 'Chat interno da equipe e grupos.', acoes: VCEX, sensivel: false, parceiro: true, temEscopo: false },
   { id: 'chamadas', nome: 'Chamadas', dica: 'Chamadas de voz e vídeo e reuniões transcritas.', acoes: ['ver', 'criar'], sensivel: false, parceiro: true, temEscopo: false },
-  { id: 'documentos', nome: 'Documentos/Biblioteca', dica: 'Modelos, biblioteca e documentos gerados.', acoes: [...VCEX, 'exportar'], sensivel: true, parceiro: true, temEscopo: true },
+  { id: 'documentos', nome: 'Documentos/Wiki', dica: 'Wiki (teses e modelos) e documentos gerados.', acoes: [...VCEX, 'exportar'], sensivel: true, parceiro: true, temEscopo: true },
   { id: 'financeiro', nome: 'Financeiro/Honorários', dica: 'Honorários, parcelas, entradas e saídas.', acoes: [...VCEX, 'exportar'], sensivel: true, parceiro: false, temEscopo: true },
   { id: 'relatorios', nome: 'Relatórios', dica: 'Funil, gargalos, tempo por área e carga por pessoa.', acoes: ['ver', 'exportar'], sensivel: true, parceiro: false, temEscopo: false },
   { id: 'horas', nome: 'Horas', dica: 'Horas trabalhadas por cliente.', acoes: VCEX, sensivel: false, parceiro: false, temEscopo: true },
@@ -207,7 +207,7 @@ export function moduloDaRota(caminho: string): Modulo | null {
   if (em('/agenda')) return 'agenda'
   if (em('/publicacoes')) return 'publicacoes'
   if (em('/conversas')) return 'conversas'
-  if (em('/biblioteca')) return 'documentos'
+  if (em('/wiki') || em('/biblioteca')) return 'documentos'
   if (em('/financeiro')) return 'financeiro'
   if (em('/relatorios')) return 'relatorios'
   if (em('/integracoes')) return 'integracoes'
